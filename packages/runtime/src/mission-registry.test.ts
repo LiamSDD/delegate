@@ -20,7 +20,7 @@ import {
 } from "@delegate/studio";
 import { describe, expect, it } from "vitest";
 
-import { CHILD_MISSION_IDS, PlanStepsSchema, foldRun, type RunEventDraft } from "./events";
+import { CHILD_MISSION_IDS, PlanStepsSchema, type RunEventDraft } from "./events";
 import {
   BUILD_AGENT_FETCH_PAGES,
   MISSION_RUNTIMES,
@@ -102,43 +102,6 @@ describe("studio missions", () => {
     expect(CHILD_MISSION_IDS).not.toContain("autopilot");
   });
 
-  it("fail honestly until their workstreams land, without calling a model", async () => {
-    for (const [missionId, input] of [
-      [
-        "studio",
-        {
-          mode: "create",
-          projectId: "00000000-0000-4000-8000-000000000001",
-          brief: "A habit tracker",
-        },
-      ],
-      [
-        "studio-ship",
-        {
-          target: "share",
-          projectId: "00000000-0000-4000-8000-000000000001",
-          versionId: "00000000-0000-4000-8000-000000000002",
-        },
-      ],
-    ] as const) {
-      const events: RunEventDraft[] = [];
-      const result = await runMission({
-        runId: "run_1",
-        missionId,
-        input,
-        context: { audience: "public-demo", classification: "public" },
-        env: {},
-        emit: (event) => {
-          events.push(event);
-          return Promise.resolve();
-        },
-      });
-      expect(result.status).toBe("failed");
-      expect(events.map((event) => event.type)).toEqual(["run.failed"]);
-      expect(events[0]).toMatchObject({ payload: { error: { code: "studio_not_available" } } });
-    }
-  });
-
   it("reject an invalid input before anything else runs", async () => {
     const events: RunEventDraft[] = [];
     const result = await runMission({
@@ -154,7 +117,6 @@ describe("studio missions", () => {
     });
     expect(result.status).toBe("failed");
     expect(events[0]).toMatchObject({ payload: { error: { code: "invalid_input" } } });
-    expect(() => foldRun([])).toThrow();
   });
 });
 

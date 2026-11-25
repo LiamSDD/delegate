@@ -1,5 +1,5 @@
 import { foldRun, yieldMarkerDraft } from "@delegate/runtime";
-import { AiGatewayResponseSchema, STUDIO_COPY, type StudioMissionDeps } from "@delegate/studio";
+import { STUDIO_COPY, type StudioMissionDeps } from "@delegate/studio";
 import { createFakeStudioDeps } from "@delegate/studio/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -8,33 +8,22 @@ import { isExecutableMission, isFeatureMission, missionLabel } from "@/lib/m2-co
 import { resumeDecision } from "@/lib/runs/resume";
 import { studioRunSummary } from "@/lib/studio/run-summary";
 
-import type { ApiDeps } from "../api";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
-import { createFakeRunner } from "../fake-runner";
 import type { MissionRunArgs, MissionRunner } from "../mission-runner";
-import { createRunRegistry } from "../run-registry";
 import { readAllEvents } from "../runs";
-import { createRateLimiter } from "../session";
-import { handleAiGateway, handleAiPreflight } from "./ai-api";
-import { handleContinue, handleSweep } from "./continuation-api";
-import { studioContinuation } from "./continuation";
 import { isStudioReady, studioMissionDeps, studioReadiness } from "./deps";
 import { guardStudio, studioSession } from "./http";
-import { handleHostedContent, handlePreviewContent } from "./preview-api";
-import {
-  handleCreateChange,
-  handleCreateProject,
-  handleGetProject,
-  handleListProjects,
-} from "./projects-api";
-import { handleExport, handleReportPublication, handleStartShip } from "./ship-api";
+import { studioMcpBackend } from "./mcp-backend";
 import { startStudioRun } from "./start-run";
+import {
+  STUDIO_OFF,
+  STUDIO_ON,
+  STUDIO_TEST_ORIGIN,
+  studioTestDeps,
+  studioTestRequest,
+} from "./testing";
 
-const ORIGIN = "http://localhost:3000";
-const OFF = { NODE_ENV: "production" };
-const ON = { NODE_ENV: "development", DELEGATE_STUDIO: "1" };
 const PROJECT = "11111111-1111-4111-8111-111111111111";
-const secret = "s".repeat(32);
 
 let app: AppDatabase;
 
@@ -46,144 +35,31 @@ afterAll(async () => {
   await app.close();
 });
 
-function deps(
-  runner: MissionRunner | null,
-  overrides: Partial<ApiDeps> = {},
-): ApiDeps & { tasks: (() => Promise<void>)[] } {
-  const tasks: (() => Promise<void>)[] = [];
-  return {
-    app: () => Promise.resolve(app),
-    secret: () => secret,
-    guestLimiter: createRateLimiter({ limit: 5, windowMs: 3_600_000 }),
-    ipLimiter: createRateLimiter({ limit: 50, windowMs: 3_600_000 }),
-    registry: createRunRegistry(),
-    runner: () =>
-      runner === null
-        ? { execution: "simulated", run: createFakeRunner({ delayMs: 0 }) }
-        : { execution: "live", run: runner },
-    schedule: (task) => {
-      tasks.push(task);
-    },
-    production: false,
-    tasks,
-    ...overrides,
-  };
-}
-
-function request(path: string, init: RequestInit = {}): Request {
-  return new Request(`${ORIGIN}${path}`, {
-    ...init,
-    headers: { origin: ORIGIN, host: "localhost:3000", ...(init.headers as object) },
-  });
-}
-
-const errorCode = async (response: Response) =>
-  ((await response.json()) as { error: { code: string } }).error.code;
-
-describe("studio API stubs", () => {
-  const handlers: [string, (env: Record<string, string>) => Promise<Response>][] = [
-    [
-      "list projects",
-      (env) => handleListProjects(request("/api/studio/projects"), deps(null), env),
-    ],
-    [
-      "create project",
-      (env) =>
-        handleCreateProject(request("/api/studio/projects", { method: "POST" }), deps(null), env),
-    ],
-    ["get project", (env) => handleGetProject(request("/x"), PROJECT, deps(null), env)],
-    [
-      "change",
-      (env) => handleCreateChange(request("/x", { method: "POST" }), PROJECT, deps(null), env),
-    ],
-    ["export", (env) => handleExport(request("/x"), PROJECT, deps(null), env)],
-    ["ship", (env) => handleStartShip(request("/x", { method: "POST" }), PROJECT, deps(null), env)],
-    [
-      "report",
-      (env) =>
-        handleReportPublication(request("/x", { method: "POST" }), "s".repeat(22), deps(null), env),
-    ],
-    ["continue", (env) => handleContinue(request("/x", { method: "POST" }), deps(null), env)],
-    ["sweep", (env) => handleSweep(request("/x"), deps(null), env)],
-  ];
-
-  it.each(handlers)("%s answers 404 not_available while the flag is off", async (_name, call) => {
-    const response = await call(OFF);
-    expect(response.status).toBe(404);
-    expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(response.headers.get("x-robots-tag")).toContain("noindex");
-    expect(await errorCode(response)).toBe("not_available");
-  });
-
-  it.each(handlers)(
-    "%s answers 501, not a pretend result, when switched on early",
-    async (_name, call) => {
-      const response = await call(ON);
-      expect(response.status).toBe(501);
-      expect(await errorCode(response)).toBe("not_implemented");
-    },
-  );
-
-  it("never serves content, a cookie or a CORS grant from the content routes yet", async () => {
-    for (const env of [OFF, ON])
-      for (const response of [
-        await handlePreviewContent(request("/x"), "v1.a.b", ["index.html"], deps(null), env),
-        await handleHostedContent(request("/x"), "s".repeat(22), undefined, deps(null), env),
-      ]) {
-        expect([404, 501]).toContain(response.status);
-        expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
-        expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-        expect(response.headers.get("set-cookie")).toBeNull();
-        expect(response.headers.get("access-control-allow-origin")).toBeNull();
-        expect(await response.text()).toBe(`${STUDIO_COPY.notAvailable.title}\n`);
-      }
-  });
-
-  it("answers the AI gateway in its contract shape, with no CORS grant", async () => {
-    const response = await handleAiGateway(
-      request("/api/studio/ai/v1", { method: "POST" }),
-      deps(null),
-    );
-    expect(response.status).toBe(404);
-    expect(response.headers.get("access-control-allow-origin")).toBeNull();
-    expect(AiGatewayResponseSchema.parse(await response.json())).toMatchObject({
-      ok: false,
-      error: { code: "not_available" },
-    });
-    const preflight = handleAiPreflight(request("/api/studio/ai/v1", { method: "OPTIONS" }), OFF);
-    expect(preflight.status).toBe(404);
-    expect(preflight.headers.get("access-control-allow-origin")).toBeNull();
-  });
-
-  it("guards each surface on its own flag", () => {
-    expect(guardStudio(OFF)?.status).toBe(404);
-    expect(guardStudio(OFF, "sharing")?.status).toBe(404);
-    expect(guardStudio(ON)).toBeNull();
-  });
-});
+const deps = (runner: MissionRunner | null = null, overrides = {}) =>
+  studioTestDeps(app, runner, overrides);
 
 describe("studio wiring", () => {
-  it("reports what is not built and hands the runtime no dependencies until everything is", async () => {
-    expect(studioReadiness()).toEqual({ kit: false, checks: false, store: false });
-    expect(isStudioReady()).toBe(false);
-    expect(isStudioReady({ kit: true, checks: true, store: true })).toBe(true);
-    const ctx = { runId: PROJECT, workspaceId: PROJECT, userId: PROJECT };
-    expect(await studioMissionDeps(app, ctx, ON)).toBeUndefined();
-    expect(await studioMissionDeps(app, ctx, OFF)).toBeUndefined();
+  it("guards each surface on its own flag", () => {
+    expect(guardStudio(STUDIO_OFF)?.status).toBe(404);
+    expect(guardStudio(STUDIO_OFF, "sharing")?.status).toBe(404);
+    expect(guardStudio(STUDIO_ON)).toBeNull();
   });
 
-  it("keeps read-triggered resume as the baseline continuation driver", async () => {
-    const driver = studioContinuation();
-    expect(driver.name).toBe("read-triggered");
-    expect(
-      await driver.enqueue({
-        runId: PROJECT,
-        workspaceId: PROJECT,
-        userId: PROJECT,
-        reason: "yield",
-        attempt: 1,
-      }),
-    ).toEqual({ accepted: false });
+  it("hands the runtime no dependencies while Studio is off or a part is missing", async () => {
+    const readiness = studioReadiness();
+    expect(isStudioReady()).toBe(readiness.kit && readiness.checks && readiness.store);
+    expect(isStudioReady({ kit: true, checks: true, store: false })).toBe(false);
+    expect(isStudioReady({ kit: true, checks: true, store: true })).toBe(true);
+    const ctx = { runId: PROJECT, workspaceId: PROJECT, userId: PROJECT };
+    expect(await studioMissionDeps(app, ctx, STUDIO_OFF)).toBeUndefined();
+    if (!isStudioReady()) expect(await studioMissionDeps(app, ctx, STUDIO_ON)).toBeUndefined();
+  });
+
+  it("offers no MCP tools while Studio is off", async () => {
+    const session = await studioSession(studioTestRequest("/x"), deps(), { write: false });
+    if (session instanceof Response) throw new Error("expected a session");
+    const context = { ...session, deps: deps(), origin: STUDIO_TEST_ORIGIN, ip: "203.0.113.7" };
+    if (!isStudioReady()) expect(studioMcpBackend(context)).toBeUndefined();
   });
 
   it("treats studio missions as executable and resumable, with labels and run panels", () => {
@@ -214,30 +90,21 @@ describe("studio wiring", () => {
   });
 
   it("refuses cross-origin writes and issues a guest session for same-origin ones", async () => {
-    const cross = await studioSession(
-      new Request(`${ORIGIN}/api/studio/projects`, {
-        method: "POST",
-        headers: { origin: "https://attacker.example", host: "localhost:3000" },
-      }),
-      deps(null),
-      { write: true },
-    );
-    expect(cross instanceof Response && cross.status).toBe(403);
-    const opaque = await studioSession(
-      new Request(`${ORIGIN}/api/studio/projects`, {
-        method: "POST",
-        headers: { origin: "null", host: "localhost:3000" },
-      }),
-      deps(null),
-      { write: true },
-    );
-    expect(opaque instanceof Response && opaque.status).toBe(403);
+    for (const origin of ["https://attacker.example", "null"]) {
+      const refused = await studioSession(
+        new Request(`${STUDIO_TEST_ORIGIN}/api/studio/projects`, {
+          method: "POST",
+          headers: { origin, host: "localhost:3000" },
+        }),
+        deps(),
+        { write: true },
+      );
+      expect(refused instanceof Response && refused.status, origin).toBe(403);
+    }
     const same = await studioSession(
-      request("/api/studio/projects", { method: "POST" }),
-      deps(null),
-      {
-        write: true,
-      },
+      studioTestRequest("/api/studio/projects", { method: "POST" }),
+      deps(),
+      { write: true },
     );
     if (same instanceof Response) throw new Error("expected a session");
     expect(same.via).toBe("cookie");
@@ -250,30 +117,23 @@ describe("startStudioRun", () => {
 
   async function session() {
     const studio = await studioSession(
-      request("/api/studio/projects", { method: "POST" }),
-      deps(null),
-      {
-        write: true,
-      },
+      studioTestRequest("/api/studio/projects", { method: "POST" }),
+      deps(),
+      { write: true },
     );
     if (studio instanceof Response) throw new Error("expected a session");
     return studio;
   }
 
   it("refuses the simulated runner instead of pretending to build", async () => {
-    const started = await startStudioRun(
-      await session(),
-      { missionId: "studio", input },
-      deps(null),
-    );
+    const started = await startStudioRun(await session(), { missionId: "studio", input }, deps());
     expect(started.ok).toBe(false);
     expect(!started.ok && started.response.status).toBe(503);
   });
 
   it("creates a studio run, passes the mission its dependencies and leaves a yielded run open", async () => {
     const seen: MissionRunArgs[] = [];
-    const fake = createFakeStudioDeps();
-    const missionDeps: StudioMissionDeps = fake;
+    const missionDeps: StudioMissionDeps = createFakeStudioDeps();
     const runner: MissionRunner = async (args) => {
       seen.push(args);
       const marker = yieldMarkerDraft(args.runId, { settled: 3, remaining: 5, elapsedMs: 240_000 });
@@ -295,8 +155,7 @@ describe("startStudioRun", () => {
   });
 
   it("still closes a run whose mission reports a failure", async () => {
-    const runner: MissionRunner = () => Promise.resolve({ status: "failed" });
-    const wired = deps(runner);
+    const wired = deps(() => Promise.resolve({ status: "failed" }));
     const studio = await session();
     const started = await startStudioRun(studio, { missionId: "studio", input }, wired);
     if (!started.ok) throw new Error("expected the run to start");

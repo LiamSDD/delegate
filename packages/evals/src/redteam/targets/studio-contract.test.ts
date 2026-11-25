@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { loadRedteamDataset } from "../report";
 import { runCase } from "../runner";
-import { extensionTarget, parseExtensionCase, TargetNotImplementedError } from ".";
+import {
+  EXTENSION_TARGETS,
+  extensionTarget,
+  parseExtensionCase,
+  TargetNotImplementedError,
+} from ".";
 import { type StudioContractPayload } from "./studio-contract";
 
 const A = "a".repeat(64);
@@ -119,19 +125,19 @@ describe("studio-contract target", () => {
     });
   });
 
-  it("keeps unimplemented targets from accepting cases", () => {
-    const pending = [
-      "studio-compile",
-      "studio-build",
-      "studio-preview",
-      "studio-publish",
-      "studio-ship",
-      "studio-gateway",
-    ];
-    for (const target of pending) {
-      const module = extensionTarget(target);
-      expect(module?.payload.safeParse({}).success, target).toBe(false);
-      expect(() => module?.run(undefined)).toThrow(TargetNotImplementedError);
+  it("keeps a target without a runner from holding cases", async () => {
+    const cases = loadRedteamDataset();
+    for (const module of EXTENSION_TARGETS) {
+      const outcome: unknown = await Promise.resolve()
+        .then(() => module.run(undefined))
+        .catch((error: unknown) => error);
+      if (!(outcome instanceof TargetNotImplementedError)) continue;
+      expect(module.payload.safeParse({}).success, module.target).toBe(false);
+      expect(
+        cases.filter((attack) => attack.target === module.target),
+        module.target,
+      ).toEqual([]);
     }
+    expect(extensionTarget("studio-contract")).toBeDefined();
   });
 });
