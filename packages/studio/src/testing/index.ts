@@ -15,6 +15,7 @@ import {
 } from "./stores";
 
 export * from "./kit";
+export * from "./parts";
 export * from "./stores";
 
 export const SAMPLE_PROJECT_ID = "11111111-1111-4111-8111-111111111111";
