@@ -12,6 +12,8 @@ import {
 } from "@delegate/sdk";
 import { z } from "zod";
 
+import { registerStudioTools, type StudioBackend } from "./tools/studio";
+
 export const SERVER_INFO = { name: "delegate", version: "0.1.0" } as const;
 
 export const WAIT_DEFAULT_SECONDS = 25;
@@ -27,6 +29,7 @@ export interface DelegateBackend {
   decidePlan(runId: string, decision: PlanDecision): Promise<{ decision: string }>;
   getArtifact(runId: string, artifactId: string): Promise<Artifact | null>;
   runUrl(runId: string): string;
+  studio?: StudioBackend;
 }
 
 export class BackendError extends Error {
@@ -297,6 +300,8 @@ export function createDelegateMcpServer(backend: DelegateBackend, options: Serve
         return { content: [{ type: "text", text: cap(JSON.stringify(artifact, null, 2)) }] };
       }),
   );
+
+  if (backend.studio !== undefined) registerStudioTools(server, backend.studio, guarded);
 
   server.registerResource(
     "run-deliverable",

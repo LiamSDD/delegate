@@ -1,0 +1,18 @@
+import {
+  StudioNotImplementedError,
+  type KitCatalogue,
+  type PublishGate,
+  type SpecChecker,
+} from "@delegate/studio";
+
+export const packageName = "@delegate/studio-checks" as const;
+
+export const CHECKS_READY = false as const;
+
+export function createSpecChecker(_catalogue: KitCatalogue): SpecChecker {
+  throw new StudioNotImplementedError("spec checker");
+}
+
+export function createPublishGate(): PublishGate {
+  throw new StudioNotImplementedError("publish gate");
+}
