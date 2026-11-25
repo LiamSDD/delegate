@@ -40,7 +40,8 @@ export const STUDIO_BUDGETS = {
 
 export const STUDIO_RETENTION = {
   guest: { projects: 3, versionsPerProject: 20, projectDays: 7 },
-  connected: { projects: 10, versionsPerProject: 40, projectDays: 30 },
+  connected: { projects: 10, versionsPerProject: 40, projectDays: 7 },
+  selfHosted: { projects: 50, versionsPerProject: 40 },
   publication: { defaultDays: 7, maxDays: 30, livePerWorkspace: 3, reportsToSuspend: 3 },
   storageBudgetBytes: 150 * 1024 * 1024,
   storageRefuseGuestsAt: 0.9,

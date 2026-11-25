@@ -137,6 +137,7 @@ export const githubInstallations = pgTable(
       update: admins,
       delete: admins,
     }),
+    ...definerPolicies("github_installations", ["select"]),
   ],
 ).enableRLS();
 

@@ -486,6 +486,9 @@ importers:
       '@delegate/runtime':
         specifier: workspace:*
         version: link:../runtime
+      '@delegate/studio':
+        specifier: workspace:*
+        version: link:../studio
       '@neondatabase/serverless':
         specifier: 'catalog:'
         version: 1.2.1

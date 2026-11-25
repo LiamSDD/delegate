@@ -65,6 +65,33 @@ Demo workspaces keep data for at most 7 days. `CHECK (NOT is_demo OR retention_d
 
 The append-only triggers on `run_events` and `audit_log` allow a `DELETE` only when the transaction-local setting `delegate.retention_purge = on` is set **and** the call stack (`PG_CONTEXT`) is inside `purge_expired_demo_runs()`. A session that sets the setting itself, owner included, is still rejected. `UPDATE` and `TRUNCATE` are never allowed. Deleting a workspace that still has run events or audit rows is therefore refused by the append-only triggers. There is no workspace-deletion path yet; demo workspaces shed their data through the purge.
 
+`run_retention_sweep()` (migration `0010`) is the one call a scheduler needs: it runs `purge_expired_demo_runs()`, marks expired share links, deletes expired Studio projects and prunes old quota windows. It takes no arguments and only removes data already past its stated retention, so `delegate_app` may execute it (no second login, no extra secret); `delegate_maintenance` may too.
+
+## Run event types
+
+`run_events.type` is checked by shape, not by list: `run_events_type_known` is `type ~ '^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,3}$'` since migration `0010`. Which types exist is decided in one place, `RUN_EVENT_TYPES` in `@delegate/runtime`, and enforced on the only write path: `appendRunEvent()` parses every event with the runtime's `RunEventSchema` before the insert. A new event type therefore needs no migration, and a deploy never waits for one. `src/event-types-parity.test.ts` fails if a later migration narrows the constraint back to a list.
+
+## Studio (migration 0010, ADR 0017)
+
+| Table | What it holds | `delegate_app` may |
+|---|---|---|
+| `studio_projects` | One row per project: head version, the one active run, expiry | select, insert, update `name, archetype, status, active_run_id, updated_at` |
+| `studio_versions` | Immutable versions with the project spec (a projection of the run's `studio.unit.settled` events) | select, insert |
+| `studio_blobs` | Content-addressed uploads (CSV datasets), at most 256 KB each | select, insert |
+| `studio_publications` | Share links | select only |
+| `studio_reports` | Abuse reports | select `reason, created_at` only |
+| `studio_ai_keys` | Publishable AI keys as prefix + SHA-256 | select (never `key_hash`), insert, update `revoked_at` |
+| `studio_usage` | Durable quota counters | nothing |
+
+Rules the database enforces itself:
+
+- **Caps.** A trigger sets `expires_at` (demo workspaces: `retention_days`; others: none) and caps active projects per workspace (3 for an anonymous guest, 10 with a connected GitHub user, 50 otherwise). Versions are capped per project (20, or 40 with a connected GitHub user), numbered without gaps, and must come from a `studio` run of the same workspace. The spec must name its own project and stay under 256 KB as text.
+- **The head only moves by inserting a version.** `head_version_id` and `expires_at` have no column grant for the app.
+- **Publishing is a function.** `publish_studio_version()` requires operator+ on the project, a connected GitHub user on the workspace, a version whose hashes match, and, in the append-only event log of a `studio-ship` run in that workspace, a `studio.ship.requested` for exactly these hashes plus a `studio.ship.decided` that is `approved` by a `member` or `guest` for the same spec hash. One approval publishes once. At most 3 live links per workspace; expiry at most 30 days and never past the project's own expiry.
+- **Anonymous reads go through `SECURITY DEFINER` functions**: `resolve_studio_publication(slug)` (live, unexpired, project active), `report_studio_publication()` (three distinct reporters suspend a link), `resolve_studio_ai_key(prefix, hash)`.
+- **Takedown.** `takedown_studio_publication(slug, reason)` is executable by `delegate_maintenance` and the owner only; `revoke_studio_publication(id)` by operators of the workspace. Nothing lets the app set a link back to `live`.
+- **Quotas.** `take_studio_quota(scope, subject, window_seconds, limit, cost)` is one atomic upsert, so limits hold across function instances.
+
 ## Run status and JSON columns
 
 - `run_status` is exactly the runtime's `RunStatus`, so `runs.status` can always be rebuilt from `foldRun(run_events)`. There is no `pending`/`cancelled`: no runtime event produces them.

@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@delegate/runtime": "workspace:*",
+    "@delegate/studio": "workspace:*",
     "@neondatabase/serverless": "catalog:",
     "drizzle-orm": "catalog:",
     "zod": "catalog:"

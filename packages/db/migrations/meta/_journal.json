@@ -71,6 +71,13 @@
       "when": 1795624096154,
       "tag": "0009_autopilot_children",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795647777557,
+      "tag": "0010_studio",
+      "breakpoints": true
     }
   ]
 }
