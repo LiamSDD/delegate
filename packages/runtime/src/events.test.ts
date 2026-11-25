@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   EventOrderError,
+  RUN_EVENT_TYPE_PATTERN,
   RUN_EVENT_TYPES,
   diffPlans,
   foldRun,
@@ -42,6 +43,9 @@ const usage = {
   provider: "pollinations",
   model: "openai",
 };
+
+const STUDIO_PROJECT = "00000000-0000-4000-8000-000000000007";
+const STUDIO_VERSION = "00000000-0000-4000-8000-000000000008";
 
 const samples: Record<RunEvent["type"], unknown> = {
   "run.created": {
@@ -286,6 +290,104 @@ const samples: Record<RunEvent["type"], unknown> = {
       tokens: 1200,
     },
   },
+  "studio.unit.settled": {
+    type: "studio.unit.settled",
+    stepId: "s1",
+    payload: {
+      unitId: "u_0123456789abcdef01234567",
+      step: "fill",
+      kind: "fill",
+      target: { pageId: "home", blockId: "hero" },
+      source: "model",
+      attempts: 1,
+      modelsTried: 1,
+      servedBy: { provider: "nvidia", model: "nemotron" },
+      failures: [],
+      ops: [
+        {
+          op: "set_slots",
+          pageId: "home",
+          blockId: "hero",
+          slots: { headline: "Walks your dog will love" },
+          source: "model",
+        },
+      ],
+    },
+  },
+  "studio.version.committed": {
+    type: "studio.version.committed",
+    stepId: "s1",
+    payload: {
+      projectId: STUDIO_PROJECT,
+      versionId: STUDIO_VERSION,
+      number: 1,
+      parentVersionId: null,
+      specHash: "a".repeat(64),
+      outputHash: "b".repeat(64),
+      kitVersion: "1.0.0",
+      mode: "mixed",
+      status: "checked",
+      blocks: { total: 4, model: 3, default: 1, user: 0, sample: 0 },
+      artifactId: "a2",
+    },
+  },
+  "studio.checks.reported": {
+    type: "studio.checks.reported",
+    stepId: "s1",
+    payload: {
+      specHash: "a".repeat(64),
+      outputHash: "b".repeat(64),
+      round: 0,
+      summary: { passed: 8, failed: 1, warned: 0, skipped: 0 },
+      gate: "fail",
+      failing: [{ checkId: "requirements.covered", pageId: "home" }],
+      artifactId: "a3",
+    },
+  },
+  "studio.ship.requested": {
+    type: "studio.ship.requested",
+    stepId: "s1",
+    payload: {
+      approvalId: "studio_ship_1",
+      target: "share",
+      projectId: STUDIO_PROJECT,
+      versionId: STUDIO_VERSION,
+      specHash: "a".repeat(64),
+      outputHash: "b".repeat(64),
+      title: "Share Paws of Leeds for 7 days",
+      reason: "Publishing a public page always needs human approval",
+      files: 3,
+      bytes: 4200,
+      verdictArtifactId: "a4",
+      expiresAt: "2026-12-02T10:00:00.000Z",
+    },
+  },
+  "studio.ship.decided": {
+    type: "studio.ship.decided",
+    stepId: "s1",
+    payload: {
+      approvalId: "studio_ship_1",
+      decision: "approved",
+      decidedBy: { type: "guest", id: "guest_1" },
+      specHash: "a".repeat(64),
+    },
+  },
+  "studio.shipped": {
+    type: "studio.shipped",
+    stepId: "s1",
+    payload: {
+      target: "share",
+      projectId: STUDIO_PROJECT,
+      versionId: STUDIO_VERSION,
+      specHash: "a".repeat(64),
+      outputHash: "b".repeat(64),
+      publication: {
+        publicationId: "00000000-0000-4000-8000-000000000009",
+        slug: "AbCdEfGhIjKlMnOpQrStUv",
+        expiresAt: "2026-12-02T10:00:00.000Z",
+      },
+    },
+  },
 };
 
 function envelope(seq: number, body: unknown): unknown {
@@ -297,10 +399,16 @@ function build(bodies: unknown[]): RunEvent[] {
 }
 
 describe("RunEvent", () => {
-  it("lists exactly the twenty-eight event types", () => {
-    expect(RUN_EVENT_TYPES).toHaveLength(28);
-    expect(new Set(RUN_EVENT_TYPES).size).toBe(28);
+  it("lists exactly the thirty-four event types", () => {
+    expect(RUN_EVENT_TYPES).toHaveLength(34);
+    expect(new Set(RUN_EVENT_TYPES).size).toBe(34);
     expect(Object.keys(samples).sort()).toEqual([...RUN_EVENT_TYPES].sort());
+  });
+
+  it("names every event type in the shape the database accepts without a migration", () => {
+    for (const type of RUN_EVENT_TYPES) expect(type, type).toMatch(RUN_EVENT_TYPE_PATTERN);
+    for (const type of ["studio", "Studio.unit", "studio..unit", "a.b.c.d.e", "run.created; drop"])
+      expect(RUN_EVENT_TYPE_PATTERN.test(type), type).toBe(false);
   });
 
   it.each(RUN_EVENT_TYPES)("round-trips %s through JSON", (type) => {
@@ -348,6 +456,71 @@ describe("RunEvent", () => {
 
   it("requires stepId on step-scoped events", () => {
     expect(() => parseRunEvent(envelope(1, { type: "step.started", payload: {} }))).toThrow();
+  });
+});
+
+describe("studio events", () => {
+  const studioRun = [
+    samples["run.created"],
+    samples["plan.proposed"],
+    samples["plan.approved"],
+    samples["step.started"],
+    samples["studio.unit.settled"],
+    samples["studio.checks.reported"],
+    samples["studio.version.committed"],
+  ];
+
+  it("folds settled units, the check report and the committed version", () => {
+    const state = foldRun(build([...studioRun, samples["studio.unit.settled"]]));
+    expect(state.studio?.units).toMatchObject({ settled: 1, model: 1, default: 0 });
+    expect(state.studio?.checks?.gate).toBe("fail");
+    expect(state.studio?.version).toMatchObject({ number: 1, mode: "mixed", status: "checked" });
+    expect(state.status).toBe("running");
+  });
+
+  it("waits for approval on a ship request and clears it on the decision", () => {
+    const waiting = foldRun(build([...studioRun, samples["studio.ship.requested"]]));
+    expect(waiting.status).toBe("awaiting_approval");
+    expect(waiting.pendingApprovals).toMatchObject([
+      { approvalId: "studio_ship_1", policyId: "studio-ship-approval" },
+    ]);
+    const shipped = foldRun(
+      build([
+        ...studioRun,
+        samples["studio.ship.requested"],
+        samples["studio.ship.decided"],
+        samples["studio.shipped"],
+      ]),
+    );
+    expect(shipped.pendingApprovals).toEqual([]);
+    expect(shipped.studio?.ship?.shipped?.publication?.slug).toBe("AbCdEfGhIjKlMnOpQrStUv");
+  });
+
+  it("refuses to ship without an approval, as an event order error", () => {
+    expect(() => foldRun(build([...studioRun, samples["studio.shipped"]]))).toThrow(
+      EventOrderError,
+    );
+    expect(() =>
+      foldRun(build([...studioRun, samples["studio.ship.requested"], samples["studio.shipped"]])),
+    ).toThrow(/without an approved ship request/);
+  });
+
+  it("rejects a unit whose operations are not in the closed set", () => {
+    const hostile = {
+      type: "studio.unit.settled",
+      stepId: "s1",
+      payload: {
+        unitId: "u_0123456789abcdef01234567",
+        step: "fill",
+        kind: "fill",
+        source: "model",
+        attempts: 1,
+        modelsTried: 1,
+        failures: [],
+        ops: [{ op: "add_dependency", name: "left-pad" }],
+      },
+    };
+    expect(() => parseRunEvent(envelope(5, hostile))).toThrow();
   });
 });
 

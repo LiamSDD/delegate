@@ -1,4 +1,11 @@
 import { CAPABILITIES } from "@delegate/policy";
+import {
+  STUDIO_ARTIFACT_KINDS,
+  StudioInputSchema,
+  StudioShipInputSchema,
+  StudioShipResultSchema,
+  StudioVersionArtifactSchema,
+} from "@delegate/studio";
 
 import { AutomationAuditInputSchema } from "./automation-audit/input";
 import { AutomationAuditSchema } from "./automation-audit/schema";
@@ -15,6 +22,8 @@ import { GOAL_BRIEF_KIND, GoalBriefSchema } from "./custom-goal/schema";
 import { RepoXrayInputSchema } from "./repo-xray/input";
 import { REPO_PLAN } from "./repo-xray/plan";
 import { REPO_XRAY_KIND, RepoXraySchema } from "./repo-xray/schema";
+import { STUDIO_CAPABILITIES } from "./studio/plan";
+import { STUDIO_SHIP_CAPABILITIES } from "./studio-ship/plan";
 
 export const MISSIONS = {
   "company-xray": {
@@ -82,6 +91,26 @@ export const MISSIONS = {
     deliverableKind: REPO_XRAY_KIND,
     capabilities: [...new Set(REPO_PLAN.flatMap((step) => step.capabilities))],
   },
+  studio: {
+    id: "studio",
+    title: "Studio",
+    description:
+      "Turns a description into a working website or browser-only web app, or changes one by request. Models never write files: they choose blocks from a vetted kit and fill typed slots one block at a time, a compiler assembles the output, and deterministic checks run on the exact bytes. Every build or change is one immutable version; blocks no model could write keep a labelled default.",
+    inputSchema: StudioInputSchema,
+    deliverableSchema: StudioVersionArtifactSchema,
+    deliverableKind: STUDIO_ARTIFACT_KINDS.version,
+    capabilities: [...STUDIO_CAPABILITIES],
+  },
+  "studio-ship": {
+    id: "studio-ship",
+    title: "Studio ship",
+    description:
+      "Ships one Studio version as an unlisted share link or a pull request on a connected GitHub repository. The version is recompiled, checked by the publish gate in code, and shipped only after a human approves the exact bytes, pinned by SHA-256. Anonymous guests cannot publish.",
+    inputSchema: StudioShipInputSchema,
+    deliverableSchema: StudioShipResultSchema,
+    deliverableKind: STUDIO_ARTIFACT_KINDS.shipResult,
+    capabilities: [...STUDIO_SHIP_CAPABILITIES],
+  },
 } as const;
 
 export type MissionId = keyof typeof MISSIONS;
@@ -95,3 +124,5 @@ export * from "./ship-a-pr";
 export * from "./custom-goal";
 export * from "./autopilot";
 export * from "./repo-xray";
+export * from "./studio";
+export * from "./studio-ship";

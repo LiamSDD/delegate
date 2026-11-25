@@ -1,3 +1,10 @@
+import {
+  foldStudioEvent,
+  STUDIO_EVENT_PAYLOADS,
+  STUDIO_SHIP_POLICY_ID,
+  StudioEventOrderError,
+  type StudioRunState,
+} from "@delegate/studio";
 import { z } from "zod";
 
 export const RUN_EVENT_TYPES = [
@@ -29,7 +36,15 @@ export const RUN_EVENT_TYPES = [
   "playbook.applied",
   "child.started",
   "child.completed",
+  "studio.unit.settled",
+  "studio.version.committed",
+  "studio.checks.reported",
+  "studio.ship.requested",
+  "studio.ship.decided",
+  "studio.shipped",
 ] as const;
+
+export const RUN_EVENT_TYPE_PATTERN = /^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,3}$/;
 
 export type RunEventType = (typeof RUN_EVENT_TYPES)[number];
 
@@ -342,6 +357,7 @@ export const CHILD_MISSION_IDS = [
   "build-agent",
   "repo-xray",
   "ship-a-pr",
+  "studio",
 ] as const;
 export const ChildMissionIdSchema = z.enum(CHILD_MISSION_IDS);
 export type ChildMissionId = z.infer<typeof ChildMissionIdSchema>;
@@ -600,6 +616,12 @@ export const RunEventSchema = z.discriminatedUnion("type", [
   event("playbook.applied", PlaybookAppliedSchema),
   event("child.started", ChildStartedPayloadSchema),
   event("child.completed", ChildCompletedPayloadSchema),
+  event("studio.unit.settled", STUDIO_EVENT_PAYLOADS["studio.unit.settled"]),
+  event("studio.version.committed", STUDIO_EVENT_PAYLOADS["studio.version.committed"]),
+  event("studio.checks.reported", STUDIO_EVENT_PAYLOADS["studio.checks.reported"]),
+  event("studio.ship.requested", STUDIO_EVENT_PAYLOADS["studio.ship.requested"]),
+  event("studio.ship.decided", STUDIO_EVENT_PAYLOADS["studio.ship.decided"]),
+  event("studio.shipped", STUDIO_EVENT_PAYLOADS["studio.shipped"]),
 ]);
 
 export type RunEvent = z.infer<typeof RunEventSchema>;
@@ -721,6 +743,7 @@ export interface RunState {
   artifacts: Record<string, ArtifactIndexEntry>;
   fallbacks: FallbackRecord[];
   ship?: ShipState;
+  studio?: StudioRunState;
   playbook?: PlaybookApplied & { seq: number };
   summary?: string;
   error?: { code: string; message: string };
@@ -1003,6 +1026,33 @@ export function foldRun(events: readonly RunEvent[]): RunState {
         child.outcome = payload.outcome;
         child.completedAt = event.at;
         child.tokens = payload.tokens;
+        break;
+      }
+      case "studio.unit.settled":
+      case "studio.version.committed":
+      case "studio.checks.reported":
+      case "studio.ship.requested":
+      case "studio.ship.decided":
+      case "studio.shipped": {
+        try {
+          state.studio = foldStudioEvent(state.studio, event);
+        } catch (error) {
+          if (error instanceof StudioEventOrderError) throw new EventOrderError(error.message);
+          throw error;
+        }
+        if (event.type === "studio.ship.requested")
+          state.pendingApprovals.push({
+            approvalId: event.payload.approvalId,
+            policyId: STUDIO_SHIP_POLICY_ID,
+            reason: event.payload.reason,
+            summary: event.payload.title,
+            seq: event.seq,
+            ...(event.stepId === undefined ? {} : { stepId: event.stepId }),
+          });
+        if (event.type === "studio.ship.decided")
+          state.pendingApprovals = state.pendingApprovals.filter(
+            (pending) => pending.approvalId !== event.payload.approvalId,
+          );
         break;
       }
       case "run.completed":

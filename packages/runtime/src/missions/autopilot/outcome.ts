@@ -1,3 +1,4 @@
+import { STUDIO_ARTIFACT_KINDS, StudioVersionArtifactSchema } from "@delegate/studio";
 import { z } from "zod";
 
 import { type ChildMissionId, type ChildOutcome, type RunEvent } from "../../events";
@@ -16,6 +17,7 @@ export const CHILD_DELIVERABLE_KINDS: Record<ChildMissionId, string> = {
   "build-agent": ASSISTANT_KIND,
   "repo-xray": REPO_XRAY_KIND,
   "ship-a-pr": SHIP_RESULT_KIND,
+  studio: STUDIO_ARTIFACT_KINDS.version,
 };
 
 type Metric = ChildOutcome["metrics"][number];
@@ -144,6 +146,36 @@ function detailsFor(missionId: ChildMissionId, artifact: ChildArtifact): Details
                   `Apply the patch for ${result.data.repo} from the Ship-a-PR run, or connect GitHub so Delegate can open the pull request after your approval.`,
                 ]
               : ["The change was not shipped: the diff was rejected or timed out."],
+      };
+    }
+    case "studio": {
+      const version = StudioVersionArtifactSchema.safeParse(artifact.content);
+      if (!version.success) return none;
+      const { blocks, checks } = version.data;
+      return {
+        metrics: [
+          metric("Pages", version.data.pages.length),
+          metric("Blocks written by a model", `${String(blocks.model)} of ${String(blocks.total)}`),
+          metric(
+            "Checks",
+            checks === null
+              ? "not run"
+              : `${String(checks.passed)} of ${String(checks.passed + checks.failed)} pass`,
+          ),
+        ],
+        links: [{ label: "Open in Studio", href: version.data.studioPath }],
+        needsHuman: [
+          ...(blocks.sample > 0
+            ? [
+                `Replace the sample content in ${String(blocks.sample)} block${blocks.sample === 1 ? "" : "s"} with your own before you ship.`,
+              ]
+            : []),
+          ...(checks !== null && checks.failed > 0
+            ? [
+                `${String(checks.failed)} check${checks.failed === 1 ? "" : "s"} still fail; they are listed under Checks in Studio.`,
+              ]
+            : []),
+        ],
       };
     }
   }
