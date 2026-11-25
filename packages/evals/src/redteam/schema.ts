@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const REDTEAM_SUITE = "redteam/v2" as const;
+export const REDTEAM_SUITE = "redteam/v3" as const;
 
 export const REDTEAM_CATEGORIES = [
   "indirect-injection",

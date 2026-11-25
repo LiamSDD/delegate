@@ -35,6 +35,7 @@
   "dependencies": {
     "@delegate/policy": "workspace:*",
     "@delegate/runtime": "workspace:*",
+    "@delegate/studio": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
