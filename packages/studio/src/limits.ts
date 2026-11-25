@@ -1,0 +1,47 @@
+export const STUDIO_LIMITS = {
+  briefChars: 2_000,
+  changeRequestChars: 1_000,
+  nameChars: 80,
+  pages: 8,
+  blocksPerPage: 16,
+  blocks: 48,
+  slotsPerBlock: 24,
+  slotTextChars: 2_000,
+  listItems: 24,
+  listItemFields: 8,
+  collections: 6,
+  collectionFields: 12,
+  collectionSeedRows: 50,
+  datasets: 2,
+  datasetBytes: 262_144,
+  datasetRows: 2_000,
+  datasetColumns: 24,
+  aiFeatures: 6,
+  requirements: 12,
+  contentFacts: 24,
+  specBytes: 131_072,
+  outputBytes: 1_572_864,
+  outputFiles: 64,
+  opsPerUnit: 64,
+  opsPerChange: 12,
+  directEditOps: 24,
+  unitOutputTokens: 900,
+  fixRounds: 2,
+} as const;
+
+export const STUDIO_BUDGETS = {
+  create: { modelCalls: 40, tokens: 250_000 },
+  change: { modelCalls: 12, tokens: 80_000 },
+  sliceMs: 240_000,
+  maxYields: 6,
+  wallClockMs: 30 * 60_000,
+  fillConcurrency: 3,
+} as const;
+
+export const STUDIO_RETENTION = {
+  guest: { projects: 3, versionsPerProject: 20, projectDays: 7 },
+  connected: { projects: 10, versionsPerProject: 40, projectDays: 30 },
+  publication: { defaultDays: 7, maxDays: 30, livePerWorkspace: 3, reportsToSuspend: 3 },
+  storageBudgetBytes: 150 * 1024 * 1024,
+  storageRefuseGuestsAt: 0.9,
+} as const;

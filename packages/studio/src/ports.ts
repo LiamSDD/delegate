@@ -1,0 +1,263 @@
+import { type AiGatewayRequest, type AiGatewayResponse, type AiKeyRecord } from "./ai";
+import { type KitCatalogue, type SpecIssue } from "./catalogue";
+import { type BrowserProbe, type PublishVerdict, type VerificationReport } from "./checks";
+import { type Archetype } from "./ids";
+import { type SpecOp } from "./ops";
+import { type QuotaDecision, type QuotaScope } from "./quota";
+import { type Publication, type ReportReason } from "./ship";
+import {
+  type Block,
+  type ContentPack,
+  type GenerationMode,
+  type ProductBrief,
+  type ProjectSpec,
+} from "./spec";
+import {
+  type CheckSummary,
+  type PreviewClaims,
+  type Project,
+  type ProjectFile,
+  type ProjectManifest,
+  type Version,
+  type VersionStatus,
+  type VersionWithSpec,
+} from "./version";
+
+export class StudioNotImplementedError extends Error {
+  override readonly name = "StudioNotImplementedError";
+  constructor(part: string) {
+    super(`Studio part "${part}" is not implemented yet`);
+  }
+}
+
+export type CompileTarget = "preview" | "export";
+
+export type CompileResult =
+  | { ok: true; files: ProjectFile[]; manifest: ProjectManifest }
+  | { ok: false; issues: SpecIssue[] };
+
+export interface ProjectCompiler {
+  readonly kitVersion: string;
+  catalogue(): KitCatalogue;
+  compile(spec: ProjectSpec, target: CompileTarget): CompileResult;
+}
+
+export interface ScaffoldInput {
+  projectId: string;
+  brief: string;
+  archetype?: Archetype;
+  content?: ContentPack;
+}
+
+export interface ScaffoldResult {
+  brief: ProductBrief;
+  ops: SpecOp[];
+}
+
+export interface Scaffolder {
+  detectArchetype(brief: string): Archetype;
+  scaffold(input: ScaffoldInput): ScaffoldResult;
+  defaultBlock(input: {
+    spec: ProjectSpec;
+    brief: ProductBrief;
+    type: string;
+    blockId: string;
+  }): Block | null;
+}
+
+export interface CheckInput {
+  spec: ProjectSpec;
+  files: readonly ProjectFile[];
+  manifest: ProjectManifest;
+  brief?: ProductBrief;
+  round: number;
+}
+
+export interface SpecChecker {
+  readonly checkerVersion: number;
+  check(input: CheckInput): VerificationReport;
+  withBrowserProbe(report: VerificationReport, probe: BrowserProbe): VerificationReport;
+}
+
+export interface PublishGate {
+  readonly gateVersion: number;
+  evaluate(input: {
+    spec: ProjectSpec;
+    files: readonly ProjectFile[];
+    manifest: ProjectManifest;
+    report: VerificationReport;
+    modelFlags?: readonly string[];
+  }): PublishVerdict;
+}
+
+export interface NewProject {
+  id: string;
+  name: string;
+  archetype: Archetype;
+}
+
+export interface NewVersion {
+  id: string;
+  projectId: string;
+  parentVersionId: string | null;
+  runId: string;
+  label: string;
+  spec: ProjectSpec;
+  specHash: string;
+  outputHash: string;
+  mode: GenerationMode;
+  status: VersionStatus;
+  checks: CheckSummary | null;
+}
+
+export type StoreRefusal =
+  | "project_limit"
+  | "version_limit"
+  | "storage_full"
+  | "not_found"
+  | "stale_parent"
+  | "run_active"
+  | "spec_too_large"
+  | "not_authorised"
+  | "publication_limit";
+
+export type StoreResult<T> = { ok: true; value: T } | { ok: false; refusal: StoreRefusal };
+
+export interface StudioStore {
+  createProject(project: NewProject): Promise<StoreResult<Project>>;
+  getProject(projectId: string): Promise<Project | null>;
+  listProjects(limit: number): Promise<Project[]>;
+  archiveProject(projectId: string): Promise<boolean>;
+  claimRun(projectId: string, runId: string): Promise<StoreResult<Project>>;
+  releaseRun(projectId: string, runId: string): Promise<void>;
+  commitVersion(version: NewVersion): Promise<StoreResult<Version>>;
+  getVersion(projectId: string, versionId: string): Promise<VersionWithSpec | null>;
+  headVersion(projectId: string): Promise<VersionWithSpec | null>;
+  listVersions(projectId: string): Promise<Version[]>;
+  putBlob(
+    projectId: string,
+    blob: { sha256: string; mediaType: string; bytes: Uint8Array },
+  ): Promise<StoreResult<{ sha256: string }>>;
+  getBlob(projectId: string, sha256: string): Promise<Uint8Array | null>;
+  publish(input: {
+    projectId: string;
+    versionId: string;
+    runId: string;
+    specHash: string;
+    outputHash: string;
+    slug: string;
+    expiresAt: Date;
+  }): Promise<StoreResult<Publication>>;
+  listPublications(projectId: string): Promise<Publication[]>;
+  revokePublication(publicationId: string): Promise<boolean>;
+  createAiKey(input: {
+    projectId: string;
+    prefix: string;
+    keyHash: string;
+    origins: readonly string[];
+    expiresAt: Date | null;
+  }): Promise<StoreResult<AiKeyRecord>>;
+  listAiKeys(projectId: string): Promise<AiKeyRecord[]>;
+  revokeAiKey(keyId: string): Promise<boolean>;
+}
+
+export interface ResolvedPublication {
+  publication: Publication;
+  spec: ProjectSpec;
+  workspaceId: string;
+  guest: boolean;
+}
+
+export interface ResolvedAiKey {
+  keyId: string;
+  projectId: string;
+  workspaceId: string;
+  origins: string[];
+  guest: boolean;
+  spec: ProjectSpec;
+}
+
+export interface PublicStudioReader {
+  resolvePublication(slug: string): Promise<ResolvedPublication | null>;
+  reportPublication(input: {
+    slug: string;
+    reporterHash: string;
+    reason: ReportReason;
+    note?: string;
+  }): Promise<{ recorded: boolean; suspended: boolean }>;
+  resolveAiKey(prefix: string, keyHash: string): Promise<ResolvedAiKey | null>;
+}
+
+export interface QuotaStore {
+  take(input: {
+    scope: QuotaScope;
+    subject: string;
+    limit: number;
+    windowSeconds: number;
+    cost?: number;
+  }): Promise<QuotaDecision>;
+  storageBytes(): Promise<number>;
+}
+
+export interface PreviewTokens {
+  sign(claims: PreviewClaims): string;
+  verify(token: string, now: Date): PreviewClaims | null;
+}
+
+export interface ContinuationRequest {
+  runId: string;
+  workspaceId: string;
+  userId: string;
+  reason: "yield" | "stalled";
+  attempt: number;
+  notBefore?: Date;
+}
+
+export interface ContinuationDriver {
+  readonly name: string;
+  enqueue(request: ContinuationRequest): Promise<{ accepted: boolean }>;
+}
+
+export interface AiGatewayContext {
+  origin: string | null;
+  ip: string;
+  now: Date;
+}
+
+export interface AiGateway {
+  handle(request: AiGatewayRequest, context: AiGatewayContext): Promise<AiGatewayResponse>;
+}
+
+export interface KnowledgeChunk {
+  pageId: string;
+  blockId: string;
+  title: string;
+  text: string;
+}
+
+export interface ProjectKnowledge {
+  chunks(spec: ProjectSpec): KnowledgeChunk[];
+}
+
+export interface ProjectExporter {
+  zip(files: readonly ProjectFile[], extra: readonly ProjectFile[]): Uint8Array;
+  stackblitz(
+    files: readonly ProjectFile[],
+    project: { title: string; description: string },
+  ): {
+    action: string;
+    fields: Record<string, string>;
+  };
+}
+
+export interface StudioMissionDeps {
+  compiler: ProjectCompiler;
+  scaffolder: Scaffolder;
+  checker: SpecChecker;
+  gate: PublishGate;
+  store: StudioStore;
+  quotas: QuotaStore;
+  continuation: ContinuationDriver;
+  newId(): string;
+  connectedGithubLogin?: string;
+}
