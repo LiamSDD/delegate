@@ -120,7 +120,15 @@ describe("studio-contract target", () => {
   });
 
   it("keeps unimplemented targets from accepting cases", () => {
-    for (const target of ["studio-compile", "studio-preview", "studio-gateway", "studio-publish"]) {
+    const pending = [
+      "studio-compile",
+      "studio-build",
+      "studio-preview",
+      "studio-publish",
+      "studio-ship",
+      "studio-gateway",
+    ];
+    for (const target of pending) {
       const module = extensionTarget(target);
       expect(module?.payload.safeParse({}).success, target).toBe(false);
       expect(() => module?.run(undefined)).toThrow(TargetNotImplementedError);

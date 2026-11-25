@@ -1,4 +1,4 @@
-import { STUDIO_COPY } from "@delegate/studio";
+import { STUDIO_COPY, type StudioApiErrorCode } from "@delegate/studio";
 
 import { isStudioEnabled, type StudioEnv, type StudioFeature } from "@/flags";
 
@@ -14,18 +14,7 @@ import { authenticateBearer, hasBearer } from "../api-tokens";
 import type { AppDatabase } from "../db";
 import { type GuestSession, resolveGuest, SESSION_COOKIE, signSession } from "../session";
 
-export type StudioErrorCode =
-  | "not_available"
-  | "not_implemented"
-  | "forbidden_origin"
-  | "invalid_request"
-  | "not_found"
-  | "rate_limited"
-  | "limit_reached"
-  | "storage_full"
-  | "run_active"
-  | "not_authorised"
-  | "internal";
+export type StudioErrorCode = StudioApiErrorCode;
 
 const PRIVATE_HEADERS = { ...NO_STORE, "X-Robots-Tag": "noindex, nofollow" };
 

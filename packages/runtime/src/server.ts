@@ -44,6 +44,8 @@ import {
 import { createMemoryAssistantStore, type AssistantStore } from "./missions/build-agent/schema";
 import { type FindInstallation, type ShipLimits } from "./missions/ship-a-pr/run";
 import { type AwaitShipApproval } from "./missions/ship-a-pr/schema";
+import { STUDIO_AI_PROMPT_FILES } from "./missions/studio-assistant/prompt-files";
+import { STUDIO_SHIP_PROMPT_FILES } from "./missions/studio-ship/prompt-files";
 import { type AwaitStudioShipApproval } from "./missions/studio-ship/run";
 import { STUDIO_PROMPT_FILES } from "./missions/studio/prompt-files";
 import { type GitHubAppClient, type RepoRef } from "./github/app";
@@ -154,7 +156,13 @@ export const CORE_PROMPT_FILES = {
   gapAnalysis: "deep-research.gaps.v2.md",
 } as const;
 
-export const RUNTIME_PROMPT_FILES = { ...CORE_PROMPT_FILES, ...STUDIO_PROMPT_FILES } as const;
+export const FEATURE_PROMPT_FILES = {
+  ...STUDIO_PROMPT_FILES,
+  ...STUDIO_SHIP_PROMPT_FILES,
+  ...STUDIO_AI_PROMPT_FILES,
+} as const;
+
+export const RUNTIME_PROMPT_FILES = { ...CORE_PROMPT_FILES, ...FEATURE_PROMPT_FILES } as const;
 
 export const REFLECT_BUDGET: RunBudgetLimits = { maxTokens: 20_000, maxMicroUsd: 0 };
 

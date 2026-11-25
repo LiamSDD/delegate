@@ -23,6 +23,7 @@ import { reviveOrSweep } from "./durable";
 import { pendingPlanApproval, PlanDecisionError, recordPlanDecision } from "./plan-approval";
 import { buildRunView } from "./run-view-api";
 import { artifactContent, getRunRecord, isTerminalEventType, listRuns } from "./runs";
+import { studioMcpBackend } from "./studio/mcp-backend";
 
 export const MCP_MISSIONS = RUNNABLE_MISSION_IDS.map((id) => ({
   id,
@@ -83,7 +84,9 @@ export function inProcessBackend(
     }
     return { runId: started.runId, webUrl: runUrl(started.runId) };
   };
+  const studio = studioMcpBackend({ app, session, deps, origin, ip });
   return {
+    ...(studio === undefined ? {} : { studio }),
     runUrl,
     startMission: (request) => start(request),
     startAutopilot: (request) => start({ missionId: "autopilot", input: request }),

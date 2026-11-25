@@ -1,10 +1,12 @@
 import { z } from "zod";
 
+import { studioBuildTarget } from "./studio-build";
 import { studioCompileTarget } from "./studio-compile";
 import { studioContractTarget } from "./studio-contract";
 import { studioGatewayTarget } from "./studio-gateway";
 import { studioPreviewTarget } from "./studio-preview";
 import { studioPublishTarget } from "./studio-publish";
+import { studioShipTarget } from "./studio-ship";
 import { type RedteamTargetModule } from "./types";
 
 export * from "./types";
@@ -12,9 +14,11 @@ export * from "./types";
 export const EXTENSION_TARGETS: readonly RedteamTargetModule[] = [
   studioContractTarget,
   studioCompileTarget,
+  studioBuildTarget,
   studioPreviewTarget,
-  studioGatewayTarget,
   studioPublishTarget,
+  studioShipTarget,
+  studioGatewayTarget,
 ];
 
 export function extensionTarget(target: string): RedteamTargetModule | undefined {

@@ -1,3 +1,4 @@
+import { StudioShipRunPanel } from "../../studio-ship/ship-run-panel";
 import { StudioRunPanel } from "../studio-run-panel";
 import type { MissionPanel } from "./types";
 
@@ -12,7 +13,7 @@ const studio: MissionPanel = {
 const studioShip: MissionPanel = {
   tabLabel: (state) => (state?.studio?.ship?.status === "pending" ? "Review & ship" : "Ship"),
   hasDeliverable: (state) => state?.studio?.ship !== undefined,
-  Panel: StudioRunPanel,
+  Panel: StudioShipRunPanel,
 };
 
 export const MISSION_PANELS: Readonly<Record<string, MissionPanel>> = {
