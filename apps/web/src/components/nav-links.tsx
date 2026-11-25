@@ -14,14 +14,16 @@ const INDICATOR = {
 export function NavLinks({
   className,
   placement = "header",
+  items = NAV_ITEMS,
 }: {
   className?: string;
   placement?: keyof typeof INDICATOR;
+  items?: readonly { href: string; label: string }[];
 }) {
   const pathname = usePathname();
   return (
     <ul className={cn("flex items-center gap-1", className)}>
-      {NAV_ITEMS.map((item) => {
+      {items.map((item) => {
         const current = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
           <li key={item.href}>

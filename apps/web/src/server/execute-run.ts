@@ -1,5 +1,11 @@
-import { type FindInstallation, holdLease, type RunLease } from "@delegate/runtime/server";
+import {
+  type AwaitStudioShipApproval,
+  type FindInstallation,
+  holdLease,
+  type RunLease,
+} from "@delegate/runtime/server";
 import { type AwaitShipApproval, redactPii, type RunEvent } from "@delegate/runtime";
+import { type StudioMissionDeps } from "@delegate/studio";
 
 import type { AppDatabase } from "./db";
 import { type ExecutableMissionId, SHIP_MISSION_ID } from "@/lib/m2-contract";
@@ -41,6 +47,8 @@ export interface ExecuteRunOptions {
   resumeFrom?: readonly RunEvent[];
   connections?: MissionConnections;
   onSettled?: () => Promise<void>;
+  studio?: StudioMissionDeps;
+  awaitStudioShipApproval?: AwaitStudioShipApproval;
 }
 
 export async function executeRun(options: ExecuteRunOptions): Promise<void> {
@@ -117,7 +125,12 @@ async function executeHeld(
       ...(options.findInstallation === undefined
         ? {}
         : { findInstallation: options.findInstallation }),
+      ...(options.studio === undefined ? {} : { studio: options.studio }),
+      ...(options.awaitStudioShipApproval === undefined
+        ? {}
+        : { awaitStudioShipApproval: options.awaitStudioShipApproval }),
     });
+    if (result.status === "yielded") return;
     if (!progress.terminal && !signal.aborted) {
       await finish(
         result.status === "completed"

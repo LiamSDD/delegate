@@ -25,6 +25,7 @@ import { ForkBanner } from "./fork-banner";
 import { GoalBriefPanel } from "./goal-panel";
 import { ForkButton, ForkPanel } from "./fork-panel";
 import { NextActions, nextActionsFor } from "./next-actions";
+import { missionPanel } from "./panels/registry";
 import { PlanApprovalCard } from "./plan-approval-card";
 import { PlanPanel } from "./plan-panel";
 import { PlaybookChip } from "./playbook-chip";
@@ -166,8 +167,10 @@ export function RunView({
   const isShip = (ready?.missionId ?? missionId) === "ship-a-pr";
   const isGoal = (ready?.missionId ?? missionId) === "custom-goal";
   const isRepo = (ready?.missionId ?? missionId) === "repo-xray";
+  const registered = missionPanel(ready?.missionId ?? missionId);
   const hasBrief =
     isShip ||
+    registered?.hasDeliverable(ready?.state ?? null) === true ||
     (ready?.brief !== null && ready?.brief !== undefined) ||
     (ready?.audit !== null && ready?.audit !== undefined) ||
     (ready?.goal !== null && ready?.goal !== undefined) ||
@@ -180,19 +183,22 @@ export function RunView({
     { id: "activity", label: "Agents" },
     {
       id: "brief",
-      label: isShip
-        ? ready?.state.ship?.approval?.status === "pending"
-          ? "Review & ship"
-          : "Ship"
-        : isAudit
-          ? "Audit"
-          : isBuild
-            ? "Assistant"
-            : isRepo
-              ? "X-ray"
-              : isGoal
-                ? "Goal brief"
-                : "Brief",
+      label:
+        registered !== undefined
+          ? registered.tabLabel(ready?.state ?? null)
+          : isShip
+            ? ready?.state.ship?.approval?.status === "pending"
+              ? "Review & ship"
+              : "Ship"
+            : isAudit
+              ? "Audit"
+              : isBuild
+                ? "Assistant"
+                : isRepo
+                  ? "X-ray"
+                  : isGoal
+                    ? "Goal brief"
+                    : "Brief",
     },
   ];
   const actions =
@@ -449,7 +455,14 @@ export function RunView({
           >
             <ToolApprovalCards runId={runId} events={events} running={running} />
             <NextActions runId={runId} actions={actions} />
-            {isShip ? (
+            {registered !== undefined ? (
+              <registered.Panel
+                runId={runId}
+                events={events}
+                state={ready?.state ?? null}
+                running={running}
+              />
+            ) : isShip ? (
               <ShipPanel runId={runId} events={events} running={running} />
             ) : isGoal ? (
               <GoalBriefPanel artifact={ready?.goal ?? null} running={running} />

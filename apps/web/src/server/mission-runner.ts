@@ -1,5 +1,10 @@
 import type { Actor, AwaitShipApproval, RunEvent } from "@delegate/runtime";
-import type { FindInstallation, MissionConnections } from "@delegate/runtime/server";
+import type {
+  AwaitStudioShipApproval,
+  FindInstallation,
+  MissionConnections,
+} from "@delegate/runtime/server";
+import type { StudioMissionDeps } from "@delegate/studio";
 
 import type { ExecutableMissionId } from "@/lib/m2-contract";
 
@@ -19,8 +24,12 @@ export interface MissionRunArgs {
   resumeFrom?: readonly RunEvent[];
   connections?: MissionConnections;
   scope?: { workspaceId: string; userId: string };
+  studio?: StudioMissionDeps;
+  awaitStudioShipApproval?: AwaitStudioShipApproval;
 }
 
 export type { MissionConnections };
 
-export type MissionRunner = (args: MissionRunArgs) => Promise<{ status: "completed" | "failed" }>;
+export type MissionRunStatus = "completed" | "failed" | "yielded";
+
+export type MissionRunner = (args: MissionRunArgs) => Promise<{ status: MissionRunStatus }>;

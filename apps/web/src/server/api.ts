@@ -5,6 +5,7 @@ import {
   MAX_FORK_OBJECTIVE_CHARS,
   parseGithubRepoUrl,
 } from "@delegate/runtime";
+import type { StudioMissionDeps } from "@delegate/studio";
 import { z } from "zod";
 
 import { RUNNABLE_MISSION_IDS } from "@/lib/m2-contract";
@@ -65,6 +66,7 @@ export interface ApiDeps {
   connections?: (app: AppDatabase, ctx: RunContext) => Promise<MissionConnections | undefined>;
   shipEnabled?: boolean;
   shipInstallations?: (workspaceId: string, userId: string) => FindInstallation;
+  studio?: (app: AppDatabase, ctx: RunContext) => Promise<StudioMissionDeps | undefined>;
 }
 
 export type ApiErrorCode =

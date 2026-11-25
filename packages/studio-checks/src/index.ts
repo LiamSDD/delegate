@@ -7,7 +7,9 @@ import {
 
 export const packageName = "@delegate/studio-checks" as const;
 
-export const CHECKS_READY = false as const;
+export function areChecksReady(): boolean {
+  return false;
+}
 
 export function createSpecChecker(_catalogue: KitCatalogue): SpecChecker {
   throw new StudioNotImplementedError("spec checker");

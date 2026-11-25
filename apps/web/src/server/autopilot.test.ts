@@ -106,6 +106,9 @@ function deliverables(args: MissionRunArgs, track: Track) {
           ),
         },
       ];
+    case "studio":
+    case "studio-ship":
+      return [];
   }
 }
 

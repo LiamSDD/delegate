@@ -1,7 +1,8 @@
 import { AUTOPILOT_MISSION_ID, type ChildStartedPayload, foldRun } from "@delegate/runtime";
 import { analyseForResume, type FindInstallation } from "@delegate/runtime/server";
+import type { StudioMissionDeps } from "@delegate/studio";
 
-import { isExecutableMission } from "@/lib/m2-contract";
+import { isExecutableMission, isFeatureMission } from "@/lib/m2-contract";
 import { MAX_RESUMES, resumeDecision, resumeMarkerDraft, resumeNotices } from "@/lib/runs/resume";
 
 import { advanceAutopilot, autopilotLinkOf } from "./autopilot";
@@ -33,6 +34,7 @@ export interface DurableDeps {
   now?: () => Date;
   guestLimiter: RateLimiter;
   shipEnabled?: boolean;
+  studio?: (app: AppDatabase, ctx: RunContext) => Promise<StudioMissionDeps | undefined>;
 }
 
 const holder = globalThis as typeof globalThis & { __delegateResuming?: Set<string> };
@@ -100,6 +102,10 @@ async function resumeRun(
     deps.connections === undefined || !mayAsk
       ? undefined
       : await deps.connections(app, ctx).catch(() => undefined);
+  const studio =
+    deps.studio === undefined || !isFeatureMission(missionId)
+      ? undefined
+      : await deps.studio(app, ctx).catch(() => undefined);
   deps.schedule(() =>
     executeRun({
       app,
@@ -112,6 +118,7 @@ async function resumeRun(
       resumeFrom,
       ...(approvals === undefined ? {} : { autoApprovePlan: approvals.plan === "auto" }),
       ...(connections === undefined ? {} : { connections }),
+      ...(studio === undefined ? {} : { studio }),
       ...(missionId === "ship-a-pr" && mayAsk && deps.shipInstallations !== undefined
         ? { findInstallation: deps.shipInstallations(record.workspaceId, userId) }
         : {}),

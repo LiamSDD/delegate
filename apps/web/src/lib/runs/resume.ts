@@ -13,6 +13,8 @@ const RESUMABLE_MISSIONS: ReadonlySet<string> = new Set([
   "ship-a-pr",
   "repo-xray",
   "custom-goal",
+  "studio",
+  "studio-ship",
 ]);
 
 export interface ResumeCandidate {

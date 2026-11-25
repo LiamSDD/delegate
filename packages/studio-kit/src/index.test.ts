@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   createKitCompiler,
   createKitScaffolder,
-  KIT_READY,
+  isKitReady,
   KIT_VERSION,
   packageName,
 } from "./index";
@@ -16,7 +16,7 @@ describe("@delegate/studio-kit", () => {
   });
 
   it("says it is not ready instead of returning a pretend compiler", () => {
-    expect(KIT_READY).toBe(false);
+    expect(isKitReady()).toBe(false);
     expect(() => createKitCompiler()).toThrow(StudioNotImplementedError);
     expect(() => createKitScaffolder()).toThrow(StudioNotImplementedError);
   });
