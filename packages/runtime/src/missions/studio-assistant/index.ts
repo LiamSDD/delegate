@@ -1,40 +1,75 @@
-import {
-  StudioNotImplementedError,
-  type AiErrorCode,
-  type AiFeature,
-  type AiOutput,
-  type ProjectKnowledge,
-  type ProjectSpec,
-} from "@delegate/studio";
+import { type AiFeature } from "@delegate/studio";
+
+import { answerFromProject } from "./answer";
+import { type StudioAiCall, type StudioAiResult } from "./context";
+import { runAiFeature } from "./features";
 
 export { STUDIO_AI_PROMPT_FILES } from "./prompt-files";
-
-export interface StudioAiCall {
-  spec: ProjectSpec;
-  input: string;
-  env: Record<string, string | undefined>;
-  fetchImpl?: typeof fetch;
-  signal?: AbortSignal;
-}
-
-export type StudioAiResult =
-  | { ok: true; output: AiOutput; servedBy: { provider: string; model: string } }
-  | { ok: false; code: Extract<AiErrorCode, "refused" | "output_invalid" | "at_capacity"> };
+export {
+  answerFromProject,
+  ASSISTANT_DESIGN,
+  ASSISTANT_LIMITS,
+  groundAnswer,
+  refusalText,
+  supportingQuote,
+  type AnswerOptions,
+} from "./answer";
+export {
+  STUDIO_AI_CALL_BUDGET,
+  outputViolations,
+  type StudioAiCall,
+  type StudioAiFailure,
+  type StudioAiPromptKey,
+  type StudioAiPrompts,
+  type StudioAiResult,
+} from "./context";
+export {
+  checkFeatureOutput,
+  featureOutput,
+  featureReplySchema,
+  featureTemplateValues,
+  fillTemplate,
+  runAiFeature,
+} from "./features";
+export {
+  AI_GATEWAY_BODY_MAX_BYTES,
+  AI_PREFLIGHT_MAX_AGE_SECONDS,
+  GATEWAY_GUARDS,
+  aiQuotaTakes,
+  aiUsageToday,
+  createStudioAiGateway,
+  featureFor,
+  featureInputMax,
+  gatewayError,
+  gatewayPreflight,
+  gatewayHeaders,
+  gatewayResponse,
+  type AiProjectSource,
+  type AiRunRequest,
+  type AiUsageToday,
+  type GatewayGuard,
+  type GatewayOutcome,
+  type GatewayRequestContext,
+  type StudioAiGateway,
+  type StudioAiGatewayDeps,
+} from "./gateway";
+export {
+  KNOWLEDGE_LIMITS,
+  chunkSpec,
+  createProjectKnowledge,
+  retrieveChunks,
+  type ProjectRetrieval,
+  type RetrievedProjectChunk,
+} from "./knowledge";
 
 export function isStudioAssistantReady(): boolean {
-  return false;
+  return true;
 }
 
-export function createProjectKnowledge(): ProjectKnowledge {
-  throw new StudioNotImplementedError("project knowledge");
-}
-
-export function answerFromProject(_call: StudioAiCall): Promise<StudioAiResult> {
-  return Promise.reject(new StudioNotImplementedError("project assistant"));
-}
-
-export function runAiFeature(
-  _call: StudioAiCall & { feature: AiFeature },
+export function runStudioAi(
+  call: StudioAiCall & { feature: AiFeature | null },
 ): Promise<StudioAiResult> {
-  return Promise.reject(new StudioNotImplementedError("AI features"));
+  return call.feature === null
+    ? answerFromProject(call)
+    : runAiFeature({ ...call, feature: call.feature });
 }

@@ -1,50 +1,40 @@
-import { AI_ERROR_STATUS, STUDIO_COPY, type AiGatewayResponse } from "@delegate/studio";
+import { type AiGatewayResponse } from "@delegate/studio";
+import { gatewayResponse } from "@delegate/runtime/server";
 
-import { isStudioEnabled } from "@/flags";
-
-import { NO_STORE, type ApiDeps } from "../api";
-import { guardStudio, studioNotImplemented } from "./http";
+import type { ApiDeps } from "../api";
+import {
+  serveAiGateway,
+  serveAiPreflight,
+  STORE_AI_PARTS,
+  type AiGatewayParts,
+} from "./ai/gateway";
+import { serveAiKeys, STORE_KEY_PARTS, type AiKeyParts } from "./ai/keys";
 
 type Env = Record<string, string | undefined>;
 
 export function aiGatewayResponse(body: AiGatewayResponse): Response {
-  return Response.json(body, {
-    status: body.ok ? 200 : AI_ERROR_STATUS[body.error.code],
-    headers: {
-      ...NO_STORE,
-      "X-Robots-Tag": "noindex, nofollow",
-      ...(body.ok || body.error.retryAfterSeconds === undefined
-        ? {}
-        : { "Retry-After": String(body.error.retryAfterSeconds) }),
-    },
-  });
+  return gatewayResponse(body);
 }
 
 export function handleAiGateway(
-  _request: Request,
-  _deps: ApiDeps,
-  _env: Env = process.env,
+  request: Request,
+  deps: ApiDeps,
+  env: Env = process.env,
+  parts: AiGatewayParts = STORE_AI_PARTS,
 ): Promise<Response> {
-  return Promise.resolve(
-    aiGatewayResponse({
-      ok: false,
-      error: { code: "not_available", message: STUDIO_COPY.notAvailable.title },
-    }),
-  );
+  return serveAiGateway(request, deps, env, parts);
 }
 
-export function handleAiPreflight(_request: Request, env: Env = process.env): Response {
-  return new Response(null, {
-    status: isStudioEnabled(env, "aiGateway") ? 501 : 404,
-    headers: NO_STORE,
-  });
+export function handleAiPreflight(request: Request, env: Env = process.env): Response {
+  return serveAiPreflight(request, env);
 }
 
 export function handleAiKeys(
-  _request: Request,
-  _projectId: string,
-  _deps: ApiDeps,
+  request: Request,
+  projectId: string,
+  deps: ApiDeps,
   env: Env = process.env,
+  parts: AiKeyParts = STORE_KEY_PARTS,
 ): Promise<Response> {
-  return Promise.resolve(guardStudio(env, "aiGateway") ?? studioNotImplemented("AI keys"));
+  return serveAiKeys(request, projectId, deps, env, parts);
 }
