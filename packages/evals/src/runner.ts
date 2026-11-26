@@ -5,6 +5,8 @@ import { type RunEvent } from "@delegate/runtime";
 import {
   RUN_BUDGETS,
   loadRuntimePrompts,
+  resumeMission,
+  type ResumeMissionOptions,
   type RunMissionOptions,
   type RunMissionResult,
   type RuntimePrompts,
@@ -47,6 +49,7 @@ import {
   type MissionAdapter,
   type MissionGrade,
   type QuestionAnswer,
+  type TrialPlan,
 } from "./missions/adapter";
 import { missionAdapter } from "./missions";
 import {
@@ -105,6 +108,7 @@ export function createSharedCooldown(
 
 export interface RunEvalDeps {
   runMission: (options: RunMissionOptions) => Promise<RunMissionResult>;
+  resumeMission?: (options: ResumeMissionOptions) => Promise<{ status: string }>;
   env: Record<string, string | undefined>;
   now: () => Date;
   sleep: (ms: number) => Promise<void>;
@@ -561,9 +565,29 @@ export async function runMissionEval<C extends BaseCase, X>(
     attempt: number,
     stores: Partial<RunMissionOptions>,
   ) => {
-    const runId = `eval_${stamp(startedAt)}_${evalCase.id}_${trial}_${attempt}`;
-    const sink = createMemorySink(deps.now);
-    const input = adapter.input(evalCase);
+    const harnessRunId = `eval_${stamp(startedAt)}_${evalCase.id}_${trial}_${attempt}`;
+    let clock = deps.now;
+    const sink = createMemorySink(() => clock());
+    const resume = deps.resumeMission ?? resumeMission;
+    let plan: TrialPlan | undefined;
+    let planError: Error | undefined;
+    try {
+      plan = await adapter.prepareTrial?.({
+        evalCase,
+        runId: harnessRunId,
+        trial,
+        attempt,
+        audience: options.audience,
+        env: deps.env,
+        now: deps.now,
+        runMission: deps.runMission,
+        resumeMission: resume,
+      });
+    } catch (error) {
+      planError = error instanceof Error ? error : new Error(String(error));
+    }
+    const runId = plan?.runId ?? harnessRunId;
+    const input = plan?.input ?? adapter.input(evalCase);
     await sink.emit({
       runId,
       type: "run.created",
@@ -575,19 +599,29 @@ export async function runMissionEval<C extends BaseCase, X>(
         budget: RUN_BUDGETS[options.audience],
       },
     });
+    for (const draft of plan?.before ?? []) await sink.emit({ ...draft, runId });
     try {
-      await deps.runMission({
+      if (planError !== undefined) throw planError;
+      const common = {
         runId,
-        missionId: adapter.runtimeMissionId,
-        input,
-        context: { audience: options.audience, classification: "public" },
+        context: { audience: options.audience, classification: "public" as const },
         env: deps.env,
         emit: sink.emit,
         now: deps.now,
         ...(adapter.hardDeadlineMs === undefined ? {} : { hardDeadlineMs: adapter.hardDeadlineMs }),
         ...(options.prompts === undefined ? {} : { prompts: options.prompts }),
         ...stores,
-      });
+        ...plan?.options,
+      };
+      let status: string = (
+        await deps.runMission({ ...common, missionId: adapter.runtimeMissionId, input })
+      ).status;
+      for (let index = 0; status === "yielded" && plan?.wake !== undefined; index += 1) {
+        const wake = plan.wake({ index, events: sink.events });
+        if (wake === null) break;
+        if (wake.now !== undefined) clock = wake.now;
+        status = (await resume({ ...common, ...wake, events: [...sink.events] })).status;
+      }
     } catch (error) {
       if (
         !sink.events.some((event) => event.type === "run.failed" || event.type === "run.completed")

@@ -1,7 +1,9 @@
-import { type RunEvent } from "@delegate/runtime";
+import { type RunEvent, type RunEventDraft } from "@delegate/runtime";
 import {
   type MissionId,
+  type ResumeMissionOptions,
   type RunMissionOptions,
+  type RunMissionResult,
   type RuntimePrompts,
 } from "@delegate/runtime/server";
 import { type z } from "zod";
@@ -91,6 +93,29 @@ export interface ExtrasSpec<C, X> {
   collect(context: ExtrasContext<C>, stores: TrialStores): Promise<X>;
 }
 
+export interface TrialContext<C> {
+  evalCase: C;
+  runId: string;
+  trial: number;
+  attempt: number;
+  audience: "public-demo" | "owner";
+  env: Record<string, string | undefined>;
+  now: () => Date;
+  runMission: (options: RunMissionOptions) => Promise<RunMissionResult>;
+  resumeMission: (options: ResumeMissionOptions) => Promise<{ status: string }>;
+}
+
+export interface TrialPlan {
+  runId: string;
+  input: Record<string, unknown>;
+  before: readonly RunEventDraft[];
+  options: Partial<RunMissionOptions>;
+  wake?: (wake: {
+    index: number;
+    events: readonly RunEvent[];
+  }) => Partial<ResumeMissionOptions> | null;
+}
+
 export interface MissionAdapter<C extends BaseCase = BaseCase, X = unknown> {
   mission: EvalMission;
   title: string;
@@ -106,6 +131,7 @@ export interface MissionAdapter<C extends BaseCase = BaseCase, X = unknown> {
   grade(input: MissionGradeInput<C, X>): MissionGrade;
   judge: JudgeSpec<C, X>;
   extras?: ExtrasSpec<C, X>;
+  prepareTrial?(context: TrialContext<C>): Promise<TrialPlan>;
 }
 
 export function targetsFor(evalCase: BaseCase, base: BudgetTargets): BudgetTargets {

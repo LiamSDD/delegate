@@ -44,6 +44,7 @@ describe("buildDashboard", () => {
       ["build", "no_results"],
       ["repo", "no_results"],
       ["goal", "no_results"],
+      ["studio", "no_results"],
     ]);
     const [xray, audit] = dashboard.missions;
     if (xray?.status !== "ok" || audit?.status !== "ok") throw new Error("expected results");
@@ -88,6 +89,7 @@ describe("buildDashboard", () => {
       ["build", "none", null],
       ["repo", "none", null],
       ["goal", "calibration", "ok"],
+      ["studio", "none", null],
     ]);
     const xray = dashboard.calibration[0];
     expect(xray?.source === "result" ? xray.reference : null).toBe("2026-11-25T10-00-00-000Z");

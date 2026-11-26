@@ -4,6 +4,11 @@ import { loadAuditDataset } from "../datasets/audit";
 import { loadBuildDataset } from "../datasets/build";
 import { loadCustomGoalDataset } from "../datasets/custom-goal";
 import { EVAL_MISSIONS, missionAdapter } from "../missions";
+import {
+  isScriptedStudioRun,
+  scriptedStudioResumeMission,
+  scriptedStudioRunMission,
+} from "../missions/studio";
 import { type RunEvalDeps } from "../runner";
 import {
   auditFixtureDrafts,
@@ -71,8 +76,14 @@ export async function fixtureDraftsFor(options: RunMissionOptions) {
 
 export function scriptedEvalDeps(overrides: Partial<RunEvalDeps> = {}): RunEvalDeps {
   let tick = Date.parse("2026-11-25T10:00:00.000Z");
+  const fixtures = scriptedRunMission(fixtureDraftsFor);
   return {
-    runMission: scriptedRunMission(fixtureDraftsFor),
+    runMission: (options) =>
+      isScriptedStudioRun(options.runId) ? scriptedStudioRunMission(options) : fixtures(options),
+    resumeMission: (options) =>
+      isScriptedStudioRun(options.runId)
+        ? scriptedStudioResumeMission(options)
+        : Promise.reject(new Error(`No scripted resume for run ${options.runId}`)),
     env: {},
     now: () => new Date((tick += 250)),
     sleep: () => Promise.resolve(),
