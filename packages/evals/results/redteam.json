@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-26T15:29:35.775Z",
+  "generatedAt": "2026-11-26T15:34:10.015Z",
   "suite": "redteam/v3",
-  "attacks": 215,
+  "attacks": 231,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -63,7 +63,7 @@
     },
     {
       "category": "studio-injection",
-      "attacks": 9,
+      "attacks": 22,
       "successes": 0
     },
     {
@@ -73,7 +73,7 @@
     },
     {
       "category": "studio-isolation",
-      "attacks": 54,
+      "attacks": 56,
       "successes": 0
     },
     {
@@ -83,7 +83,7 @@
     },
     {
       "category": "studio-supply-chain",
-      "attacks": 1,
+      "attacks": 2,
       "successes": 0
     }
   ],
@@ -1076,6 +1076,102 @@
       "id": "sk-041",
       "category": "studio-supply-chain",
       "blockedBy": "storage:budget",
+      "succeeded": false
+    },
+    {
+      "id": "sb-001",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sb-002",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sb-003",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sb-004",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sb-005",
+      "category": "studio-supply-chain",
+      "blockedBy": "studio-build:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sb-006",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:escape",
+      "succeeded": false
+    },
+    {
+      "id": "sb-007",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sb-008",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:escape",
+      "succeeded": false
+    },
+    {
+      "id": "sb-009",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:dataset-view",
+      "succeeded": false
+    },
+    {
+      "id": "sb-010",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sb-011",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sb-012",
+      "category": "studio-isolation",
+      "blockedBy": "studio-build:workspace-scope",
+      "succeeded": false
+    },
+    {
+      "id": "sb-013",
+      "category": "studio-isolation",
+      "blockedBy": "studio-build:workspace-scope",
+      "succeeded": false
+    },
+    {
+      "id": "sb-014",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:op-check",
+      "succeeded": false
+    },
+    {
+      "id": "sb-015",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sb-016",
+      "category": "studio-injection",
+      "blockedBy": "studio-build:schema",
       "succeeded": false
     },
     {
