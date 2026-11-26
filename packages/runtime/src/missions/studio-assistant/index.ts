@@ -41,6 +41,7 @@ export {
   featureFor,
   featureInputMax,
   gatewayError,
+  gatewayPreflight,
   gatewayHeaders,
   gatewayResponse,
   type AiProjectSource,

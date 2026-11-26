@@ -744,6 +744,7 @@ export {
   aiUsageToday,
   createStudioAiGateway,
   gatewayError,
+  gatewayPreflight,
   gatewayResponse,
   runStudioAi,
   type AiProjectSource,

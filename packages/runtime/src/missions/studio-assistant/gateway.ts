@@ -286,6 +286,37 @@ function outputFits(
   return true;
 }
 
+export function gatewayPreflight(request: Request, appOrigin: string): Response {
+  const origin = cleanOrigin(request.headers.get("origin"));
+  const method = request.headers.get("access-control-request-method");
+  const headers = (request.headers.get("access-control-request-headers") ?? "")
+    .split(",")
+    .map((header) => header.trim().toLowerCase())
+    .filter((header) => header !== "");
+  const allowed =
+    origin !== null &&
+    origin !== appOrigin &&
+    AiOriginSchema.safeParse(origin).success &&
+    method === "POST" &&
+    headers.every((header) => header === "content-type");
+  if (!allowed)
+    return new Response(null, {
+      status: 403,
+      headers: { "Cache-Control": "no-store", Vary: "Origin" },
+    });
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "POST",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Max-Age": String(AI_PREFLIGHT_MAX_AGE_SECONDS),
+      "Cache-Control": "no-store",
+      Vary: "Origin",
+    },
+  });
+}
+
 export interface StudioAiGateway extends AiGateway {
   decide(request: AiGatewayRequest, context: GatewayRequestContext): Promise<GatewayOutcome>;
   serve(
@@ -484,41 +515,10 @@ export function createStudioAiGateway(deps: StudioAiGatewayDeps): StudioAiGatewa
     return finish(result);
   }
 
-  function preflight(request: Request): Response {
-    const origin = cleanOrigin(request.headers.get("origin"));
-    const method = request.headers.get("access-control-request-method");
-    const headers = (request.headers.get("access-control-request-headers") ?? "")
-      .split(",")
-      .map((header) => header.trim().toLowerCase())
-      .filter((header) => header !== "");
-    const allowed =
-      origin !== null &&
-      origin !== deps.appOrigin &&
-      AiOriginSchema.safeParse(origin).success &&
-      method === "POST" &&
-      headers.every((header) => header === "content-type");
-    if (!allowed)
-      return new Response(null, {
-        status: 403,
-        headers: { "Cache-Control": "no-store", Vary: "Origin" },
-      });
-    return new Response(null, {
-      status: 204,
-      headers: {
-        "Access-Control-Allow-Origin": origin,
-        "Access-Control-Allow-Methods": "POST",
-        "Access-Control-Allow-Headers": "Content-Type",
-        "Access-Control-Max-Age": String(AI_PREFLIGHT_MAX_AGE_SECONDS),
-        "Cache-Control": "no-store",
-        Vary: "Origin",
-      },
-    });
-  }
-
   return {
     decide,
     serve,
-    preflight,
+    preflight: (request) => gatewayPreflight(request, deps.appOrigin),
     async handle(request, context) {
       const parsed = AiGatewayRequestSchema.safeParse(request);
       if (!parsed.success) return gatewayError("invalid_request");
