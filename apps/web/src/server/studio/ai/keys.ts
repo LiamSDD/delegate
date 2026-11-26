@@ -151,6 +151,7 @@ export async function serveAiKeys(
       usage: await usageView(quotas, projectId, guest),
       keyLimit: AI_KEYS_PER_PROJECT,
       followsHead: STUDIO_COPY.aiKeyFollowsHead,
+      checkedAt: (deps.now?.() ?? new Date()).toISOString(),
     });
     return Response.json(view, { headers });
   }

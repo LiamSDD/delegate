@@ -32,6 +32,7 @@ export const AiKeysViewSchema = z.strictObject({
   usage: AiUsageViewSchema,
   keyLimit: z.number().int().positive(),
   followsHead: z.string().min(1),
+  checkedAt: z.iso.datetime({ offset: true }),
 });
 export type AiKeysView = z.infer<typeof AiKeysViewSchema>;
 
