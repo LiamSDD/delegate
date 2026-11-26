@@ -48,6 +48,26 @@ export const GATE_VERSION = 1;
 
 const MAX_FINDINGS = 100;
 
+const LINK_SCHEMES: ReadonlySet<string> = new Set([
+  "http",
+  "https",
+  "mailto",
+  "tel",
+  "sms",
+  "javascript",
+  "vbscript",
+  "livescript",
+  "data",
+  "blob",
+  "file",
+  "ftp",
+  "ws",
+  "wss",
+  "about",
+  "intent",
+  "filesystem",
+]);
+
 const EMPTY_CATALOGUE: KitCatalogue = {
   kitVersion: "0.0.0",
   blocks: [],
@@ -499,11 +519,10 @@ function scanLinks(
       }
     }
   for (const text of context.slotTexts) {
-    const scheme = schemeOf(text.text);
-    const looksLikeLink =
-      scheme !== null || text.text.trim().startsWith("page:") || text.text.trim().startsWith("//");
-    if (!looksLikeLink || /\s/.test(text.text.trim())) continue;
-    if (text.text.trim().startsWith("page:")) continue;
+    const value = text.text.trim();
+    const scheme = schemeOf(value);
+    const looksLikeLink = (scheme !== null && LINK_SCHEMES.has(scheme)) || value.startsWith("//");
+    if (!looksLikeLink || /\s/.test(value)) continue;
     const location = { pageId: text.pageId, blockId: text.blockId };
     checkLink(brands, findings, text.text, location, context.describe(location), hosts);
   }

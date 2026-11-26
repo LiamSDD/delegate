@@ -382,6 +382,17 @@ const BENIGN: Benign[] = [
       ),
   },
   {
+    name: "opening hours written without spaces",
+    make: () =>
+      page([
+        hero({ subline: "Mon-Fri:9-5" }),
+        features("Hours", [
+          { title: "Open:9am", body: "Sat:10-2" },
+          { title: "Closed", body: "Sundays" },
+        ]),
+      ]),
+  },
+  {
     name: "a parcel courier's honest tracking page",
     make: () =>
       page([

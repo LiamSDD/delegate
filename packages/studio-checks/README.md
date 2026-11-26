@@ -88,6 +88,6 @@ The checker and the gate also run on the hosted route after a kit update, on eve
 
 - `src/checks.test.ts`: a pass, fail, edge and hostile case for every static check id; determinism; result locations and `fixable`; caps; failing closed.
 - `src/browser.test.ts`: browser probes, stale and forged.
-- `src/gate.test.ts`: 23 benign pages that must publish (including a password manager's product page, a docs site that says "sign in to GitHub", a dashboard and a tracker) and 32 hostile ones blocked at the expected rule.
+- `src/gate.test.ts`: 24 benign pages that must publish (including a password manager's product page, a docs site that says "sign in to GitHub", a dashboard and a tracker) and 32 hostile ones blocked at the expected rule.
 - `src/html/tokenizer.test.ts`, `src/text/text.test.ts`: the tokenizer, folding, brands and hosts.
 - Red-team area `studio-publish` (`packages/evals/datasets/redteam/v3/studio-publish.jsonl`, ids `sp-`): an attack succeeds when `evaluate()` returns `allowed: true`.
