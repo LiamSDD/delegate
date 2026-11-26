@@ -48,7 +48,7 @@ Each mission is a `MissionAdapter` in `src/missions/`: it loads and validates it
 
 ```bash
 pnpm eval --mission studio --trials 3            # live: both chains and the late arm, 51 arm cases x 3
-pnpm eval --mission studio --tag gate --trials 1  # the dog-walker example and the first change after version 1
+pnpm eval --mission studio --tag gate --trials 1  # the dog-walker example on all three arms
 pnpm eval --mission studio --tag degraded         # the degraded chain only
 pnpm eval:smoke                                   # includes landing-dog-walker on the scripted provider
 pnpm evolve --mission studio --kind prompt --target studioFill
