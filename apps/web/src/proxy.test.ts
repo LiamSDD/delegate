@@ -1,7 +1,8 @@
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 
-import { proxy } from "./proxy";
+import { config, proxy } from "./proxy";
 
 function nonceOf(policy: string | null): string | undefined {
   return policy?.match(/'nonce-([A-Za-z0-9+/=]+)'/)?.[1];
@@ -44,5 +45,21 @@ describe("proxy framing", () => {
   it("does not let a client claim the embed chrome on other routes", () => {
     const spoofed = policy("/runs", { "x-delegate-embed": "1" });
     expect(spoofed.headers.get("x-middleware-request-x-delegate-embed")).toBeNull();
+  });
+});
+
+describe("proxy matcher", () => {
+  it("leaves every /api/studio/** route, the isolated content routes included, outside the page CSP", () => {
+    const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
+    expect(matches("/studio/6f1c3a52-3c5e-4d3c-9d55-0d2f3c1e9b10")).toBe(true);
+    for (const url of [
+      "/api/studio/preview/v1.abc.def/index.html",
+      "/api/studio/preview/v1.abc.def/assets/kit.js",
+      "/api/studio/content/AbCdEfGhIjKlMnOpQrStUv/",
+      "/api/studio/content/AbCdEfGhIjKlMnOpQrStUv/assets/kit.css",
+      "/api/studio/projects",
+      "/api/studio/ai/v1",
+    ])
+      expect(matches(url), url).toBe(false);
   });
 });
