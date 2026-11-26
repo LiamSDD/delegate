@@ -1,0 +1,3023 @@
+{
+  "kitVersion": "1.0.0",
+  "blocks": [
+    {
+      "type": "section-nav",
+      "family": "navigation",
+      "title": "On this page",
+      "description": "A short row of jump links to sections further down the same page.",
+      "variants": ["pills", "list"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": false,
+          "maxChars": 40,
+          "filledBy": "model",
+          "fallback": "On this page"
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Links",
+          "required": true,
+          "minItems": 2,
+          "maxItems": 8,
+          "item": [
+            {
+              "name": "label",
+              "kind": "text",
+              "label": "Label",
+              "required": true,
+              "maxChars": 40,
+              "filledBy": "code"
+            },
+            {
+              "name": "target",
+              "kind": "link",
+              "label": "Target",
+              "required": true,
+              "filledBy": "code"
+            }
+          ],
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": ["multi-page"],
+      "archetypes": ["landing", "business", "portfolio", "docs", "directory", "intake"],
+      "interactive": false,
+      "mayBeSample": false,
+      "maxPerPage": 1
+    },
+    {
+      "type": "hero",
+      "family": "hero",
+      "title": "Hero",
+      "description": "Opening section with a headline, one supporting sentence and up to two calls to action.",
+      "variants": ["split", "centered", "minimal"],
+      "slots": [
+        {
+          "name": "eyebrow",
+          "kind": "text",
+          "label": "Small line above the headline",
+          "required": false,
+          "maxChars": 48,
+          "filledBy": "model"
+        },
+        {
+          "name": "headline",
+          "kind": "text",
+          "label": "Headline",
+          "required": true,
+          "maxChars": 90,
+          "filledBy": "model"
+        },
+        {
+          "name": "subline",
+          "kind": "longtext",
+          "label": "Supporting sentence",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "ctaLabel",
+          "kind": "text",
+          "label": "Button label",
+          "required": false,
+          "maxChars": 32,
+          "filledBy": "model",
+          "fallback": "Get in touch"
+        },
+        {
+          "name": "ctaHref",
+          "kind": "link",
+          "label": "Button target",
+          "required": false,
+          "filledBy": "code"
+        },
+        {
+          "name": "secondaryLabel",
+          "kind": "text",
+          "label": "Second button label",
+          "required": false,
+          "maxChars": 32,
+          "filledBy": "model"
+        },
+        {
+          "name": "secondaryHref",
+          "kind": "link",
+          "label": "Second button target",
+          "required": false,
+          "filledBy": "code"
+        },
+        {
+          "name": "motif",
+          "kind": "enum",
+          "label": "Illustration",
+          "required": false,
+          "options": ["rings", "grid", "waves", "steps", "orbit", "blocks"],
+          "filledBy": "code",
+          "fallback": "rings"
+        }
+      ],
+      "satisfies": ["hero"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false,
+      "maxPerPage": 1
+    },
+    {
+      "type": "page-header",
+      "family": "hero",
+      "title": "Page header",
+      "description": "The title of an inner page or an app screen, with a short introduction.",
+      "variants": ["plain", "band"],
+      "slots": [
+        {
+          "name": "eyebrow",
+          "kind": "text",
+          "label": "Small line above the title",
+          "required": false,
+          "maxChars": 48,
+          "filledBy": "model"
+        },
+        {
+          "name": "title",
+          "kind": "text",
+          "label": "Title",
+          "required": true,
+          "maxChars": 80,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 320,
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["hero"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false,
+      "maxPerPage": 1
+    },
+    {
+      "type": "announcement",
+      "family": "hero",
+      "title": "Announcement",
+      "description": "One line of news at the top of a page, with an optional link.",
+      "variants": ["bar", "card"],
+      "slots": [
+        {
+          "name": "text",
+          "kind": "text",
+          "label": "Announcement",
+          "required": true,
+          "maxChars": 140,
+          "filledBy": "model"
+        },
+        {
+          "name": "linkLabel",
+          "kind": "text",
+          "label": "Link label",
+          "required": false,
+          "maxChars": 32,
+          "filledBy": "model"
+        },
+        {
+          "name": "linkHref",
+          "kind": "link",
+          "label": "Link target",
+          "required": false,
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": [],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false,
+      "maxPerPage": 1
+    },
+    {
+      "type": "features",
+      "family": "content",
+      "title": "Features or services",
+      "description": "Two to six short items, each a title and one sentence, with an optional icon.",
+      "variants": ["grid", "list", "columns"],
+      "slots": [
+        {
+          "name": "eyebrow",
+          "kind": "text",
+          "label": "Small line above the heading",
+          "required": false,
+          "maxChars": 48,
+          "filledBy": "model"
+        },
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Items",
+          "required": true,
+          "minItems": 2,
+          "maxItems": 6,
+          "item": [
+            {
+              "name": "title",
+              "kind": "text",
+              "label": "Title",
+              "required": true,
+              "maxChars": 60,
+              "filledBy": "model"
+            },
+            {
+              "name": "body",
+              "kind": "longtext",
+              "label": "Sentence",
+              "required": true,
+              "maxChars": 220,
+              "filledBy": "model"
+            },
+            {
+              "name": "icon",
+              "kind": "icon",
+              "label": "Icon",
+              "required": false,
+              "filledBy": "code"
+            }
+          ],
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["services", "about"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false
+    },
+    {
+      "type": "text",
+      "family": "content",
+      "title": "Text section",
+      "description": "A heading and a few paragraphs. A blank line starts a new paragraph; lines that start with '- ' become a list.",
+      "variants": ["plain", "narrow", "split"],
+      "slots": [
+        {
+          "name": "eyebrow",
+          "kind": "text",
+          "label": "Small line above the heading",
+          "required": false,
+          "maxChars": 48,
+          "filledBy": "model"
+        },
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 90,
+          "filledBy": "model"
+        },
+        {
+          "name": "body",
+          "kind": "longtext",
+          "label": "Text",
+          "required": true,
+          "maxChars": 1800,
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["about"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false
+    },
+    {
+      "type": "steps",
+      "family": "content",
+      "title": "Steps",
+      "description": "How it works, in two to six numbered steps.",
+      "variants": ["numbered", "timeline"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Steps",
+          "required": true,
+          "minItems": 2,
+          "maxItems": 6,
+          "item": [
+            {
+              "name": "title",
+              "kind": "text",
+              "label": "Step",
+              "required": true,
+              "maxChars": 60,
+              "filledBy": "model"
+            },
+            {
+              "name": "body",
+              "kind": "longtext",
+              "label": "Explanation",
+              "required": true,
+              "maxChars": 220,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["services"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false
+    },
+    {
+      "type": "faq",
+      "family": "content",
+      "title": "Questions and answers",
+      "description": "Two to ten questions a visitor would ask, each with a short answer.",
+      "variants": ["accordion", "list"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Questions",
+          "required": true,
+          "minItems": 2,
+          "maxItems": 10,
+          "item": [
+            {
+              "name": "question",
+              "kind": "text",
+              "label": "Question",
+              "required": true,
+              "maxChars": 140,
+              "filledBy": "model"
+            },
+            {
+              "name": "answer",
+              "kind": "longtext",
+              "label": "Answer",
+              "required": true,
+              "maxChars": 600,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["faq"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": true,
+      "mayBeSample": false
+    },
+    {
+      "type": "cta-band",
+      "family": "content",
+      "title": "Call to action",
+      "description": "A short closing invitation with one button.",
+      "variants": ["band", "card", "split"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 90,
+          "filledBy": "model"
+        },
+        {
+          "name": "body",
+          "kind": "longtext",
+          "label": "Sentence",
+          "required": false,
+          "maxChars": 240,
+          "filledBy": "model"
+        },
+        {
+          "name": "ctaLabel",
+          "kind": "text",
+          "label": "Button label",
+          "required": true,
+          "maxChars": 32,
+          "filledBy": "model",
+          "fallback": "Get in touch"
+        },
+        {
+          "name": "ctaHref",
+          "kind": "link",
+          "label": "Button target",
+          "required": true,
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": [],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false,
+      "maxPerPage": 2
+    },
+    {
+      "type": "split",
+      "family": "content",
+      "title": "Text beside an illustration",
+      "description": "A heading, a paragraph and up to five points beside a drawn illustration.",
+      "variants": ["left", "right"],
+      "slots": [
+        {
+          "name": "eyebrow",
+          "kind": "text",
+          "label": "Small line above the heading",
+          "required": false,
+          "maxChars": 48,
+          "filledBy": "model"
+        },
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 90,
+          "filledBy": "model"
+        },
+        {
+          "name": "body",
+          "kind": "longtext",
+          "label": "Text",
+          "required": true,
+          "maxChars": 700,
+          "filledBy": "model"
+        },
+        {
+          "name": "points",
+          "kind": "list",
+          "label": "Points",
+          "required": false,
+          "minItems": 0,
+          "maxItems": 5,
+          "item": [
+            {
+              "name": "text",
+              "kind": "text",
+              "label": "Point",
+              "required": true,
+              "maxChars": 120,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        },
+        {
+          "name": "motif",
+          "kind": "enum",
+          "label": "Illustration",
+          "required": false,
+          "options": ["rings", "grid", "waves", "steps", "orbit", "blocks"],
+          "filledBy": "code",
+          "fallback": "grid"
+        }
+      ],
+      "satisfies": ["about", "services"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false
+    },
+    {
+      "type": "projects",
+      "family": "content",
+      "title": "Projects",
+      "description": "Pieces of work, each with a title, a summary, a short line of detail and tags.",
+      "variants": ["cards", "list"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Projects",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 8,
+          "item": [
+            {
+              "name": "title",
+              "kind": "text",
+              "label": "Title",
+              "required": true,
+              "maxChars": 70,
+              "filledBy": "model"
+            },
+            {
+              "name": "summary",
+              "kind": "longtext",
+              "label": "Summary",
+              "required": true,
+              "maxChars": 260,
+              "filledBy": "model"
+            },
+            {
+              "name": "meta",
+              "kind": "text",
+              "label": "Role or year",
+              "required": false,
+              "maxChars": 60,
+              "filledBy": "model"
+            },
+            {
+              "name": "tags",
+              "kind": "text",
+              "label": "Tags, separated by commas",
+              "required": false,
+              "maxChars": 90,
+              "filledBy": "model"
+            },
+            {
+              "name": "href",
+              "kind": "link",
+              "label": "Link",
+              "required": false,
+              "filledBy": "code"
+            }
+          ],
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["gallery"],
+      "archetypes": ["portfolio", "business", "landing", "directory"],
+      "interactive": false,
+      "mayBeSample": true
+    },
+    {
+      "type": "team",
+      "family": "content",
+      "title": "Team",
+      "description": "The people behind the project. Marked as sample content until the owner confirms.",
+      "variants": ["grid", "list"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "members",
+          "kind": "list",
+          "label": "People",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 12,
+          "item": [
+            {
+              "name": "name",
+              "kind": "text",
+              "label": "Name",
+              "required": true,
+              "maxChars": 60,
+              "filledBy": "model"
+            },
+            {
+              "name": "role",
+              "kind": "text",
+              "label": "Role",
+              "required": true,
+              "maxChars": 60,
+              "filledBy": "model"
+            },
+            {
+              "name": "bio",
+              "kind": "longtext",
+              "label": "Short bio",
+              "required": false,
+              "maxChars": 220,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["team"],
+      "archetypes": ["landing", "business", "portfolio", "directory", "intake"],
+      "interactive": false,
+      "mayBeSample": true
+    },
+    {
+      "type": "contact-details",
+      "family": "content",
+      "title": "Contact details",
+      "description": "How to reach the owner: e-mail, phone, area and hours, only as the owner gave them.",
+      "variants": ["columns", "card"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "email",
+          "kind": "link",
+          "label": "E-mail address",
+          "required": false,
+          "filledBy": "code"
+        },
+        {
+          "name": "phone",
+          "kind": "link",
+          "label": "Phone number",
+          "required": false,
+          "filledBy": "code"
+        },
+        {
+          "name": "area",
+          "kind": "text",
+          "label": "Area or address",
+          "required": false,
+          "maxChars": 160,
+          "filledBy": "code"
+        },
+        {
+          "name": "hours",
+          "kind": "list",
+          "label": "Opening hours",
+          "required": false,
+          "minItems": 0,
+          "maxItems": 7,
+          "item": [
+            {
+              "name": "day",
+              "kind": "text",
+              "label": "Day",
+              "required": true,
+              "maxChars": 30,
+              "filledBy": "code"
+            },
+            {
+              "name": "time",
+              "kind": "text",
+              "label": "Hours",
+              "required": true,
+              "maxChars": 40,
+              "filledBy": "code"
+            }
+          ],
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": ["contact"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false,
+      "maxPerPage": 1
+    },
+    {
+      "type": "timeline",
+      "family": "content",
+      "title": "Timeline",
+      "description": "Experience or milestones in order, each with a period, a title and a line of detail.",
+      "variants": ["list", "compact"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Entries",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 10,
+          "item": [
+            {
+              "name": "period",
+              "kind": "text",
+              "label": "Period",
+              "required": true,
+              "maxChars": 40,
+              "filledBy": "model"
+            },
+            {
+              "name": "title",
+              "kind": "text",
+              "label": "Title",
+              "required": true,
+              "maxChars": 80,
+              "filledBy": "model"
+            },
+            {
+              "name": "org",
+              "kind": "text",
+              "label": "Place or organisation",
+              "required": false,
+              "maxChars": 80,
+              "filledBy": "model"
+            },
+            {
+              "name": "body",
+              "kind": "longtext",
+              "label": "Detail",
+              "required": false,
+              "maxChars": 260,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["about"],
+      "archetypes": ["portfolio", "business", "landing", "docs"],
+      "interactive": false,
+      "mayBeSample": true
+    },
+    {
+      "type": "articles",
+      "family": "content",
+      "title": "Articles",
+      "description": "A list of posts or notes, each with a title, a date and a summary.",
+      "variants": ["list", "cards"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Articles",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 12,
+          "item": [
+            {
+              "name": "title",
+              "kind": "text",
+              "label": "Title",
+              "required": true,
+              "maxChars": 100,
+              "filledBy": "model"
+            },
+            {
+              "name": "date",
+              "kind": "text",
+              "label": "Date",
+              "required": false,
+              "maxChars": 30,
+              "filledBy": "model"
+            },
+            {
+              "name": "summary",
+              "kind": "longtext",
+              "label": "Summary",
+              "required": true,
+              "maxChars": 260,
+              "filledBy": "model"
+            },
+            {
+              "name": "href",
+              "kind": "link",
+              "label": "Link",
+              "required": false,
+              "filledBy": "code"
+            }
+          ],
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["articles"],
+      "archetypes": ["portfolio", "business", "landing", "docs", "directory"],
+      "interactive": false,
+      "mayBeSample": true
+    },
+    {
+      "type": "testimonials",
+      "family": "proof",
+      "title": "Testimonials",
+      "description": "Quotes from customers. Marked as sample content until the owner replaces them with real ones.",
+      "variants": ["cards", "single", "wall"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Quotes",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 6,
+          "item": [
+            {
+              "name": "quote",
+              "kind": "longtext",
+              "label": "Quote",
+              "required": true,
+              "maxChars": 300,
+              "filledBy": "model"
+            },
+            {
+              "name": "name",
+              "kind": "text",
+              "label": "Name",
+              "required": true,
+              "maxChars": 60,
+              "filledBy": "model"
+            },
+            {
+              "name": "detail",
+              "kind": "text",
+              "label": "Detail, such as a town or a role",
+              "required": false,
+              "maxChars": 60,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["testimonials"],
+      "archetypes": ["landing", "business", "portfolio", "directory"],
+      "interactive": false,
+      "mayBeSample": true,
+      "maxPerPage": 1
+    },
+    {
+      "type": "logos",
+      "family": "proof",
+      "title": "Clients",
+      "description": "Names of clients or partners set as type. Sample content until the owner confirms.",
+      "variants": ["row", "grid"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": false,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "names",
+          "kind": "list",
+          "label": "Names",
+          "required": true,
+          "minItems": 2,
+          "maxItems": 10,
+          "item": [
+            {
+              "name": "name",
+              "kind": "text",
+              "label": "Name",
+              "required": true,
+              "maxChars": 40,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["testimonials"],
+      "archetypes": ["landing", "business", "portfolio", "directory"],
+      "interactive": false,
+      "mayBeSample": true,
+      "maxPerPage": 1
+    },
+    {
+      "type": "stats",
+      "family": "proof",
+      "title": "Figures",
+      "description": "Two to four figures with a label. Sample content until the owner gives real numbers.",
+      "variants": ["row", "cards"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": false,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Figures",
+          "required": true,
+          "minItems": 2,
+          "maxItems": 4,
+          "item": [
+            {
+              "name": "value",
+              "kind": "text",
+              "label": "Figure",
+              "required": true,
+              "maxChars": 16,
+              "filledBy": "model"
+            },
+            {
+              "name": "label",
+              "kind": "text",
+              "label": "Label",
+              "required": true,
+              "maxChars": 60,
+              "filledBy": "model"
+            },
+            {
+              "name": "note",
+              "kind": "text",
+              "label": "Note",
+              "required": false,
+              "maxChars": 90,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": [],
+      "archetypes": ["landing", "business", "portfolio", "directory"],
+      "interactive": false,
+      "mayBeSample": true,
+      "maxPerPage": 2
+    },
+    {
+      "type": "pricing",
+      "family": "commerce",
+      "title": "Pricing plans",
+      "description": "One to four plans with a price and what is included. Prices the owner did not give are sample content.",
+      "variants": ["columns", "stacked"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "tiers",
+          "kind": "list",
+          "label": "Plans",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 4,
+          "item": [
+            {
+              "name": "name",
+              "kind": "text",
+              "label": "Plan name",
+              "required": true,
+              "maxChars": 40,
+              "filledBy": "model"
+            },
+            {
+              "name": "price",
+              "kind": "text",
+              "label": "Price",
+              "required": true,
+              "maxChars": 20,
+              "filledBy": "model"
+            },
+            {
+              "name": "period",
+              "kind": "text",
+              "label": "Period, such as per month",
+              "required": false,
+              "maxChars": 24,
+              "filledBy": "model"
+            },
+            {
+              "name": "description",
+              "kind": "longtext",
+              "label": "Who it is for",
+              "required": false,
+              "maxChars": 180,
+              "filledBy": "model"
+            },
+            {
+              "name": "features",
+              "kind": "longtext",
+              "label": "What is included, one per line",
+              "required": false,
+              "maxChars": 480,
+              "filledBy": "model"
+            },
+            {
+              "name": "highlight",
+              "kind": "boolean",
+              "label": "Highlight this plan",
+              "required": false,
+              "filledBy": "code"
+            }
+          ],
+          "filledBy": "model"
+        },
+        {
+          "name": "ctaLabel",
+          "kind": "text",
+          "label": "Button label",
+          "required": false,
+          "maxChars": 32,
+          "filledBy": "model",
+          "fallback": "Get in touch"
+        },
+        {
+          "name": "ctaHref",
+          "kind": "link",
+          "label": "Button target",
+          "required": false,
+          "filledBy": "code"
+        },
+        {
+          "name": "note",
+          "kind": "text",
+          "label": "Small print",
+          "required": false,
+          "maxChars": 160,
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["pricing"],
+      "archetypes": ["landing", "business", "portfolio", "directory"],
+      "interactive": false,
+      "mayBeSample": true,
+      "maxPerPage": 1
+    },
+    {
+      "type": "price-list",
+      "family": "commerce",
+      "title": "Price list",
+      "description": "Services or products with a price and an optional duration, like a menu.",
+      "variants": ["list", "columns"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Items",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 12,
+          "item": [
+            {
+              "name": "name",
+              "kind": "text",
+              "label": "Name",
+              "required": true,
+              "maxChars": 60,
+              "filledBy": "model"
+            },
+            {
+              "name": "description",
+              "kind": "longtext",
+              "label": "Description",
+              "required": false,
+              "maxChars": 180,
+              "filledBy": "model"
+            },
+            {
+              "name": "price",
+              "kind": "text",
+              "label": "Price",
+              "required": true,
+              "maxChars": 20,
+              "filledBy": "model"
+            },
+            {
+              "name": "duration",
+              "kind": "text",
+              "label": "Duration",
+              "required": false,
+              "maxChars": 30,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        },
+        {
+          "name": "note",
+          "kind": "text",
+          "label": "Small print",
+          "required": false,
+          "maxChars": 160,
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["pricing", "services"],
+      "archetypes": ["landing", "business", "portfolio", "directory"],
+      "interactive": false,
+      "mayBeSample": true
+    },
+    {
+      "type": "contact-form",
+      "family": "form",
+      "title": "Contact form",
+      "description": "A short form. In a preview it sends nothing; an exported site hands the message to the visitor's e-mail app.",
+      "variants": ["stacked", "split"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "fields",
+          "kind": "list",
+          "label": "Fields",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 8,
+          "item": [
+            {
+              "name": "label",
+              "kind": "text",
+              "label": "Label",
+              "required": true,
+              "maxChars": 60,
+              "filledBy": "model"
+            },
+            {
+              "name": "type",
+              "kind": "enum",
+              "label": "Kind of answer",
+              "required": true,
+              "options": [
+                "text",
+                "email",
+                "tel",
+                "number",
+                "date",
+                "time",
+                "longtext",
+                "select",
+                "checkbox"
+              ],
+              "filledBy": "model"
+            },
+            {
+              "name": "required",
+              "kind": "boolean",
+              "label": "Required",
+              "required": false,
+              "filledBy": "model"
+            },
+            {
+              "name": "options",
+              "kind": "text",
+              "label": "Choices, separated by commas",
+              "required": false,
+              "maxChars": 240,
+              "filledBy": "model"
+            },
+            {
+              "name": "help",
+              "kind": "text",
+              "label": "Help text",
+              "required": false,
+              "maxChars": 140,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        },
+        {
+          "name": "submitLabel",
+          "kind": "text",
+          "label": "Button label",
+          "required": true,
+          "maxChars": 32,
+          "filledBy": "model",
+          "fallback": "Send message"
+        },
+        {
+          "name": "recipient",
+          "kind": "link",
+          "label": "Send to e-mail address",
+          "required": false,
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": ["contact"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": true,
+      "mayBeSample": false,
+      "maxPerPage": 1
+    },
+    {
+      "type": "booking-form",
+      "family": "form",
+      "title": "Booking request",
+      "description": "Visitors choose a service, a day and a time and send a request. Nothing is booked automatically.",
+      "variants": ["stacked", "split"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "services",
+          "kind": "list",
+          "label": "Services to choose from",
+          "required": false,
+          "minItems": 0,
+          "maxItems": 8,
+          "item": [
+            {
+              "name": "name",
+              "kind": "text",
+              "label": "Service",
+              "required": true,
+              "maxChars": 60,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        },
+        {
+          "name": "askTime",
+          "kind": "boolean",
+          "label": "Ask for a time of day",
+          "required": false,
+          "filledBy": "code",
+          "fallback": true
+        },
+        {
+          "name": "extra",
+          "kind": "list",
+          "label": "Extra questions",
+          "required": false,
+          "minItems": 0,
+          "maxItems": 4,
+          "item": [
+            {
+              "name": "label",
+              "kind": "text",
+              "label": "Label",
+              "required": true,
+              "maxChars": 60,
+              "filledBy": "model"
+            },
+            {
+              "name": "type",
+              "kind": "enum",
+              "label": "Kind of answer",
+              "required": true,
+              "options": [
+                "text",
+                "email",
+                "tel",
+                "number",
+                "date",
+                "time",
+                "longtext",
+                "select",
+                "checkbox"
+              ],
+              "filledBy": "model"
+            },
+            {
+              "name": "required",
+              "kind": "boolean",
+              "label": "Required",
+              "required": false,
+              "filledBy": "model"
+            },
+            {
+              "name": "options",
+              "kind": "text",
+              "label": "Choices, separated by commas",
+              "required": false,
+              "maxChars": 240,
+              "filledBy": "model"
+            },
+            {
+              "name": "help",
+              "kind": "text",
+              "label": "Help text",
+              "required": false,
+              "maxChars": 140,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        },
+        {
+          "name": "submitLabel",
+          "kind": "text",
+          "label": "Button label",
+          "required": true,
+          "maxChars": 32,
+          "filledBy": "model",
+          "fallback": "Request a booking"
+        },
+        {
+          "name": "note",
+          "kind": "longtext",
+          "label": "What happens next",
+          "required": false,
+          "maxChars": 240,
+          "filledBy": "model"
+        },
+        {
+          "name": "recipient",
+          "kind": "link",
+          "label": "Send to e-mail address",
+          "required": false,
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": ["booking", "contact"],
+      "archetypes": ["landing", "business", "portfolio", "directory", "intake"],
+      "interactive": true,
+      "mayBeSample": false,
+      "maxPerPage": 1
+    },
+    {
+      "type": "signup",
+      "family": "form",
+      "title": "Sign-up",
+      "description": "Join a list or a waitlist with an e-mail address.",
+      "variants": ["inline", "card"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "body",
+          "kind": "longtext",
+          "label": "Sentence",
+          "required": false,
+          "maxChars": 240,
+          "filledBy": "model"
+        },
+        {
+          "name": "buttonLabel",
+          "kind": "text",
+          "label": "Button label",
+          "required": true,
+          "maxChars": 32,
+          "filledBy": "model",
+          "fallback": "Join the list"
+        },
+        {
+          "name": "note",
+          "kind": "text",
+          "label": "Small print",
+          "required": false,
+          "maxChars": 160,
+          "filledBy": "model"
+        },
+        {
+          "name": "recipient",
+          "kind": "link",
+          "label": "Send to e-mail address",
+          "required": false,
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": ["signup"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": true,
+      "mayBeSample": false,
+      "maxPerPage": 1
+    },
+    {
+      "type": "intake-form",
+      "family": "form",
+      "title": "Multi-step form",
+      "description": "An application or questionnaire in sections, one section at a time, with a review before sending.",
+      "variants": ["steps", "single"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 300,
+          "filledBy": "model"
+        },
+        {
+          "name": "questions",
+          "kind": "list",
+          "label": "Questions",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 16,
+          "item": [
+            {
+              "name": "label",
+              "kind": "text",
+              "label": "Label",
+              "required": true,
+              "maxChars": 60,
+              "filledBy": "model"
+            },
+            {
+              "name": "type",
+              "kind": "enum",
+              "label": "Kind of answer",
+              "required": true,
+              "options": [
+                "text",
+                "email",
+                "tel",
+                "number",
+                "date",
+                "time",
+                "longtext",
+                "select",
+                "checkbox"
+              ],
+              "filledBy": "model"
+            },
+            {
+              "name": "required",
+              "kind": "boolean",
+              "label": "Required",
+              "required": false,
+              "filledBy": "model"
+            },
+            {
+              "name": "options",
+              "kind": "text",
+              "label": "Choices, separated by commas",
+              "required": false,
+              "maxChars": 240,
+              "filledBy": "model"
+            },
+            {
+              "name": "help",
+              "kind": "text",
+              "label": "Help text",
+              "required": false,
+              "maxChars": 140,
+              "filledBy": "model"
+            },
+            {
+              "name": "section",
+              "kind": "text",
+              "label": "Section",
+              "required": false,
+              "maxChars": 40,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        },
+        {
+          "name": "submitLabel",
+          "kind": "text",
+          "label": "Button label",
+          "required": true,
+          "maxChars": 32,
+          "filledBy": "model",
+          "fallback": "Send"
+        },
+        {
+          "name": "recipient",
+          "kind": "link",
+          "label": "Send to e-mail address",
+          "required": false,
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": ["signup", "contact"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": true,
+      "mayBeSample": false,
+      "maxPerPage": 1
+    },
+    {
+      "type": "chart",
+      "family": "data",
+      "title": "Chart",
+      "description": "A bar or line chart drawn from a dataset's rows when the site is compiled. Values come from the data, never from a model.",
+      "variants": ["bar", "hbar", "line"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 80,
+          "filledBy": "model"
+        },
+        {
+          "name": "caption",
+          "kind": "longtext",
+          "label": "Caption",
+          "required": false,
+          "maxChars": 240,
+          "filledBy": "model"
+        },
+        {
+          "name": "dataset",
+          "kind": "dataset-ref",
+          "label": "Dataset",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "x",
+          "kind": "field-ref",
+          "label": "Group by column",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "y",
+          "kind": "field-ref",
+          "label": "Value column",
+          "required": false,
+          "filledBy": "code"
+        },
+        {
+          "name": "aggregate",
+          "kind": "enum",
+          "label": "How values combine",
+          "required": false,
+          "options": ["sum", "avg", "count", "min", "max"],
+          "filledBy": "code",
+          "fallback": "sum"
+        },
+        {
+          "name": "limit",
+          "kind": "number",
+          "label": "Most bars or points",
+          "required": false,
+          "min": 3,
+          "max": 60,
+          "filledBy": "code",
+          "fallback": 12
+        }
+      ],
+      "satisfies": ["chart"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false
+    },
+    {
+      "type": "data-table",
+      "family": "data",
+      "title": "Data table",
+      "description": "The rows of a dataset as a sortable, searchable table.",
+      "variants": ["striped", "compact"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 80,
+          "filledBy": "model"
+        },
+        {
+          "name": "caption",
+          "kind": "longtext",
+          "label": "Caption",
+          "required": false,
+          "maxChars": 240,
+          "filledBy": "model"
+        },
+        {
+          "name": "dataset",
+          "kind": "dataset-ref",
+          "label": "Dataset",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "rowLimit",
+          "kind": "number",
+          "label": "Rows shown",
+          "required": false,
+          "min": 5,
+          "max": 100,
+          "filledBy": "code",
+          "fallback": 25
+        }
+      ],
+      "satisfies": ["data-table", "search"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": true,
+      "mayBeSample": false
+    },
+    {
+      "type": "kpis",
+      "family": "data",
+      "title": "Key figures",
+      "description": "Up to four totals or averages computed from a dataset when the site is compiled.",
+      "variants": ["row", "cards"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": false,
+          "maxChars": 80,
+          "filledBy": "model"
+        },
+        {
+          "name": "dataset",
+          "kind": "dataset-ref",
+          "label": "Dataset",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Figures",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 4,
+          "item": [
+            {
+              "name": "label",
+              "kind": "text",
+              "label": "Label",
+              "required": false,
+              "maxChars": 60,
+              "filledBy": "code"
+            },
+            {
+              "name": "field",
+              "kind": "field-ref",
+              "label": "Column",
+              "required": true,
+              "filledBy": "code"
+            },
+            {
+              "name": "aggregate",
+              "kind": "enum",
+              "label": "How values combine",
+              "required": true,
+              "options": ["sum", "avg", "count", "min", "max"],
+              "filledBy": "code"
+            },
+            {
+              "name": "format",
+              "kind": "enum",
+              "label": "Format",
+              "required": false,
+              "options": ["number", "decimal", "percent"],
+              "filledBy": "code"
+            }
+          ],
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": ["chart"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false,
+      "maxPerPage": 2
+    },
+    {
+      "type": "records",
+      "family": "app",
+      "title": "Records",
+      "description": "Every row of a collection as a table or cards, with add, edit, delete and search. Rows stay in the visitor's browser.",
+      "variants": ["table", "cards"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "collection",
+          "kind": "collection-ref",
+          "label": "Collection",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "addLabel",
+          "kind": "text",
+          "label": "Add button label",
+          "required": false,
+          "maxChars": 32,
+          "filledBy": "model",
+          "fallback": "Add"
+        },
+        {
+          "name": "emptyText",
+          "kind": "text",
+          "label": "Text when there are no rows",
+          "required": false,
+          "maxChars": 140,
+          "filledBy": "model",
+          "fallback": "Nothing here yet. Add the first one."
+        }
+      ],
+      "satisfies": ["tracker", "data-table", "search"],
+      "archetypes": ["tracker", "directory", "intake", "dashboard"],
+      "interactive": true,
+      "mayBeSample": false,
+      "scenarios": [
+        {
+          "id": "add-row",
+          "title": "Adding a row keeps every row valid",
+          "when": ["add_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "change-row",
+          "title": "Changing the first row keeps its required fields",
+          "when": ["add_row", "update_first_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "remove-row",
+          "title": "Removing a row takes exactly one row away",
+          "when": ["add_row", "remove_first_row"],
+          "then": ["row_count_same", "computed_fields_defined"]
+        }
+      ]
+    },
+    {
+      "type": "board",
+      "family": "app",
+      "title": "Board",
+      "description": "Rows of a collection as cards in columns, one column per choice of a field.",
+      "variants": ["columns"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "collection",
+          "kind": "collection-ref",
+          "label": "Collection",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "groupBy",
+          "kind": "field-ref",
+          "label": "Column field (a choice field)",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "titleField",
+          "kind": "field-ref",
+          "label": "Card title field",
+          "required": true,
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": ["board", "tracker"],
+      "archetypes": ["tracker", "directory", "intake", "dashboard"],
+      "interactive": true,
+      "mayBeSample": false,
+      "maxPerPage": 1,
+      "scenarios": [
+        {
+          "id": "add-row",
+          "title": "Adding a row keeps every row valid",
+          "when": ["add_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "change-row",
+          "title": "Changing the first row keeps its required fields",
+          "when": ["add_row", "update_first_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "remove-row",
+          "title": "Removing a row takes exactly one row away",
+          "when": ["add_row", "remove_first_row"],
+          "then": ["row_count_same", "computed_fields_defined"]
+        }
+      ]
+    },
+    {
+      "type": "calendar",
+      "family": "app",
+      "title": "Calendar",
+      "description": "Rows of a collection on a month calendar or an agenda, by a date field.",
+      "variants": ["month", "agenda"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "collection",
+          "kind": "collection-ref",
+          "label": "Collection",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "dateField",
+          "kind": "field-ref",
+          "label": "Date field",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "titleField",
+          "kind": "field-ref",
+          "label": "Title field",
+          "required": true,
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": ["calendar"],
+      "archetypes": ["tracker", "directory", "intake", "dashboard"],
+      "interactive": true,
+      "mayBeSample": false,
+      "maxPerPage": 1,
+      "scenarios": [
+        {
+          "id": "add-row",
+          "title": "Adding a row keeps every row valid",
+          "when": ["add_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "change-row",
+          "title": "Changing the first row keeps its required fields",
+          "when": ["add_row", "update_first_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "remove-row",
+          "title": "Removing a row takes exactly one row away",
+          "when": ["add_row", "remove_first_row"],
+          "then": ["row_count_same", "computed_fields_defined"]
+        }
+      ]
+    },
+    {
+      "type": "checklist",
+      "family": "app",
+      "title": "Checklist",
+      "description": "Rows of a collection with a tick box, and how many are done.",
+      "variants": ["list", "compact"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "collection",
+          "kind": "collection-ref",
+          "label": "Collection",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "titleField",
+          "kind": "field-ref",
+          "label": "Title field",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "doneField",
+          "kind": "field-ref",
+          "label": "Done field (a yes or no field)",
+          "required": true,
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": ["tracker"],
+      "archetypes": ["tracker", "directory", "intake", "dashboard"],
+      "interactive": true,
+      "mayBeSample": false,
+      "scenarios": [
+        {
+          "id": "add-row",
+          "title": "Adding a row keeps every row valid",
+          "when": ["add_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "change-row",
+          "title": "Changing the first row keeps its required fields",
+          "when": ["add_row", "update_first_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "remove-row",
+          "title": "Removing a row takes exactly one row away",
+          "when": ["add_row", "remove_first_row"],
+          "then": ["row_count_same", "computed_fields_defined"]
+        }
+      ]
+    },
+    {
+      "type": "entry-form",
+      "family": "app",
+      "title": "Entry form",
+      "description": "A form that adds a row to a collection, with every field of the collection. Entries stay in the visitor's browser.",
+      "variants": ["stacked", "card"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "collection",
+          "kind": "collection-ref",
+          "label": "Collection",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "submitLabel",
+          "kind": "text",
+          "label": "Button label",
+          "required": true,
+          "maxChars": 32,
+          "filledBy": "model",
+          "fallback": "Save"
+        },
+        {
+          "name": "successText",
+          "kind": "text",
+          "label": "Text after saving",
+          "required": false,
+          "maxChars": 140,
+          "filledBy": "model",
+          "fallback": "Saved in this browser."
+        }
+      ],
+      "satisfies": ["tracker", "signup"],
+      "archetypes": ["tracker", "directory", "intake", "dashboard"],
+      "interactive": true,
+      "mayBeSample": false,
+      "maxPerPage": 2,
+      "scenarios": [
+        {
+          "id": "add-row",
+          "title": "Adding a row keeps every row valid",
+          "when": ["add_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "change-row",
+          "title": "Changing the first row keeps its required fields",
+          "when": ["add_row", "update_first_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "remove-row",
+          "title": "Removing a row takes exactly one row away",
+          "when": ["add_row", "remove_first_row"],
+          "then": ["row_count_same", "computed_fields_defined"]
+        }
+      ]
+    },
+    {
+      "type": "summary",
+      "family": "app",
+      "title": "Summary",
+      "description": "Up to four figures computed over a collection, such as a total or a count.",
+      "variants": ["row", "cards"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": false,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "collection",
+          "kind": "collection-ref",
+          "label": "Collection",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "items",
+          "kind": "list",
+          "label": "Figures",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 4,
+          "item": [
+            {
+              "name": "label",
+              "kind": "text",
+              "label": "Label",
+              "required": true,
+              "maxChars": 60,
+              "filledBy": "code"
+            },
+            {
+              "name": "expression",
+              "kind": "text",
+              "label": "Formula",
+              "required": true,
+              "maxChars": 200,
+              "filledBy": "code"
+            },
+            {
+              "name": "format",
+              "kind": "enum",
+              "label": "Format",
+              "required": false,
+              "options": ["number", "decimal", "percent"],
+              "filledBy": "code"
+            }
+          ],
+          "filledBy": "code"
+        }
+      ],
+      "satisfies": ["tracker", "chart"],
+      "archetypes": ["tracker", "directory", "intake", "dashboard"],
+      "interactive": true,
+      "mayBeSample": false,
+      "maxPerPage": 2,
+      "scenarios": [
+        {
+          "id": "add-row",
+          "title": "Adding a row keeps every row valid",
+          "when": ["add_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "change-row",
+          "title": "Changing the first row keeps its required fields",
+          "when": ["add_row", "update_first_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "remove-row",
+          "title": "Removing a row takes exactly one row away",
+          "when": ["add_row", "remove_first_row"],
+          "then": ["row_count_same", "computed_fields_defined"]
+        }
+      ]
+    },
+    {
+      "type": "directory-list",
+      "family": "app",
+      "title": "Directory",
+      "description": "Rows of a collection as searchable cards with a filter by category.",
+      "variants": ["cards", "list"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "collection",
+          "kind": "collection-ref",
+          "label": "Collection",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "titleField",
+          "kind": "field-ref",
+          "label": "Title field",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "categoryField",
+          "kind": "field-ref",
+          "label": "Category field",
+          "required": false,
+          "filledBy": "code"
+        },
+        {
+          "name": "searchLabel",
+          "kind": "text",
+          "label": "Search label",
+          "required": false,
+          "maxChars": 40,
+          "filledBy": "model",
+          "fallback": "Search"
+        }
+      ],
+      "satisfies": ["search", "data-table"],
+      "archetypes": ["tracker", "directory", "intake", "dashboard"],
+      "interactive": true,
+      "mayBeSample": false,
+      "scenarios": [
+        {
+          "id": "add-row",
+          "title": "Adding a row keeps every row valid",
+          "when": ["add_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "change-row",
+          "title": "Changing the first row keeps its required fields",
+          "when": ["add_row", "update_first_row"],
+          "then": ["row_count_plus_one", "required_fields_kept", "computed_fields_defined"]
+        },
+        {
+          "id": "remove-row",
+          "title": "Removing a row takes exactly one row away",
+          "when": ["add_row", "remove_first_row"],
+          "then": ["row_count_same", "computed_fields_defined"]
+        }
+      ]
+    },
+    {
+      "type": "doc-section",
+      "family": "docs",
+      "title": "Documentation section",
+      "description": "A heading, explanatory text and optional key points. A blank line starts a new paragraph.",
+      "variants": ["plain", "numbered"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 90,
+          "filledBy": "model"
+        },
+        {
+          "name": "body",
+          "kind": "longtext",
+          "label": "Text",
+          "required": true,
+          "maxChars": 2000,
+          "filledBy": "model"
+        },
+        {
+          "name": "points",
+          "kind": "list",
+          "label": "Key points",
+          "required": false,
+          "minItems": 0,
+          "maxItems": 8,
+          "item": [
+            {
+              "name": "text",
+              "kind": "text",
+              "label": "Point",
+              "required": true,
+              "maxChars": 160,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["docs"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false
+    },
+    {
+      "type": "code-sample",
+      "family": "docs",
+      "title": "Code sample",
+      "description": "Example code shown as text, never run. Examples the owner did not write are sample content.",
+      "variants": ["block", "terminal"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": false,
+          "maxChars": 80,
+          "filledBy": "model"
+        },
+        {
+          "name": "language",
+          "kind": "enum",
+          "label": "Language",
+          "required": true,
+          "options": ["shell", "http", "json", "javascript", "typescript", "python", "text"],
+          "filledBy": "code",
+          "fallback": "shell"
+        },
+        {
+          "name": "code",
+          "kind": "longtext",
+          "label": "Code",
+          "required": true,
+          "maxChars": 2000,
+          "filledBy": "model"
+        },
+        {
+          "name": "caption",
+          "kind": "longtext",
+          "label": "Caption",
+          "required": false,
+          "maxChars": 240,
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["docs"],
+      "archetypes": ["docs", "landing", "portfolio", "business"],
+      "interactive": true,
+      "mayBeSample": true
+    },
+    {
+      "type": "endpoint",
+      "family": "docs",
+      "title": "API endpoint",
+      "description": "One HTTP endpoint: method, path, what it does, its parameters and an example response.",
+      "variants": ["card", "compact"],
+      "slots": [
+        {
+          "name": "method",
+          "kind": "enum",
+          "label": "Method",
+          "required": true,
+          "options": ["get", "post", "put", "patch", "delete"],
+          "filledBy": "model"
+        },
+        {
+          "name": "path",
+          "kind": "text",
+          "label": "Path",
+          "required": true,
+          "maxChars": 120,
+          "filledBy": "model"
+        },
+        {
+          "name": "summary",
+          "kind": "longtext",
+          "label": "What it does",
+          "required": true,
+          "maxChars": 320,
+          "filledBy": "model"
+        },
+        {
+          "name": "params",
+          "kind": "list",
+          "label": "Parameters",
+          "required": false,
+          "minItems": 0,
+          "maxItems": 10,
+          "item": [
+            {
+              "name": "name",
+              "kind": "text",
+              "label": "Name",
+              "required": true,
+              "maxChars": 40,
+              "filledBy": "model"
+            },
+            {
+              "name": "type",
+              "kind": "enum",
+              "label": "Type",
+              "required": true,
+              "options": ["string", "integer", "number", "boolean", "object", "array"],
+              "filledBy": "model"
+            },
+            {
+              "name": "required",
+              "kind": "boolean",
+              "label": "Required",
+              "required": false,
+              "filledBy": "model"
+            },
+            {
+              "name": "description",
+              "kind": "text",
+              "label": "Description",
+              "required": false,
+              "maxChars": 160,
+              "filledBy": "model"
+            }
+          ],
+          "filledBy": "model"
+        },
+        {
+          "name": "response",
+          "kind": "longtext",
+          "label": "Example response",
+          "required": false,
+          "maxChars": 1200,
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": ["docs"],
+      "archetypes": ["docs", "landing", "portfolio", "business"],
+      "interactive": false,
+      "mayBeSample": true
+    },
+    {
+      "type": "callout",
+      "family": "docs",
+      "title": "Callout",
+      "description": "A note, tip or warning set apart from the text around it.",
+      "variants": ["note", "tip", "warning"],
+      "slots": [
+        {
+          "name": "title",
+          "kind": "text",
+          "label": "Title",
+          "required": false,
+          "maxChars": 60,
+          "filledBy": "model"
+        },
+        {
+          "name": "body",
+          "kind": "longtext",
+          "label": "Text",
+          "required": true,
+          "maxChars": 480,
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": [],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false
+    },
+    {
+      "type": "ai-tool",
+      "family": "ai",
+      "title": "AI tool",
+      "description": "One AI feature of the project, such as summarising or drafting, answered through Delegate's gateway.",
+      "variants": ["panel", "inline"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "feature",
+          "kind": "feature-ref",
+          "label": "AI feature",
+          "required": true,
+          "filledBy": "code"
+        },
+        {
+          "name": "inputLabel",
+          "kind": "text",
+          "label": "Input label",
+          "required": true,
+          "maxChars": 60,
+          "filledBy": "model",
+          "fallback": "Your text"
+        },
+        {
+          "name": "buttonLabel",
+          "kind": "text",
+          "label": "Button label",
+          "required": true,
+          "maxChars": 32,
+          "filledBy": "model",
+          "fallback": "Run"
+        }
+      ],
+      "satisfies": ["ai-feature"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": true,
+      "mayBeSample": false
+    },
+    {
+      "type": "assistant",
+      "family": "ai",
+      "title": "Assistant",
+      "description": "Visitors ask a question and get an answer from this site's own content, with the page it came from.",
+      "variants": ["panel", "inline"],
+      "slots": [
+        {
+          "name": "heading",
+          "kind": "text",
+          "label": "Heading",
+          "required": true,
+          "maxChars": 70,
+          "filledBy": "model",
+          "fallback": "Ask about this site"
+        },
+        {
+          "name": "intro",
+          "kind": "longtext",
+          "label": "Introduction",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "inputLabel",
+          "kind": "text",
+          "label": "Question label",
+          "required": false,
+          "maxChars": 60,
+          "filledBy": "model",
+          "fallback": "Your question"
+        },
+        {
+          "name": "buttonLabel",
+          "kind": "text",
+          "label": "Button label",
+          "required": false,
+          "maxChars": 32,
+          "filledBy": "model",
+          "fallback": "Ask"
+        }
+      ],
+      "satisfies": ["assistant"],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": true,
+      "mayBeSample": false,
+      "maxPerPage": 1
+    },
+    {
+      "type": "footer",
+      "family": "footer",
+      "title": "Footer",
+      "description": "The bottom of the page: a short note, links and small print. Without it, a page ends with the site name and its pages.",
+      "variants": ["simple", "columns"],
+      "slots": [
+        {
+          "name": "note",
+          "kind": "longtext",
+          "label": "Short note",
+          "required": false,
+          "maxChars": 260,
+          "filledBy": "model"
+        },
+        {
+          "name": "links",
+          "kind": "list",
+          "label": "Links",
+          "required": false,
+          "minItems": 0,
+          "maxItems": 8,
+          "item": [
+            {
+              "name": "label",
+              "kind": "text",
+              "label": "Label",
+              "required": true,
+              "maxChars": 40,
+              "filledBy": "code"
+            },
+            {
+              "name": "href",
+              "kind": "link",
+              "label": "Target",
+              "required": true,
+              "filledBy": "code"
+            }
+          ],
+          "filledBy": "code"
+        },
+        {
+          "name": "smallprint",
+          "kind": "text",
+          "label": "Small print",
+          "required": false,
+          "maxChars": 160,
+          "filledBy": "model"
+        }
+      ],
+      "satisfies": [],
+      "archetypes": [
+        "landing",
+        "business",
+        "portfolio",
+        "docs",
+        "dashboard",
+        "tracker",
+        "directory",
+        "intake"
+      ],
+      "interactive": false,
+      "mayBeSample": false,
+      "maxPerPage": 1
+    }
+  ],
+  "themes": [
+    {
+      "id": "paper",
+      "name": "Paper",
+      "mode": "light",
+      "accents": ["ink", "moss", "clay", "harbor"],
+      "minContrast": 5.37
+    },
+    {
+      "id": "studio",
+      "name": "Studio",
+      "mode": "light",
+      "accents": ["blue", "teal", "graphite", "orange"],
+      "minContrast": 5.02
+    },
+    {
+      "id": "linen",
+      "name": "Linen",
+      "mode": "light",
+      "accents": ["terracotta", "olive", "navy", "rose"],
+      "minContrast": 5.22
+    },
+    {
+      "id": "mono",
+      "name": "Mono",
+      "mode": "light",
+      "accents": ["black", "red", "blue"],
+      "minContrast": 5.17
+    },
+    {
+      "id": "night",
+      "name": "Night",
+      "mode": "dark",
+      "accents": ["sand", "sky", "mint"],
+      "minContrast": 6.31
+    },
+    {
+      "id": "harbor",
+      "name": "Harbor",
+      "mode": "dark",
+      "accents": ["sea", "coral", "gold"],
+      "minContrast": 6.41
+    },
+    {
+      "id": "forest",
+      "name": "Forest",
+      "mode": "dark",
+      "accents": ["fern", "amber", "birch"],
+      "minContrast": 6.72
+    }
+  ],
+  "fonts": ["sans", "serif", "humanist", "rounded", "mono"],
+  "icons": [
+    "alert",
+    "arrow-left",
+    "arrow-right",
+    "bell",
+    "bolt",
+    "book",
+    "briefcase",
+    "calendar",
+    "chart",
+    "chat",
+    "check",
+    "clock",
+    "close",
+    "code",
+    "coffee",
+    "compass",
+    "dumbbell",
+    "flag",
+    "gift",
+    "globe",
+    "graduation",
+    "heart",
+    "home",
+    "info",
+    "layers",
+    "leaf",
+    "list",
+    "mail",
+    "map",
+    "moon",
+    "music",
+    "palette",
+    "paw",
+    "pencil",
+    "phone",
+    "pin",
+    "plus",
+    "search",
+    "shield",
+    "sparkline",
+    "sprout",
+    "star",
+    "sun",
+    "tag",
+    "target",
+    "terminal",
+    "trash",
+    "trophy",
+    "truck",
+    "users",
+    "utensils",
+    "wrench"
+  ]
+}
