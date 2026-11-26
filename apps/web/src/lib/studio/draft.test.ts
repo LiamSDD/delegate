@@ -79,7 +79,7 @@ describe("direct-edit draft", () => {
         pageId: "home",
         blockId: "hero",
         slot: "headline",
-        value: String(original),
+        value: original as string,
       },
     ]);
     expect(draftRequest(reverted)).toBeNull();

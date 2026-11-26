@@ -46,7 +46,7 @@ export function splitCsv(text: string): string[][] | "unbalanced_quotes" {
   let cell = "";
   let quoted = false;
   for (let index = 0; index < text.length; index += 1) {
-    const char = text[index];
+    const char = text.charAt(index);
     if (quoted) {
       if (char === '"') {
         if (text[index + 1] === '"') {
@@ -103,7 +103,7 @@ export function previewCsv(fileName: string, text: string): CsvPreviewResult {
   if (bytes === 0 || text.trim() === "") return fail("empty");
   if (bytes > CSV_UPLOAD_LIMITS.bytes) return fail("too_large");
   if (text.includes("\u0000")) return fail("not_text");
-  const rows = splitCsv(text.replace(/^﻿/, ""));
+  const rows = splitCsv(text.replace(/^\uFEFF/, ""));
   if (rows === "unbalanced_quotes") return fail("unbalanced_quotes");
   const [header, ...body] = rows;
   if (header === undefined || header.some((cell) => cell.trim() === "")) return fail("no_header");

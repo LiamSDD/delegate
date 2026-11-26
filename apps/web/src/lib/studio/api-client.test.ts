@@ -70,7 +70,7 @@ describe("Studio API client", () => {
       restoreVersionId: FIXTURE_V1,
     });
     expect(calls[0]?.path).toBe(STUDIO_API.changes(FIXTURE_PROJECT_ID));
-    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({
+    expect(JSON.parse(calls[0]?.init?.body as string)).toEqual({
       parentVersionId: FIXTURE_V1,
       restoreVersionId: FIXTURE_V1,
     });

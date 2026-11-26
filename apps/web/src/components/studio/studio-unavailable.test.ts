@@ -2,9 +2,11 @@ import { foldRun } from "@delegate/runtime";
 import { STUDIO_COPY } from "@delegate/studio";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { StudioRunPanel } from "../run/studio-run-panel";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));
 import { AiPanel } from "../studio-ai/ai-panel";
 import { PreviewFrame } from "../studio-preview/preview-frame";
 import { STUDIO_WILL_DO, StudioUnavailable } from "./studio-unavailable";

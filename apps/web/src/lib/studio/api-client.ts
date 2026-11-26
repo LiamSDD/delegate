@@ -119,6 +119,9 @@ function invalid(message: string, issues: string[]): { ok: false; error: StudioC
   };
 }
 
+export const BranchStartedSchema = z.object({ projectId: z.uuid(), runId: z.uuid() });
+export type BranchStarted = z.infer<typeof BranchStartedSchema>;
+
 const RunViewUsageSchema = z.object({
   view: z.object({
     totals: z.object({ inputTokens: z.number(), outputTokens: z.number() }),
@@ -140,7 +143,7 @@ export interface StudioClient {
     projectId: string,
     request: CreateChangeRequest,
   ): Promise<StudioResult<ChangeStarted>>;
-  branchProject(projectId: string, versionId: string): Promise<StudioResult<ProjectStarted>>;
+  branchProject(projectId: string, versionId: string): Promise<StudioResult<BranchStarted>>;
   uploadDataset(projectId: string, csv: CsvUpload): Promise<StudioResult<DatasetUploaded>>;
   runUsage(runId: string): Promise<StudioResult<RunUsage>>;
 }
@@ -185,7 +188,7 @@ export function createStudioClient(
       });
     },
     branchProject: (projectId, versionId) =>
-      call(fetcher, STUDIO_API.branch(projectId), ProjectStartedSchema, {
+      call(fetcher, STUDIO_API.branch(projectId), BranchStartedSchema, {
         ...post(BranchProjectRequestSchema.parse({ versionId })),
         expect: [200, 201, 202],
       }),
