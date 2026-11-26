@@ -10,9 +10,12 @@ import {
   canonicalJson,
   createBaseSpec,
   encodeDatasetTable,
+  gateOf,
+  summariseChecks,
   plannedModelCalls,
   rebuildRunSpec,
   validateSpec,
+  type CheckResult,
   type ProjectSpec,
   type SpecOp,
   type StudioInput,
@@ -548,6 +551,104 @@ describe("studio change runs", () => {
       message: STUDIO_RUN_COPY.baseMissing,
     });
     expect(await fixture.deps.store.listVersions(fixture.input.projectId)).toHaveLength(1);
+  });
+});
+
+function strictHeroChecker(fixture: StudioProjectFixture, banned: RegExp) {
+  const inner = fixture.deps.checker;
+  fixture.deps.checker = {
+    checkerVersion: inner.checkerVersion,
+    withBrowserProbe: (report, probe) => inner.withBrowserProbe(report, probe),
+    check(input) {
+      const report = inner.check(input);
+      const hero = input.spec.pages[0]?.blocks.find((block) => block.type === "hero");
+      const headline = hero?.slots.headline;
+      if (hero === undefined || typeof headline !== "string" || !banned.test(headline))
+        return report;
+      const results: CheckResult[] = [
+        ...report.results,
+        {
+          id: "content.placeholders",
+          tier: "static",
+          status: "fail",
+          title: "No placeholder text",
+          evidence: `The headline reads "${headline}", which looks like a placeholder`,
+          pageId: "home",
+          blockId: hero.id,
+          slot: "headline",
+          fixable: true,
+        },
+      ];
+      return { ...report, results, summary: summariseChecks(results), gate: gateOf(results) };
+    },
+  };
+}
+
+describe("studio check and fix", () => {
+  it("re-fills only the block a failing check names, with its evidence, and checks again", async () => {
+    const fixture = await createStudioProject();
+    strictHeroChecker(fixture, /^Headline for/);
+    const run = await invoke(fixture, {
+      script: { fix: () => ({ headline: "Dog walks across Leeds, booked in a minute" }) },
+    });
+    expect(run.status).toBe("completed");
+    const fixes = run.requests.filter((request) => promptKind(request) === "fix");
+    expect(fixes).toHaveLength(1);
+    expect(userText(fixes[0] ?? { messages: [] })).toContain("looks like a placeholder");
+    expect(units(run.events).filter((unit) => unit.kind === "fix")).toEqual([
+      expect.objectContaining({ source: "model", target: { pageId: "home", blockId: "hero" } }),
+    ]);
+    const rounds = run.events.flatMap((event) =>
+      event.type === "studio.checks.reported" ? [[event.payload.round, event.payload.gate]] : [],
+    );
+    expect(rounds).toEqual([
+      [0, "fail"],
+      [1, "pass"],
+    ]);
+    expect(committed(run.events)[0]?.payload).toMatchObject({ status: "checked" });
+  });
+
+  it("stops after two fix rounds and commits the version as partial with the open checks", async () => {
+    const fixture = await createStudioProject();
+    strictHeroChecker(fixture, /^Headline for/);
+    const run = await invoke(fixture);
+    expect(run.status).toBe("completed");
+    expect(run.requests.filter((request) => promptKind(request) === "fix")).toHaveLength(2);
+    const rounds = run.events.flatMap((event) =>
+      event.type === "studio.checks.reported" ? [event.payload.round] : [],
+    );
+    expect(rounds).toEqual([0, 1, 2]);
+    expect(committed(run.events)[0]?.payload).toMatchObject({ status: "partial" });
+    const last = run.events.at(-1);
+    expect(last?.type === "run.completed" && last.payload.summary).toContain(
+      STUDIO_COPY.partial.badge,
+    );
+  });
+
+  it("does not fix direct edits with a model", async () => {
+    const fixture = await builtProject();
+    strictHeroChecker(fixture, /^TODO/);
+    const runId = uuid(50);
+    fixture.deps.memory.registerRun(runId);
+    const run = await invoke(
+      { ...fixture, runId },
+      {
+        input: changeInput(fixture, fixture.v1, {
+          ops: [
+            {
+              op: "set_slots",
+              pageId: "home",
+              blockId: "hero",
+              slots: { headline: "TODO headline" },
+              source: "user",
+            },
+          ],
+        }),
+      },
+    );
+    expect(run.status).toBe("completed");
+    expect(run.requests).toHaveLength(0);
+    expect(committed(run.events)[0]?.payload).toMatchObject({ status: "partial" });
   });
 });
 
