@@ -13,6 +13,7 @@ import {
   withConnectorAccess,
 } from "@delegate/policy";
 import { MISSIONS } from "@delegate/runtime";
+import { MISSION_RUNTIMES } from "@delegate/runtime/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { handleCreateRun } from "../api";
@@ -105,28 +106,53 @@ async function addConnector(guest: TestGuest) {
 }
 
 describe("which policy set a run gets", () => {
-  it("mirrors the runtime's policiesFor, whose source is pinned here", () => {
-    const source = readFileSync(
-      path.join(resolveRepoRoot(), "packages", "runtime", "src", "server.ts"),
-      "utf8",
+  it("mirrors the runtime's mission registry, whose policy rules are pinned here", () => {
+    const runtime = (file: string) =>
+      readFileSync(path.join(resolveRepoRoot(), "packages", "runtime", "src", file), "utf8");
+    const registry = runtime("mission-registry.ts");
+    const rules = ["researchPolicies", "shipPolicies"].map(
+      (name) => new RegExp(`function ${name}\\([\\s\\S]*?\\n}\\n`).exec(registry)?.[0],
     );
-    const match = /function policiesFor\([\s\S]*?\n}\n/.exec(source);
     expect(
-      match?.[0],
-      "policiesFor changed in packages/runtime/src/server.ts: update policiesForRun in apps/web/src/server/control/policies.ts to match, then this snapshot",
+      rules.join("\n"),
+      "the policy rules changed in packages/runtime/src/mission-registry.ts: update policiesForRun in apps/web/src/server/control/policies.ts to match, then this snapshot",
     ).toMatchInlineSnapshot(`
-      "function policiesFor(missionId: MissionId, audience: Audience, connected: boolean): Policy[] {
-        if (missionId === "ship-a-pr")
-          return [
-            audience === "owner" ? shipOwnerPolicy : connected ? shipConnectedPolicy : shipDemoPolicy,
-          ];
+      "function researchPolicies(audience: Audience): Policy[] {
         return [audience === "public-demo" ? defaultPolicy : ownerDefaultPolicy];
+      }
+
+      function shipPolicies(audience: Audience, connected: boolean): Policy[] {
+        return [
+          audience === "owner" ? shipOwnerPolicy : connected ? shipConnectedPolicy : shipDemoPolicy,
+        ];
       }
       "
     `);
-    expect(source).toContain(
-      "policies: policiesFor(mission.id, audience, options.findInstallation !== undefined).map(\n      (policy) => withConnectorAccess(policy, options.connections?.hosts ?? []),\n    ),",
+    expect(registry).toContain(
+      "const connected = runtime.connected?.(options) ?? options.findInstallation !== undefined;",
     );
+    expect(runtime("server.ts")).toContain(
+      "policies: missionPolicies(mission.id, audience, options).map((policy) =>\n      withConnectorAccess(policy, options.connections?.hosts ?? []),\n    ),",
+    );
+    for (const missionId of SIMULATED_MISSION_IDS) {
+      const entry = new RegExp(`\\n  "?${missionId}"?: \\{[\\s\\S]*?\\n    policies: (\\w+),`).exec(
+        registry,
+      );
+      expect(entry?.[1], missionId).toBe(
+        missionId === "ship-a-pr" ? "shipPolicies" : "researchPolicies",
+      );
+      for (const audience of ["public-demo", "owner"] as const)
+        expect(
+          policiesForRun({ ...guestFacts, audience }, missionId, "direct").map(
+            (policy) => policy.id,
+          ),
+          `${missionId} ${audience}`,
+        ).toEqual(
+          MISSION_RUNTIMES[missionId]
+            .policies(audience, true)
+            .map((policy) => withConnectorAccess(policy, []).id),
+        );
+    }
   });
 
   it("gives a guest the demo set for every mission and patches only from Autopilot", () => {
@@ -232,7 +258,9 @@ describe("which policy set a run gets", () => {
 
     expect(seen.map((args) => args.missionId)).toEqual([...SIMULATED_MISSION_IDS]);
     for (const args of seen) {
-      const mirrored = policiesForRun(connectedFacts, args.missionId, "direct")[0];
+      const missionId = SIMULATED_MISSION_IDS.find((id) => id === args.missionId);
+      if (missionId === undefined) throw new Error(`${args.missionId} is not simulated`);
+      const mirrored = policiesForRun(connectedFacts, missionId, "direct")[0];
       expect(mirrored?.id.endsWith("+connectors"), args.missionId).toBe(
         args.connections !== undefined,
       );
