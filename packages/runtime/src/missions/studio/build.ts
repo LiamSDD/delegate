@@ -10,7 +10,6 @@ import {
   fillCounts,
   generationMode,
   loadDatasetTables,
-  modelSlotsSchema,
   rebuildRunSpec,
   runBaseRef,
   settledUnits,
@@ -61,6 +60,7 @@ import {
   CollectionsAnswerSchema,
   composeAnswerSchema,
   editAnswerSchema,
+  fillAnswerSchema,
   type BriefAnswer,
 } from "./schemas";
 import {
@@ -640,7 +640,7 @@ export class StudioBuild {
       ...(fix ? { failing } : {}),
     });
     if (user === null) return null;
-    const schema = modelSlotsSchema(definition);
+    const schema = fillAnswerSchema(definition);
     return {
       unitId,
       step: fix ? "fix" : "fill",

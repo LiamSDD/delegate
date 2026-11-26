@@ -3,9 +3,11 @@ import {
   FIELD_TYPES,
   REQUIREMENT_KINDS,
   STUDIO_LIMITS,
-  SlugSchema,
   TONES,
   UNSUPPORTED_FEATURES,
+  modelSlotsSchema,
+  type BlockDefinition,
+  type Slots,
 } from "@delegate/studio";
 import { z } from "zod";
 
@@ -20,16 +22,31 @@ export const ANSWER_LIMITS = {
   rewrites: STUDIO_LIMITS.opsPerChange,
 } as const;
 
-const NewIdSchema = z.string().regex(/^[a-z][a-z0-9-]{0,23}$/);
-const TokenSchema = z.string().regex(/^[a-z][a-z0-9-]{0,23}$/);
-const FieldIdSchema = z.string().regex(/^[a-z][a-zA-Z0-9]{0,23}$/);
+export const UNIT_CONTENT_CHARS = STUDIO_LIMITS.unitOutputTokens * 4;
+
+const NewIdSchema = z
+  .string()
+  .max(24)
+  .regex(/^[a-z][a-z0-9-]{0,23}$/);
+const SlugSchema = z
+  .string()
+  .max(32)
+  .regex(/^[a-z][a-z0-9-]{0,31}$/);
+const TokenSchema = NewIdSchema;
+const FieldIdSchema = z
+  .string()
+  .max(24)
+  .regex(/^[a-z][a-zA-Z0-9]{0,23}$/);
 const PageIndexSchema = z.number().int().min(0).max(STUDIO_LIMITS.pages);
 const BlockIndexSchema = z.number().int().min(0).max(STUDIO_LIMITS.blocksPerPage);
 const text = (max: number) => z.string().trim().min(1).max(max);
 
 export const BriefAnswerSchema = z.strictObject({
   name: text(60),
-  language: z.string().regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/),
+  language: z
+    .string()
+    .max(6)
+    .regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/),
   audience: z.string().trim().max(100),
   purpose: text(160),
   tone: z.enum(TONES),
@@ -163,3 +180,22 @@ export function editAnswerSchema(blockTypes: readonly string[], themeIds: readon
 }
 export type EditAnswer = z.infer<ReturnType<typeof editAnswerSchema>>;
 export type EditOp = EditAnswer["ops"][number];
+
+export function contentChars(value: unknown): number {
+  if (typeof value === "string") return value.length;
+  if (typeof value === "number" || typeof value === "boolean") return String(value).length;
+  if (Array.isArray(value)) return value.reduce<number>((sum, item) => sum + contentChars(item), 0);
+  if (value !== null && typeof value === "object")
+    return Object.entries(value).reduce(
+      (sum, [key, item]) => sum + key.length + contentChars(item),
+      0,
+    );
+  return 0;
+}
+
+export function fillAnswerSchema(definition: BlockDefinition): z.ZodType<Slots> {
+  return modelSlotsSchema(definition).refine(
+    (slots) => contentChars(slots) <= UNIT_CONTENT_CHARS,
+    `The answer holds more than one unit may: keep it under ${String(UNIT_CONTENT_CHARS)} characters of text`,
+  );
+}
