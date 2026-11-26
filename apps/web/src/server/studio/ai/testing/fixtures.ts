@@ -2,9 +2,9 @@ import { applyOps, type ProjectSpec, type QuotaStore, type SpecOp } from "@deleg
 import { createPreviewTokens, newAiKey, sha256Hex, specHash } from "@delegate/studio/node";
 import { createMemoryStudio, FAKE_KIT_VERSION, sampleSpec } from "@delegate/studio/testing";
 
-import { STUDIO_TEST_SECRET } from "../testing";
-import type { AiGatewayParts } from "./gateway";
-import type { AiKeyParts } from "./keys";
+import { STUDIO_TEST_SECRET } from "../../testing";
+import type { AiGatewayParts } from "../gateway";
+import type { AiKeyParts } from "../keys";
 
 export const AI_PROJECT = "11111111-1111-4111-8111-111111111111";
 export const AI_SITE_ORIGIN = "https://dogs.example";

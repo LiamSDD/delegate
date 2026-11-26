@@ -26,7 +26,7 @@ import {
 } from "../testing";
 import { handleAiGateway, handleAiPreflight } from "../ai-api";
 import type { AiGatewayParts } from "./gateway";
-import { AI_SITE_ORIGIN, aiTestProject } from "./testing";
+import { AI_SITE_ORIGIN, aiTestProject } from "./testing/fixtures";
 
 let app: AppDatabase;
 beforeAll(async () => {

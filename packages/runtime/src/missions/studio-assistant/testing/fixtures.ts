@@ -9,7 +9,7 @@ import {
 import { createPreviewTokens, newAiKey, sha256Hex, specHash } from "@delegate/studio/node";
 import { createMemoryStudio, FAKE_KIT_VERSION, sampleSpec } from "@delegate/studio/testing";
 
-import { createStudioAiGateway, type StudioAiGatewayDeps } from "./gateway";
+import { createStudioAiGateway, type StudioAiGatewayDeps } from "../gateway";
 
 export const DOG_WALKING_FAQ = [
   {

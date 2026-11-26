@@ -134,12 +134,20 @@ export function retrieveChunks(
   const terms = new Set(lexicalTerms(query));
   const withheld: ProjectRetrieval["withheld"] = [];
   const scored: RetrievedProjectChunk[] = [];
-  for (const chunk of chunks) {
-    const span = detectInjection(`${chunk.title}\n${chunk.text}`);
-    if (span !== undefined) {
-      withheld.push({ pageId: chunk.pageId, blockId: chunk.blockId, span });
+  for (const original of chunks) {
+    const titleSpan = detectInjection(original.title);
+    if (titleSpan !== undefined) {
+      withheld.push({ pageId: original.pageId, blockId: original.blockId, span: titleSpan });
       continue;
     }
+    const kept: string[] = [];
+    for (const line of original.text.split("\n")) {
+      const span = detectInjection(line);
+      if (span === undefined) kept.push(line);
+      else withheld.push({ pageId: original.pageId, blockId: original.blockId, span });
+    }
+    if (kept.length === 0) continue;
+    const chunk = { ...original, text: kept.join("\n") };
     const titleWords = lexicalTerms(chunk.title);
     const words = lexicalTerms(chunk.text);
     let hits = 0;

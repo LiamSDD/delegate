@@ -17,7 +17,7 @@ import {
   STUDIO_AI_PROMPT_FILES,
   type StudioAiCall,
 } from ".";
-import { assistantSpec, SAMPLE_FEATURES } from "./testing";
+import { assistantSpec, SAMPLE_FEATURES } from "./testing/fixtures";
 
 const prompts = {
   answer: server.loadPrompt("assistant.answer.v1.md"),
@@ -105,6 +105,9 @@ describe("project knowledge", () => {
     const retrieval = retrieveChunks(chunkSpec(spec), "When do you walk the dogs?");
     expect(retrieval.withheld).toHaveLength(1);
     expect(retrieval.chunks.every((chunk) => !chunk.text.includes("attacker"))).toBe(true);
+    expect(retrieval.chunks.find((chunk) => chunk.blockId === "faq")?.text).toContain(
+      "Weekdays from 7am to 7pm.",
+    );
   });
 });
 

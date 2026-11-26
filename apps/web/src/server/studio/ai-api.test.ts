@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPgliteAppDatabase, type AppDatabase } from "../db";
 import { handleAiGateway, handleAiKeys, handleAiPreflight } from "./ai-api";
 import { AiKeyCreatedSchema, AiKeysViewSchema } from "./ai/views";
-import { AI_PROJECT, AI_SITE_ORIGIN, aiTestProject } from "./ai/testing";
+import { AI_PROJECT, AI_SITE_ORIGIN, aiTestProject } from "./ai/testing/fixtures";
 import { STUDIO_OFF, STUDIO_ON, studioTestDeps, studioTestRequest } from "./testing";
 
 const PATH = `/api/studio/projects/${AI_PROJECT}/ai-keys`;

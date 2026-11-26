@@ -83,10 +83,11 @@ export function supportingQuote(chunkText: string, claim: string): string | null
     const distinct = new Set(lexicalTerms(sentence));
     const matched = [...distinct].filter((word) => wanted.has(word)).length;
     const score = matched - (sentence.endsWith("?") ? 0.75 : 0) - distinct.size / 1_000;
-    if (best === null || score > best.score) best = { quote: clipQuote(sentence), score };
+    if (matched > 0 && (best === null || score > best.score))
+      best = { quote: clipQuote(sentence), score };
   }
-  const quote = best?.quote ?? clipQuote(chunkText.trim());
-  return quoteAppearsIn(quote, chunkText) ? quote : null;
+  if (best === null) return null;
+  return quoteAppearsIn(best.quote, chunkText) ? best.quote : null;
 }
 
 function claimFor(answer: string, index: number): string {
@@ -184,12 +185,12 @@ export async function answerFromProject(
   const answer = result.text.trim();
   if (answer === "" || answer.startsWith(NOT_IN_SOURCES))
     return { ok: true, output: refusal(call.spec.name), servedBy };
-  const grounded = groundAnswer(answer, retrieval.chunks);
-  if (grounded === null) return { ok: true, output: refusal(call.spec.name), servedBy };
   const allowed = retrieval.chunks.map((chunk) => chunk.text).join("\n");
-  const violations = outputViolations(grounded.text, allowed);
+  const violations = outputViolations(answer, allowed);
   if (violations.length > 0)
     return { ok: false, code: "output_invalid", detail: violations.join("; ") };
+  const grounded = groundAnswer(answer, retrieval.chunks);
+  if (grounded === null) return { ok: true, output: refusal(call.spec.name), servedBy };
   const output = AiOutputSchema.safeParse({
     kind: "answer",
     text: grounded.text,

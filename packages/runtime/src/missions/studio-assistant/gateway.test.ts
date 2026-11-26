@@ -16,7 +16,7 @@ import {
   GATEWAY_SITE_ORIGIN,
   gatewayFixture,
   gatewayRequest,
-} from "./testing";
+} from "./testing/fixtures";
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
 const OTHER = "99999999-9999-4999-8999-999999999999";
