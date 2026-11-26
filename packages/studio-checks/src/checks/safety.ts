@@ -1,7 +1,7 @@
 import { EXECUTABLE_MEDIA_TYPES, type CheckResult } from "@delegate/studio";
-import { sha256Hex } from "@delegate/studio/node";
 
 import { type CheckContext, type PageView } from "../checker/context";
+import { fingerprint } from "../checker/hash";
 import { emit, plural, quote, type Finding } from "../checker/results";
 import { FIELD_KIND_WORDS, outputSensitiveFields, specSensitiveFields } from "../scan/fields";
 import { parsedCounts, rawDangerousCounts, scanCss } from "../scan/output";
@@ -33,7 +33,7 @@ export function safetyExecutableSet(context: CheckContext): CheckResult[] {
         evidence: `${file.path} is a script that the kit did not pin.`,
         measured: file.path,
       });
-    else if (sha !== sha256Hex(context.text(file)) || sha !== file.sha256)
+    else if (sha !== fingerprint(file).sha256 || sha !== file.sha256)
       findings.push({
         status: "fail",
         evidence: `${file.path} is not the pinned kit script: its fingerprint differs.`,

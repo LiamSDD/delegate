@@ -5,9 +5,10 @@ import {
   type CheckResult,
   type SpecIssueCode,
 } from "@delegate/studio";
-import { specHash, outputHash, sha256Hex } from "@delegate/studio/node";
+import { outputHash, specHash } from "@delegate/studio/node";
 
 import { type CheckContext } from "../checker/context";
+import { fingerprint } from "../checker/hash";
 import { emit, plural, type Finding } from "../checker/results";
 
 const SLOT_ISSUES: ReadonlySet<SpecIssueCode> = new Set([
@@ -72,11 +73,7 @@ export function compileDeterministic(context: CheckContext): CheckResult[] {
       continue;
     }
     seen.add(file.path);
-    const bytes =
-      file.encoding === "utf8"
-        ? new TextEncoder().encode(file.content)
-        : Uint8Array.from(atob(file.content), (char) => char.charCodeAt(0));
-    const sha = sha256Hex(bytes);
+    const { sha256: sha, bytes } = fingerprint(file);
     hashed.push({ path: file.path, sha256: sha });
     const entry = entries.get(file.path);
     if (entry === undefined) {
@@ -89,8 +86,8 @@ export function compileDeterministic(context: CheckContext): CheckResult[] {
     if (
       sha !== file.sha256 ||
       sha !== entry.sha256 ||
-      bytes.byteLength !== entry.bytes ||
-      file.bytes !== bytes.byteLength
+      bytes !== entry.bytes ||
+      file.bytes !== bytes
     )
       findings.push({
         status: "fail",

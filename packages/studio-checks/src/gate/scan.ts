@@ -20,10 +20,17 @@ const ATTRIBUTE_TEXTS: ReadonlySet<string> = new Set([
 
 function attributeTexts(page: PageView, root: HtmlElement): string[] {
   const texts: string[] = [];
-  const { elements } = page.doc;
-  for (let index = root.index; index < elements.length; index += 1) {
-    const element = elements[index];
-    if (element === undefined || element.firstToken > root.lastToken) break;
+  const list = page.scan.attributed;
+  let low = 0;
+  let high = list.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((list[middle]?.index ?? Number.POSITIVE_INFINITY) < root.index) low = middle + 1;
+    else high = middle;
+  }
+  for (let at = low; at < list.length; at += 1) {
+    const element = list[at];
+    if (element === undefined || element.index > root.end) break;
     for (const attr of element.attrs)
       if (ATTRIBUTE_TEXTS.has(attr.name) && attr.value.trim() !== "") texts.push(attr.value);
     if (element.name === "input" || element.name === "button" || element.name === "option") {

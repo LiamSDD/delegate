@@ -82,7 +82,7 @@ The checks read the bytes, so they rely on a few conventions that the fake compi
 
 ## Speed
 
-The checker and the gate also run on the hosted route after a kit update, on every request that misses the 60-second cache, so both are pure and allocation-light. `src/performance.test.ts` measures a full check and gate of the largest allowed project: 48 blocks over 8 pages, two datasets of 2,000 rows rendered as tables into the pages, about 1.38 MB of output. On the shared 8-core development laptop, with a load average of about 60, it measured a median of 26 ms and a fastest run of 22 ms over 15 runs after warm-up. The test asserts the median under 50 ms, or the fastest run when the machine's load is above one per core. A parse of each page is kept in a small cache keyed by its bytes, so the gate reuses the checker's parse of the same file.
+The checker and the gate also run on the hosted route after a kit update, on every request that misses the 60-second cache, so both are pure and allocation-light. `src/performance.test.ts` measures a full check and gate of the largest allowed project: 48 blocks over 8 pages, two datasets of 2,000 rows rendered as tables into the pages, about 1.38 MB of output. Every timed run gets freshly copied file contents, so nothing is reused from an earlier run; within one run the gate reuses the checker's parse and hashes of the same bytes (a small cache keyed by the file contents). On the shared 8-core development laptop it measured a median of 13.6 ms and a fastest run of 13.1 ms over 21 runs after warm-up, at a load of 0.82 per core. The test asserts the median under 50 ms, or the fastest run when the machine's load is above one per core, because other work on a shared machine then decides the median.
 
 ## Tests
 

@@ -36,6 +36,7 @@ export interface OutputScan {
   inlineStyles: { element: HtmlElement; style: string }[];
   hidden: HtmlElement[];
   roles: HtmlElement[];
+  attributed: HtmlElement[];
 }
 
 const NON_EXECUTABLE_SCRIPT_TYPES: ReadonlySet<string> = new Set([
@@ -154,10 +155,12 @@ export function scanOutput(doc: HtmlDocument): OutputScan {
     inlineStyles: [],
     hidden: [],
     roles: [],
+    attributed: [],
   };
   for (const element of doc.elements) {
     const name = element.name;
     if (name === "template") scan.hidden.push(element);
+    if (element.attrs.length > 0) scan.attributed.push(element);
     for (const attr of element.attrs) {
       if (attr.name === "hidden" || (attr.name === "aria-hidden" && attr.value === "true"))
         scan.hidden.push(element);

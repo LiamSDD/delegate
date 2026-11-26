@@ -155,13 +155,18 @@ export function stripInvisible(text: string): string {
 }
 
 const NOT_ASCII = /[^\t\n\r -~]/;
+const NEEDS_COLLAPSE = /[\t\n\r]| {2}/;
 
 function isAscii(text: string): boolean {
   return !NOT_ASCII.test(text);
 }
 
 export function plainFold(text: string): string {
-  if (isAscii(text)) return text.toLowerCase().replace(/[`]/g, "'").replace(/\s+/g, " ").trim();
+  if (isAscii(text)) {
+    let lower = text.toLowerCase();
+    if (lower.includes("`")) lower = lower.replaceAll("`", "'");
+    return (NEEDS_COLLAPSE.test(lower) ? lower.replace(/\s+/g, " ") : lower).trim();
+  }
   return stripInvisible(text.normalize("NFKC").toLowerCase())
     .normalize("NFD")
     .replace(/\p{M}+/gu, "")
@@ -186,9 +191,11 @@ export function compactOfPlain(plain: string): string {
     .replace(INNER_SEPARATORS, "$1");
 }
 
+const LEET_ADJACENT = /[a-z][013457@$|!]|[013457@$|!][a-z]/;
+
 export function skeletonOfPlain(plain: string): string {
-  return compactOfPlain(plain)
-    .replace(LEET_TOKEN, mapToken)
+  const compact = compactOfPlain(plain);
+  return (LEET_ADJACENT.test(compact) ? compact.replace(LEET_TOKEN, mapToken) : compact)
     .replaceAll("i", "l")
     .replaceAll("rn", "m")
     .replaceAll("vv", "w");

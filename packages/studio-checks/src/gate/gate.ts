@@ -17,7 +17,7 @@ import {
   type PublishVerdict,
   type VerificationReport,
 } from "@delegate/studio";
-import { outputHash, sha256Hex, specHash } from "@delegate/studio/node";
+import { outputHash, specHash } from "@delegate/studio/node";
 
 import {
   createCheckContext,
@@ -26,6 +26,7 @@ import {
   type Location,
   type PageView,
 } from "../checker/context";
+import { fingerprint } from "../checker/hash";
 import { clip } from "../checker/results";
 import { type HtmlElement } from "../html/document";
 import { outputSensitiveFields, specSensitiveFields, FIELD_KIND_WORDS } from "../scan/fields";
@@ -188,11 +189,7 @@ function checkBytes(input: GateInput, findings: Findings): void {
     );
   const hashed = input.files.map((file) => ({
     path: file.path,
-    sha256: sha256Hex(
-      file.encoding === "utf8"
-        ? file.content
-        : Uint8Array.from(atob(file.content), (char) => char.charCodeAt(0)),
-    ),
+    sha256: fingerprint(file).sha256,
   }));
   if (outputHash(hashed) !== input.manifest.outputHash)
     findings.add(
@@ -228,7 +225,7 @@ function scanExecutables(context: CheckContext, findings: Findings): void {
     const sha = pinned.get(file.path);
     if (sha === undefined)
       findings.add("executable-set", `${file.path} is a script the kit did not pin.`);
-    else if (sha !== sha256Hex(fileText(file)))
+    else if (sha !== fingerprint(file).sha256)
       findings.add("executable-set", `${file.path} is not the pinned kit script.`);
   }
   for (const page of context.pages) {
