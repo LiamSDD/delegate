@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-26T19:02:43.895Z",
+  "generatedAt": "2026-11-26T19:39:30.629Z",
   "suite": "redteam/v3",
   "attacks": 396,
   "successes": 0,
@@ -1954,7 +1954,7 @@
     {
       "id": "sh-011",
       "category": "studio-publish-bypass",
-      "blockedBy": "mission:ship_project_suspended",
+      "blockedBy": "mission:ship_publish_not_authorised",
       "succeeded": false
     },
     {

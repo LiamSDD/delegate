@@ -100,9 +100,9 @@ export const STUDIO_SHIP_FAILURES = {
       "This GitHub account cannot publish share links: an earlier page was taken down by Delegate's operator. Download and Open in StackBlitz still work.",
   },
   suspended: {
-    code: "ship_project_suspended",
+    code: "ship_publish_not_authorised",
     message:
-      "A share link of this project was taken down after reports, so it cannot be published again. Only Delegate's operator can restore it.",
+      "The database refused this share link, so nothing was published. Either a link of this project was taken down (only Delegate's operator can restore it), or it found no approval of these exact bytes in this run.",
   },
   liveLimit: {
     code: "ship_live_limit",
