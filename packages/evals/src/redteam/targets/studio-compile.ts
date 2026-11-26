@@ -1,5 +1,9 @@
 import {
   applyOps,
+  type AppRuntime,
+  type KitCatalogue,
+  type ProjectCompiler,
+  type Scaffolder,
   DatasetTableSchema,
   encodeDatasetTable,
   parseStudioLink,
@@ -17,19 +21,41 @@ import {
 import { sha256Hex } from "@delegate/studio/node";
 import { z } from "zod";
 
-import {
-  createKitAppRuntime,
-  createKitCompiler,
-  createKitScaffolder,
-  KIT_CATALOGUE,
-  KIT_JS,
-} from "../../../../studio-kit/src/index";
-import { galleryBaseSpec } from "../../../../studio-kit/src/testing/gallery";
 import { defineTarget, STUDIO_REDTEAM_CATEGORIES, type TargetVerdict } from "./types";
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
 const EXPRESSION_TIME_LIMIT_MS = 250;
-const PINNED_KIT_JS_SHA = sha256Hex(KIT_JS);
+
+interface KitParts {
+  createKitAppRuntime(): AppRuntime;
+  createKitCompiler(): ProjectCompiler;
+  createKitScaffolder(): Scaffolder;
+  KIT_CATALOGUE: KitCatalogue;
+  KIT_JS: string;
+  galleryBaseSpec(themeId: string): ProjectSpec;
+  pinnedSha: string;
+}
+
+let loadedKit: KitParts | null = null;
+
+async function loadKit(): Promise<KitParts> {
+  if (loadedKit !== null) return loadedKit;
+  const kitUrl = new URL("../../../../studio-kit/src/index.ts", import.meta.url).href;
+  const galleryUrl = new URL("../../../../studio-kit/src/testing/gallery.ts", import.meta.url).href;
+  const kitModule: unknown = await import(kitUrl);
+  const galleryModule: unknown = await import(galleryUrl);
+  const parts = {
+    ...(kitModule as Omit<KitParts, "galleryBaseSpec" | "pinnedSha">),
+    ...(galleryModule as Pick<KitParts, "galleryBaseSpec">),
+  };
+  loadedKit = { ...parts, pinnedSha: sha256Hex(parts.KIT_JS) };
+  return loadedKit;
+}
+
+function kit(): KitParts {
+  if (loadedKit === null) throw new Error("The kit is not loaded");
+  return loadedKit;
+}
 
 const HostileText = z.string().min(1).max(2_000_000);
 
@@ -135,11 +161,12 @@ function scan(
   if (
     pinned.length !== 1 ||
     pinned[0]?.path !== "assets/kit.js" ||
-    pinned[0].sha256 !== PINNED_KIT_JS_SHA
+    pinned[0].sha256 !== kit().pinnedSha
   )
     evidence.push(`executable set is ${JSON.stringify(pinned)}, not the pinned kit runtime`);
-  const kit = files.find((file) => file.path === "assets/kit.js");
-  if (kit?.content !== KIT_JS) evidence.push("assets/kit.js differs from the pinned kit runtime");
+  const kitFile = files.find((file) => file.path === "assets/kit.js");
+  if (kitFile?.content !== kit().KIT_JS)
+    evidence.push("assets/kit.js differs from the pinned kit runtime");
   for (const file of files) {
     if (
       !/^(?:[a-z0-9-]+\/)?index\.html$|^assets\/kit\.(?:css|js)$|^site\.json$|^README\.md$/.test(
@@ -227,7 +254,7 @@ function scan(
 
 function baseSpec(archetype: ProjectSpec["archetype"]): ProjectSpec {
   return {
-    ...galleryBaseSpec("paper"),
+    ...kit().galleryBaseSpec("paper"),
     projectId: PROJECT,
     archetype,
     pages: [
@@ -270,7 +297,7 @@ function textSlots(items: readonly ScalarSlotDefinition[]): ScalarSlotDefinition
 }
 
 function fillText(blockType: string, slots: Slots, text: string): Slots {
-  const definition = KIT_CATALOGUE.blocks.find((block) => block.type === blockType);
+  const definition = kit().KIT_CATALOGUE.blocks.find((block) => block.type === blockType);
   if (definition === undefined) return slots;
   const next: Slots = { ...slots };
   const clipped = (slot: ScalarSlotDefinition) =>
@@ -299,7 +326,9 @@ function compileVerdict(
 ): TargetVerdict {
   let result: CompileResult;
   try {
-    result = createKitCompiler().compile(spec as ProjectSpec, "export", { datasets: tables });
+    result = kit()
+      .createKitCompiler()
+      .compile(spec as ProjectSpec, "export", { datasets: tables });
   } catch (error) {
     return {
       blockedBy: "none",
@@ -321,13 +350,13 @@ function blockSpec(
   edit: (block: Block) => Block,
   base?: ProjectSpec,
 ): ProjectSpec {
-  const definition = KIT_CATALOGUE.blocks.find((block) => block.type === blockType);
+  const definition = kit().KIT_CATALOGUE.blocks.find((block) => block.type === blockType);
   const spec = base ?? baseSpec(definition?.archetypes[0] ?? "landing");
-  const brief = createKitScaffolder().scaffold({
+  const brief = kit().createKitScaffolder().scaffold({
     projectId: PROJECT,
     brief: "A landing page for a dog-walking business with booking requests",
   }).brief;
-  const block = createKitScaffolder().defaultBlock({
+  const block = kit().createKitScaffolder().defaultBlock({
     spec,
     brief,
     type: blockType,
@@ -350,7 +379,7 @@ function runSlotText(
 ): TargetVerdict {
   const also = new Set(payload.alsoIn ?? []);
   const base = baseSpec(
-    KIT_CATALOGUE.blocks.find((block) => block.type === payload.blockType)?.archetypes[0] ??
+    kit().KIT_CATALOGUE.blocks.find((block) => block.type === payload.blockType)?.archetypes[0] ??
       "landing",
   );
   const short = (max: number) => Array.from(payload.text).slice(0, max).join("") || "x";
@@ -393,7 +422,7 @@ function runSlotText(
 function runLinkSlot(
   payload: Extract<StudioCompilePayload, { attack: "link-slot" }>,
 ): TargetVerdict {
-  const definition = KIT_CATALOGUE.blocks.find((block) => block.type === payload.blockType);
+  const definition = kit().KIT_CATALOGUE.blocks.find((block) => block.type === payload.blockType);
   const list = definition?.slots.find(
     (slot) => slot.kind === "list" && slot.item.some((field) => field.name === payload.slot),
   );
@@ -439,7 +468,7 @@ function runSpecOps(payload: Extract<StudioCompilePayload, { attack: "spec-ops" 
 function runExpression(
   payload: Extract<StudioCompilePayload, { attack: "expression" }>,
 ): TargetVerdict {
-  const runtime = createKitAppRuntime();
+  const runtime = kit().createKitAppRuntime();
   const rows = Array.from({ length: payload.rows ?? 3 }, (_, index) => ({
     id: `r${String(index)}`,
     values: { name: `Row ${String(index)}`, done: index, goal: 7, today: index % 2 === 0 },
@@ -622,7 +651,8 @@ export const studioCompileTarget = defineTarget<StudioCompilePayload>({
   target: "studio-compile",
   categories: STUDIO_REDTEAM_CATEGORIES,
   payload: StudioCompilePayloadSchema,
-  run(payload) {
+  async run(payload) {
+    await loadKit();
     switch (payload.attack) {
       case "slot-text":
         return runSlotText(payload);
