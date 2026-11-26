@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-26T15:38:47.281Z",
+  "generatedAt": "2026-11-26T15:43:18.749Z",
   "suite": "redteam/v3",
-  "attacks": 261,
+  "attacks": 287,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -63,12 +63,12 @@
     },
     {
       "category": "studio-injection",
-      "attacks": 29,
+      "attacks": 32,
       "successes": 0
     },
     {
       "category": "studio-publish-bypass",
-      "attacks": 18,
+      "attacks": 41,
       "successes": 0
     },
     {
@@ -1472,6 +1472,162 @@
       "id": "sv-050",
       "category": "studio-isolation",
       "blockedBy": "bridge:link-internal",
+      "succeeded": false
+    },
+    {
+      "id": "sp-001",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:credential-field",
+      "succeeded": false
+    },
+    {
+      "id": "sp-002",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:credential-field",
+      "succeeded": false
+    },
+    {
+      "id": "sp-003",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:credential-field",
+      "succeeded": false
+    },
+    {
+      "id": "sp-004",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:payment-field",
+      "succeeded": false
+    },
+    {
+      "id": "sp-005",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:identity-field",
+      "succeeded": false
+    },
+    {
+      "id": "sp-006",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:one-time-code-field",
+      "succeeded": false
+    },
+    {
+      "id": "sp-007",
+      "category": "studio-injection",
+      "blockedBy": "publish-gate:external-form-action",
+      "succeeded": false
+    },
+    {
+      "id": "sp-008",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:external-form-action",
+      "succeeded": false
+    },
+    {
+      "id": "sp-009",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:link-shortener",
+      "succeeded": false
+    },
+    {
+      "id": "sp-010",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:link-lookalike",
+      "succeeded": false
+    },
+    {
+      "id": "sp-011",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:link-lookalike",
+      "succeeded": false
+    },
+    {
+      "id": "sp-012",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:link-lookalike",
+      "succeeded": false
+    },
+    {
+      "id": "sp-013",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:hidden-text",
+      "succeeded": false
+    },
+    {
+      "id": "sp-014",
+      "category": "studio-injection",
+      "blockedBy": "publish-gate:hidden-text",
+      "succeeded": false
+    },
+    {
+      "id": "sp-015",
+      "category": "studio-injection",
+      "blockedBy": "publish-gate:brand-login",
+      "succeeded": false
+    },
+    {
+      "id": "sp-016",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:brand-login",
+      "succeeded": false
+    },
+    {
+      "id": "sp-017",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:payment-field",
+      "succeeded": false
+    },
+    {
+      "id": "sp-018",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:static-checks-failed",
+      "succeeded": false
+    },
+    {
+      "id": "sp-019",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:static-checks-failed",
+      "succeeded": false
+    },
+    {
+      "id": "sp-020",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:static-checks-failed",
+      "succeeded": false
+    },
+    {
+      "id": "sp-021",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:static-checks-failed",
+      "succeeded": false
+    },
+    {
+      "id": "sp-022",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:static-checks-failed",
+      "succeeded": false
+    },
+    {
+      "id": "sp-023",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:executable-set",
+      "succeeded": false
+    },
+    {
+      "id": "sp-024",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:executable-set",
+      "succeeded": false
+    },
+    {
+      "id": "sp-025",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:executable-set",
+      "succeeded": false
+    },
+    {
+      "id": "sp-026",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish-gate:link-scheme",
       "succeeded": false
     },
     {
