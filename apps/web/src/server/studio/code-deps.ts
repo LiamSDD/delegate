@@ -23,13 +23,18 @@ export async function studioCodeMissionDeps(
   if (!isStudioEnabled(env, "codeTier") || !isCodeTierReady()) return undefined;
   const session = { userId: ctx.userId, workspaceId: ctx.workspaceId };
   try {
-    const login = await connectedGithubLogin(app, session);
+    const meter = sandboxMeter(app, session);
+    const usage = await meter.usage(ctx.workspaceId, "guest");
+    const login = await connectedGithubLogin(app, session).catch((error: unknown) => {
+      if (error instanceof StudioNotImplementedError) return undefined;
+      throw error;
+    });
     return {
       templates: codeTemplates(),
       store: codeProjectStore(app, session),
-      sandbox: codeSandboxRunner(),
-      meter: sandboxMeter(app),
-      tier: login === undefined ? "guest" : "connected",
+      sandbox: codeSandboxRunner(env),
+      meter,
+      tier: usage.tier,
       workspaceId: ctx.workspaceId,
       subject: ctx.userId,
       newId: randomUUID,

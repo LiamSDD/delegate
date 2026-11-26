@@ -1,5 +1,15 @@
 import {
-  StudioNotImplementedError,
+  createDbCodeProjectStore,
+  createDbSandboxMeter,
+  isDbCodeStoreReady,
+} from "@delegate/db/studio-code";
+import {
+  createCodeSandboxRunner,
+  createSandboxProvider,
+  isCodeSandboxReady,
+  loadCodeTemplates,
+} from "@delegate/runtime/server";
+import {
   type CodeProjectStore,
   type CodeSandboxRunner,
   type CodeTemplates,
@@ -9,22 +19,29 @@ import {
 import type { AppDatabase } from "../db";
 import type { GuestSession } from "../session";
 
+type Env = Record<string, string | undefined>;
+
+let templates: CodeTemplates | undefined;
+let runner: CodeSandboxRunner | undefined;
+
 export function isCodeTierReady(): boolean {
-  return false;
+  return isDbCodeStoreReady() && isCodeSandboxReady();
 }
 
 export function codeTemplates(): CodeTemplates {
-  throw new StudioNotImplementedError("code templates");
+  templates ??= loadCodeTemplates();
+  return templates;
 }
 
-export function codeProjectStore(_app: AppDatabase, _session: GuestSession): CodeProjectStore {
-  throw new StudioNotImplementedError("code project store");
+export function codeProjectStore(app: AppDatabase, session: GuestSession): CodeProjectStore {
+  return createDbCodeProjectStore(app.db, session);
 }
 
-export function sandboxMeter(_app: AppDatabase): SandboxMeter {
-  throw new StudioNotImplementedError("sandbox meter");
+export function sandboxMeter(app: AppDatabase, session: GuestSession): SandboxMeter {
+  return createDbSandboxMeter(app.db, session);
 }
 
-export function codeSandboxRunner(): CodeSandboxRunner {
-  throw new StudioNotImplementedError("code sandbox runner");
+export function codeSandboxRunner(env: Env = process.env): CodeSandboxRunner {
+  runner ??= createCodeSandboxRunner(createSandboxProvider(env));
+  return runner;
 }

@@ -1,4 +1,7 @@
-import { readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   CodeFileEntrySchema,
@@ -30,6 +33,28 @@ export function studioCodeMigrationSql(): string {
     new URL(`../../migrations/${STUDIO_CODE_MIGRATION}.sql`, import.meta.url),
     "utf8",
   );
+}
+
+export function migrationsFolderWithStudioCode(): string {
+  const source = fileURLToPath(new URL("../../migrations", import.meta.url));
+  const target = join(mkdtempSync(join(tmpdir(), "delegate-migrations-")), "migrations");
+  cpSync(source, target, { recursive: true });
+  const journalPath = join(target, "meta", "_journal.json");
+  const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
+    entries: { idx: number; version: string; when: number; tag: string; breakpoints: boolean }[];
+  };
+  if (!journal.entries.some((entry) => entry.tag === STUDIO_CODE_MIGRATION)) {
+    const last = journal.entries.at(-1);
+    journal.entries.push({
+      idx: (last?.idx ?? 0) + 1,
+      version: last?.version ?? "7",
+      when: (last?.when ?? Date.now()) + 1,
+      tag: STUDIO_CODE_MIGRATION,
+      breakpoints: true,
+    });
+    writeFileSync(journalPath, JSON.stringify(journal, null, 2));
+  }
+  return target;
 }
 
 export function isDbCodeStoreReady(): boolean {
