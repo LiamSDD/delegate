@@ -51,6 +51,7 @@
     "@delegate/runtime": "workspace:*",
     "@delegate/sdk": "workspace:*",
     "@delegate/studio": "workspace:*",
+    "@delegate/studio-checks": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
