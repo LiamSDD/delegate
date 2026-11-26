@@ -692,6 +692,14 @@ export { createSandboxProvider, sandboxKindFor } from "./sandbox";
 export { STUDIO_NOT_AVAILABLE, type StudioRunDependencies } from "./missions/studio/run";
 export { type StudioShipRunDependencies } from "./missions/studio-ship/run";
 export {
+  createCodeSandboxRunner,
+  isCodeSandboxReady,
+  loadCodeTemplates,
+  parseDiagnostics,
+} from "./studio-code";
+export { createDeployHandoff, isFullStackReady, smokeHarnessSource } from "./studio-fullstack";
+export { createPublicPageScanner, isPublicScannerReady } from "./studio-public";
+export {
   STUDIO_CODE_NOT_AVAILABLE,
   type StudioCodeRunDependencies,
 } from "./missions/studio-code/run";

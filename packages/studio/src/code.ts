@@ -5,6 +5,10 @@ import { Sha256Schema } from "./ids";
 
 export const CODE_TIER_LABEL = "Experimental" as const;
 
+export function studioCodePlaybookKey(templateId: CodeTemplateId): string {
+  return `studio-code:${templateId}`;
+}
+
 export const CODE_TEMPLATE_IDS = ["vite-react", "next-app", "next-fullstack"] as const;
 export const CodeTemplateIdSchema = z.enum(CODE_TEMPLATE_IDS);
 export type CodeTemplateId = z.infer<typeof CodeTemplateIdSchema>;

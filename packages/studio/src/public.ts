@@ -4,6 +4,7 @@ import { KitVersionSchema, Sha256Schema } from "./ids";
 import { PublicationSlugSchema, REPORT_REASONS } from "./ship";
 
 export const STUDIO_PUBLIC_ORIGIN_ENV = "STUDIO_PUBLIC_ORIGIN" as const;
+export const STUDIO_PUBLIC_PLAYBOOK_KEY = "studio-public" as const;
 
 export type PublicOriginConfig =
   { enabled: true; origin: string } | { enabled: false; reason: "unset" | "invalid" | "same-site" };

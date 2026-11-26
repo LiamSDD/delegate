@@ -9,6 +9,7 @@ import {
   isWritableCodePath,
   SANDBOX_CPU,
   SANDBOX_INSTALL_COMMAND,
+  studioCodePlaybookKey,
 } from "./code";
 import {
   emptyStudioState,
@@ -31,6 +32,7 @@ import {
   publicLinkExpiry,
   publicOriginConfig,
   publicScanVerdict,
+  STUDIO_PUBLIC_PLAYBOOK_KEY,
 } from "./public";
 import { QUOTA_SCOPES, STUDIO_QUOTAS } from "./quota";
 import { FAKE_CODE_TEMPLATES } from "./testing";
@@ -262,6 +264,11 @@ describe("public links for guests", () => {
 });
 
 describe("the amendment's runs and events", () => {
+  it("keys playbooks by template and keeps public-link lessons in one key", () => {
+    expect(studioCodePlaybookKey("next-fullstack")).toBe("studio-code:next-fullstack");
+    expect(STUDIO_PUBLIC_PLAYBOOK_KEY).toBe("studio-public");
+  });
+
   it("adds three missions beside studio and studio-ship and typed events for each", () => {
     expect(STUDIO_AMENDMENT_MISSION_IDS).toEqual([
       "studio-code",

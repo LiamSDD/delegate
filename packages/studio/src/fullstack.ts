@@ -218,3 +218,20 @@ export const SmokeResultSchema = z.strictObject({
     .max(20),
 });
 export type SmokeResult = z.infer<typeof SmokeResultSchema>;
+
+export const STUDIO_FULLSTACK_COPY = {
+  previewData:
+    "This preview runs in a temporary sandbox with made-up users and data. Payments use a test stub: nothing is charged and no card is ever asked for.",
+  noSecrets:
+    "Delegate never asks for your keys. You add them in your own Vercel project after the pull request is merged; the names are listed below.",
+  envMissing:
+    "The code reads an environment variable the project does not declare, so it cannot go live yet. The variable is named below.",
+  secretInCode:
+    "The code contains something that looks like a real key. It was stopped before any pull request was opened.",
+  goLiveNeedsGithub:
+    "Going live opens a pull request in your own GitHub repository, so it needs a connected GitHub account. You can download the project now.",
+  deployButton:
+    "Deploy to Vercel creates the project in your own free Vercel account and asks you for each variable listed. Your database, sign-in and payment keys stay with you.",
+  smokeFailed:
+    "The app built, but the end-to-end check against the preview failed at the step shown. The last version that passed is kept.",
+} as const;
