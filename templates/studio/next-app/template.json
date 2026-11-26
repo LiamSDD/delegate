@@ -1,0 +1,32 @@
+{
+  "id": "next-app",
+  "version": "1.0.0",
+  "framework": "next",
+  "stack": [],
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.1"
+  },
+  "lockfileSha256": "07c81f268a57be2c32c43f2400f31c35a6f0655b9180af399425fcd2b2f3a1e2",
+  "writableRoots": ["app/", "lib/"],
+  "commands": {
+    "typecheck": { "cmd": "npm", "args": ["run", "typecheck"], "timeoutMs": 60000 },
+    "build": { "cmd": "npm", "args": ["run", "build"], "timeoutMs": 90000 },
+    "test": { "cmd": "npm", "args": ["test"], "timeoutMs": 60000 }
+  },
+  "output": {
+    "kind": "server",
+    "port": 3000,
+    "start": { "cmd": "npm", "args": ["run", "start"], "timeoutMs": 600000 }
+  },
+  "env": { "vars": [] },
+  "smoke": null
+}

@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: monorepoRoot,
   outputFileTracingIncludes: {
     "/**": ["../../pnpm-workspace.yaml", "../../packages/runtime/prompts/**/*"],
+    "/api/studio/code/**": ["../../templates/studio/**/*"],
     "/docs/**": [
       "../../docs/*.md",
       "../../docs/adr/*.md",
