@@ -16,6 +16,7 @@ import { RepoXrayInputSchema } from "../repo-xray/input";
 import { REPO_XRAY_KIND, RepoXraySchema, type RankedImprovement } from "../repo-xray/schema";
 import { ShipAPrInputSchema } from "../ship-a-pr/input";
 import { RepoImprovementSchema } from "../repo-xray/schema";
+import { STUDIO_CONTRACT, STUDIO_NODE, studioInputFromBrief, wantsStudio } from "./chain-studio";
 import { type AutopilotInput, type AutopilotTrack } from "./schema";
 
 export const COMPANY_XRAY_BRIEF_KIND = "company-xray-brief";
@@ -82,6 +83,7 @@ export const TRACK_NODES: Record<
     { nodeId: "repo-xray", missionId: "repo-xray", label: "Repo X-ray" },
     { nodeId: "ship", missionId: "ship-a-pr", label: "Ship a PR" },
   ],
+  product: [STUDIO_NODE],
 };
 
 export const CONTRACTS = {
@@ -89,6 +91,7 @@ export const CONTRACTS = {
   xrayAudit: "company-xray → automation-audit",
   auditBuild: "audit opportunity → build-agent",
   improvementShip: "repo improvement → ship-a-pr",
+  briefStudio: STUDIO_CONTRACT,
 } as const;
 
 export interface Handoff {
@@ -99,7 +102,7 @@ export interface Handoff {
 export type HandoffResult = { ok: true; handoff: Handoff } | { ok: false; message: string };
 
 export type TrackChoice =
-  | { ok: true; track: "company" | "repo"; handoff: Handoff; action: string | null }
+  | { ok: true; track: "company" | "repo" | "product"; handoff: Handoff; action: string | null }
   | { ok: true; track: "brief-only"; reason: string }
   | { ok: false; message: string };
 
@@ -134,9 +137,23 @@ const TRACK_OF: Partial<Record<string, "company" | "repo">> = {
   "ship-a-pr": "repo",
 };
 
-export function chooseTrack(briefRunId: string, artifacts: ChildArtifacts): TrackChoice {
+export function chooseTrack(
+  briefRunId: string,
+  artifacts: ChildArtifacts,
+  newId?: () => string,
+): TrackChoice {
   const found = goalBrief(artifacts);
   if (typeof found === "string") return refused(CONTRACTS.briefTrack, found);
+  if (wantsStudio(artifacts)) {
+    const studio = studioInputFromBrief(briefRunId, artifacts, newId);
+    if (!studio.ok) return { ok: false, message: studio.message };
+    return {
+      ok: true,
+      track: "product",
+      action: studio.action,
+      handoff: { input: studio.input, from: studio.from },
+    };
+  }
   const listed = NextActionsSchema.safeParse(artifacts.get(NEXT_ACTIONS_KIND)?.content);
   const actions = listed.success ? listed.data.actions : [];
   const nextActionsId = artifacts.get(NEXT_ACTIONS_KIND)?.artifactId;

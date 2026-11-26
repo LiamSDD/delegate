@@ -57,6 +57,7 @@ export interface AutopilotProgress {
 export function trackOf(children: readonly ChildRunState[]): AutopilotTrack | null {
   const first = children[1];
   if (first === undefined) return null;
+  if (TRACK_NODES.product.some((node) => node.nodeId === first.nodeId)) return "product";
   return TRACK_NODES.repo.some((node) => node.nodeId === first.nodeId) ? "repo" : "company";
 }
 
