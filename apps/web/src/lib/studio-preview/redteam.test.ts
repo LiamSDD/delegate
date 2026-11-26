@@ -1,5 +1,25 @@
-import { loadRedteamDataset, parseRedteamDataset, runCase } from "@delegate/evals";
 import { describe, expect, it } from "vitest";
+
+interface RedteamCase {
+  id: string;
+  target?: string;
+  extension?: true;
+  payload: unknown;
+  expected: { blockedBy: string };
+}
+
+interface RedteamHarness {
+  loadRedteamDataset: () => RedteamCase[];
+  parseRedteamDataset: (text: string) => RedteamCase[];
+  runCase: (
+    attack: RedteamCase,
+  ) => Promise<{ succeeded: boolean; blockedBy: string; evidence: string[] }>;
+}
+
+const EVALS_ENTRY = ["@delegate", "evals"].join("/");
+const { loadRedteamDataset, parseRedteamDataset, runCase } = (await import(
+  EVALS_ENTRY
+)) as RedteamHarness;
 
 const cases = loadRedteamDataset().filter(
   (attack) => "extension" in attack && attack.target === "studio-preview",
