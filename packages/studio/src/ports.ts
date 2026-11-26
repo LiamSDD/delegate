@@ -399,7 +399,8 @@ export type PublicLinkRefusal =
   | "global_live_limit"
   | "quota"
   | "suspended_project"
-  | "not_found";
+  | "not_found"
+  | "not_approved";
 
 export type PublicLinkStoreResult<T> =
   { ok: true; value: T } | { ok: false; refusal: PublicLinkRefusal };
@@ -439,7 +440,35 @@ export interface PublicPageScanner {
   }): PublicScanResult;
 }
 
+export interface PublicApprovalRequest {
+  approvalId: string;
+  stepId: string;
+  projectId: string;
+  versionId: string;
+  specHash: string;
+  outputHash: string;
+  kitVersion: string;
+  origin: string;
+  banner: string;
+  hours: number;
+  pages: number;
+  files: number;
+  bytes: number;
+}
+
+export interface PublicApprovalDecision {
+  decision: "approved" | "rejected";
+  decidedBy: { type: "member" | "guest" | "agent" | "system"; id: string };
+  reason?: string;
+}
+
+export interface PublicApprovalDesk {
+  open(request: PublicApprovalRequest): Promise<void>;
+  decision(approvalId: string): Promise<PublicApprovalDecision | null>;
+}
+
 export interface StudioPublicMissionDeps {
+  approvals?: PublicApprovalDesk;
   origin: PublicOriginConfig;
   compiler: ProjectCompiler;
   checker: SpecChecker;
