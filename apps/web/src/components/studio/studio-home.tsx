@@ -282,7 +282,7 @@ function ProjectListSection({
               <li key={project.id}>
                 <Link
                   href={studioPath(project.id)}
-                  className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-border py-4 transition-colors hover:bg-surface-2/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:grid-cols-[minmax(0,1fr)_9rem_9rem_10rem_auto]"
+                  className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-border py-4 transition-colors hover:bg-surface-2/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:grid-cols-[minmax(0,1fr)_7rem_10rem_9rem_6.5rem]"
                 >
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate text-base font-medium text-text">{project.name}</span>
@@ -301,7 +301,7 @@ function ProjectListSection({
                       <Chip tone={expiry.urgent ? "warning" : "neutral"}>{expiry.text}</Chip>
                     )}
                   </span>
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center justify-end gap-2">
                     {project.activeRunId === null ? null : (
                       <Chip tone="accent">
                         <span

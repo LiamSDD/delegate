@@ -34,6 +34,7 @@ export function ThreadPanel({
   onCompare,
   onRestore,
   restoring,
+  canRestore,
   live,
   children,
 }: {
@@ -44,17 +45,19 @@ export function ThreadPanel({
   onCompare: (versionId: string) => void;
   onRestore: (versionId: string) => void;
   restoring: string | null;
+  canRestore: boolean;
   live: ReactNode;
   children: ReactNode;
 }) {
-  const endRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const count = entries.length;
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
+    const node = scrollRef.current;
+    if (node !== null) node.scrollTop = node.scrollHeight;
   }, [count]);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3">
+      <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3">
         <h2 className="sr-only">Requests and versions</h2>
         <ol className="flex flex-col gap-3">
           {entries.map((entry) => (
@@ -67,12 +70,12 @@ export function ThreadPanel({
                 onCompare={onCompare}
                 onRestore={onRestore}
                 restoring={restoring === entry.version.id}
+                canRestore={canRestore}
               />
             </li>
           ))}
         </ol>
         {live}
-        <div ref={endRef} />
       </div>
       <div className="border-t border-border bg-surface px-3 py-3">{children}</div>
     </div>
@@ -87,6 +90,7 @@ function VersionCard({
   onCompare,
   onRestore,
   restoring,
+  canRestore,
 }: {
   entry: ThreadEntry;
   selected: boolean;
@@ -95,6 +99,7 @@ function VersionCard({
   onCompare: (versionId: string) => void;
   onRestore: (versionId: string) => void;
   restoring: boolean;
+  canRestore: boolean;
 }) {
   const { version } = entry;
   const generation = entry.badges[0];
@@ -124,9 +129,6 @@ function VersionCard({
           <span className="font-mono text-sm font-medium tabular">v{version.number}</span>
           {entry.isHead ? <Chip tone="accent">Current</Chip> : null}
           {generation === undefined ? null : <Chip tone={generation.tone}>{generation.label}</Chip>}
-          <span className="ml-auto shrink-0 text-2xs text-text-subtle">
-            {relativeTime(version.createdAt, now)}
-          </span>
         </button>
         <div className="flex flex-wrap items-center gap-1.5">
           {entry.badges.slice(1).map((badge) => (
@@ -152,7 +154,8 @@ function VersionCard({
         </div>
         <p className="text-xs text-text-muted">
           {fillSummary(version.blocks)}
-          {entry.parentNumber === null ? "" : ` · from v${String(entry.parentNumber)}`}
+          {entry.parentNumber === null ? "" : ` · from v${String(entry.parentNumber)}`} ·{" "}
+          {relativeTime(version.createdAt, now)}
         </p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <Link
@@ -174,7 +177,7 @@ function VersionCard({
               Compare with v{entry.parentNumber}
             </button>
           )}
-          {entry.isHead ? null : (
+          {entry.isHead || !canRestore ? null : (
             <button
               type="button"
               disabled={restoring}

@@ -79,6 +79,7 @@ describe("workbench screens render from the API's data only", () => {
           onCompare: () => undefined,
           onRestore: () => undefined,
           restoring: null,
+          canRestore: true,
           live: null,
           children: null,
         }),

@@ -39,6 +39,7 @@ import { StudioNotice } from "./notice";
 import { PreviewPane, type DeviceWidth } from "./preview-pane";
 import { StudioTabPanel, StudioTabs, type TabItem } from "./tabs";
 import { ChangeComposer, ThreadPanel, type BlockScope } from "./thread-panel";
+import { VersionStates } from "./version-states";
 
 export interface WorkbenchFeatures {
   ai: boolean;
@@ -410,6 +411,19 @@ export function Workbench({
     { id: "trace", label: "Trace" },
   ];
 
+  const draftBar = (
+    <DraftBar
+      draft={draft}
+      saving={saving}
+      error={saveError}
+      onSave={save}
+      onDiscard={() => {
+        dispatch({ type: "discard" });
+        setSaveError(null);
+      }}
+    />
+  );
+
   const live =
     activeRunId === null ? null : (
       <LiveBuildPanel
@@ -556,6 +570,7 @@ export function Workbench({
         >
           {editing && headView !== null ? (
             <div className="h-full overflow-y-auto">
+              <div className="sticky top-0 z-10 bg-surface lg:hidden">{draftBar}</div>
               <EditPanel
                 draft={draft}
                 dispatch={dispatch}
@@ -581,6 +596,7 @@ export function Workbench({
               }}
               onRestore={restore}
               restoring={restoring}
+              canRestore={gate.allowed}
               live={
                 <>
                   {live}
@@ -641,45 +657,8 @@ export function Workbench({
               }}
               highlight={highlight}
               onMessage={onFrameMessage}
-              draftBar={
-                editing || dirty ? (
-                  <DraftBar
-                    draft={draft}
-                    saving={saving}
-                    error={saveError}
-                    onSave={save}
-                    onDiscard={() => {
-                      dispatch({ type: "discard" });
-                      setSaveError(null);
-                    }}
-                  />
-                ) : null
-              }
-              notices={
-                states.length === 0 ? null : (
-                  <ul
-                    className="flex flex-col gap-1.5 border-b border-border px-3 py-2"
-                    aria-label="About this version"
-                  >
-                    {states.map((state) => (
-                      <li key={state.key}>
-                        <StudioNotice compact tone={state.tone} title={state.title}>
-                          {state.body}
-                          {state.items === undefined ? null : (
-                            <ul className="mt-1 flex flex-col gap-0.5">
-                              {state.items.map((item) => (
-                                <li key={item.text}>
-                                  <span className="text-text">{item.text}</span>: {item.alternative}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </StudioNotice>
-                      </li>
-                    ))}
-                  </ul>
-                )
-              }
+              draftBar={editing || dirty ? draftBar : null}
+              notices={<VersionStates states={states} versionNumber={selectedNumber} />}
             />
           ) : (
             <CompareView
