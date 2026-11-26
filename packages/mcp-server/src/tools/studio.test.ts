@@ -127,9 +127,20 @@ describe("studio MCP tools", () => {
       name: "studio_change",
       arguments: { projectId: PROJECT, request: "Make it warmer" },
     });
+    const csv = { name: "Walks", text: "day,walks\nMon,4\n" };
+    await client.callTool({
+      name: "studio_build",
+      arguments: { brief: "A dashboard for this CSV", csv },
+    });
+    const oversized = await client.callTool({
+      name: "studio_build",
+      arguments: { brief: "A dashboard", csv: { name: "Big", text: "x".repeat(262_145) } },
+    });
+    expect(oversized.isError).toBe(true);
     expect(calls).toEqual([
       ["build", { brief: "A habit tracker" }],
       ["change", { projectId: PROJECT, request: "Make it warmer" }],
+      ["build", { brief: "A dashboard for this CSV", csv }],
     ]);
   });
 

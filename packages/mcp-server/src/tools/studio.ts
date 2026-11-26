@@ -2,9 +2,11 @@ import { type McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
   ArchetypeSchema,
+  CsvUploadSchema,
   STUDIO_COPY,
   STUDIO_LIMITS,
   type CheckSummary,
+  type CsvUpload,
   type FileEntry,
   type GenerationMode,
   type Project,
@@ -39,7 +41,7 @@ export interface StudioFilesView {
 }
 
 export interface StudioBackend {
-  build(request: { brief: string; archetype?: string }): Promise<StudioStarted>;
+  build(request: { brief: string; archetype?: string; csv?: CsvUpload }): Promise<StudioStarted>;
   change(request: { projectId: string; request: string }): Promise<StudioStarted>;
   getProject(projectId: string): Promise<StudioProjectView | null>;
   getFiles(projectId: string, versionId?: string): Promise<StudioFilesView | null>;
@@ -86,13 +88,18 @@ export function registerStudioTools(
         archetype: ArchetypeSchema.optional().describe(
           "Optional: force the kind of project instead of detecting it",
         ),
+        csv: CsvUploadSchema.optional().describe(
+          "Optional: one CSV file as text (up to 256 KB, 2,000 rows, 24 columns) for a dashboard. It is parsed into a typed table on the server; formulas are never run.",
+        ),
       },
     },
-    ({ brief, archetype }) =>
+    ({ brief, archetype, csv }) =>
       guarded(async () => {
-        const started = await studio.build(
-          archetype === undefined ? { brief } : { brief, archetype },
-        );
+        const started = await studio.build({
+          brief,
+          ...(archetype === undefined ? {} : { archetype }),
+          ...(csv === undefined ? {} : { csv }),
+        });
         return json({
           ...started,
           next: "Call wait_for_run with runId, then studio_get with projectId.",

@@ -12,7 +12,7 @@ The one idea behind it: **the AI never writes the code.** We build our own kit o
 
 1. **Describe it** on the home page. Studio opens with a first version on screen in a couple of seconds. That first version is assembled by code from the visitor's own words and is labelled "no AI yet".
 2. **Watch it fill in.** Over about a minute or two the AI writes each block. Every block shows whether the AI wrote it, code wrote it, or the visitor did.
-3. **Ask for changes** in plain language ("make it warmer, add an FAQ"), or click a block and edit it directly. Every change is a new version; old versions can be compared and restored.
+3. **Ask for changes** in plain language ("make it warmer, add an FAQ"), or click a block and edit it directly. Every saved change is a new version; old versions can be compared and restored, and a project can be branched into a new one.
 4. **Check it.** A Checks tab shows the evidence: links work, text is readable, everything asked for is on a page, nothing unsafe is in the output.
 5. **Plug AI in.** Add an assistant that answers visitors' questions from the site's own content, with sources; add small AI features (summarise, classify, draft, extract).
 6. **Ship it.** Download it, open it in an online editor, share a link, or open a pull request on a connected GitHub repository.
@@ -33,12 +33,12 @@ Accounts and sign-in, payments, anything that needs a server or a database, file
 ## The limits
 
 - **Free forever.** No paid service, no new account, no new secret. Everything runs on what Delegate already uses.
-- **Size.** Up to 8 pages and 48 blocks a project.
-- **Guests** (no sign-in): 3 projects, 20 versions each, kept for 7 days, like every guest run. The screen shows the countdown and "Download to keep it".
-- **Sharing a public link needs a connected GitHub account**, and each link is approved by a person, expires (7 days for guests), and can be reported and taken down. Anonymous visitors cannot publish pages under Delegate's name. This is deliberate: an anonymous page builder on our address would be used for phishing, and one such page could get the whole site flagged.
+- **Size.** Up to 8 pages and 48 blocks a project (the first build makes at most 24; the rest are added by asking). A CSV can have up to 2,000 rows.
+- **Guests** (no sign-in): 3 projects, 20 versions each, kept for 7 days, like every guest run. The screen shows the countdown and "Download to keep it". When a project reaches 20 versions it says so and offers to branch into a new project. If Studio's shared storage is nearly full, guests see "Studio storage is full today" instead of a broken page.
+- **Sharing a public link needs a connected GitHub account**, and each link is approved by its author, expires (7 days for guests), and can be reported and taken down. The approval is the author confirming what goes public; it is not a safety review by us. If we take a page down, that GitHub account cannot publish again and its other links go down with it. A link taken down by mistake can be restored by the operator. At most 3 live links per account. Anonymous visitors cannot publish pages under Delegate's name. This is deliberate: an anonymous page builder on our address would be used for phishing, and one such page could get the whole site flagged.
 - **AI inside a built site** is rationed (for example 200 calls a day for a project) so that it can never slow down the main product. When the free models are busy the site says "AI is at capacity" rather than failing silently.
 - **When the AI is unavailable**, a build still finishes, with our scaffold and the visitor's own words, clearly labelled "Built without a model".
-- **Long builds continue on their own** if the visitor closes the tab.
+- **A build always finishes.** While the page is open it keeps building. If the visitor leaves, the project is still there with its first version, and it picks up as soon as they come back. If they never come back, our code finishes it within a day, using the scaffold for whatever the AI had not written yet, and labels it. Continuing in the background within seconds needs a Vercel feature that is still in beta; it is built switched off and turned on only after it has been tried on the real site.
 
 ## What was cut, and why
 
@@ -50,10 +50,12 @@ Accounts and sign-in, payments, anything that needs a server or a database, file
 
 ## What exists today (this step)
 
-The foundation, not the product. Decided and written down: the architecture. Built and tested: the shared contracts every team builds against, the database tables and their safety rules, the plumbing that lets up to ten engineers work in parallel without stepping on each other, and 30 new attack tests (140 in total, 0 succeed). The Studio pages exist but say "not available yet", and Studio is switched off by a code flag; turning it on at the end needs no new setting.
+The foundation, not the product. Decided and written down: the architecture. Built and tested: the shared contracts every team builds against, the database tables and their safety rules, the plumbing that lets up to ten engineers work in parallel without stepping on each other, and 41 new attack tests (151 in total, 0 succeed), plus a table of attacks against the database rules themselves. The Studio pages exist but say "not available yet", and Studio is switched off by a code flag; turning it on at the end needs no new setting.
+
+The foundation was then reviewed by three independent reviewers (security, feasibility, how the work is split). They found 36 problems, four of them blocking. All were fixed before the teams start, and five proposed fixes were rejected for a stated reason; the list is at the end of the ADR. The main changes: a taken-down publisher is now stopped, not just one page; one visitor can no longer switch AI off for every built site or fill the database; a project created from a description now really works against the database; the CSV dashboard has a complete path from upload to chart; and "continues without a tab" was replaced by the honest version above.
 
 ## What happens next
 
-Ten workstreams build in parallel: the kit; the checks; the builder agents; storage and API; the safe preview; the Studio screens; export and shipping; AI plug-ins; long-running builds; and the tests that measure quality. Then: wire it together, run the four example projects live, measure, review the screens and the security, and switch it on in steps (building first, sharing and AI features after a day of watching).
+First the lead merges this foundation with the four other foundations of the milestone, so that everyone starts from one base. Then ten workstreams build in parallel: the kit; the checks; the builder agents; storage and API; the safe preview; the Studio screens; export and shipping; AI plug-ins; long-running builds; and the tests that measure quality. Then: wire it together, run the four example projects live, measure, review the screens and the security, and switch it on in steps (building first, sharing and AI features after a day of watching).
 
-**Not verified yet, to be honest about it:** nothing here has run on a live model (there is no key in the build environment); the "continue without a tab" fast path and the StackBlitz hand-off each depend on an outside service behaving as documented and must be tried on the real site before they are switched on.
+**Not verified yet, to be honest about it:** nothing here has run on a live model (there is no key in the build environment); the background fast path and the StackBlitz hand-off each depend on an outside service behaving as documented and must be tried on the real site before they are switched on; the isolation of previews has been tested as rules in code, not yet in real browsers (that is the preview team's first deliverable); and the database changes have run on the test database, not on Neon.
