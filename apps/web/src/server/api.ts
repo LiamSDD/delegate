@@ -8,7 +8,11 @@ import {
 import type { StudioMissionDeps } from "@delegate/studio";
 import { z } from "zod";
 
-import { RUNNABLE_MISSION_IDS } from "@/lib/m2-contract";
+import {
+  RUNNABLE_MISSION_IDS,
+  STUDIO_FORK_REFUSAL,
+  UNFORKABLE_MISSION_IDS,
+} from "@/lib/m2-contract";
 import { COMPANY_URL_REJECTION_MESSAGES, normaliseCompanyUrl } from "@/lib/runs/company-url";
 import { validatePlanEdit } from "@/lib/runs/plan";
 import { runTarget } from "@/lib/runs/target";
@@ -779,6 +783,9 @@ export async function handleForkRun(
     const parent = await getRunRecord(app, session.userId, runId);
     if (parent?.workspaceId !== session.workspaceId) return notFound();
     const missionId = parent.mission;
+    if ((UNFORKABLE_MISSION_IDS as readonly string[]).includes(missionId)) {
+      return apiError(400, "invalid_request", STUDIO_FORK_REFUSAL);
+    }
     if (!isRunnableMission(missionId)) {
       return apiError(400, "invalid_request", "This mission cannot be forked.");
     }

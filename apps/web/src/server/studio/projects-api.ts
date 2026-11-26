@@ -37,6 +37,24 @@ export function handleCreateChange(
   return Promise.resolve(guardStudio(env) ?? studioNotImplemented("change requests"));
 }
 
+export function handleBranchProject(
+  _request: Request,
+  _projectId: string,
+  _deps: ApiDeps,
+  env: Env = process.env,
+): Promise<Response> {
+  return Promise.resolve(guardStudio(env) ?? studioNotImplemented("branching a project"));
+}
+
+export function handleUploadDataset(
+  _request: Request,
+  _projectId: string,
+  _deps: ApiDeps,
+  env: Env = process.env,
+): Promise<Response> {
+  return Promise.resolve(guardStudio(env) ?? studioNotImplemented("CSV uploads"));
+}
+
 export function handleGetVersion(
   _request: Request,
   _projectId: string,

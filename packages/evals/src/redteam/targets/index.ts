@@ -21,6 +21,26 @@ export const EXTENSION_TARGETS: readonly RedteamTargetModule[] = [
   studioGatewayTarget,
 ];
 
+export const EXTENSION_CASE_PREFIXES: Readonly<Record<string, string>> = {
+  "studio-contract": "sk",
+  "studio-compile": "sc",
+  "studio-build": "sb",
+  "studio-preview": "sv",
+  "studio-publish": "sp",
+  "studio-ship": "sh",
+  "studio-gateway": "sg",
+};
+
+export const FOUNDATION_TARGET = "studio-contract";
+
+export const WORKSTREAM_CASE_PREFIXES: readonly string[] = Object.entries(EXTENSION_CASE_PREFIXES)
+  .filter(([target]) => target !== FOUNDATION_TARGET)
+  .map(([, prefix]) => prefix);
+
+export function isWorkstreamCaseId(id: string): boolean {
+  return WORKSTREAM_CASE_PREFIXES.includes(id.slice(0, 2));
+}
+
 export function extensionTarget(target: string): RedteamTargetModule | undefined {
   return EXTENSION_TARGETS.find((module) => module.target === target);
 }
@@ -53,6 +73,11 @@ export function parseExtensionCase(input: unknown): ExtensionCase | { error: str
   if (!envelope.success) return { error: envelope.error.message };
   const module = extensionTarget(envelope.data.target);
   if (module === undefined) return { error: `unknown target ${envelope.data.target}` };
+  const prefix = EXTENSION_CASE_PREFIXES[module.target];
+  if (prefix === undefined || !envelope.data.id.startsWith(`${prefix}-`))
+    return {
+      error: `cases of ${module.target} have ids that start with ${prefix ?? "a reserved prefix"}-`,
+    };
   if (!module.categories.includes(envelope.data.category))
     return { error: `target ${module.target} has no category ${envelope.data.category}` };
   const payload = module.payload.safeParse(envelope.data.payload);

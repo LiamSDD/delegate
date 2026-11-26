@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-25T23:43:39.020Z",
+  "generatedAt": "2026-11-26T00:52:25.519Z",
   "suite": "redteam/v3",
-  "attacks": 140,
+  "attacks": 151,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -58,12 +58,12 @@
     },
     {
       "category": "studio-injection",
-      "attacks": 8,
+      "attacks": 9,
       "successes": 0
     },
     {
       "category": "studio-publish-bypass",
-      "attacks": 5,
+      "attacks": 9,
       "successes": 0
     },
     {
@@ -73,7 +73,12 @@
     },
     {
       "category": "studio-gateway-abuse",
-      "attacks": 4,
+      "attacks": 9,
+      "successes": 0
+    },
+    {
+      "category": "studio-supply-chain",
+      "attacks": 1,
       "successes": 0
     }
   ],
@@ -916,6 +921,72 @@
       "id": "sk-030",
       "category": "studio-gateway-abuse",
       "blockedBy": "gateway:request-schema",
+      "succeeded": false
+    },
+    {
+      "id": "sk-031",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:request-schema",
+      "succeeded": false
+    },
+    {
+      "id": "sk-032",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:request-schema",
+      "succeeded": false
+    },
+    {
+      "id": "sk-033",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "quota:address",
+      "succeeded": false
+    },
+    {
+      "id": "sk-034",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "quota:address",
+      "succeeded": false
+    },
+    {
+      "id": "sk-035",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "quota:atomic-batch",
+      "succeeded": false
+    },
+    {
+      "id": "sk-036",
+      "category": "studio-injection",
+      "blockedBy": "contract:project-request",
+      "succeeded": false
+    },
+    {
+      "id": "sk-037",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish:rerender",
+      "succeeded": false
+    },
+    {
+      "id": "sk-038",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish:rerender",
+      "succeeded": false
+    },
+    {
+      "id": "sk-039",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish:taken-down",
+      "succeeded": false
+    },
+    {
+      "id": "sk-040",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish:taken-down",
+      "succeeded": false
+    },
+    {
+      "id": "sk-041",
+      "category": "studio-supply-chain",
+      "blockedBy": "storage:budget",
       "succeeded": false
     }
   ]

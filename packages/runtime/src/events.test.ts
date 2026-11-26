@@ -354,6 +354,7 @@ const samples: Record<RunEvent["type"], unknown> = {
       versionId: STUDIO_VERSION,
       specHash: "a".repeat(64),
       outputHash: "b".repeat(64),
+      kitVersion: "1.0.0",
       title: "Share Paws of Leeds for 7 days",
       reason: "Publishing a public page always needs human approval",
       files: 3,

@@ -8,7 +8,6 @@ import { isStudioEnabled } from "@/flags";
 
 import type { AppDatabase } from "../db";
 import type { RunContext } from "../runs";
-import { studioContinuation } from "./continuation";
 import { connectedGithubLogin, isStudioStoreReady, studioQuotas, studioStore } from "./store";
 
 export interface StudioReadiness {
@@ -38,11 +37,10 @@ export async function studioMissionDeps(
     return {
       compiler,
       scaffolder: createKitScaffolder(),
-      checker: createSpecChecker(compiler.catalogue()),
+      checker: createSpecChecker(compiler.catalogue(), compiler.appRuntime()),
       gate: createPublishGate(),
       store: studioStore(app, session),
       quotas: studioQuotas(app),
-      continuation: studioContinuation(),
       newId: randomUUID,
       ...(login === undefined ? {} : { connectedGithubLogin: login }),
     };

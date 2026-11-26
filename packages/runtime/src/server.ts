@@ -33,7 +33,12 @@ import {
   type LatencyMode,
   type ModelsConfig,
 } from "./models";
-import { MISSION_RUNTIMES, missionRuntime, type MissionStatus } from "./mission-registry";
+import {
+  MISSION_RUNTIMES,
+  missionPolicies,
+  missionRuntime,
+  type MissionStatus,
+} from "./mission-registry";
 import { MISSIONS, type MissionId } from "./missions";
 import { type AnswerEvent } from "./missions/build-agent/answer";
 import {
@@ -123,6 +128,7 @@ export {
   BUILD_AGENT_FETCH_PAGES,
   githubAppFromEnv,
   MISSION_RUNTIMES,
+  missionPolicies,
   missionRuntime,
   RESEARCH_FETCH_PAGES,
   type MissionExecution,
@@ -361,9 +367,9 @@ async function executeMission(
     env: options.env,
     emitter: createRunEmitter(emit),
     budget: new Budget({ run: RUN_BUDGETS[audience] }),
-    policies: MISSION_RUNTIMES[mission.id]
-      .policies(audience, options.findInstallation !== undefined)
-      .map((policy) => withConnectorAccess(policy, options.connections?.hosts ?? [])),
+    policies: missionPolicies(mission.id, audience, options).map((policy) =>
+      withConnectorAccess(policy, options.connections?.hosts ?? []),
+    ),
     ...(options.connections === undefined
       ? {}
       : {
@@ -673,3 +679,11 @@ export { readGitHubAppConfig, type GitHubAppClient } from "./github/app";
 export { createSandboxProvider, sandboxKindFor } from "./sandbox";
 export { STUDIO_NOT_AVAILABLE, type StudioRunDependencies } from "./missions/studio/run";
 export { type StudioShipRunDependencies } from "./missions/studio-ship/run";
+export {
+  answerFromProject,
+  createProjectKnowledge,
+  isStudioAssistantReady,
+  runAiFeature,
+  type StudioAiCall,
+  type StudioAiResult,
+} from "./missions/studio-assistant";

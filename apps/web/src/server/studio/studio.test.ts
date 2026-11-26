@@ -113,7 +113,12 @@ describe("studio wiring", () => {
 });
 
 describe("startStudioRun", () => {
-  const input = { mode: "create" as const, projectId: PROJECT, brief: "A habit tracker" };
+  const input = {
+    mode: "create" as const,
+    projectId: PROJECT,
+    scaffoldVersionId: "22222222-2222-4222-8222-222222222222",
+    brief: "A habit tracker",
+  };
 
   async function session() {
     const studio = await studioSession(

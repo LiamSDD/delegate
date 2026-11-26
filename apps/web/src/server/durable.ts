@@ -37,6 +37,8 @@ export interface DurableDeps {
   studio?: (app: AppDatabase, ctx: RunContext) => Promise<StudioMissionDeps | undefined>;
 }
 
+const SHIPPING_MISSIONS: ReadonlySet<string> = new Set(["ship-a-pr", "studio-ship"]);
+
 const holder = globalThis as typeof globalThis & { __delegateResuming?: Set<string> };
 
 function resuming(): Set<string> {
@@ -119,7 +121,7 @@ async function resumeRun(
       ...(approvals === undefined ? {} : { autoApprovePlan: approvals.plan === "auto" }),
       ...(connections === undefined ? {} : { connections }),
       ...(studio === undefined ? {} : { studio }),
-      ...(missionId === "ship-a-pr" && mayAsk && deps.shipInstallations !== undefined
+      ...(SHIPPING_MISSIONS.has(missionId) && mayAsk && deps.shipInstallations !== undefined
         ? { findInstallation: deps.shipInstallations(record.workspaceId, userId) }
         : {}),
       ...(link === undefined

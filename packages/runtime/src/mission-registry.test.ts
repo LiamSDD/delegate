@@ -18,17 +18,24 @@ import {
   STUDIO_SHIP_STEP_IDS,
   STUDIO_STEP_IDS,
 } from "@delegate/studio";
+import { createFakeStudioDeps } from "@delegate/studio/testing";
 import { describe, expect, it } from "vitest";
 
 import { CHILD_MISSION_IDS, PlanStepsSchema, type RunEventDraft } from "./events";
 import {
   BUILD_AGENT_FETCH_PAGES,
   MISSION_RUNTIMES,
+  missionPolicies,
   missionRuntime,
   RESEARCH_FETCH_PAGES,
 } from "./mission-registry";
 import { MISSION_IDS, MISSIONS, studioPlan, studioShipPlan } from "./missions";
-import { CORE_PROMPT_FILES, RUNTIME_PROMPT_FILES, runMission } from "./server";
+import {
+  CORE_PROMPT_FILES,
+  RUNTIME_PROMPT_FILES,
+  runMission,
+  type RunMissionOptions,
+} from "./server";
 
 describe("mission registry", () => {
   it("has exactly one runtime entry per registered mission", () => {
@@ -67,6 +74,30 @@ describe("mission registry", () => {
     ]);
     expect(MISSION_RUNTIMES["studio-ship"].policies("public-demo", true)).toEqual([
       studioShipConnectedPolicy,
+    ]);
+  });
+
+  it("chooses the Studio ship policy from the connected GitHub login, never from an installation finder", () => {
+    const base = { env: {} } as unknown as RunMissionOptions;
+    const findInstallation = (() => Promise.resolve(null)) as unknown as NonNullable<
+      RunMissionOptions["findInstallation"]
+    >;
+    const studio = createFakeStudioDeps();
+    const connected = createFakeStudioDeps({ githubLogin: "octocat" });
+    expect(missionPolicies("studio-ship", "public-demo", { ...base, findInstallation })).toEqual([
+      studioShipGuestPolicy,
+    ]);
+    expect(
+      missionPolicies("studio-ship", "public-demo", { ...base, findInstallation, studio }),
+    ).toEqual([studioShipGuestPolicy]);
+    expect(missionPolicies("studio-ship", "public-demo", { ...base, studio: connected })).toEqual([
+      studioShipConnectedPolicy,
+    ]);
+    expect(missionPolicies("ship-a-pr", "public-demo", { ...base, findInstallation })).toEqual([
+      shipConnectedPolicy,
+    ]);
+    expect(missionPolicies("ship-a-pr", "public-demo", { ...base, studio: connected })).toEqual([
+      shipDemoPolicy,
     ]);
   });
 });

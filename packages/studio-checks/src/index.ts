@@ -1,5 +1,6 @@
 import {
   StudioNotImplementedError,
+  type AppRuntime,
   type KitCatalogue,
   type PublishGate,
   type SpecChecker,
@@ -11,7 +12,10 @@ export function areChecksReady(): boolean {
   return false;
 }
 
-export function createSpecChecker(_catalogue: KitCatalogue): SpecChecker {
+export function createSpecChecker(
+  _catalogue: KitCatalogue,
+  _appRuntime: AppRuntime | null = null,
+): SpecChecker {
   throw new StudioNotImplementedError("spec checker");
 }
 

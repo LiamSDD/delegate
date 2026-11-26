@@ -32,7 +32,7 @@ describe("Studio pages before the product exists", () => {
 
   it("render the typed stubs of other workstreams as 'not built yet', never as a pretend preview", () => {
     const frame = renderToString(
-      createElement(PreviewFrame, { bundle: null, path: "/", width: "desktop", selectable: false }),
+      createElement(PreviewFrame, { source: null, path: "/", width: "desktop", selectable: false }),
     );
     expect(frame).toContain("not built yet");
     expect(frame).not.toContain("<iframe");

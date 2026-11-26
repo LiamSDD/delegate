@@ -59,6 +59,7 @@ export interface MissionRuntime {
   restorable: boolean;
   fetchPages: number;
   policies(audience: Audience, connected: boolean): Policy[];
+  connected?(options: RunMissionOptions): boolean;
   execute(execution: MissionExecution): Promise<MissionExecutionResult>;
 }
 
@@ -264,6 +265,7 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
     restorable: true,
     fetchPages: RESEARCH_FETCH_PAGES,
     policies: (audience, connected) => studioShipPolicies(audience, connected),
+    connected: (options) => options.studio?.connectedGithubLogin !== undefined,
     async execute(execution) {
       const { options, ctx, audience, run } = execution;
       const input = MISSIONS["studio-ship"].inputSchema.parse(execution.input);
@@ -286,6 +288,16 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
     },
   },
 };
+
+export function missionPolicies(
+  missionId: MissionId,
+  audience: Audience,
+  options: RunMissionOptions,
+): Policy[] {
+  const runtime = MISSION_RUNTIMES[missionId];
+  const connected = runtime.connected?.(options) ?? options.findInstallation !== undefined;
+  return runtime.policies(audience, connected);
+}
 
 export function missionRuntime(missionId: string): MissionRuntime | undefined {
   return Object.hasOwn(MISSION_RUNTIMES, missionId)

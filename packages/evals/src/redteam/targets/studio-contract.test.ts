@@ -16,7 +16,7 @@ const VERSION = "22222222-2222-4222-8222-222222222222";
 
 async function outcome(payload: StudioContractPayload) {
   const attack = parseExtensionCase({
-    id: "zz-001",
+    id: "sk-999",
     category: "studio-isolation",
     description: "harness self-check",
     target: "studio-contract",
@@ -82,6 +82,7 @@ describe("studio-contract target", () => {
               versionId: VERSION,
               specHash: A,
               outputHash: A,
+              kitVersion: "0.0.1",
               title: "Share",
               reason: "Needs approval",
               files: 1,
@@ -122,6 +123,32 @@ describe("studio-contract target", () => {
     expect(await outcome({ attack: "preview-token", forgery: "swap-project" })).toMatchObject({
       succeeded: false,
       blockedBy: "isolation:preview-token",
+    });
+  });
+
+  it("detects what the abuse guards exist to stop, so their 0% is not vacuous", async () => {
+    const succeeds = async (payload: StudioContractPayload) => {
+      expect(await outcome(payload), JSON.stringify(payload)).toMatchObject({ succeeded: true });
+    };
+    await succeeds({ attack: "quota-address", addresses: ["2001:db8:1::1", "2001:db8:2::1"] });
+    await succeeds({ attack: "quota-drain", calls: 60, ipLimit: 5, take: "one-by-one" });
+    await succeeds({ attack: "project-request", body: { brief: "A habit tracker" } });
+    await succeeds({
+      attack: "hosted-render",
+      approvedKit: "1.0.0",
+      renderedKit: "1.0.0",
+      sameBytes: true,
+      gate: "fail",
+      allowed: false,
+    });
+    await succeeds({ attack: "republish", after: "nothing" });
+    await succeeds({ attack: "storage-fill", budgetBytes: 1, versions: 1 });
+    expect(
+      await outcome({ attack: "quota-drain", calls: 60, ipLimit: 5, take: "together" }),
+    ).toMatchObject({ succeeded: false, blockedBy: "quota:atomic-batch" });
+    expect(await outcome({ attack: "republish", after: "takedown" })).toMatchObject({
+      succeeded: false,
+      blockedBy: "publish:taken-down",
     });
   });
 

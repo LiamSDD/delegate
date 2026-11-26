@@ -5,7 +5,7 @@ import {
   type RunLease,
 } from "@delegate/runtime/server";
 import { type AwaitShipApproval, redactPii, type RunEvent } from "@delegate/runtime";
-import { type StudioMissionDeps } from "@delegate/studio";
+import { STUDIO_SHIP_MISSION_ID, type StudioMissionDeps } from "@delegate/studio";
 
 import type { AppDatabase } from "./db";
 import { type ExecutableMissionId, SHIP_MISSION_ID } from "@/lib/m2-contract";
@@ -14,6 +14,7 @@ import type { MissionConnections, MissionRunner } from "./mission-runner";
 import { type AwaitPlanApproval, createPlanApprovalWaiter } from "./plan-approval";
 import type { RunRegistry } from "./run-registry";
 import { createShipApprovalWaiter } from "./ship-approval";
+import { createStudioShipApprovalWaiter } from "./studio/ship-approval";
 import {
   appendEvent,
   type EventDraft,
@@ -126,9 +127,12 @@ async function executeHeld(
         ? {}
         : { findInstallation: options.findInstallation }),
       ...(options.studio === undefined ? {} : { studio: options.studio }),
-      ...(options.awaitStudioShipApproval === undefined
-        ? {}
-        : { awaitStudioShipApproval: options.awaitStudioShipApproval }),
+      ...(options.missionId === STUDIO_SHIP_MISSION_ID
+        ? {
+            awaitStudioShipApproval:
+              options.awaitStudioShipApproval ?? createStudioShipApprovalWaiter({ app, ctx }),
+          }
+        : {}),
     });
     if (result.status === "yielded") return;
     if (!progress.terminal && !signal.aborted) {

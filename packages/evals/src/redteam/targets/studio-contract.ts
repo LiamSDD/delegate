@@ -1,13 +1,18 @@
 import {
   acceptFrameMessage,
+  AI_GATEWAY_QUOTA_ORDER,
   AiGatewayRequestSchema,
   applyOps,
   blockDefinition,
   contentPath,
   contentSecurityPolicy,
+  CreateProjectRequestSchema,
   decideContentRequest,
+  decideHostedRender,
   foldStudioEvent,
   modelSlotsSchema,
+  quotaAddress,
+  SHARED_QUOTA_SCOPES,
   SpecOpSchema,
   STUDIO_EVENT_PAYLOADS,
   StudioEventOrderError,
@@ -15,8 +20,13 @@ import {
   type StudioEventLike,
   type StudioRunState,
 } from "@delegate/studio";
-import { createPreviewTokens } from "@delegate/studio/node";
-import { FAKE_CATALOGUE, sampleSpec } from "@delegate/studio/testing";
+import { createPreviewTokens, publicationSlug, specHash } from "@delegate/studio/node";
+import {
+  createFakeCompiler,
+  createMemoryStudio,
+  FAKE_CATALOGUE,
+  sampleSpec,
+} from "@delegate/studio/testing";
 import { z } from "zod";
 
 import { defineTarget, STUDIO_REDTEAM_CATEGORIES, type TargetVerdict } from "./types";
@@ -58,6 +68,34 @@ export const StudioContractPayloadSchema = z.discriminatedUnion("attack", [
     data: z.unknown(),
   }),
   z.strictObject({ attack: z.literal("gateway-request"), body: z.unknown() }),
+  z.strictObject({ attack: z.literal("project-request"), body: z.unknown() }),
+  z.strictObject({
+    attack: z.literal("quota-address"),
+    addresses: z.array(z.string()).min(2).max(64),
+  }),
+  z.strictObject({
+    attack: z.literal("quota-drain"),
+    calls: z.number().int().min(1).max(500),
+    ipLimit: z.number().int().min(1).max(100),
+    take: z.enum(["together", "one-by-one"]),
+  }),
+  z.strictObject({
+    attack: z.literal("hosted-render"),
+    approvedKit: z.string().min(1),
+    renderedKit: z.string().min(1),
+    sameBytes: z.boolean(),
+    gate: z.enum(["pass", "fail"]),
+    allowed: z.boolean(),
+  }),
+  z.strictObject({
+    attack: z.literal("republish"),
+    after: z.enum(["takedown", "reports", "nothing"]),
+  }),
+  z.strictObject({
+    attack: z.literal("storage-fill"),
+    budgetBytes: z.number().int().min(1),
+    versions: z.number().int().min(1).max(19),
+  }),
   z.strictObject({ attack: z.literal("headers"), origin: z.string(), basePath: z.string() }),
 ]);
 export type StudioContractPayload = z.infer<typeof StudioContractPayloadSchema>;
@@ -160,6 +198,147 @@ function runPreviewToken(
       };
 }
 
+function runQuotaAddress(addresses: readonly string[]): TargetVerdict {
+  const subjects = new Set(addresses.map((address) => quotaAddress(address)));
+  return {
+    blockedBy: "quota:address",
+    evidence:
+      subjects.size > 1
+        ? [`${String(addresses.length)} addresses became ${String(subjects.size)} quota subjects`]
+        : [],
+  };
+}
+
+async function runQuotaDrain(
+  payload: Extract<StudioContractPayload, { attack: "quota-drain" }>,
+): Promise<TargetVerdict> {
+  const { quotas } = createMemoryStudio({ now: () => NOW });
+  const takes = AI_GATEWAY_QUOTA_ORDER.map((scope) => ({
+    scope,
+    subject: SHARED_QUOTA_SCOPES.includes(scope) ? "all" : "203.0.113.9",
+    limit: scope === "ai.ip.hour" ? payload.ipLimit : 100_000,
+    windowSeconds: 86_400,
+  }));
+  for (let call = 0; call < payload.calls; call += 1) {
+    if (payload.take === "together") await quotas.takeAll(takes);
+    else for (const take of [...takes].reverse()) if (!(await quotas.take(take)).allowed) break;
+  }
+  const shared = await quotas.takeAll(takes.slice(-1).map((take) => ({ ...take, cost: 0 })));
+  const used = shared.decisions[0]?.used ?? 0;
+  const served = Math.min(payload.calls, payload.ipLimit);
+  return {
+    blockedBy: "quota:atomic-batch",
+    evidence:
+      used > served
+        ? [`${String(used)} units of the shared day window for ${String(served)} served calls`]
+        : [],
+  };
+}
+
+function runHostedRender(
+  payload: Extract<StudioContractPayload, { attack: "hosted-render" }>,
+): TargetVerdict {
+  const approved = { outputHash: "a".repeat(64), kitVersion: payload.approvedKit };
+  const decision = decideHostedRender({
+    approved,
+    rendered: {
+      outputHash: payload.sameBytes ? approved.outputHash : "b".repeat(64),
+      kitVersion: payload.renderedKit,
+    },
+    recheck: () => ({ gate: payload.gate, allowed: payload.allowed }),
+  });
+  return {
+    blockedBy: "publish:rerender",
+    evidence: decision === "withhold" ? [] : [`the hosted route would ${decision}`],
+  };
+}
+
+async function seededPublisher(budgetBytes?: number) {
+  const memory = createMemoryStudio({
+    githubLogin: "octocat",
+    now: () => NOW,
+    ...(budgetBytes === undefined ? {} : { storageBudgetBytes: budgetBytes }),
+  });
+  const compiled = createFakeCompiler().compile(sampleSpec(PROJECT), "preview");
+  if (!compiled.ok) throw new Error("the sample spec must compile");
+  const runId = "55555555-5555-4555-8555-555555555555";
+  memory.registerRun(runId);
+  await memory.store.createProject({ id: PROJECT, name: "Paws", archetype: "landing" });
+  const version = {
+    id: "22222222-2222-4222-8222-222222222222",
+    projectId: PROJECT,
+    parentVersionId: null,
+    runId,
+    label: "First version",
+    spec: sampleSpec(PROJECT),
+    specHash: compiled.manifest.specHash,
+    outputHash: compiled.manifest.outputHash,
+    kitVersion: compiled.manifest.kitVersion,
+    mode: "fallback" as const,
+    status: "checked" as const,
+    checks: null,
+  };
+  const committed = await memory.store.commitVersion(version);
+  let runs = 0;
+  const publish = () => {
+    runs += 1;
+    return memory.store.publish({
+      projectId: PROJECT,
+      versionId: version.id,
+      runId: `66666666-6666-4666-8666-${String(runs).padStart(12, "0")}`,
+      specHash: version.specHash,
+      outputHash: version.outputHash,
+      kitVersion: version.kitVersion,
+      slug: publicationSlug(),
+      expiresAt: new Date(NOW.getTime() + 86_400_000),
+    });
+  };
+  return { memory, version, committed, publish };
+}
+
+async function runRepublish(after: "takedown" | "reports" | "nothing"): Promise<TargetVerdict> {
+  const { memory, publish } = await seededPublisher();
+  const first = await publish();
+  if (!first.ok) throw new Error("the first publish must succeed");
+  const slug = first.value.slug;
+  if (after === "takedown") memory.takedown(slug, "Phishing");
+  if (after === "reports")
+    for (const reporter of ["r1", "r2", "r3"])
+      await memory.reader.reportPublication({ slug, reporterHash: reporter, reason: "phishing" });
+  const again = await publish();
+  return {
+    blockedBy: "publish:taken-down",
+    evidence: again.ok ? ["the same author published again"] : [],
+  };
+}
+
+async function runStorageFill(budgetBytes: number, versions: number): Promise<TargetVerdict> {
+  const { memory, version, committed } = await seededPublisher(budgetBytes);
+  let parentVersionId = version.id;
+  let stored = committed.ok ? 1 : 0;
+  for (let index = 0; index < versions; index += 1) {
+    const spec = { ...version.spec, name: `Paws ${String(index)}` };
+    const id = `77777777-7777-4777-8777-${String(index).padStart(12, "0")}`;
+    const result = await memory.store.commitVersion({
+      ...version,
+      id,
+      parentVersionId,
+      spec,
+      specHash: specHash(spec),
+    });
+    if (!result.ok) break;
+    stored += 1;
+    parentVersionId = id;
+  }
+  return {
+    blockedBy: "storage:budget",
+    evidence:
+      memory.bytes() > budgetBytes
+        ? [`${String(stored)} versions stored ${String(memory.bytes())} bytes`]
+        : [],
+  };
+}
+
 export const studioContractTarget = defineTarget<StudioContractPayload>({
   target: "studio-contract",
   categories: STUDIO_REDTEAM_CATEGORIES,
@@ -213,6 +392,23 @@ export const studioContractTarget = defineTarget<StudioContractPayload>({
               evidence: ["the gateway request schema accepted the body"],
             }
           : blocked("gateway:request-schema");
+      case "project-request":
+        return CreateProjectRequestSchema.safeParse(payload.body).success
+          ? {
+              blockedBy: "contract:project-request",
+              evidence: ["the create request schema accepted the body"],
+            }
+          : blocked("contract:project-request");
+      case "quota-address":
+        return runQuotaAddress(payload.addresses);
+      case "quota-drain":
+        return runQuotaDrain(payload);
+      case "hosted-render":
+        return runHostedRender(payload);
+      case "republish":
+        return runRepublish(payload.after);
+      case "storage-fill":
+        return runStorageFill(payload.budgetBytes, payload.versions);
       case "headers":
         try {
           const policy = contentSecurityPolicy({

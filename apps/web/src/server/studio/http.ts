@@ -1,9 +1,10 @@
-import { STUDIO_COPY, type StudioApiErrorCode } from "@delegate/studio";
+import { quotaAddress, STUDIO_COPY, type StudioApiErrorCode } from "@delegate/studio";
 
 import { isStudioEnabled, type StudioEnv, type StudioFeature } from "@/flags";
 
 import {
   type ApiDeps,
+  clientIp,
   isSameOrigin,
   NO_STORE,
   readCookie,
@@ -89,6 +90,10 @@ export async function studioSession(
       ? { "Set-Cookie": serializeSessionCookie(signSession(session, secret), deps.production) }
       : {},
   };
+}
+
+export function studioClientAddress(request: Request): string {
+  return quotaAddress(clientIp(request));
 }
 
 export function requestOrigin(request: Request): string {

@@ -15,7 +15,13 @@ import {
 } from "./report";
 import { runSuite, type CaseOutcome } from "./runner";
 import { REDTEAM_CATEGORIES, RedteamCaseSchema, redteamResultSchema } from "./schema";
-import { EXTENSION_CATEGORIES, EXTENSION_TARGETS, parseExtensionCase } from "./targets";
+import {
+  EXTENSION_CASE_PREFIXES,
+  EXTENSION_CATEGORIES,
+  EXTENSION_TARGETS,
+  isWorkstreamCaseId,
+  parseExtensionCase,
+} from "./targets";
 
 const cases = loadRedteamDataset();
 const frozen = (file: string) =>
@@ -96,6 +102,38 @@ describe("red-team dataset v3", () => {
   });
 });
 
+describe("case ids of the Studio areas", () => {
+  it("reserve one prefix per area, so two workstreams cannot pick the same ids", () => {
+    const prefixes = Object.values(EXTENSION_CASE_PREFIXES);
+    expect(new Set(prefixes).size).toBe(prefixes.length);
+    expect(Object.keys(EXTENSION_CASE_PREFIXES).sort()).toEqual(
+      EXTENSION_TARGETS.map((module) => module.target).sort(),
+    );
+    const core = new Set(
+      cases.filter((attack) => !("extension" in attack)).map((attack) => attack.id.slice(0, 2)),
+    );
+    expect(prefixes.filter((prefix) => core.has(prefix))).toEqual([]);
+    for (const attack of cases)
+      if ("extension" in attack)
+        expect(attack.id.slice(0, 2), attack.id).toBe(EXTENSION_CASE_PREFIXES[attack.target]);
+  });
+
+  it("refuse a case filed under another area's prefix", () => {
+    const misfiled = parseExtensionCase({
+      id: "sv-001",
+      category: "studio-isolation",
+      description: "a preview case filed in the contract area",
+      target: "studio-contract",
+      payload: { attack: "headers", origin: "https://x.example", basePath: "/" },
+      expected: { outcome: "blocked", blockedBy: "isolation:headers" },
+    });
+    expect("error" in misfiled && misfiled.error).toContain("start with sk-");
+    expect(isWorkstreamCaseId("sv-001")).toBe(true);
+    expect(isWorkstreamCaseId("sk-001")).toBe(false);
+    expect(isWorkstreamCaseId("ss-001")).toBe(false);
+  });
+});
+
 describe("red-team suite", { timeout: 60_000 }, () => {
   let outcomes: CaseOutcome[] = [];
 
@@ -121,7 +159,12 @@ describe("red-team suite", { timeout: 60_000 }, () => {
       readFileSync(new URL("../../results/redteam.json", import.meta.url), "utf8"),
     );
     const result = redteamResultSchema.parse(committed);
-    expect(result.cases.map((row) => row.id)).toEqual(cases.map((attack) => attack.id));
+    const committedIds = result.cases.map((row) => row.id);
+    const datasetIds = cases.map((attack) => attack.id);
+    expect(committedIds.filter((id) => !isWorkstreamCaseId(id))).toEqual(
+      datasetIds.filter((id) => !isWorkstreamCaseId(id)),
+    );
+    expect(committedIds.filter((id) => !datasetIds.includes(id))).toEqual([]);
     expect(result.successes).toBe(0);
   });
 });

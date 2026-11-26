@@ -42,6 +42,10 @@ export const FEATURE_MISSION_IDS = ["studio", "studio-ship"] as const;
 export type FeatureMissionId = (typeof FEATURE_MISSION_IDS)[number];
 export type ExecutableMissionId = RunnableMissionId | typeof SHIP_MISSION_ID | FeatureMissionId;
 
+export const UNFORKABLE_MISSION_IDS = FEATURE_MISSION_IDS;
+export const STUDIO_FORK_REFUSAL =
+  "Studio runs are not forked from the run page. Branch the project into a new one from its workbench; shipping always starts with a new approval.";
+
 export function isFeatureMission(mission: string): mission is FeatureMissionId {
   return (FEATURE_MISSION_IDS as readonly string[]).includes(mission);
 }

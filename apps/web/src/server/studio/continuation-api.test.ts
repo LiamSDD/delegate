@@ -21,8 +21,6 @@ describe("continuation, until the durability workstream lands", () => {
     expect(
       await driver.enqueue({
         runId: RUN,
-        workspaceId: RUN,
-        userId: RUN,
         reason: "yield",
         attempt: 1,
       }),

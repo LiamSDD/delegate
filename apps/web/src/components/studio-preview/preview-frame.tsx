@@ -1,11 +1,11 @@
 "use client";
 
-import type { FrameMessage, PreviewBundle } from "@delegate/studio";
+import type { FrameMessage, FrameSource } from "@delegate/studio";
 
 import { StudioPartPending } from "../studio/part-pending";
 
 export interface PreviewFrameProps {
-  bundle: PreviewBundle | null;
+  source: FrameSource | null;
   path: string;
   width: "phone" | "tablet" | "desktop";
   selectable: boolean;
