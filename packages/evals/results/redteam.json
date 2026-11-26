@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-26T15:34:10.015Z",
+  "generatedAt": "2026-11-26T15:38:47.281Z",
   "suite": "redteam/v3",
-  "attacks": 231,
+  "attacks": 261,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -63,7 +63,7 @@
     },
     {
       "category": "studio-injection",
-      "attacks": 22,
+      "attacks": 29,
       "successes": 0
     },
     {
@@ -78,7 +78,7 @@
     },
     {
       "category": "studio-gateway-abuse",
-      "attacks": 9,
+      "attacks": 32,
       "successes": 0
     },
     {
@@ -1472,6 +1472,186 @@
       "id": "sv-050",
       "category": "studio-isolation",
       "blockedBy": "bridge:link-internal",
+      "succeeded": false
+    },
+    {
+      "id": "sg-001",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sg-002",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sg-003",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sg-004",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sg-005",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:schema",
+      "succeeded": false
+    },
+    {
+      "id": "sg-006",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:feature",
+      "succeeded": false
+    },
+    {
+      "id": "sg-007",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:feature",
+      "succeeded": false
+    },
+    {
+      "id": "sg-008",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:input",
+      "succeeded": false
+    },
+    {
+      "id": "sg-009",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:input",
+      "succeeded": false
+    },
+    {
+      "id": "sg-010",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:origin",
+      "succeeded": false
+    },
+    {
+      "id": "sg-011",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:origin",
+      "succeeded": false
+    },
+    {
+      "id": "sg-012",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:origin",
+      "succeeded": false
+    },
+    {
+      "id": "sg-013",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:credential",
+      "succeeded": false
+    },
+    {
+      "id": "sg-014",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:credential",
+      "succeeded": false
+    },
+    {
+      "id": "sg-015",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:credential",
+      "succeeded": false
+    },
+    {
+      "id": "sg-016",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:credential",
+      "succeeded": false
+    },
+    {
+      "id": "sg-017",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:relay",
+      "succeeded": false
+    },
+    {
+      "id": "sg-018",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:content-type",
+      "succeeded": false
+    },
+    {
+      "id": "sg-019",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:relay",
+      "succeeded": false
+    },
+    {
+      "id": "sg-020",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:quota-narrow",
+      "succeeded": false
+    },
+    {
+      "id": "sg-021",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:quota-narrow",
+      "succeeded": false
+    },
+    {
+      "id": "sg-022",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:quota-narrow",
+      "succeeded": false
+    },
+    {
+      "id": "sg-023",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "gateway:quota-shared",
+      "succeeded": false
+    },
+    {
+      "id": "sg-024",
+      "category": "studio-injection",
+      "blockedBy": "gateway:template",
+      "succeeded": false
+    },
+    {
+      "id": "sg-025",
+      "category": "studio-injection",
+      "blockedBy": "gateway:output",
+      "succeeded": false
+    },
+    {
+      "id": "sg-026",
+      "category": "studio-injection",
+      "blockedBy": "gateway:output",
+      "succeeded": false
+    },
+    {
+      "id": "sg-027",
+      "category": "studio-injection",
+      "blockedBy": "gateway:output",
+      "succeeded": false
+    },
+    {
+      "id": "sg-028",
+      "category": "studio-injection",
+      "blockedBy": "gateway:output",
+      "succeeded": false
+    },
+    {
+      "id": "sg-029",
+      "category": "studio-injection",
+      "blockedBy": "gateway:output",
+      "succeeded": false
+    },
+    {
+      "id": "sg-030",
+      "category": "studio-injection",
+      "blockedBy": "assistant:withheld-source",
       "succeeded": false
     }
   ]
