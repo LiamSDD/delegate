@@ -4,8 +4,11 @@ import { CommandPaletteButton } from "@/components/command-palette";
 import { Monogram } from "@/components/monogram";
 import { NavLinks } from "@/components/nav-links";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { isStudioEnabled } from "@/flags";
+import { navItems } from "@/lib/nav";
 
 export function SiteHeader() {
+  const items = navItems({ studio: isStudioEnabled(process.env) });
   return (
     <header
       data-print="hide"
@@ -17,7 +20,7 @@ export function SiteHeader() {
           <span className="font-serif text-xl leading-none tracking-display">Delegate</span>
         </Link>
         <nav aria-label="Primary" className="hidden md:block">
-          <NavLinks />
+          <NavLinks items={items} />
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <CommandPaletteButton />
@@ -25,7 +28,7 @@ export function SiteHeader() {
         </div>
       </div>
       <nav aria-label="Primary" className="border-t border-border px-4 md:hidden">
-        <NavLinks className="h-11 overflow-x-auto" placement="row" />
+        <NavLinks className="h-11 overflow-x-auto" placement="row" items={items} />
       </nav>
     </header>
   );

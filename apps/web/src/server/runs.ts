@@ -365,12 +365,18 @@ export async function listRuns(
   });
 }
 
+const APPROVAL_WAIT_EVENT_TYPES: ReadonlySet<string> = new Set([
+  "plan.proposed",
+  "ship.approval.requested",
+  "studio.ship.requested",
+]);
+
 export function isStale(record: RunRecord, now: Date): boolean {
   if (record.lastEventType !== null && isTerminalEventType(record.lastEventType)) return false;
   const age = now.getTime() - record.createdAt.getTime();
   const silence = now.getTime() - (record.lastEventAt ?? record.createdAt).getTime();
   const quietLimit =
-    record.lastEventType === "plan.proposed" || record.lastEventType === "ship.approval.requested"
+    record.lastEventType !== null && APPROVAL_WAIT_EVENT_TYPES.has(record.lastEventType)
       ? PLAN_APPROVAL_GRACE_MS
       : STALE_AFTER_MS;
   return age > MAX_RUN_DURATION_MS && silence > quietLimit;

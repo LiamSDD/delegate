@@ -24,3 +24,38 @@ export interface ShipEnv {
 export function isShipAPrEnabled(env: ShipEnv): boolean {
   return env.DELEGATE_SHIP_A_PR === "1";
 }
+
+export const STUDIO: Readonly<Record<StudioFeature, boolean>> = {
+  enabled: false,
+  sharing: false,
+  pullRequests: false,
+  aiGateway: false,
+  queueContinuation: false,
+  codeTier: false,
+  fullStack: false,
+  publicLinks: false,
+};
+
+export type StudioFeature =
+  | "enabled"
+  | "sharing"
+  | "pullRequests"
+  | "aiGateway"
+  | "queueContinuation"
+  | "codeTier"
+  | "fullStack"
+  | "publicLinks";
+
+export interface StudioEnv {
+  NODE_ENV?: string | undefined;
+  DELEGATE_STUDIO?: string | undefined;
+}
+
+export function isStudioEnabled(
+  env: StudioEnv,
+  feature: StudioFeature = "enabled",
+  flags: Readonly<Record<StudioFeature, boolean>> = STUDIO,
+): boolean {
+  if (env.DELEGATE_STUDIO === "1" && env.NODE_ENV !== "production") return true;
+  return flags.enabled && flags[feature];
+}

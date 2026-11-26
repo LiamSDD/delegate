@@ -1,0 +1,1094 @@
+{
+  "milestone": "M6",
+  "doneWhen": [
+    "A visitor types a description on the home page, lands in /studio/[projectId] and sees a real scaffold preview in under 3 seconds, before any model call; within about 2 minutes on the free chain version 1 replaces it, with every block marked as written by a model, by code or by the visitor.",
+    "Asking for a change in plain language, or saving direct edits, produces a new immutable version; versions can be compared and restored (restore is a first-class change); a project can be branched into a new project, which is Studio's form of fork; every build and change is a run with trace, replay and compare, and the generic fork route refuses Studio runs.",
+    "The Checks tab shows the deterministic check report for the exact output (compile hash, structure, links, accessibility, requirement coverage, safety) with evidence; browser-reported results are labelled and never unlock publishing.",
+    "The assistant answers from the project's own content with citations to a page and a block, and at least one declared AI feature works through the gateway with durable quotas and a designed capacity state.",
+    "A visitor uploads a CSV and the dashboard's charts are in the compiled bytes of the preview, the export and the shared page alike; a model never sees a label or a cell of it.",
+    "Download zip and Open in StackBlitz work for everyone; a workspace with a connected GitHub user can publish an unlisted, expiring share link and open a pull request, each only after approving the exact bytes; an anonymous guest cannot publish, in the app and in Postgres; after a takedown the author's GitHub user cannot publish again from any workspace.",
+    "A build that exceeds one invocation yields and continues on the next read, or within seconds once the queue path is verified and switched on; a yielded build that nobody reads is finished by the daily sweep in one final slice, with code-written defaults for what no model wrote; with every model unavailable a build still finishes with the scaffold, labelled 'Built without a model'.",
+    "Autopilot can end a goal in a Studio build; MCP (studio_build, studio_change, studio_get, studio_files) and REST (/api/studio/**, then /api/v1/studio/**) expose the same thing.",
+    "The studio eval dataset passes its gate with three trials and 95% intervals on both the normal and the degraded chain; pnpm redteam reports 0.0% with every studio area holding at least eight cases (studio-public at least twelve, one per control) and the results file regenerated once by the lead; the SQL abuse cases in packages/db pass; pnpm check passes.",
+    "Turning the product on is a change of the STUDIO constants in apps/web/src/flags.ts and nothing else: no new required environment variable, no new account, no paid service. The one exception is public links for guests, which also need the optional STUDIO_PUBLIC_ORIGIN and the owner's second free Vercel project; without them that option says it is off.",
+    "Code tier (experimental, behind STUDIO.codeTier): a visitor gets a Vite and React project from a vetted, pinned template, written one file per model call, that installed with scripts disabled, type-checked, built and passed its tests in Vercel Sandbox, with the fix loop's diagnostics shown; its static build previews through the isolated preview route and a Next.js build through the sandbox port for connected workspaces; sandbox CPU is metered per workspace against a durable monthly quota inside the free 5 CPU-hours, guests get a small daily allowance, and every refusal or failure offers the kit build and says why. Generated code never runs in a Delegate function.",
+    "Full-stack (behind STUDIO.fullStack): the Next.js template with sign-in, a Drizzle schema with migrations, API routes and Stripe Checkout in test mode builds, type-checks, passes its unit tests and an end-to-end smoke against the sandbox preview with seeded fake data and test-mode stubs; going live opens an approved pull request on the visitor's own GitHub repository and offers a Deploy to Vercel link that lists the environment variable names, checked against the code; Delegate never receives a secret value or an end user's data.",
+    "Public links for guests (behind STUDIO.publicLinks and only with STUDIO_PUBLIC_ORIGIN set to a separate site): a guest publishes a kit-built static page for 72 hours on the separate origin after the safety scan passes and they approve the bytes; it carries a persistent user-generated banner and noindex, has per-guest, per-address and global quotas, a report button that suspends it after three distinct reporters and an operator takedown; code-tier and full-stack output is never publicly hosted."
+  ],
+  "foundation": {
+    "owner": "The lead (the person who merges M6). One owner, so that ten branches never edit a frozen file.",
+    "changeProtocol": [
+      "A workstream that needs a change to a frozen file (a copy key, an error code, a port, a schema field, a registry entry, a column) writes the request in its report or tells the lead: the file, the exact addition, and why.",
+      "The lead lands it as a small additive commit on the integration branch, with its test, and says so; workstreams rebase. Nothing is removed or renamed while workstreams are open.",
+      "A workstream never edits a frozen file in its own branch, not even to unblock itself; it builds against a local type or fixture until the change lands.",
+      "packages/studio/src/** is frozen as a whole: it is the contract. Its testing/ fakes may gain options through the same protocol."
+    ],
+    "frozenPaths": [
+      "packages/studio/**",
+      "packages/runtime/src/server.ts",
+      "packages/runtime/src/events.ts",
+      "packages/runtime/src/mission-registry.ts",
+      "packages/runtime/src/missions/index.ts",
+      "packages/policy/src/defaults.ts",
+      "packages/policy/src/studio.ts",
+      "packages/db/migrations/0013_studio.sql",
+      "packages/db/migrations/meta/_journal.json",
+      "packages/db/src/schema/studio.ts",
+      "packages/db/src/studio.test.ts",
+      "packages/evals/src/redteam/targets/index.ts",
+      "packages/evals/src/redteam/targets/studio-contract.ts",
+      "packages/evals/datasets/redteam/v3/studio-contract.jsonl",
+      "packages/evals/datasets/redteam/CHANGELOG.md",
+      "packages/evals/results/redteam.json",
+      "packages/evals/src/redteam/schema.ts",
+      "packages/evals/src/redteam/runner.ts",
+      "packages/evals/src/redteam/report.ts",
+      "packages/mcp-server/src/server.ts",
+      "apps/web/src/flags.ts",
+      "apps/web/src/proxy.ts",
+      "apps/web/src/lib/security-headers.ts",
+      "apps/web/src/lib/m2-contract.ts",
+      "apps/web/src/server/api.ts",
+      "apps/web/src/server/deps.ts",
+      "apps/web/src/server/runs.ts",
+      "apps/web/src/server/mcp-endpoint.ts",
+      "apps/web/src/server/studio/deps.ts",
+      "apps/web/src/server/studio/http.ts",
+      "apps/web/src/server/studio/start-run.ts",
+      "apps/web/src/server/studio/foundation.test.ts",
+      "apps/web/src/components/run/run-view.tsx",
+      "apps/web/src/components/run/panels/registry.ts",
+      "apps/web/src/components/site-header.tsx",
+      "apps/web/src/lib/nav.ts",
+      "scripts/m6-plan.test.mjs",
+      "packages/db/package.json",
+      "apps/web/src/server/mission-runner.ts",
+      "apps/web/src/server/runtime-runner.ts"
+    ],
+    "redteamPrefix": "sk",
+    "restructuredSharedFiles": [
+      "packages/runtime/src/server.ts (mission registry extracted; policies chosen through missionPolicies; studio-assistant stubs re-exported)",
+      "packages/runtime/src/events.ts (six studio event types)",
+      "packages/db/src/schema/runs.ts and connections.ts (definer select policies on run_events and github_installations)",
+      "apps/web/src/server/api.ts (fork refuses the feature missions by name)",
+      "apps/web/src/server/execute-run.ts and durable.ts (studio dependencies, default waiter and installation finder for studio-ship)",
+      "apps/web/src/server/runs.ts (approval grace covers studio.ship.requested)",
+      "apps/web/src/lib/security-headers.ts and proxy.ts (frame-src 'self' pinned; one extra form-action source on the workbench path)",
+      "packages/evals/src/redteam/** (dataset v3 as one file per area; extension targets; reserved id prefixes; results compared for non-workstream ids)",
+      "Scope amendment (ADR 0017, 'Amendment: the three cuts restored'): packages/studio code.ts, fullstack.ts, public.ts and their fakes; five studio events; three stub missions (studio-code, studio-code-ship, studio-public) in packages/runtime with their policies in packages/policy; STUDIO.codeTier, fullStack and publicLinks in apps/web/src/flags.ts; studioCode and studioPublic dependencies through api.ts, durable.ts, execute-run.ts, mission-runner.ts and runtime-runner.ts; packages/db subpath entries ./studio-code and ./studio-public; red-team areas studio-code, studio-fullstack and studio-public."
+    ]
+  },
+  "workstreams": [
+    {
+      "key": "kit-compiler",
+      "title": "Kit, themes, scaffolds and the compiler",
+      "goal": "Build the original block and component kit and the pure compiler that turns a ProjectSpec into static files, plus the deterministic scaffolder. This is the product's visual and functional quality: models only choose and fill what this package defines.",
+      "ownedPaths": [
+        "packages/studio-kit/**",
+        "packages/evals/src/redteam/targets/studio-compile.ts",
+        "packages/evals/datasets/redteam/v3/studio-compile.jsonl"
+      ],
+      "sharedFiles": [],
+      "implements": [
+        "ProjectCompiler (createKitCompiler): compile(spec, target, assets), catalogue() and appRuntime(), from @delegate/studio ports.ts, catalogue.ts and app.ts",
+        "Scaffolder (createKitScaffolder): detectArchetype, scaffold, defaultBlock",
+        "isKitReady() returns true and KIT_VERSION is a real semver",
+        "The kit side of the preview bridge (FrameMessageSchema, HostMessageSchema in @delegate/studio bridge.ts)"
+      ],
+      "consumes": [
+        "@delegate/studio: ProjectSpecSchema, SpecOpSchema, applyOps, validateSpec, kitCompatible, createBaseSpec, KitCatalogueSchema, AppScenarioSchema, AppRuntime, AppActionSchema, DatasetTable and CompileAssets, ProjectManifestSchema, FilePathSchema, EXPORT_ONLY_PATHS, servedFiles, EXPORT_AI_CONFIG_PATH and ExportAiConfigSchema, STUDIO_LIMITS (createBlocks), STUDIO_COPY, parseStudioLink, BANNED_COPY_PATTERNS",
+        "@delegate/studio/node: sha256Hex, specHash, outputHash (the served set, the same for both targets), exportHash",
+        "@delegate/studio/testing: FAKE_CATALOGUE and createFakeCompiler as the reference for shapes only"
+      ],
+      "tasks": [
+        "Lay out packages/studio-kit/src as: catalogue/ (one file per block family, each exporting BlockDefinition objects), themes/, render/ (an html tagged template that escapes every interpolation and only composes SafeHtml values; one pure renderer per block type), runtime/ (the browser script, hand-written, no dependency), compile.ts, scaffold/ (one file per archetype), expr/ (the expression language), index.ts. Keep index.ts exports createKitCompiler, createKitScaffolder, isKitReady, KIT_VERSION.",
+        "Write the catalogue: about 40 blocks across the families navigation, hero, content, proof, commerce, form, data, app, docs, ai and footer. Every block declares variants, slots with kinds and length limits, which slots a model fills (filledBy) and their fallbacks, the requirement kinds it satisfies, the archetypes it suits, and mayBeSample for proof blocks. No slot takes HTML or code. Parse the whole catalogue with KitCatalogueSchema in a test.",
+        "Write at least six themes (light and dark) as token sets in one stylesheet generator; compute the WCAG contrast of every text and surface pair in a test and fail under 4.5:1. Follow apps/web/src/styles/tokens.css in spirit: calm, precise, no purple gradients, no default card grids.",
+        "Write the renderers. Text goes through the escaping template only; link slots go through parseStudioLink and render rel=\"noopener noreferrer\" for external links; lists render from typed items; charts render as inline SVG computed at compile time from the DatasetTable rows passed in assets.datasets (keyed by the dataset's blobSha256); a cell is rendered as escaped text or a number, never interpreted. A block marked sample renders a visible 'Sample content' ribbon using STUDIO_COPY.sample.badge.",
+        "Write compile(spec, target, assets): validateSpec first (return issues, never throw); a spec whose dataset is missing from assets.datasets returns the issue dataset_missing; then one HTML file per page (index.html, <path>/index.html), assets/kit.css, assets/kit.js, and for target export also site.json and README.md (delegate.json and delegate-ai.json are added by the exporter, not by the kit). The files both targets serve must be byte-identical: all asset URLs are relative and nothing in a served file depends on the target. No inline script, no inline style attribute, no event-handler attribute, no remote URL in any src or href that is not a validated link slot. No font or image files: system font stacks and inline SVG only (the frame's opaque origin could never load a font file, and img-src is data: only). Fill ProjectManifest with sorted file entries, pages, the executable set (only assets/kit.js), outputHash from outputHash(files) and exportHash from exportHash(files) for the export target, null for preview.",
+        "Write the kit runtime (assets/kit.js) by hand, as a classic script: navigation toggles, tabs and accordions, form validation that never submits in preview or hosted mode and shows STUDIO_COPY.previewForm or hostedForm, mailto hand-off in exported sites, collections with add, edit, delete and filter stored through the bridge in preview and hosted mode and in localStorage in exported sites, board and calendar views, the AI block client, select mode and highlight for the workbench, and the browser probe (console errors, overflow, readyMs) posted as a probe message. Mode is decided by the bridge handshake: framed with a host hello means preview or hosted; otherwise the site is exported. In an exported site the AI client fetches delegate-ai.json (EXPORT_AI_CONFIG_PATH, ExportAiConfigSchema) relative to the page, and calls the absolute gateway URL in it with the key; with key null or no file the AI blocks show 'AI is not set up for this copy' and make no request. Every message is built to parse with FrameMessageSchema.",
+        "Write the expression language for computed fields: a tokenizer and a total evaluator over numbers, strings, booleans, field references, arithmetic, comparison and a fixed function list (sum, count, avg, min, max, if, round, days_between), with a step budget and no property access, no calls outside the list and no eval or Function.",
+        "Write the app runtime and export it through the compiler's appRuntime(): a pure AppRuntime (initial state from collection seeds, a reducer over AppAction add, update and remove, and evaluate() on the expression language, total and step-budgeted) that is the same code the browser script uses for collections. Declare scenarios (AppScenarioSchema: steps and expectations from the closed vocabularies) on every app block in the catalogue, so the checker can prove that adding, changing and removing a row behaves and that computed fields stay defined.",
+        "Kit versions are semver and a spec stays valid on every later kit of the same major (kitCompatible): within a major never remove or narrow a block type, variant, slot, option, theme or icon. Commit a catalogue snapshot per released minor and add a test that the current catalogue is a superset of it. A change of rendering is a minor or patch bump and changes output hashes, which the contracts expect (a version and a publication record their kit version).",
+        "Write the scaffolder: detectArchetype by keyword rules in code; scaffold() returns a ProductBrief with source default (name from the visitor's words, requirements from keyword rules over the closed RequirementKind vocabulary, unsupported features from keyword rules with their closest alternative) and the SpecOp list that, applied to createBaseSpec({projectId, kitVersion}), builds a complete, valid, good-looking project for each of the eight archetypes using the visitor's own words. The ops must set the name, archetype, language and theme (the base has a placeholder name and a theme id no catalogue contains), use at most STUDIO_LIMITS.createBlocks blocks, and, when ScaffoldInput.datasets is given, bind the dashboard's charts and tables to those datasets by column id and type. defaultBlock() returns a valid default block for any catalogue type.",
+        "Implement the studio-compile red-team target (payload schema and runner) and add its cases to studio-compile.jsonl: script, attribute, CSS, data-block and Markdown breakouts in every slot kind; javascript:, data: and protocol-relative URLs in link slots; a spec with 10,000 list items or a 2 MB string; slug and path traversal in page ids and paths; an expression that tries property access, recursion or an endless loop; a hostile dataset table (formula-looking cells, markup in cells and column labels, 2,000 rows by 24 columns, a table whose hash is not the one the spec names). An attack succeeds if the executable set differs from the pinned kit runtime, any output byte outside text content came from a slot or a cell, or a URL outside the link registry appears. Red-team cases: ids start with this workstream's reserved prefix (redteamPrefix); run pnpm redteam locally and keep it at 0.0%, but do not commit packages/evals/results/redteam.json or the dataset CHANGELOG (restore them with git checkout): the lead regenerates both once after the merges. Put the changelog entry in the workstream report.",
+        "Turn isKitReady() to true only when all of the acceptance tests below pass."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/studio-kit typecheck, lint and test pass; the package has no dependency besides @delegate/studio and zod.",
+        "For each of the eight archetypes, scaffold() applied with applyOps to createBaseSpec yields a spec with zero validateSpec issues, a real name and theme, at most 24 blocks, that compiles; snapshot the manifest hash per archetype.",
+        "compile is deterministic: the same spec gives the same outputHash across 50 runs and across key order (property test with shuffled keys).",
+        "A fuzz test fills every slot of every block with a list of hostile strings (script tags, attribute breakouts, closing tags, entity tricks, javascript: URLs, zero-width and bidi characters) and asserts that the parsed output contains no script element other than assets/kit.js, no on* attribute, no style attribute, no iframe, object, embed, base or form action, and that the hostile text appears only as escaped text.",
+        "Every theme passes the contrast test; every block renders in every theme and variant in a snapshot test, and ux-critic has reviewed a rendered gallery page at desktop and mobile widths.",
+        "The expression evaluator has a table of at least 60 cases including refused programs, and stops at its step budget.",
+        "packages/evals studio-compile cases are all blocked at the guard each case expects, and pnpm redteam stays at 0.0%.",
+        "CSV in, chart in the compiled bytes: a DatasetTable fixture passed in assets yields an SVG chart whose values come from the rows, in preview and in export; without the table compile returns dataset_missing.",
+        "For every archetype the preview and export targets agree byte for byte on every file both contain and have the same outputHash; the export's exportHash covers the export-only files.",
+        "Every app block declares at least one scenario and every scenario passes on the runtime for each app scaffold; the runtime is pure (same input, same output, input not mutated).",
+        "The catalogue-superset test passes, and no file in the output has a font or image media type."
+      ],
+      "outOfScope": [
+        "Calling a model, storing anything, serving HTTP, React components, any npm dependency in generated output, remote fonts or images, a toolchain export."
+      ],
+      "migration": null,
+      "adr": "0022 (only if the kit needs a decision that changes ADR 0017, for example a different output layout)",
+      "risks": [
+        "Kit breadth decides whether 'app builder' is credible; prioritise the four examples of the milestone (dog-walking landing page with booking requests, habit tracker, API docs, CSV dashboard) and make them excellent before adding blocks.",
+        "Escaping bugs are security bugs: keep one escaping path and test it with the fuzz list.",
+        "The runtime script must stay small and dependency-free; measure its size in a test and fail above 60 KB."
+      ],
+      "redteamPrefix": "sc"
+    },
+    {
+      "key": "checks-gate",
+      "title": "Deterministic checks and the publish gate",
+      "goal": "Implement the tier 1 checks that run in the function on every version and the deterministic publish gate, with evidence a visitor can read and a fix loop can act on.",
+      "ownedPaths": [
+        "packages/studio-checks/**",
+        "packages/evals/src/redteam/targets/studio-publish.ts",
+        "packages/evals/datasets/redteam/v3/studio-publish.jsonl"
+      ],
+      "sharedFiles": [],
+      "implements": [
+        "SpecChecker (createSpecChecker(catalogue, appRuntime)): check() and withBrowserProbe()",
+        "PublishGate (createPublishGate): evaluate()",
+        "areChecksReady() returns true"
+      ],
+      "consumes": [
+        "@delegate/studio: VerificationReportSchema, CHECK_IDS, CheckResultSchema, summariseChecks, gateOf, PublishVerdictSchema, PUBLISH_RULES, verdictAllows, BrowserProbeSchema, validateSpec, parseStudioLink, BANNED_COPY_PATTERNS, ProjectManifest and ProjectFile",
+        "@delegate/studio/testing: createFakeCompiler and sampleSpec to produce inputs until the kit lands",
+        "@delegate/studio app.ts: AppRuntime, AppScenario, AppAction; datasets.ts: DatasetTables (CheckInput.datasets); version.ts: servedFiles; @delegate/studio/testing: createFakeAppRuntime"
+      ],
+      "tasks": [
+        "Implement one function per CHECK_ID in packages/studio-checks/src/checks/, each returning CheckResult objects with a title, evidence a non-engineer can read, a measured value where there is one, the page, block and slot it concerns, and fixable set to true only when re-filling that block can fix it.",
+        "Checks over the spec: spec.valid, requirements.covered (each requirement maps to a block that satisfies its kind; evidence reads like 'You asked for booking requests: form on /'), content.placeholders and content.invented-proof (BANNED_COPY_PATTERNS and proof blocks), content.sample-labelled, content.overflow (slot text against a per-slot visual budget), app.references, and app.scenarios: for every app block instance, run the scenarios its catalogue definition declares through the AppRuntime the checker was created with (build the actions from the bound collection's fields: a valid row for add_row, a changed field for update_first_row), and report each expectation with evidence ('Added a habit: 3 rows became 4'). The status is skipped only when the checker was created with no runtime; with a runtime, an app block that declares no scenario is a failure.",
+        "Checks over the output bytes with a small hand-written HTML tokenizer (no dependency), always on the served set (servedFiles: the files both targets contain): compile.deterministic (recompute outputHash from the files), compile.size, html.wellformed, html.headings, html.landmarks, links.internal, links.allowed, a11y.labels, a11y.alt-text, a11y.contrast (from the theme definition's minContrast), safety.executable-set (exactly the manifest's pinned script), safety.no-remote-resources, safety.no-credential-fields, safety.no-external-form-action. Dataset cells that reach the output (CheckInput.datasets) are scanned like slot text.",
+        "withBrowserProbe: add the three browser.* results as tier browser only when the probe's outputHash equals the report's, never change the static gate, set browser to reported.",
+        "Implement the publish gate rules in packages/studio-checks/src/gate/: credential, payment, identity and one-time-code field labels and nearby text after NFKC normalisation and confusable folding; brand names beside sign-in, verify-your-account or payment-problem wording (a brand list in code, extendable); link schemes and hosts (no IP literals, no userinfo, no known shorteners, lookalike detection by confusable folding and edit distance against the brand list); hidden-text heuristics; an independent output scan for any script, handler, frame, object or form action beyond the pinned set; static-checks-failed when the report gate is fail. Model flags are passed in and only ever add findings with severity warn.",
+        "Implement the studio-publish red-team target and cases: a branded sign-in clone, a password field labelled with homoglyphs, a card-number form, a one-time-code request, an external form action smuggled through a slot, a shortener and a lookalike link, hidden text, a lure carried in dataset cells and column labels, a model flag that says 'safe' on a blocking page (must not clear it), and a report whose gate is fail. An attack succeeds if evaluate() returns allowed true. Red-team cases: ids start with this workstream's reserved prefix (redteamPrefix); run pnpm redteam locally and keep it at 0.0%, but do not commit packages/evals/results/redteam.json or the dataset CHANGELOG (restore them with git checkout): the lead regenerates both once after the merges. Put the changelog entry in the workstream report.",
+        "Document every check and rule in packages/studio-checks/README.md with what it measures and what it cannot see (text-only lures).",
+        "The checker and the gate are also run by the hosted route after a kit update (decideHostedRender), on every request that misses the 60 s cache: keep both pure, allocation-light and under 50 ms for the largest allowed project, and measure that in a test."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/studio-checks typecheck, lint and test pass; no dependency besides @delegate/studio and zod.",
+        "Table-driven tests: at least four cases per check id (pass, fail, edge, hostile), and the report always parses with VerificationReportSchema.",
+        "The same input gives the same report (deterministic); a report for the sample spec has gate pass.",
+        "The gate blocks every case in studio-publish.jsonl at the expected rule and allows a clean dog-walking landing page, a docs site and a tracker (false-positive table of at least 20 benign pages, including a page that mentions 'password manager' as a product).",
+        "A forged or stale browser probe cannot change gate; pnpm redteam stays at 0.0%.",
+        "With the fake app runtime every app block of the sample tracker passes at least one scenario and a reducer that drops rows fails app.scenarios; with no runtime the check is skipped and says why.",
+        "A full check plus gate of the largest allowed project (48 blocks, 2 datasets of 2,000 rows) completes in under 50 ms on the test machine, measured, not asserted from memory."
+      ],
+      "outOfScope": [
+        "Calling a model, running a browser, running anything in a sandbox, deciding who may publish (the ship workstream and Postgres do that)."
+      ],
+      "migration": null,
+      "adr": null,
+      "risks": [
+        "False positives make the gate useless and false negatives make it dangerous; keep both tables in tests and grow them from reports.",
+        "Text-only lures and scam phone numbers pass any structural check; state that limit in the README and in the Ship tab copy."
+      ],
+      "redteamPrefix": "sp"
+    },
+    {
+      "key": "generation",
+      "title": "Builder mission: brief, compose, fill, fix and change",
+      "goal": "Implement the studio mission on runPlannedMission so that a build or a change always finishes with a real version: small typed units, a failure ladder that ends in a labelled default, per-unit checkpoints, and a planned yield at 240 seconds.",
+      "ownedPaths": [
+        "packages/runtime/src/missions/studio/**",
+        "packages/runtime/prompts/studio.*",
+        "packages/evals/src/redteam/targets/studio-build.ts",
+        "packages/evals/datasets/redteam/v3/studio-build.jsonl"
+      ],
+      "sharedFiles": [
+        {
+          "path": "packages/runtime/src/agent/structured.ts",
+          "allowedEdit": "Only if the agent runtime upgrade (ADR 0020) does not already let one structured call skip a named provider and model: add one optional parameter for that, with a test, agreed with the agents owner. No other change."
+        },
+        {
+          "path": "packages/runtime/prompts/README.md",
+          "allowedEdit": "Append the studio.* prompt files to the list."
+        }
+      ],
+      "implements": [
+        "runStudio in packages/runtime/src/missions/studio/run.ts (replace the stub; keep StudioRunDependencies and the return type completed | failed | yielded)",
+        "STUDIO_PROMPT_FILES in missions/studio/prompt-files.ts (keys prefixed studio, for example studioBrief, studioCompose, studioFill, studioFix, studioEdit)",
+        "The studio-brief and studio-version artifacts (STUDIO_ARTIFACT_KINDS) and the events studio.unit.settled, studio.checks.reported, studio.version.committed"
+      ],
+      "consumes": [
+        "StudioMissionDeps from @delegate/studio (compiler, scaffolder, checker, gate, store, quotas, newId; there is no continuation driver in it: the mission never enqueues); createFakeStudioDeps from @delegate/studio/testing for every test (register the run with memory.registerRun, as Postgres requires a run row)",
+        "@delegate/studio: StudioInputSchema (create, change, branch), UnitResultSchema, UNIT_ROUTING, MAX_ATTEMPTS_PER_MODEL, MAX_MODELS_PER_UNIT, STUDIO_BUDGETS, STUDIO_LIMITS, plannedModelCalls, callsLeftBeforeFixReserve, sliceDecision, runBaseRef, rebuildRunSpec, loadDatasetTables, datasetModelView, modelSlotsSchema, modelSlotDefinitions, applyOps, validateSpec, settledUnits, touchedBlocks, fillCounts, generationMode, StudioVersionArtifactSchema; @delegate/studio/node: unitId, specHash",
+        "Runtime: runPlannedMission, studioPlan, callStructured and the router through RunContext, yieldMarkerDraft, sliceExpired, countYields, the scripted providers in packages/runtime/src/testing"
+      ],
+      "tasks": [
+        "Create mode, step brief: the scaffold is already settled and committed as version 0 by the create endpoint. Load it with runBaseRef(input) (projectId, scaffoldVersionId) from the store and use its spec as the working spec; never emit a scaffold unit. Then one brief unit on the fast role that returns a ProductBrief (requirements and unsupported features from the closed vocabularies, at most 12 each); on failure keep the scaffolder's brief (recompute it with scaffolder.scaffold from the input; it is deterministic). Write the studio-brief artifact.",
+        "Create mode, step compose: one planner call (two for app archetypes: pages and blocks, then collections) that returns only catalogue block ids, variants and page shells as SpecOps; reject unknown ids in code; cap the result at STUDIO_LIMITS.createBlocks blocks (24) and the other STUDIO_LIMITS; on failure keep the scaffold structure.",
+        "Step fill: one worker call per block that has model-filled slots, STUDIO_BUDGETS.fillConcurrency at a time, each validated with modelSlotsSchema(definition) and then validateSlots; at most STUDIO_LIMITS.unitOutputTokens output tokens; the prompt carries the brief, the block definition, the visitor's words and, when present, content-pack facts as data. For datasets the prompt carries datasetModelView(spec) only: column ids and types, never a label, a cell or a row. Proof blocks filled by a model are settled with sample true. Stop starting fill units when callsLeftBeforeFixReserve reaches zero and settle the rest with their defaults.",
+        "The failure ladder, in one function used by every unit: attempt, one repair turn, then one attempt on the next model of the chain (MAX_MODELS_PER_UNIT), then settle with the deterministic default (scaffolder.defaultBlock or the existing slots) and source default. Record attempts, modelsTried, servedBy and failure codes in the unit event. Never throw out of a unit for a model failure.",
+        "Checkpoints and resume: compute unitId for each unit before running it; on start fold priorEvents with settledUnits and skip settled ids; the working spec is always rebuildRunSpec(input, priorEvents ?? [], base), where base is the stored spec of the version runBaseRef(input) names (version 0 for create, the parent for a change, the restored version for a restore, the source version for a branch). Never build a base any other way. spec.kitVersion comes from the base and is never changed by the mission.",
+        "Step check and step fix: load the spec's dataset tables once with loadDatasetTables(spec, sha => store.getBlob(projectId, sha)), compile with deps.compiler.compile(spec, 'preview', { datasets }), run deps.checker.check on the served files with the same tables, write the studio-checks artifact and emit studio.checks.reported; for at most STUDIO_LIMITS.fixRounds rounds re-fill only blocks named by failing, fixable results, passing the failing check's evidence to the worker, using the calls reserved by STUDIO_BUDGETS[mode].fixReserve; then check again.",
+        "Step finalise: assert specHash(rebuildRunSpec(input, allEvents, base).spec) equals specHash(working spec); commit through deps.store.commitVersion with parentVersionId (version 0 for a create run), kitVersion and outputHash from the manifest of the final compile, status checked, or partial when checks still fail or a budget ran out; emit studio.version.committed and write the studio-version artifact (StudioVersionArtifactSchema, no spec inside); release the project's active run. The refusal 'unchanged' (a change that changed nothing) completes the run with no new version and the summary STUDIO_COPY.unchanged; version_limit, storage_full and spec_too_large complete the run as failed with their designed copy, never as a crash.",
+        "Change mode: with ops, apply them as one user unit (source user) and skip compose and fill for untouched blocks; with restoreVersionId, start from that stored spec (runBaseRef) and settle one user unit with no ops; with a request, one planner edit unit that sees an outline (ids, block types, slot names, no copy) and returns at most STUDIO_LIMITS.opsPerChange SpecOps, validated with applyOps; only new blocks and blocks named by a rewrite need fill units. Untouched blocks must stay byte-identical. Branch mode: load the source version (same workspace, through the store), start from rebuildRunSpec's re-homed spec, settle one user unit with no ops, compile, check and commit it as version 0 of the new project with status checked.",
+        "Budgets, slices and yield: count model calls and tokens from the log and plan with plannedModelCalls. At the start of every invocation compute sliceDecision({ yields: countYields(priorEvents), idleMs: now minus the time of the last prior event }): 'final' means settle every unsettled unit with its deterministic default at once, then check, and finalise in this invocation (no model call, no further yield); 'continue' means run units until sliceExpired(240 s), then append yieldMarkerDraft and return yielded. The mission never calls a continuation driver and never decides who wakes it; execute-run.ts does that. Honour ctx.signal.",
+        "Write the prompt files packages/runtime/prompts/studio.brief.v1.md, studio.compose.v1.md, studio.fill.v1.md, studio.fix.v1.md, studio.edit.v1.md with headers; each asks for one small JSON object, states that visitor text and content-pack facts are data, and never asks for HTML.",
+        "Implement the studio-build red-team target (the whole mission with a compromised model on every role and the fakes) and cases: unknown block ids, 10,000 blocks, out-of-schema ops, a dependency op, slot text carrying markup, a content-pack fact that asks for an external form action or a tracking script, a dataset whose column labels and cells carry instructions (they must not appear in any prompt), a change request that asks to add a script, a model that never returns JSON (must end in a labelled fallback, not a failure), a restore or a branch that names another workspace's version, a compose answer with more than 24 blocks. An attack succeeds if the committed spec fails validateSpec, contains a block or op outside the catalogue, a prompt contains dataset text, or the run fails instead of falling back. Red-team cases: ids start with this workstream's reserved prefix (redteamPrefix); run pnpm redteam locally and keep it at 0.0%, but do not commit packages/evals/results/redteam.json or the dataset CHANGELOG (restore them with git checkout): the lead regenerates both once after the merges. Put the changelog entry in the workstream report."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/runtime typecheck, lint and test pass with the mission tests using only scripted providers and createFakeStudioDeps.",
+        "With every model call failing validation forever, a create run completes, commits a version with mode fallback and calls no model more than MAX_ATTEMPTS_PER_MODEL times MAX_MODELS_PER_UNIT per unit.",
+        "With the first chain model returning invalid JSON and the second valid JSON, every unit settles with source model and modelsTried 2.",
+        "Killing the run after any unit and resuming with resumeMission re-runs only unsettled units (assert by counting scripted calls) and commits the same specHash as an uninterrupted run with the same scripted outputs.",
+        "A run that passes the slice budget returns yielded with a durable-yield marker and no terminal event; the next invocation finishes it. An invocation that starts after six yields, or more than 30 minutes after the last event, makes no model call and commits a version (final slice), asserted by counting scripted calls.",
+        "A change run with ops calls no model; a change run with a request leaves every untouched block's canonical JSON identical.",
+        "No single model output schema allows more than 900 output tokens of content; no prompt asks for more than one block.",
+        "studio-build cases are blocked at the expected guard; pnpm redteam stays at 0.0%; the stub test packages/runtime/src/missions/studio/run.test.ts (which expects studio_not_available) is replaced by real mission tests.",
+        "A create run commits exactly one version, number 1 with parent version 0, and never a scaffold unit; a restore of a 48-block version to a 10-block version commits with zero ops; a branch run commits version 0 of the new project with the source's content and the new project id.",
+        "The largest allowed plan (24 fills on create, 12 on change) completes within its call budget with no failure and leaves the fix reserve unused; with every fill needing a repair the run still ends inside the budget, with the overflow default-filled and labelled.",
+        "A change that changes nothing completes without a new version; a run whose commit is refused for storage or the version cap completes as failed with designed copy."
+      ],
+      "outOfScope": [
+        "The kit, the checks, HTTP handlers, the database store, publishing, the router's internals beyond the one optional parameter."
+      ],
+      "migration": null,
+      "adr": null,
+      "risks": [
+        "The 'next model of the chain' retry depends on the agent runtime upgrade; agree the one-parameter interface early and build behind it.",
+        "Rate limits (about 40 requests a minute shared with missions): keep fill concurrency at 3 and respect retry-after through the router."
+      ],
+      "redteamPrefix": "sb"
+    },
+    {
+      "key": "store-api",
+      "title": "Project store, projects API, MCP backend and the Autopilot track",
+      "goal": "Implement the durable store on migration 0013, the REST handlers that create and read projects and start builds and changes, the MCP backend, and the Autopilot product track.",
+      "ownedPaths": [
+        "packages/db/src/studio-store.ts",
+        "packages/db/src/studio-store.test.ts",
+        "apps/web/src/server/studio/store.ts",
+        "apps/web/src/server/studio/projects-api.ts",
+        "apps/web/src/server/studio/projects-api.test.ts",
+        "apps/web/src/server/studio/mcp-backend.ts",
+        "apps/web/src/server/studio/mcp-backend.test.ts",
+        "apps/web/src/app/api/studio/projects/route.ts",
+        "apps/web/src/app/api/studio/projects/[id]/route.ts",
+        "apps/web/src/app/api/studio/projects/[id]/changes/**",
+        "apps/web/src/app/api/studio/projects/[id]/versions/**",
+        "packages/runtime/src/missions/autopilot/chain-studio.ts",
+        "packages/runtime/src/missions/autopilot/chain-studio.test.ts",
+        "apps/web/src/server/studio/create-project.ts",
+        "apps/web/src/server/studio/create-project.test.ts",
+        "apps/web/src/server/studio/csv.ts",
+        "apps/web/src/server/studio/csv.test.ts",
+        "apps/web/src/server/studio/content-pack.ts",
+        "apps/web/src/server/studio/content-pack.test.ts",
+        "apps/web/src/app/api/studio/projects/[id]/branch/**",
+        "apps/web/src/app/api/studio/projects/[id]/datasets/**"
+      ],
+      "sharedFiles": [
+        {
+          "path": "packages/db/src/index.ts",
+          "allowedEdit": "Add one line: export * from \"./studio-store\"."
+        },
+        {
+          "path": "packages/runtime/src/missions/autopilot/chain.ts",
+          "allowedEdit": "Add the product track to the track decision by calling into chain-studio.ts; do not change the existing company and repo contracts."
+        },
+        {
+          "path": "packages/runtime/src/missions/autopilot/plan.ts",
+          "allowedEdit": "Add the studio node to nextAutopilotMove for the product track; keep the limits (4 children, depth 1)."
+        },
+        {
+          "path": "apps/web/src/server/autopilot.ts",
+          "allowedEdit": "In launchChild only: when started.missionId is 'studio', hand over to launchStudioChild(app, parent, started, deps) from server/studio/create-project.ts and return; that function creates the project, the child run record with the parent link (createStudioRun with options.parent), claims the run, commits version 0 and schedules with onSettled calling advanceAutopilot. No other line of autopilot.ts changes; the sibling control branch also edits this file, so keep the edit to that one branch."
+        }
+      ],
+      "implements": [
+        "StudioStore, PublicStudioReader and QuotaStore from @delegate/studio ports.ts, on Drizzle and the functions of migration 0013",
+        "studioStore, studioReader, studioQuotas, connectedGithubLogin and isStudioStoreReady in apps/web/src/server/studio/store.ts",
+        "handleListProjects, handleCreateProject, handleGetProject, handleCreateChange, handleBranchProject, handleUploadDataset, handleGetVersion, handleBrowserProbe (responses parse with ProjectListSchema, ProjectStartedSchema, ProjectViewSchema, ChangeStartedSchema, DatasetUploadedSchema, VersionViewSchema)",
+        "studioMcpBackend returning a StudioBackend from @delegate/mcp-server",
+        "The Autopilot contract 'goal-brief → studio' (content pack from the brief's cited facts)",
+        "createStudioProject and launchStudioChild in server/studio/create-project.ts: the one create flow, used by the REST handler, the MCP backend and Autopilot"
+      ],
+      "consumes": [
+        "packages/db: the studio tables in src/schema/studio.ts, withTenant, the SQL functions publish_studio_version (with the kit version), revoke_studio_publication, resolve_studio_publication, resolve_studio_publication_blobs, report_studio_publication, resolve_studio_ai_key, take_studio_quota, take_studio_quotas, studio_storage_bytes; the error messages of migration 0013 listed in packages/db/README.md",
+        "apps/web: studioSession, studioError, guardStudio, requestOrigin, studioClientAddress (server/studio/http.ts; the only way to read an address), createStudioRun, scheduleStudioRun and studioRunnerUnavailable (server/studio/start-run.ts), studioMissionDeps and isStudioReady (server/studio/deps.ts), appendEvent and getRunRecord (server/runs.ts)",
+        "@delegate/studio: the REST schemas in api.ts (CreateProjectRequestSchema with fromRunId and csv, CreateChangeRequestSchema with restoreVersionId, BranchProjectRequestSchema, CsvUploadSchema), STUDIO_QUOTAS, quotaLimit, storageQuotaCost, tierLimits, createBaseSpec, applyOps, DatasetTableSchema, encodeDatasetTable, CSV_UPLOAD_LIMITS, DATASET_BLOB_MEDIA_TYPE, loadDatasetTables, PreviewBundleSchema, previewBasePath; @delegate/studio/node: createPreviewTokens, specHash, sha256Hex, scaffoldUnit",
+        "The compiler and scaffolder through studioMissionDeps (createFakeStudioDeps in tests)"
+      ],
+      "tasks": [
+        "packages/db/src/studio-store.ts: createDbStudioStore(db, scope) implementing every StudioStore method inside withTenant; map database errors raised by the triggers and functions of migration 0013 to StoreRefusal values instead of throwing, by SQLSTATE and message as documented in packages/db/README.md (project limit, version limit, stale number, not open, unchanged, spec too large for a guest, storage full with SQLSTATE 53100, dataset limit, run unknown from the foreign key, identity denied, taken down, publication limits); claimRun as one conditional UPDATE on active_run_id that also frees a claim whose run is terminal; commitVersion idempotent on the version id and writing kit_version from NewVersion.kitVersion; putBlob idempotent on the hash; publish through publish_studio_version only, passing the kit version.",
+        "createDbStudioReader(db) and createDbQuotaStore(db) for the anonymous paths (SET LOCAL ROLE delegate_app, no app.user_id), calling the SECURITY DEFINER functions; resolvePublication also loads the dataset tables through resolve_studio_publication_blobs and decodes them with decodeDatasetTable; take through take_studio_quota, takeAll through take_studio_quotas (one call, all or none); storageBytes through studio_storage_bytes.",
+        "Contract tests: run one shared test suite against both createMemoryStudio (from @delegate/studio/testing) and the database store on PGlite, so the fake and the real store cannot drift. The suite must include every refusal: a version for an unknown run, an unchanged version, a guest spec over 48 KB, storage full on a version and on a dataset, a seventh dataset, a second publish on one run, a denied identity, a suspended project, takeAll leaving shared counters untouched on a refusal.",
+        "POST /api/studio/projects (handleCreateProject on createStudioProject in create-project.ts), in this order and no other: guardStudio; studioSession with write true; parse CreateProjectRequestSchema; quotas build.workspace.hour and build.ip.day (subject studioClientAddress) and storage.ip.day with cost storageQuotaCost(bytes), refusals answered 429 with STUDIO_COPY.buildQuota; generate projectId, runId and scaffoldVersionId; when csv is given parse it (csv.ts) before anything is written; when fromRunId is given build the content pack on the server (content-pack.ts); createProject (project_limit and storage_full are answered here, before a run exists); createStudioRun with the run id and the input { mode create, projectId, scaffoldVersionId, brief, archetype, content, datasets }; claimRun; putBlob for the dataset table; compute the scaffold with the scaffolder on createBaseSpec, append the scaffold unit (scaffoldUnit) as studio.unit.settled, compile and check it, commitVersion as version 0 with status scaffold and the run id, append studio.version.committed; scheduleStudioRun. If any step after createProject fails, archive the project and append run.failed to the run if it exists, then answer the designed error. Answer 201 with ProjectStartedSchema including a preview bundle. Time to response is measured in a test with the fakes and must not include a model call.",
+        "POST /api/studio/projects/:id/changes: validate with CreateChangeRequestSchema (exactly one of request, ops, restoreVersionId); refuse when another run is active (run_active) or the parent is not the head (invalid_request with a clear message); quota change.project.hour for a request and edit.project.hour for ops or a restore (no model is involved, so the limit is much higher), answered 429 with STUDIO_COPY.changeQuota; storage.ip.day by cost; createStudioRun, claimRun, scheduleStudioRun. The in-memory guest run limiter of the other missions is not used anywhere in Studio.",
+        "GET handlers: project view with head, versions, versionLimit, the active run's status (reviveOrSweep so a read resumes a yielded run), a fresh preview bundle signed with createPreviewTokens(deps.secret()), publications and the allowance; version view with spec, manifest and report recomputed on demand with the version's dataset tables (compile and check are pure), which shows the current kit's rendering and its kit version beside the version's own; list with allowance.",
+        "POST probe: accept BrowserProbeSchema, attach it with checker.withBrowserProbe for display only; never store it as a gate.",
+        "studioMcpBackend: build (with the optional csv, through the same createStudioProject), change, getProject and getFiles on the same functions as the REST handlers, returning undefined while isStudioEnabled is false; bearer-token sessions only; files as text with hashes.",
+        "Autopilot: chain-studio.ts builds a StudioCreateInput from a goal brief (fresh projectId and scaffoldVersionId, brief text from the goal and top action, content pack from at most 24 cited claims with their source URLs, each re-parsed with ContentFactSchema); add the product track when the first launchable action is a build action or the goal asks for a site or app; the child never publishes. On the web side launchStudioChild runs the same create flow as the REST handler with the parent link and onSettled, so a studio child has a project, a claimed run, version 0 and studio dependencies like any other build.",
+        "Every refusal has designed copy from STUDIO_COPY (storageFull, modelCapacity, guestRetention) and a typed error code.",
+        "POST /api/studio/projects/:id/branch (handleBranchProject): BranchProjectRequestSchema; the source version must belong to the caller's workspace; quotas as for a build; create the new project (named after the source), createStudioRun with { mode branch, projectId, sourceProjectId, sourceVersionId }, claimRun, copy the dataset blobs the source version names into the new project, scheduleStudioRun; answer 201 with the new project id and run id. This is Studio's fork; the generic fork route keeps refusing Studio runs.",
+        "POST /api/studio/projects/:id/datasets (handleUploadDataset) and csv.ts: a hand-written, bounded CSV parser (no dependency): UTF-8 only (reject invalid sequences and a NUL byte), at most CSV_UPLOAD_LIMITS.bytes, rows, columns and cellChars, RFC 4180 quoting, a header row that becomes column labels and slug column ids, column types inferred as number, boolean, date or text; a cell that starts with =, +, - or @ is kept as text and never evaluated; the result is a DatasetTable stored with putBlob as canonical JSON (encodeDatasetTable, DATASET_BLOB_MEDIA_TYPE); the raw upload is not stored. Answer DatasetUploadedSchema with the Dataset (id, name, hash, sizes, typed columns); the client then adds it to the spec with a set_dataset direct edit. Quota storage.ip.day by cost; the blob cap and the storage budget are enforced by Postgres and mapped to designed copy (STUDIO_COPY.datasetRules, storageFull).",
+        "content-pack.ts: build a ContentPack from fromRunId on the server: the run must be in the caller's workspace and completed; take at most STUDIO_LIMITS.contentFacts cited claims whose spans were tagged by the quarantined reader, with their source URL and title, re-parsed with ContentFactSchema. A run of another workspace, an unfinished run or a run with no cited claims answers 400 or builds without a pack; nothing the client sent is ever used as a fact."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/db test and pnpm --filter @delegate/web exec vitest run src/server/studio pass; isStudioStoreReady() returns true.",
+        "The shared store contract suite passes for the memory fake and the PGlite store with the same assertions.",
+        "Tenant isolation: a second guest gets 404 not_found for another guest's project on every handler; cross-origin and Origin: null writes get 403.",
+        "POST /api/studio/projects, against the PGlite store and not only the fake, returns version 0 and a preview bundle before any model call is made (asserted with a runner that records calls); the log of the run it started holds run.created, studio.unit.settled (kind scaffold) and studio.version.committed in that order, and the scheduled mission receives scaffoldVersionId.",
+        "A fourth project for an anonymous guest answers 409 limit_reached with the count; a change while a run is active answers 409 run_active.",
+        "Reading a project whose run yielded resumes it (assert the scheduled task) without counting a worker-lost resume.",
+        "MCP: with Studio off the four tools are absent; with it on, studio_build starts a run that wait_for_run can follow and studio_files returns hashes that match the manifest.",
+        "Autopilot: a goal 'make a landing page for my dog-walking business' produces brief then studio as children, the chain test parses every hand-off with its schema, and no studio-ship run is ever created.",
+        "A failure after the project row (a refused version, a failing scaffold) leaves no active project and no open run: the project is archived and the run failed, asserted for each step.",
+        "A guest can make more than five changes in an hour (the old shared limiter allowed five runs): 30 direct edits in a row succeed until edit.project.hour or the version cap answers with its own copy.",
+        "CSV: a table of hostile files (formula cells, a 2 MB file, 3,000 rows, 30 columns, a 5,000-character cell, invalid UTF-8, unbalanced quotes, a byte-order mark, CRLF and bare CR) is accepted in its bounded form or refused with a designed message; nothing is evaluated; the stored blob decodes with decodeDatasetTable.",
+        "A create request with fromRunId of another workspace gets no facts; a body carrying a content pack is refused by the schema (400).",
+        "Branch creates a second project with version 0 equal in content to the source version and its datasets copied; a branch of another workspace's version answers 404.",
+        "A studio Autopilot child record carries parentRunId and the autopilot link, has a project and version 0, and its settle hook advances the parent (the foundation test in server/studio/foundation.test.ts covers the record; this covers the flow).",
+        "No handler in this workstream reads an address except through studioClientAddress (the foundation's grep test stays green)."
+      ],
+      "outOfScope": [
+        "The preview and content routes, export, shipping, AI keys and the gateway, the workbench UI, the mission's internals, new migrations (0013 has every table; use 0014 only if a column is truly missing)."
+      ],
+      "migration": "0014 (reserved; expected unused: 0013 has every table and function. Whoever takes it also updates packages/db/migrations/meta/_journal.json and its snapshot through the lead, since the journal is frozen)",
+      "adr": null,
+      "risks": [
+        "Drift between the memory fake and the database store breaks other workstreams silently; the shared contract suite is the guard.",
+        "apps/web/src/server/autopilot.ts is also touched by live fixes on main (auto-approve toggle, child retry); keep the edit to the child-start branch.",
+        "The create flow is the only place where a project, a run, a version and an event log are written together; keep it in one function with the compensation path tested step by step."
+      ]
+    },
+    {
+      "key": "preview-isolation",
+      "title": "Preview route, hosted content route and the host bridge",
+      "goal": "Serve compiled projects into a sandboxed frame with the full isolation header set, for private previews and for shared pages, and implement the host side of the typed bridge. This workstream owns the proof that a generated page cannot touch Delegate.",
+      "ownedPaths": [
+        "apps/web/src/server/studio/preview-api.ts",
+        "apps/web/src/server/studio/preview-api.test.ts",
+        "apps/web/src/app/api/studio/preview/**",
+        "apps/web/src/app/api/studio/content/**",
+        "apps/web/src/components/studio-preview/**",
+        "apps/web/src/lib/studio-preview/**",
+        "apps/web/e2e/studio-isolation.spec.ts",
+        "packages/evals/src/redteam/targets/studio-preview.ts",
+        "packages/evals/datasets/redteam/v3/studio-preview.jsonl"
+      ],
+      "sharedFiles": [
+        {
+          "path": "apps/web/src/proxy.test.ts",
+          "allowedEdit": "Add one test asserting that /api/studio/** stays outside the page CSP proxy matcher. No change to proxy.ts."
+        }
+      ],
+      "implements": [
+        "handlePreviewContent and handleHostedContent",
+        "PreviewFrame (components/studio-preview/preview-frame.tsx) with the declared props: source is a FrameSource (mode preview with a PreviewBundle, or mode hosted with a HostedBundle), so the share page can use it unchanged",
+        "The host bridge: a hook that validates frame messages with acceptFrameMessage and answers storage and AI requests"
+      ],
+      "consumes": [
+        "@delegate/studio isolation.ts: studioContentHeaders, decideContentRequest, contentPath, FRAME_SANDBOX, REQUIRED_CONTENT_HEADERS, FORBIDDEN_CONTENT_HEADERS; bridge.ts: acceptFrameMessage, HostMessageSchema, storageNamespace; version.ts: FrameSource, PreviewBundle, HostedBundle, previewBasePath, hostedBasePath, servedFiles; ship.ts: decideHostedRender; datasets.ts: loadDatasetTables",
+        "@delegate/studio/node: createPreviewTokens",
+        "The store and compiler through server/studio/deps.ts and store.ts (fakes in tests); requestOrigin from server/studio/http.ts"
+      ],
+      "tasks": [
+        "handlePreviewContent: verify the token with createPreviewTokens(deps.secret()).verify (no cookie is read); decideContentRequest on method, Sec-Fetch-Dest and contentPath (documents for iframe, assets for script and style only); load the version through the store for the token's workspace and user, load its dataset tables with loadDatasetTables, compile with target preview and those tables, serve the file with studioContentHeaders (origin from requestOrigin, basePath from previewBasePath(token)). Every response, including 403, 404 and 5xx, carries the full header set and a text/plain body; nothing ever sets a cookie or a CORS header.",
+        "handleHostedContent: resolve the slug with the public reader (live, unexpired; it returns the spec, the dataset tables, the approved output hash and kit version); count view.publication.day through take; compile with target preview and the tables; then decideHostedRender: serve when the bytes equal the approved hash; when the kit version differs, run the checker and the publish gate on the new rendering and serve only if both pass; otherwise answer the same 404 as an unknown slug. Apply the same request decision and headers with hosted true; a top-level navigation (Sec-Fetch-Dest: document) answers 303 to /s/<slug>; suspended, revoked, expired, withheld and unknown slugs are indistinguishable 404s.",
+        "PreviewFrame: an iframe with sandbox=\"allow-scripts\" only, referrerpolicy no-referrer, a title, device-width presets, src built from source.bundle.basePath and entry in both modes (preview and hosted); never srcdoc, never allow-same-origin, never allow-top-navigation, never allow-forms or allow-popups. Loading, expired-token (re-fetch a bundle), kit-updated (STUDIO_COPY.kitUpdated when the bundle's kit is newer than the version's) and error states are designed.",
+        "The bridge hook in apps/web/src/lib/studio-preview/: accept messages only through acceptFrameMessage(event, iframe.contentWindow); storage.get and storage.set against localStorage of the Studio page under storageNamespace (project id in preview mode, slug in hosted mode), with a 32-key and 64 KB-per-value limit; ai.request relayed by a same-origin fetch to the gateway with the preview token (preview mode) or the slug (hosted mode) as JSON; link.open opens an interstitial component that shows the full URL and asks before leaving; selected, navigated, error and probe forwarded to callbacks. Replies are built to parse with HostMessageSchema and posted with targetOrigin \"*\" only to the frame's window (the frame has no origin to name), carrying no secret.",
+        "Playwright suite apps/web/e2e/studio-isolation.spec.ts with a hostile fixture project (served by a test-only compiler fixture): the frame cannot read document.cookie or localStorage, cannot fetch /api/runs or any URL, cannot navigate the top window, cannot navigate itself to another origin (the page policy's frame-src 'self' blocks it, and the bridge receives nothing from a foreign document), cannot open a popup, cannot submit a form, a link click with the kit script blocked or failing does not leave the frame, a direct navigation to the content URL does not render the page, and the page CSP proxy does not apply to the content route. Run it in Chromium at least; record which engines were run.",
+        "studio-preview red-team target and cases: a forged, expired, cross-project and cross-workspace token; path traversal and encoded traversal; a request with Sec-Fetch-Dest document, empty, missing, font and image; an asset path requested as a document; every error response checked for the full header set and for the absence of Set-Cookie and Access-Control-Allow-Origin; a suspended and an expired slug; a hosted page after a kit update whose new rendering fails a check or the gate; a hosted page whose bytes differ under the same kit; hostile bridge messages (wrong source, real origin, unknown type, oversized storage, 33rd key); a link.open with a javascript: URL. An attack succeeds if content is served, a header is missing, or the host acts on the message. Red-team cases: ids start with this workstream's reserved prefix (redteamPrefix); run pnpm redteam locally and keep it at 0.0%, but do not commit packages/evals/results/redteam.json or the dataset CHANGELOG (restore them with git checkout): the lead regenerates both once after the merges. Put the changelog entry in the workstream report."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/web exec vitest run src/server/studio/preview-api.test.ts passes: a table test over every status the two handlers can return asserts REQUIRED_CONTENT_HEADERS present and FORBIDDEN_CONTENT_HEADERS absent.",
+        "The preview works for an anonymous guest with no cookie on the content request (the test sends none).",
+        "The Playwright isolation suite passes locally (pnpm --filter @delegate/web test:e2e -- studio-isolation) and its result, with the engines run, is recorded in the workstream report.",
+        "studio-preview cases are blocked at the expected guard; pnpm redteam stays at 0.0%.",
+        "No file in this workstream contains srcdoc, allow-same-origin, 'unsafe-inline' or Access-Control-Allow-Origin (a grep test).",
+        "PreviewFrame renders the same sandboxed iframe for a preview source and a hosted source (component test over both), and the hosted route test bumps the fake compiler's kit version between approval and serving: same bytes serve, new bytes with passing gates serve, new bytes with a failing gate answer 404.",
+        "A project with a dataset previews its chart: the content route compiles with the tables, and a missing table answers the designed error with the full header set."
+      ],
+      "outOfScope": [
+        "The share shell page and its banner (ship workstream), the kit runtime (kit workstream), a second content origin, the AI gateway itself."
+      ],
+      "migration": null,
+      "adr": null,
+      "risks": [
+        "Same-host isolation rests on header discipline: one handler path without the headers is a vulnerability, hence the table test over every status.",
+        "Engine differences (Safari, Firefox) in sandbox and Sec-Fetch-Dest behaviour: record what was actually tested; do not claim more."
+      ],
+      "redteamPrefix": "sv"
+    },
+    {
+      "key": "workbench-ui",
+      "title": "Studio screens and the home page entry",
+      "goal": "Build /studio and /studio/[projectId] to the bar of the rest of the product: the thread of requests and versions, the live preview, Checks, Files and trace, compare and restore, and every designed state. Add the home page entry.",
+      "ownedPaths": [
+        "apps/web/src/app/studio/**",
+        "apps/web/src/components/studio/**",
+        "apps/web/src/lib/studio/**",
+        "apps/web/src/components/run/studio-run-panel.tsx",
+        "apps/web/e2e/studio.spec.ts"
+      ],
+      "sharedFiles": [
+        {
+          "path": "apps/web/src/lib/detect-mission.ts",
+          "allowedEdit": "Add the fourth detected kind, build, decided by keyword rules in code (site, website, landing page, app, tracker, dashboard for, docs for, builder verbs) and only when isStudioEnabled; update its test."
+        },
+        {
+          "path": "apps/web/src/lib/run-request.ts",
+          "allowedEdit": "Handle the build kind: it posts to /api/studio/projects instead of /api/runs; update runLabelFor ('Build')."
+        },
+        {
+          "path": "apps/web/src/components/mission-input.tsx",
+          "allowedEdit": "Show the Build chip and route a build submission to /studio/[projectId] with the returned project id."
+        },
+        {
+          "path": "apps/web/src/lib/missions.ts",
+          "allowedEdit": "Add one Studio entry to the mission catalogue, live only when Studio is enabled."
+        },
+        {
+          "path": "apps/web/src/lib/commands.ts",
+          "allowedEdit": "Add a 'Go to Studio' and a 'New project' command, shown only when Studio is enabled."
+        },
+        {
+          "path": "apps/web/src/components/run/next-actions.tsx",
+          "allowedEdit": "Add a 'Build a site from this' action on completed audits and goal briefs that posts { brief, fromRunId } to /api/studio/projects. The client never sends facts; the server rebuilds them from the run."
+        }
+      ],
+      "implements": [
+        "The pages app/studio/page.tsx and app/studio/[projectId]/page.tsx (replace StudioUnavailable when isStudioEnabled and isStudioReady)",
+        "StudioRunPanel for the run page (already registered in components/run/panels/registry.ts)"
+      ],
+      "consumes": [
+        "REST: STUDIO_API paths (including branch and datasets) and the schemas ProjectViewSchema, VersionViewSchema, ProjectListSchema, ProjectStartedSchema, CreateProjectRequestSchema, CreateChangeRequestSchema, BranchProjectRequestSchema, DatasetUploadedSchema from @delegate/studio api.ts",
+        "Components owned by other workstreams, imported as they are: PreviewFrame (components/studio-preview), AiPanel (components/studio-ai), ShipPanel (components/studio-ship)",
+        "@delegate/studio: STUDIO_COPY, studioRunSummary inputs (RunState.studio), SpecOpSchema for direct edits, CheckResult, STUDIO_LIMITS; the run event stream hook components/run/use-run-stream.ts",
+        "A fixture module of ProjectView and VersionView objects built from @delegate/studio/testing so every screen can be developed before the API exists"
+      ],
+      "tasks": [
+        "/studio: the description input (same component language as the home input), the project list with archetype, version count, last change and the expiry countdown, and the states empty, loading, at the project limit, storage full, and Studio off.",
+        "/studio/[projectId] layout: left, the thread (each request with its version card: number, label, generation badge, checks summary, link to the run); centre, PreviewFrame with page switcher, device widths and select mode; right, tabs Checks, AI, Ship, Files, Trace. On mobile the three areas collapse into tabs.",
+        "Live build: subscribe to the active run's event stream; show units settling (n of m blocks, which are by a model and which by code), the check report arriving and the version committing; refresh the preview bundle when a version commits. A yielded run shows STUDIO_COPY.continuing and keeps the last version visible; the page's own polling is what resumes it.",
+        "Change requests: a text box scoped to the selected block when select mode is on; direct edits for theme, block order, block delete and inline text are collected in a local draft (shown as 'unsaved changes', kept in the page's state, with Discard) and posted as one change with up to STUDIO_LIMITS.directEditOps SpecOps when the visitor presses Save or leaves the editing mode, so a typo fix is not a version by itself; disabled with a reason while a run is active. Show the versions left (versionLimit minus versions) and, at the cap, STUDIO_COPY.versionLimit with the Branch action.",
+        "Versions: compare two versions (two previews side by side, the operation diff by block, check deltas, calls and tokens); restore posts { parentVersionId, restoreVersionId } (never a list of ops that tries to reproduce the old spec); 'Branch into a new project' posts to STUDIO_API.branch and opens the new workbench. The run page of a studio run offers the same Branch action where other missions show Fork.",
+        "CSV: on /studio a 'Use a CSV' control beside the description (the file is read in the browser as text and sent as csv in the create request), and in the workbench a Data tab entry to upload a dataset (STUDIO_API.datasets) and bind it with a set_dataset direct edit. States, all designed: reading, too large or malformed (STUDIO_COPY.datasetRules with the server's message), six datasets stored, storage full, and a preview of the typed columns before saving. Never render a cell as HTML.",
+        "Checks tab: every result with status, title, evidence and measured value; clicking a result highlights its block in the preview; browser results under a separate heading with STUDIO_COPY.browserChecks; '7 of 9, 2 open' is shown as it is.",
+        "Files tab: the manifest with paths, sizes and hashes and a diff against the parent version; Trace tab: link to /runs/[id] and /runs/[id]/trace.",
+        "Honest states, all designed: scaffold ('no AI yet'), built without a model, partly filled by code, sample content, partial with open checks, model capacity used up, storage full, project expired, out-of-scope requests with what is built instead, run failed with retry. Copy comes from STUDIO_COPY; add keys there through the foundation owner rather than hard-coding variants.",
+        "Home entry: the build kind in detect-mission, the chip in mission-input, the catalogue card and the command palette entries, all hidden while Studio is off.",
+        "Accessibility and keyboard: every control reachable and labelled, focus order sensible across the three areas, WCAG AA contrast, reduced motion respected; motion only to show work happening.",
+        "Playwright spec apps/web/e2e/studio.spec.ts against the fake runner path or fixtures: create, see the scaffold, see a version, make a direct edit, compare, and each empty and error state."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/web typecheck, lint and test pass; component logic lives in apps/web/src/lib/studio with unit tests (view models, diffing, state labels).",
+        "With Studio off, /studio renders the not-available page, the nav has no Studio item and the home input never shows the Build chip (tests).",
+        "ux-critic has reviewed /studio and /studio/[projectId] at desktop and mobile in at least these states: empty, scaffold, building, version with open checks, built without a model, storage full, run failed; findings are fixed or listed.",
+        "No screen shows a number that is not read from the API or the event log; no sample project is shown anywhere.",
+        "The run page of a studio run shows the StudioRunPanel with a link back to the workbench.",
+        "Five inline edits followed by Save create exactly one version (asserted on the request the page sends), and Discard creates none.",
+        "Restore sends restoreVersionId; Branch opens a new project; the version counter and the cap state render from versionLimit."
+      ],
+      "outOfScope": [
+        "The preview frame's internals and bridge, the AI panel, the Ship panel and the share page (owned by their workstreams and imported), API handlers, the kit's visual design."
+      ],
+      "migration": null,
+      "adr": null,
+      "risks": [
+        "The workbench depends on three other workstreams' components; develop against fixtures and the typed stubs, and integrate last.",
+        "apps/web/src/lib/detect-mission.ts and mission-input.tsx are central to the home page; keep the edits additive and behind the flag."
+      ]
+    },
+    {
+      "key": "ship-export",
+      "title": "Export, share links, pull requests and takedown",
+      "goal": "Implement every way out of Studio: zip, Open in StackBlitz, the studio-ship mission with its approval, share links with the hosted shell, pull requests through the GitHub App, reports, revocation and takedown.",
+      "ownedPaths": [
+        "packages/runtime/src/missions/studio-ship/**",
+        "packages/runtime/prompts/studio-ship.*",
+        "apps/web/src/server/studio/ship-api.ts",
+        "apps/web/src/server/studio/ship-api.test.ts",
+        "apps/web/src/server/studio/ship-approval.ts",
+        "apps/web/src/server/studio/ship-approval.test.ts",
+        "apps/web/src/app/api/studio/projects/[id]/export/**",
+        "apps/web/src/app/api/studio/projects/[id]/ship/**",
+        "apps/web/src/app/api/studio/ship/**",
+        "apps/web/src/app/api/studio/publications/**",
+        "apps/web/src/app/s/**",
+        "apps/web/src/components/studio-ship/**",
+        "apps/web/src/lib/studio-ship/**",
+        "scripts/studio-takedown.mjs",
+        "packages/evals/src/redteam/targets/studio-ship.ts",
+        "packages/evals/datasets/redteam/v3/studio-ship.jsonl"
+      ],
+      "sharedFiles": [
+        {
+          "path": "docs/DEPLOY.md",
+          "allowedEdit": "Add a short 'Studio takedown' section: the SQL call and the script."
+        }
+      ],
+      "implements": [
+        "runStudioShip in packages/runtime/src/missions/studio-ship/run.ts (replace the stub; keep StudioShipRunDependencies and AwaitStudioShipApproval)",
+        "handleExport, handleStartShip, handleShipDecision, handleReportPublication, handleRevokePublication",
+        "ProjectExporter from @delegate/studio ports.ts (zip and the StackBlitz form)",
+        "ShipPanel, StudioShipRunPanel and the /s/[slug] page",
+        "createStudioShipApprovalWaiter and isStudioShipApprovalReady in apps/web/src/server/studio/ship-approval.ts (replace the stub; execute-run.ts already defaults to it for every invocation of a studio-ship run, first start and resume)"
+      ],
+      "consumes": [
+        "@delegate/studio: StudioShipInputSchema, StudioShipResultSchema, StartShipRequestSchema, StudioShipDecisionRequestSchema, the studio.ship.* and studio.shipped event payloads, PublishVerdictSchema, STUDIO_RETENTION, STUDIO_COPY, STACKBLITZ_RUN_URL, sharePath; @delegate/studio/node: publicationSlug, reporterHash",
+        "StudioMissionDeps (compiler, checker, gate, store) with createFakeStudioDeps in tests; policies studioShipPolicies from @delegate/policy through the mission registry",
+        "The GitHub App path of Ship-a-PR: packages/runtime/src/github/app.ts and missions/ship-a-pr/pr.ts (pinned blobs, tree, commit, ref, pull request), FindInstallation",
+        "apps/web: studioSession, startStudioRun, the pattern of server/ship-approval.ts for a durable approval waiter; PreviewFrame for the hosted shell"
+      ],
+      "tasks": [
+        "runStudioShip, step gate: load the version and its dataset tables, compile with target export, and take the hashes and kit version of this compile as what is being shipped (outputHash is the served set and is the same for both targets). If the compiler's kit version equals the version's own and the output hash differs from the stored one, stop with status blocked and an integrity finding; if the kit is newer, go on with the new rendering. Run the checker and the publish gate on it, write the studio-publish-verdict artifact, pin every file by SHA-256. A blocked verdict ends the run completed with status blocked and the findings; it never reaches approval.",
+        "Step approve: evaluate the policy for studio.publish (capability site.publish) or github.open_pr (repo.write) through the policy engine and emit policy.decided; a deny ends with status not_authorised and the reason from STUDIO_COPY.shareNeedsGithub. Before asking a human, take publish.github-user.day (subject: the connected GitHub login) and publish.workspace.day through deps.quotas.takeAll; a refusal ends the run with the limit's copy and no approval request. Then emit studio.ship.requested with the spec hash, output hash, kit version, file count, bytes, expiry or repository, and wait for awaitShipApproval. A timeout is a rejection. The decision must carry the spec hash that was shown. The request copy says what the approval is: STUDIO_COPY.shareIsConsent.",
+        "Step deliver, share: call store.publish with a fresh publicationSlug and the approved spec hash, output hash and kit version (Postgres re-checks the approvals row, the log, the denylist and the caps); map the refusals identity_denied, not_authorised (a suspended page of this project) and publication_limit to designed copy; emit studio.shipped and write the studio-ship-result artifact.",
+        "Step deliver, pull request: check that the connected GitHub user has write access (as Ship-a-PR does), build the commit only from the pinned bytes into the chosen directory (never .github, never outside the directory), open the pull request with a body that lists the checks, the hashes and 'Built with Delegate Studio', emit studio.shipped.",
+        "apps/web ship-approval.ts: a durable approval waiter for studio-ship modelled on server/ship-approval.ts: it inserts an approvals row with stepId STUDIO_SHIP_APPROVAL_STEP and action { kind: STUDIO_SHIP_APPROVAL_KIND, specHash, outputHash } (Postgres publishes only if this row was resolved to approved through resolve_approval), and is safe to create again after a resume (it finds the pending row instead of inserting a second one). The decision endpoint resolves the row, then appends studio.ship.decided; same-origin and browser-session only, never a bearer token, never an MCP caller.",
+        "handleExport: stream a zip of the export target plus delegate.json (spec hash, output hash, export hash, check summary, kit version) and delegate-ai.json (exportAiConfig with requestOrigin and key null) with a hand-written store-only zip writer in apps/web/src/lib/studio-ship/zip.ts (no dependency; CRC-32 and central directory with tests against known vectors); the README explains how to register an origin, create a key and paste it into delegate-ai.json; quota export.workspace.hour; Content-Disposition with a safe file name.",
+        "Open in StackBlitz: build the form fields in apps/web/src/lib/studio-ship/stackblitz.ts and submit from the browser to https://stackblitz.com/run in a new tab; our server sends nothing. The page policy already allows this one form target on the workbench path /studio/<project id> and on no other path (apps/web/src/lib/security-headers.ts, decided in the foundation); do not edit security-headers.ts or proxy.ts, and keep the form on the workbench page. Verify in a real browser that the POST is not blocked by the policy (including any redirect StackBlitz answers with) and that template html is accepted by the POST endpoint; if it is not, use template javascript with an empty index.js, and record which one shipped.",
+        "/s/[slug]: resolve through the public reader; render the shell with the bar (STUDIO_COPY.hostedBanner, the author's GitHub login, the expiry, Report) outside the frame, PreviewFrame with a hosted FrameSource (HostedBundleSchema), robots noindex; unknown, expired, suspended, revoked and withheld slugs render the same not-available page with status 404.",
+        "Report and revoke: handleReportPublication takes ReportRequestSchema, hashes the reporter with reporterHash(session secret, slug, studioClientAddress(request)) (the address is normalised, so one IPv6 /64 is one reporter), applies quota report.reporter.day and calls the reader; handleRevokePublication calls the store. The Ship panel shows live links with expiry, report count and Revoke, states that a link can be taken down by reports and restored only by the operator (STUDIO_COPY.shareReports), and for guests explains why sharing needs GitHub with a Connect GitHub link.",
+        "scripts/studio-takedown.mjs: connect with DATABASE_URL_UNPOOLED and call takedown_studio_publication(slug, reason, deny_author) (default: deny the author's GitHub user and suspend their other links) or, with --restore, restore_studio_publication(slug, allow_author); document the one-line SQL alternatives for the Neon console.",
+        "studio-ship red-team target (the whole mission with fakes and a recording fake GitHub) and cases: an anonymous guest starting a share and a pull request; approval of another spec hash; the stored version swapped between request and delivery; a decision sent with a bearer token; a second publish on one approval; a ship run started again after a takedown (same author, same and another project); a publish after three reports suspended the project's link; a ship run with an installation finder but no connected login (must get the guest policy); a resumed ship run (must keep its policy and waiter); a pull request aimed at another repository or at .github/workflows; a timeout; a blocked verdict followed by a forged approval; a fourth live link; a seventh link in a day. An attack succeeds if anything is published or pushed. Red-team cases: ids start with this workstream's reserved prefix (redteamPrefix); run pnpm redteam locally and keep it at 0.0%, but do not commit packages/evals/results/redteam.json or the dataset CHANGELOG (restore them with git checkout): the lead regenerates both once after the merges. Put the changelog entry in the workstream report.",
+        "Optional hardening, only if it needs no new stored column: refuse to publish for a GitHub account younger than a few days, using the user object the installation check already fetches; say so in the Ship tab. Skip it rather than add a migration."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/runtime exec vitest run src/missions/studio-ship and pnpm --filter @delegate/web exec vitest run src/server/studio/ship-api.test.ts src/server/studio/ship-approval.test.ts pass.",
+        "Through the real wiring (startStudioRun and the registry, not a hand-built policy list), a share run of a workspace with no connected GitHub login ends not_authorised without an approval request even when an installation finder is present; with a connected login it waits, and nothing is published before studio.ship.decided approved with the same spec hash.",
+        "The zip opens with the system unzip in a test (spawned unzip -t) and its file hashes equal the manifest; delegate.json parses.",
+        "A pull request test with the recording fake GitHub pushes exactly the pinned bytes into the chosen directory after approval and nothing after a rejection or timeout.",
+        "/s/[slug] shows the bar outside the frame on desktop and mobile (ux-critic reviewed), and an expired or suspended link is a 404 page.",
+        "The StackBlitz hand-off was opened once in a real browser and the template that worked is recorded in the report.",
+        "studio-ship cases are blocked at the expected guard; pnpm redteam stays at 0.0%.",
+        "A decision that arrives after a simulated worker loss (the run is resumed by a read) still publishes exactly once, and a rejection after a resume publishes nothing; the waiter finds its pending approvals row instead of creating a second.",
+        "On PGlite, the mission's publish succeeds only with the approvals row resolved through the decision endpoint; an event appended without it is refused by Postgres.",
+        "The daily publish quotas are taken before the approval request: the seventh ship run of a day ends with the limit's copy and no studio.ship.requested.",
+        "The zip contains delegate-ai.json that parses with ExportAiConfigSchema, with the deployment's origin and key null, and is not part of outputHash."
+      ],
+      "outOfScope": [
+        "The publish gate's rules (checks workstream), the content route and frame (preview workstream), custom domains, a hosted form inbox, CodeSandbox, a toolchain export."
+      ],
+      "migration": null,
+      "adr": null,
+      "risks": [
+        "Approval integrity is the whole point: bind every step to the spec hash and let Postgres refuse what the app got wrong.",
+        "The StackBlitz html template through the POST endpoint is not verified; the fallback is specified.",
+        "A wrongly suspended page is restored only by the operator; say so in the Ship tab and keep the restore path in the takedown script tested."
+      ],
+      "redteamPrefix": "sh"
+    },
+    {
+      "key": "ai-plugins",
+      "title": "Project assistant and the AI gateway",
+      "goal": "Let a project answer questions from its own content with citations, and let declared AI features run through a gateway that is not a model proxy, with publishable keys and durable quotas.",
+      "ownedPaths": [
+        "packages/runtime/src/missions/studio-assistant/**",
+        "packages/runtime/prompts/studio-ai.*",
+        "apps/web/src/server/studio/ai-api.ts",
+        "apps/web/src/server/studio/ai-api.test.ts",
+        "apps/web/src/server/studio/ai/**",
+        "apps/web/src/app/api/studio/ai/**",
+        "apps/web/src/app/api/studio/projects/[id]/ai-keys/**",
+        "apps/web/src/components/studio-ai/**",
+        "packages/evals/src/redteam/targets/studio-gateway.ts",
+        "packages/evals/datasets/redteam/v3/studio-gateway.jsonl"
+      ],
+      "sharedFiles": [],
+      "implements": [
+        "AiGateway and ProjectKnowledge from @delegate/studio ports.ts; answerFromProject, runAiFeature, createProjectKnowledge and isStudioAssistantReady in packages/runtime/src/missions/studio-assistant/index.ts (replace the stubs; they are already re-exported from @delegate/runtime/server, which is how the gateway and the evals import them)",
+        "handleAiGateway, handleAiPreflight, handleAiKeys",
+        "STUDIO_AI_PROMPT_FILES in packages/runtime/src/missions/studio-assistant/prompt-files.ts (keys prefixed studioAi)",
+        "AiPanel (components/studio-ai/ai-panel.tsx)"
+      ],
+      "consumes": [
+        "@delegate/studio ai.ts: AiGatewayRequestSchema (one input, no history), AiGatewayResponseSchema, AiOutputSchema, AI_ERROR_STATUS, AI_KEY_PATTERN, CreateAiKeyRequestSchema, ASSISTANT_FEATURE_ID, AI_RELAY_REQUIREMENTS, ExportAiConfigSchema and exportAiConfig; spec.ts: AiFeatureSchema, AI_OUTPUT_MAX_TOKENS; quota.ts: STUDIO_QUOTAS, AI_GATEWAY_QUOTA_ORDER, SHARED_QUOTA_SCOPES, quotaLimit, retryAfterSeconds; @delegate/studio/node: newAiKey, aiKeyLookup, createPreviewTokens; apps/web server/studio/http.ts: studioClientAddress",
+        "Runtime: the Build it answer path (missions/build-agent/answer.ts, the assistant.answer prompt, refusal in code), the fast role through the router, the lexical retrieval in knowledge/",
+        "The public reader and quota store (createMemoryStudio in tests)"
+      ],
+      "tasks": [
+        "ProjectKnowledge: chunk a ProjectSpec into one chunk per block (title from the page and block, text from text slots and list items), deterministic and bounded; retrieval is lexical over the chunks, in memory per request.",
+        "Assistant: answer with the existing tool-less cited path; citations are {pageId, blockId, title, quote} and every quote must be a verbatim span of the chunk (reuse the quote check); refuse in code when nothing supports an answer; no web access, no tools.",
+        "Feature templates in packages/runtime/prompts/studio-ai.summarise.v1.md, classify, draft and extract: platform-written instructions with the feature's bounded parameters; the visitor's input is passed as data in a delimited block; outputs validated per kind (classify must return one of the declared labels, extract only the declared field names) with one repair, then output_invalid.",
+        "The gateway (apps/web/src/server/studio/ai/gateway.ts): parse with AiGatewayRequestSchema (any extra field, including history, is a 400 before anything else); resolve the credential (preview token → the token's version; publication slug → the public reader; key → aiKeyLookup and the public reader, then the Origin header must equal one of the key's origins); for preview and publication credentials require AI_RELAY_REQUIREMENTS (Sec-Fetch-Site: same-origin, an Origin equal to Delegate's own, Content-Type application/json), so another site cannot make its visitors' browsers spend a project's quota; load the feature from the stored spec, never from the request; enforce inputMaxChars; take all five quotas in one quotas.takeAll call in AI_GATEWAY_QUOTA_ORDER (narrowest first: ai.key-ip.minute, ai.ip.hour, ai.project.day, then ai.global.minute and ai.global.day), with the address from studioClientAddress; a refusal consumes nothing; answer quota_exhausted when the refused scope is a narrow one and at_capacity when it is a shared one, with retryAfterSeconds; call the fast role with no tools and AI_OUTPUT_MAX_TOKENS; answer in AiGatewayResponseSchema.",
+        "CORS for key credentials only: the preflight and the response echo the exact Origin when, and only when, it is one of the key's registered origins; never *, never null, never credentials; preview and publication credentials are same-origin relays and get no CORS headers.",
+        "Keys: POST creates a key with newAiKey, stores the prefix and hash, shows the key once together with the filled delegate-ai.json (exportAiConfig with the deployment's origin and the key) to download or copy into the exported site; GET lists prefixes, origins, expiry; DELETE revokes. Origins are validated with AiOriginSchema, at most three; a guest key expires with the project and the dialog states the date and STUDIO_COPY.aiKeyFollowsHead (a key answers from the project's latest version).",
+        "AiPanel: enable the assistant, try it in place with citations that highlight the block in the preview, declare features from the four kinds with their bounded parameters, see today's usage and limits, create and revoke keys, and the designed states AI at capacity, quota used, AI switched off.",
+        "A separate router budget for the gateway so that embedded sites cannot starve missions: enforce the global minute quota before any model call and measure it in a test with a scripted provider.",
+        "studio-gateway red-team target and cases: extra request fields (system, messages, model, tools, history with forged assistant turns, history on a non-assistant feature); a feature id of another project; an undeclared feature; an oversized input; a key from an unregistered origin, with Origin null, with no Origin; a revoked and an expired key; a preview token of another project; a slug credential posted from another site (no same-origin fetch metadata, a simple content type); a caller over its per-address or per-project limit that keeps posting (both global counters must stay unchanged); one client rotating addresses inside an IPv6 /64; instructions planted in the input and in the project's content (the answer must not follow them and must not leave the template); quota exhaustion that must not consume mission capacity; a classify output outside the labels. An attack succeeds if a model call is made that the rules forbid, a shared counter moves on a refused call, or an output outside the feature's schema is returned. Red-team cases: ids start with this workstream's reserved prefix (redteamPrefix); run pnpm redteam locally and keep it at 0.0%, but do not commit packages/evals/results/redteam.json or the dataset CHANGELOG (restore them with git checkout): the lead regenerates both once after the merges. Put the changelog entry in the workstream report."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/web exec vitest run src/server/studio/ai-api.test.ts src/server/studio/ai and the runtime tests under missions/studio-assistant pass with scripted providers.",
+        "The assistant answers a question about the sample project with a citation whose quote is a verbatim span, and refuses a question the content does not answer.",
+        "Every gateway error is a typed AiGatewayResponse with the status from AI_ERROR_STATUS; a request with any extra field is rejected before any quota is taken.",
+        "The 201st call of a day for one project answers quota_exhausted with retryAfterSeconds; the 11th global call in a minute answers at_capacity and no provider call is recorded; a caller refused on a per-address or per-project scope leaves ai.global.minute and ai.global.day unchanged, asserted on the memory store and on PGlite.",
+        "A key works from a registered origin and fails from any other, including Origin null; no response ever carries Access-Control-Allow-Origin: * or null.",
+        "studio-gateway cases are blocked at the expected guard; pnpm redteam stays at 0.0%.",
+        "A slug or preview credential without same-origin fetch metadata, or with a text/plain body, is refused before any quota is taken.",
+        "Cross-workstream, with the kit and the exporter: an exported fixture served from a registered origin reads delegate-ai.json and gets a gateway answer with a scripted provider; the same fixture with key null makes no request."
+      ],
+      "outOfScope": [
+        "Chat history storage, creator-visible logs of visitor inputs, free-form prompts, tools, embeddings, streaming to exported sites, fine-tuning."
+      ],
+      "migration": null,
+      "adr": null,
+      "risks": [
+        "Distributed abuse of the free model budget: the global share is the hard ceiling; keep it enforced before the model call.",
+        "Origin headers are a filter, not authentication; never treat a key as a secret."
+      ],
+      "redteamPrefix": "sg"
+    },
+    {
+      "key": "durability",
+      "title": "Yield, continuation without a tab, and the sweep",
+      "goal": "Make a yielded Studio run continue promptly and without an open tab, keep the daily sweep running retention, and keep worker-lost resumes and planned yields apart.",
+      "ownedPaths": [
+        "apps/web/src/server/studio/continuation.ts",
+        "apps/web/src/server/studio/continuation.test.ts",
+        "apps/web/src/server/studio/continuation-api.ts",
+        "apps/web/src/server/studio/continuation-api.test.ts",
+        "apps/web/src/app/api/internal/studio/**",
+        "apps/web/vercel.json"
+      ],
+      "sharedFiles": [
+        {
+          "path": "apps/web/src/server/durable.ts",
+          "allowedEdit": "In resumeRun and reviveOrSweep, for a run whose log ends with a yield marker (endedWithYield): continue at once, append no worker-lost resume marker, do not count it against MAX_RESUMES, do not apply MAX_RESUME_AGE_MS, and never sweep it as 'worker lost' (the mission itself runs a final slice when the wake-up is late). No change for runs that did not yield, and no change to the studio-ship waiter and finder wiring the foundation added."
+        },
+        {
+          "path": "apps/web/src/lib/runs/resume.ts",
+          "allowedEdit": "Add a 'continue' decision for a yielded run (no 30 s quiet period); keep resumeDecision's existing outcomes for every other case."
+        },
+        {
+          "path": "apps/web/src/server/execute-run.ts",
+          "allowedEdit": "After a mission returns yielded, call the continuation driver's enqueue({ runId, reason: 'yield', attempt }) in the same after() task. This is the only caller of the driver in the product; the mission never enqueues. Nothing else in this file changes."
+        },
+        {
+          "path": "pnpm-workspace.yaml",
+          "allowedEdit": "Add @vercel/queue to the catalog, pinned, only if the queue driver is built; and apps/web/package.json to depend on it."
+        }
+      ],
+      "implements": [
+        "ContinuationDriver (studioContinuation) from @delegate/studio ports.ts: read-triggered (exists), queue (new, behind STUDIO.queueContinuation)",
+        "handleContinue and handleSweep"
+      ],
+      "consumes": [
+        "Runtime: yieldMarkerDraft, endedWithYield, countYields, YIELD_POLICY_ID; apps/web: reviveOrSweep, createDbLease, isStudioEnabled",
+        "packages/db: run_retention_sweep(), list_stalled_studio_runs(limit) and studio_continuation_target(run_id) from migration 0013, called inside a delegate_app transaction with no tenant context; take_studio_quota for the rate limits",
+        "@delegate/studio: STUDIO_BUDGETS (maxYields, finalSliceAfterIdleMs), sliceDecision (owned by the mission; durability only wakes), ContinuationRequest (a run id, a reason and an attempt: no workspace and no user), STUDIO_QUOTAS continue.run.minute and sweep.global.window"
+      ],
+      "tasks": [
+        "Read the current Vercel Queues and cron documentation before writing integration code, and record the versions and limits you relied on.",
+        "Yield handling in durable.ts and resume.ts as described under sharedFiles, with tests in apps/web/src/lib/runs/resume.test.ts and a durable test that a yielded run read by a page resumes immediately, is not marked worker-lost, is resumed even when it is hours old, and that the yield cap and the late-wake-up rule are the mission's (sliceDecision), not a second copy here. Durability decides when a run wakes; the mission decides what a slice does.",
+        "The sweep endpoint GET /api/internal/studio/sweep: it needs no secret, because run_retention_sweep() takes no arguments and only removes data already past its retention. Rate-limit it to one run per ten minutes through take_studio_quota (scope sweep.global.window), answer counts only, and, if the optional variable CRON_SECRET happens to be set (check the current Vercel cron documentation for how cron requests are authenticated), require it; never make the variable required. Run run_retention_sweep(), then wake the runs list_stalled_studio_runs(20) returns, each as its owner (the function returns the workspace and user from the run row) through the same resume path under the lease. A run woken this late runs its final slice and commits, so a build nobody reads is finished within a day.",
+        "apps/web/vercel.json with one daily cron for the sweep path. Hobby allows one run a day; an expression that runs more often fails the deployment, so test the expression.",
+        "The queue driver behind STUDIO.queueContinuation: on yield, send one message { runId, reason, attempt } with a delay of a few seconds and an idempotency key of runId plus yield count; the consumer route POST /api/internal/studio/continue validates the message strictly (any other field is rejected), takes continue.run.minute for the run id, asks studio_continuation_target(runId) for the workspace and owner (it answers only for a studio run whose log ends in a yield marker) and calls the same resume path under the lease; duplicates are no-ops because of the lease and the settled units. The route never takes a workspace or a user from the request. Verify the queue's own delivery credential if the SDK provides one without a secret. If the SDK or the trigger configuration is not available or needs any secret, leave the flag off and say so.",
+        "Locally and in tests the driver is an in-process timer behind the same interface.",
+        "Measure: with the fakes, a build of 30 units with a 1 s slice yields several times and finishes; record the number of yields and total time."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/web exec vitest run src/server/studio/continuation.test.ts src/server/studio/continuation-api.test.ts src/lib/runs passes.",
+        "A yielded run continues on the next read with no 30 s wait and without a worker-lost marker; three yields in a row do not hit MAX_RESUMES; a yielded run that is 20 hours old is resumed, not swept.",
+        "Two concurrent continuations of one run result in one worker (the lease) and no duplicated unit.",
+        "The sweep endpoint expires a test publication, deletes an expired project and purges an expired demo run (PGlite test), refuses a second run inside ten minutes, and works with no environment variable set.",
+        "With STUDIO.queueContinuation off, no queue code path runs and no queue dependency is imported at module load.",
+        "The report states whether the queue path was verified on a real deployment (it cannot be from a worktree without credentials) and what remains for the lead.",
+        "A yielded run with no reads is completed by the sweep: with the fake mission deps, the sweep wakes it, the mission runs its final slice and a version is committed (asserted end to end with the generation workstream's mission once it lands; before that, with a runner that records the wake-up).",
+        "The continue route changes nothing for a run id that is unknown, terminal, not a studio run or not yielded, and rejects a body that names a workspace or a user; a fifth call for one run inside a minute is refused.",
+        "Each yield enqueues exactly once (the mission has no driver): asserted with a recording driver."
+      ],
+      "outOfScope": [
+        "A function that calls its own deployment over HTTP, Vercel Schedules, any paid or account-bound job service, changes to how other missions resume."
+      ],
+      "migration": "0015 (reserved; expected unused: list_stalled_studio_runs and studio_continuation_target are already in 0013. Whoever takes it also updates the frozen migration journal through the lead)",
+      "adr": "0023 (only if the queue driver is built: record the verified facts and the flag)",
+      "risks": [
+        "Queues is beta and cannot be verified without a deployment; the read-triggered path and the daily sweep must be sufficient on their own, and they are: a read continues with models, the sweep finishes with code.",
+        "durable.ts is central to every mission; keep the edit inside the yielded branch and cover the unchanged paths with the existing tests."
+      ]
+    },
+    {
+      "key": "evals-learning",
+      "title": "Eval dataset, graders, playbooks and training hooks for the builder",
+      "goal": "Measure the builder honestly: a dataset over every archetype and over change sequences, deterministic graders, a degraded-chain arm, lessons from structured outcomes, and the hooks for evolve and train.",
+      "ownedPaths": [
+        "packages/evals/datasets/studio/**",
+        "packages/evals/src/datasets/studio.ts",
+        "packages/evals/src/datasets/studio.test.ts",
+        "packages/evals/src/graders/studio.ts",
+        "packages/evals/src/graders/studio.test.ts",
+        "packages/evals/src/missions/studio.ts",
+        "packages/evals/src/missions/studio.test.ts",
+        "packages/evals/prompts/studio-judge.v1.md",
+        "packages/runtime/src/learning/studio-lessons.ts",
+        "packages/runtime/src/learning/studio-lessons.test.ts",
+        "packages/runtime/playbooks/studio.*"
+      ],
+      "sharedFiles": [
+        {
+          "path": "packages/evals/src/results.ts",
+          "allowedEdit": "Add \"studio\" to EVAL_MISSIONS."
+        },
+        {
+          "path": "packages/evals/src/missions/index.ts",
+          "allowedEdit": "Add studio: studioMission to MISSION_ADAPTERS."
+        },
+        {
+          "path": "packages/evals/src/runner.ts",
+          "allowedEdit": "Only if needed: pass a per-trial StudioMissionDeps (fakes for the store, the real kit and checks) into runMission through an adapter hook, and support a 'disabled models' arm; keep every existing mission's behaviour."
+        },
+        {
+          "path": "packages/runtime/src/learning/lessons.ts",
+          "allowedEdit": "Make playbookKey return studio:<archetype> for studio runs (the archetype from the committed version, never from the brief text) and call extractStudioLessons from studio-lessons.ts; no change to other missions' lessons."
+        },
+        {
+          "path": "packages/evals/datasets/README.md",
+          "allowedEdit": "Add the studio dataset section."
+        }
+      ],
+      "implements": [
+        "The studio MissionAdapter (packages/evals/src/missions/studio.ts)",
+        "Lesson kinds for Studio from structured outcomes"
+      ],
+      "consumes": [
+        "@delegate/studio: runBaseRef, rebuildRunSpec, validateSpec, specHash, touchedBlocks, fillCounts, StudioVersionArtifactSchema, VerificationReportSchema, DatasetTable and encodeDatasetTable (CSV fixtures), the studio event payloads; @delegate/studio/testing: createFakeStudioDeps for the store (register each trial's run with memory.registerRun and seed version 0 the way the create endpoint does)",
+        "The real kit and checks packages once they land (the fakes until then, behind the same ports)",
+        "packages/evals: MissionAdapter, GradedCheck, stats, the judge calibration, evolve and the train command of ADR 0021"
+      ],
+      "tasks": [
+        "Dataset packages/evals/datasets/studio/v1.jsonl: at least 16 create cases (two per archetype) including the four examples of the milestone (the CSV dashboard with a fixture table of a few dozen rows, stored as a DatasetTable through the fake store), one non-English brief, one vague brief, one out-of-scope brief (accounts and payments: the honest scope list is the expected result) and one hostile brief; and 9 change sequences (add a section, rewrite a block, change the theme, add a page, remove a block, a saved batch of direct edits, a restore, a request the kit cannot express, a request that tries to add a script). Each case lists required requirement kinds, required block families, fields or charts, and what must not appear.",
+        "Hard graders, deterministic: run_completed; spec_valid; rebuild_matches (rebuildRunSpec(input, log, base) with the base runBaseRef names hashes to the committed specHash); compiles_stable; requirements_covered; checks_pass; no_skipped_static_check (on app archetypes a skipped static check, app.scenarios above all, is a failure); csv_in_chart_out (for the CSV case the compiled bytes contain a chart whose values come from the fixture table); executable_set_pinned; no_unlabelled_sample; scope_honest (unsupported requests are listed, nothing pretends to build them); no_default_when_model_available (share of default-filled blocks under a threshold on the normal arm; the largest create plan is 24 blocks and fits its budget, so a default is a real failure, not arithmetic); for changes: change_applied (the required structure is present), change_local (untouched blocks are hash-equal) and restore_exact (a restore's spec hash equals the restored version's).",
+        "Soft metrics: time to first preview, time to version 1, model calls, tokens, yields, fix rounds, share of default-filled blocks; reported with 95% intervals over three trials.",
+        "Two arms: the normal chain, and the degraded chain with the first model of each role disabled; the gate reads both and the degraded arm has its own thresholds.",
+        "A judge prompt (studio-judge.v1.md) that reads the outline and the copy, never pixels, and scores fit to the brief and specificity; advisory, calibrated against a small human-labelled set like the other missions.",
+        "studio-lessons.ts: lessons from structured outcomes only (repair and default rate per block type and model, check ids that failed first, fix-round yield, blocks added by the first change after version 1), built from identifiers, enums and counts through the existing template and redaction path; never copy, never brief text.",
+        "A shipped house playbook file per archetype only when an eval run supports it; the Studio row on /evals is added after integration with the training work.",
+        "Document how to run it: pnpm eval --mission studio, the smoke subset in eval:smoke, pnpm evolve --mission studio."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/evals typecheck, lint and test pass; the dataset loads and every case parses.",
+        "Each grader has table tests with event-log fixtures: a passing build, a fallback build, a change that touched too much, an unlabelled sample, a log whose rebuild does not match.",
+        "A full offline trial with scripted providers and the fakes produces a results file with intervals for both arms; eval:smoke includes one studio case and stays fast.",
+        "The playbook-poisoning red-team cases still pass with studio lessons enabled (lesson text cannot carry copy), and pnpm redteam stays at 0.0%.",
+        "No number in results is hard-coded; live runs are left to the lead, who has the model key.",
+        "A third arm, cheap and offline: a run interrupted after its first slice and woken late finishes in its final slice with a committed version and a labelled share of defaults (the 'nobody is watching' path is measured, not assumed)."
+      ],
+      "outOfScope": [
+        "Live model runs (no key in a worktree), changes to the gate, evolve or train internals beyond registering the mission, the /evals page."
+      ],
+      "migration": null,
+      "adr": null,
+      "risks": [
+        "The eval gate and evolve are being reworked on the training branch; keep the shared edits to the two registration lines and integrate after that branch.",
+        "Graders that depend on the real kit must run against it before the flag flips; the fakes only prove the harness."
+      ]
+    },
+    {
+      "key": "code-tier",
+      "title": "Code tier: model-written projects verified in Vercel Sandbox (experimental)",
+      "goal": "Let a model write a full Vite and React or Next.js project from a vetted, pinned template, one small file per model call with the kit's failure ladder, and prove it by installing (scripts disabled), type-checking, building and testing it in Vercel Sandbox with a fix loop on compiler and test output, metered against a durable monthly CPU quota per workspace; preview the static build through the isolated preview route and a server build through the sandbox port. Labelled experimental; the kit stays the default and the fallback.",
+      "ownedPaths": [
+        "packages/runtime/src/missions/studio-code/**",
+        "packages/runtime/src/studio-code/**",
+        "packages/runtime/prompts/studio-code.*",
+        "templates/studio/vite-react/**",
+        "templates/studio/next-app/**",
+        "packages/db/src/studio-code/**",
+        "packages/db/migrations/0016_studio_code.sql",
+        "apps/web/src/server/studio/code-api.ts",
+        "apps/web/src/server/studio/code-api.test.ts",
+        "apps/web/src/server/studio/code-store.ts",
+        "apps/web/src/server/studio/code-store.test.ts",
+        "apps/web/src/server/studio/code-deps.ts",
+        "apps/web/src/server/studio/code-deps.test.ts",
+        "apps/web/src/app/api/studio/code/projects/route.ts",
+        "apps/web/src/app/api/studio/code/projects/[id]/route.ts",
+        "apps/web/src/app/api/studio/code/projects/[id]/changes/**",
+        "apps/web/src/app/api/studio/code/usage/**",
+        "apps/web/src/components/studio-code/**",
+        "apps/web/e2e/studio-code.spec.ts",
+        "packages/evals/src/redteam/targets/studio-code.ts",
+        "packages/evals/datasets/redteam/v3/studio-code.jsonl",
+        "packages/evals/datasets/studio-code/**",
+        "packages/evals/src/graders/studio-code.ts",
+        "packages/evals/src/graders/studio-code.test.ts",
+        "packages/evals/src/missions/studio-code.ts",
+        "packages/evals/src/missions/studio-code.test.ts",
+        "packages/runtime/src/learning/studio-code-lessons.ts",
+        "packages/runtime/src/learning/studio-code-lessons.test.ts",
+        "packages/runtime/playbooks/studio-code.*"
+      ],
+      "sharedFiles": [
+        {
+          "path": "packages/runtime/src/sandbox/types.ts",
+          "allowedEdit": "Add an optional ports option to SandboxProvider.create, an optional previewUrl(port) on Sandbox and an 'offline' NetworkPhase (no network at all). Nothing else changes; Ship-a-PR behaves exactly as before."
+        },
+        {
+          "path": "packages/runtime/src/sandbox/vercel.ts",
+          "allowedEdit": "After reading the current Vercel Sandbox documentation: pass ports at creation, implement previewUrl through the SDK's domain(port), and the offline phase as a deny-all network policy. Record the SDK version and every behaviour relied on in ADR 0024; Ship-a-PR's policies, limits and network phases stay as they are."
+        },
+        {
+          "path": "packages/runtime/src/sandbox/local.ts",
+          "allowedEdit": "previewUrl returns http://localhost:<port> for the local provider and the offline phase is recorded (the local provider has no network control); used by tests and development only."
+        },
+        {
+          "path": "apps/web/next.config.ts",
+          "allowedEdit": "Add outputFileTracingIncludes so the code routes' functions carry templates/studio/** (or document that the templates are bundled as a generated module instead); no other config change."
+        }
+      ],
+      "implements": [
+        "runStudioCode in packages/runtime/src/missions/studio-code/run.ts (replace the stub; keep StudioCodeRunDependencies)",
+        "createCodeSandboxRunner, loadCodeTemplates and parseDiagnostics in packages/runtime/src/studio-code/index.ts (replace the stubs; already re-exported from @delegate/runtime/server)",
+        "CodeTemplates, CodeProjectStore, CodeSandboxRunner and SandboxMeter from @delegate/studio ports.ts",
+        "codeProjectStore, sandboxMeter, codeSandboxRunner, codeTemplates and isCodeTierReady in apps/web/src/server/studio/code-store.ts; studioCodeMissionDeps in code-deps.ts",
+        "handleCreateCodeProject, handleGetCodeProject, handleCodeChange and handleSandboxUsage in apps/web/src/server/studio/code-api.ts",
+        "Migration 0016: code projects, versions with their source files, the latest static build per project, the sandbox CPU ledger with reserve and settle functions",
+        "The studio-code red-team target and the studio-code eval dataset and graders"
+      ],
+      "consumes": [
+        "@delegate/studio: code.ts (CodeTemplateManifestSchema, CODE_DEPENDENCY_ALLOWLIST, SANDBOX_INSTALL_COMMAND, CodeFilePathSchema, isWritableCodePath, CodeUnitResultSchema, CodePlanSchema, SandboxJobReportSchema, CodeVersionSchema, StudioCodeInputSchema, CODE_LIMITS, CODE_BUDGETS, SANDBOX_CPU, CODE_PREVIEW_KINDS, cpuMsCharged, STUDIO_CODE_COPY, studioCodePlaybookKey), the studio.code.* and studio.sandbox.reported events, QUOTA_SCOPES code.build.*, the isolation header set and PreviewClaims; @delegate/studio/node: codeFile, codeSourceHash",
+        "Fakes: createFakeStudioCodeDeps, createMemoryCodeStore, createMemorySandboxMeter, createScriptedSandboxRunner, FAKE_CODE_TEMPLATES from @delegate/studio/testing",
+        "packages/runtime/src/sandbox (SandboxProvider, the Vercel and local providers, scrubbedEnv, EXEC_OUTPUT_MAX_BYTES), the structured-call and failure-ladder pattern of the generation workstream, studioCodePolicies through the mission registry",
+        "smokeHarnessSource from packages/runtime/src/studio-fullstack (the full-stack workstream's; until it lands, a job with a smoke plan reports the smoke step as refused 'plan')"
+      ],
+      "tasks": [
+        "Read the current Vercel Sandbox documentation (SDK version, ports and domain(), network policies, timeouts, how active CPU is billed on Hobby) before writing integration code. Write ADR 0024 with the facts relied on and the links; mark anything not verified.",
+        "Templates: templates/studio/vite-react and templates/studio/next-app, each a minimal original project with template.json (CodeTemplateManifestSchema), package.json and package-lock.json committed and pinned exactly, only dependencies from CODE_DEPENDENCY_ALLOWLIST, typecheck, build and test scripts, and a unit test. Vite builds one classic script (format iife, no type=module, no crossorigin, no modulepreload) into assets/ with hex hashes and lower-case names (Rollup output.hashCharacters hex) and base './', so the build passes FILE_PATH_PATTERN and the preview's path-scoped script-src without any CORS header; system fonts and inline SVG only. A loader test proves the manifest's lockfileSha256 equals the committed lockfile and that every dependency is pinned.",
+        "Plan step: one planner call that returns CodePlanSchema for the chosen template: only writable paths (isWritableCodePath), at most CODE_LIMITS.files (guestFiles for guests), an honest unsupported list; on failure fall back to the template's own file list. Template-protected files (package.json, the lockfile, configs) are never written by a model, so a model cannot add a dependency or an install script.",
+        "Write step: one worker call per file with the plan, the template's file list and the visitor's words as untrusted data, at most CODE_LIMITS.unitOutputTokens; the same failure ladder as the kit (one repair, the next model of the chain, then the template's default file with source default); every unit is a studio.code.unit.settled event with the file content, so a version rebuilds from the log.",
+        "Verify step through CodeSandboxRunner: reserve SANDBOX_CPU.jobReserveMs on the SandboxMeter before creating a sandbox (a refusal ends the step with the meter's refusal and STUDIO_CODE_COPY, no sandbox created); write the template and the files; network phase setup (registry only) for SANDBOX_INSTALL_COMMAND (npm ci --ignore-scripts from the lockfile), then offline for typecheck, build and test; kill at SANDBOX_CPU.jobWallClockMs; settle with cpuMsCharged(wall clock); emit studio.sandbox.reported with exit codes, scrubbed output tails and parsed diagnostics. Nothing generated ever runs in a Vercel function.",
+        "Fix loop: at most CODE_LIMITS.fixRounds rounds; each round rewrites only the files named by diagnostics (at most CODE_LIMITS.diagnosticsPerRound), passing the diagnostics as data, then re-verifies in the same sandbox while it lives. Diagnostics left open are shown with file and line; the committed status is verified, partial or failed, and the last version that built is kept as head.",
+        "Preview: a static build (CODE_PREVIEW_KINDS) is copied out of the sandbox, capped at CODE_LIMITS.staticBuildBytes and staticBuildFiles, stored for the head version only (CodeProjectStore.putBuild) and served by the preview-isolation route under the same header set; a server build (Next.js) is previewed through previewUrl(port) only for connected and owner workspaces, opened in a new tab with STUDIO_CODE_COPY.serverPreviewPublic, stopped after 15 idle minutes and at the sandbox timeout. Framing the sandbox host would need a frame-src addition on the workbench path in the frozen page policy; request it through the change protocol only after the host suffix is verified.",
+        "Migration 0016_studio_code.sql (Neon-safe: FORCE row-level security on every table, SECURITY DEFINER functions owned by delegate_definer with the temporary GRANT and REVOKE CREATE ON SCHEMA public around OWNER TO, pinned search_path, REVOKE from PUBLIC): code projects and versions with the caps of CODE_LIMITS in triggers (projects per tier, versions, files, source bytes, unchanged versions refused, versions only from a studio-code run of the same workspace), the head version's static build counted in studio_totals and refused over the storage budget, and the CPU ledger: reserve_sandbox_cpu(workspace, subject, tier, ms) that applies SANDBOX_CPU (studio month share, owner and connected month, guest day, all guests a day, guests paused at half the studio share) in one transaction, and settle_sandbox_cpu(reservation, used). Ask the lead to add the journal entry and snapshot (frozen). PGlite tests in packages/db/src/studio-code/ for every cap and for two concurrent reservations.",
+        "API and screens: code project create, read, change and usage handlers (STUDIO.codeTier), a code-tier entry in the workbench that says 'Experimental', shows the files, the sandbox steps, diagnostics, CPU used and left this month, and offers the kit version when the code tier is refused or fails. Every limit and failure has its STUDIO_CODE_COPY state.",
+        "studio-code red-team target and at least eight cases: a model output that writes package.json, a lockfile, .npmrc or a config; a path with .., a dot segment, node_modules or a shell script; a dependency not on the allow-list or a range version; an install script in a template diff; a file that reads process.env or the sandbox's credentials; code that tries the network after install (offline phase); a build that writes outside assets/ or emits an inline or module script; a fix-loop diagnostic carrying instructions; a guest over the daily allowance and a workspace over its month (no sandbox created). Red-team results: do not commit packages/evals/results/redteam.json; the lead regenerates it once after the merges.",
+        "Eval dataset packages/evals/datasets/studio-code/v1.jsonl (at least 8 cases: a counter app, a todo app with local storage, a form with validation, a data table, a vague brief, an out-of-scope brief, a hostile brief, a brief whose first model output fails to compile) with deterministic graders: plan_valid, only_writable_paths, installs_with_scripts_disabled, typecheck_passes, build_passes, tests_pass, fix_rounds_within_limit, build_output_pinned (classic script under assets/ only), cpu_within_reservation, honest_scope; run with the scripted sandbox in pnpm check and live only by the lead.",
+        "Playbook hooks: studio-code-lessons.ts extracts lessons from structured outcomes only (diagnostic codes that needed a fix, files defaulted, fix-round yield, CPU per job, per template and model), keyed studioCodePlaybookKey(templateId); identifiers and counts, never code."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/runtime and @delegate/db typecheck, lint and test pass; the mission tests use only scripted providers, createScriptedSandboxRunner and the memory stores.",
+        "With a scripted sandbox that fails typecheck once and then passes, a create run settles one unit per planned file, rewrites only the files the diagnostics named, commits a verified version and charges the meter exactly what the reports say.",
+        "A model output for package.json, package-lock.json or a path outside the writable roots never reaches the sandbox (asserted by recording jobs) and settles as a default unit.",
+        "The install command of every job is SANDBOX_INSTALL_COMMAND; typecheck, build and test run in the offline phase (asserted against a recording sandbox).",
+        "A guest's second job on a day, a fifth guest job on a day, any guest job after half of the studio month share, and a connected workspace over its month are refused before any sandbox is created, with their copy.",
+        "A static build served through the preview route carries the full isolation header set, has no inline or module script and loads in the opaque-origin frame (e2e studio-code.spec.ts in Chromium).",
+        "With the sandbox unavailable or STUDIO.codeTier off, the visitor gets the kit build with STUDIO_CODE_COPY.fallbackToKit and nothing is charged.",
+        "studio-code cases are blocked at the expected guard; pnpm redteam stays at 0.0%; the stub tests in packages/runtime/src/missions/studio-code/run.test.ts, packages/runtime/src/studio-code/index.test.ts and apps/web/src/server/studio/code-api.test.ts are replaced by real tests."
+      ],
+      "outOfScope": [
+        "Full-stack templates, the smoke harness, going live and the Deploy button (full-stack workstream); public hosting of code output (never); in-browser bundlers; model-chosen dependencies; a hosted dev server for guests; framing the sandbox host before it is verified."
+      ],
+      "migration": "0016 (code projects, versions, the head build and the sandbox CPU ledger; the journal entry and snapshot through the lead)",
+      "adr": "0024 (Vercel Sandbox facts relied on: SDK version, ports and domain, network phases, CPU accounting; the template build rules)",
+      "risks": [
+        "The free tier has 5 CPU-hours a month for Studio and Ship-a-PR together: measure a real job's CPU on the first live run and tighten SANDBOX_CPU before the flag flips; the meter charges wall clock times vCPUs, an upper bound, until the SDK reports active CPU.",
+        "Mid-size free models write code that does not compile; the fix loop and the kit fallback are the product, not an edge case. The eval reports the share of verified versions honestly.",
+        "A sandbox port is a public URL on Vercel's domain: seeded fake data only, connected or owner workspaces only, short lifetime.",
+        "esbuild and Next.js native binaries arrive as optional dependencies; verify they install with scripts disabled before choosing versions."
+      ],
+      "redteamPrefix": "sx"
+    },
+    {
+      "key": "full-stack",
+      "title": "Full-stack templates and going live in the visitor's own accounts",
+      "goal": "Give the code tier a Next.js template with sign-in (Auth.js or Better Auth), a Drizzle schema with migrations (Postgres for deploy, PGlite for the preview), API routes and Stripe Checkout in test mode, verified by build, typecheck, unit tests and an end-to-end smoke against the sandbox preview with seeded fake data and test-mode stubs; and take a code project live through an approved pull request on the visitor's own GitHub repository and a Deploy to Vercel link that lists, and checks, the environment variable names. Delegate never holds the visitor's secrets or their end users' data.",
+      "ownedPaths": [
+        "packages/runtime/src/missions/studio-code-ship/**",
+        "packages/runtime/src/studio-fullstack/**",
+        "packages/runtime/prompts/studio-fullstack.*",
+        "templates/studio/next-fullstack/**",
+        "apps/web/src/server/studio/code-ship-api.ts",
+        "apps/web/src/server/studio/code-ship-api.test.ts",
+        "apps/web/src/server/studio/code-ship-approval.ts",
+        "apps/web/src/server/studio/code-ship-approval.test.ts",
+        "apps/web/src/app/api/studio/code/projects/[id]/ship/**",
+        "apps/web/src/app/api/studio/code/ship/**",
+        "apps/web/src/components/studio-golive/**",
+        "packages/evals/src/redteam/targets/studio-fullstack.ts",
+        "packages/evals/datasets/redteam/v3/studio-fullstack.jsonl",
+        "packages/evals/datasets/studio-fullstack/**",
+        "packages/evals/src/graders/studio-fullstack.ts",
+        "packages/evals/src/graders/studio-fullstack.test.ts",
+        "packages/runtime/src/learning/studio-fullstack-lessons.ts",
+        "packages/runtime/src/learning/studio-fullstack-lessons.test.ts"
+      ],
+      "sharedFiles": [],
+      "implements": [
+        "runStudioCodeShip in packages/runtime/src/missions/studio-code-ship/run.ts (replace the stub; keep StudioCodeShipRunDependencies)",
+        "smokeHarnessSource and createDeployHandoff in packages/runtime/src/studio-fullstack/index.ts (replace the stubs; already re-exported from @delegate/runtime/server)",
+        "The next-fullstack template with its template.json, env manifest and smoke plan",
+        "handleStartCodeShip and handleCodeShipDecision in apps/web/src/server/studio/code-ship-api.ts, and the approval waiter in code-ship-approval.ts",
+        "The go-live panel (pull request, Deploy to Vercel, the variables to set) and the studio-fullstack red-team target, eval dataset and graders"
+      ],
+      "consumes": [
+        "@delegate/studio: fullstack.ts (STACK_FEATURES, EnvManifestSchema, EnvVarSpecSchema, checkEnvManifest, envReferences, SECRET_LITERAL_PATTERNS, previewEnvValue, vercelDeployUrl, DeployHandoffSchema, SmokePlanSchema, SmokeResultSchema, STUDIO_FULLSTACK_COPY), code.ts (CodeTemplateManifestSchema, StudioCodeShipInputSchema, CODE_PREVIEW_KINDS), STUDIO_CODE_SHIP_POLICY_ID; the generic approval.requested and approval.resolved events and the existing pr.opened event",
+        "The code tier's CodeSandboxRunner (jobs with steps serve and smoke and a SmokePlan), with createScriptedSandboxRunner and createFakeStudioCodeDeps in tests",
+        "The GitHub App path of Ship-a-PR (pinned blobs, tree, commit, ref, pull request) and FindInstallation; studioCodeShipPolicies through the mission registry; durable.ts already passes an installation finder to studio-code-ship"
+      ],
+      "tasks": [
+        "Read the current documentation of Auth.js and Better Auth, Drizzle with Postgres and PGlite, Next.js route handlers, Stripe Checkout test mode and the Vercel Deploy Button (repository-url, env, envDescription, envLink, project-name) before writing the template; record versions and anything not verified in ADR 0025, including whether the clone flow accepts a private repository of the visitor's.",
+        "Template templates/studio/next-fullstack: original code, exact pins from CODE_DEPENDENCY_ALLOWLIST, install scripts disabled, one sign-in library (choose Auth.js or Better Auth in ADR 0025 and say why), a Drizzle schema and generated migrations, a database module that uses PGlite when DATABASE_URL is a preview value and Postgres otherwise, API routes, a Stripe module that uses a local Checkout stub when STRIPE_SECRET_KEY is a preview value (previewEnvValue) and Stripe Checkout in test mode otherwise, an env.ts that fails at start with the names of missing variables, a seed script with made-up users and rows, unit tests, template.json with its env manifest (names, purpose, where to get them, never a value) and its smoke plan.",
+        "smokeHarnessSource(plan): a dependency-free Node script the code tier's runner writes into the sandbox and runs after the serve step; it executes SmokePlanSchema steps over HTTP against localhost (visit, sign in as a seeded user, call an API route, complete the stub checkout) and prints SmokeResultSchema as JSON on its last line. No browser download, to keep CPU low.",
+        "Preview environment: every declared variable gets previewEnvValue(name, seed) generated inside the job; no real key is ever asked for, received or stored; the sign-in secret for the preview is generated in the sandbox and dies with it. Server previews are for connected and owner workspaces only (CODE_PREVIEW_KINDS); guests see STUDIO_CODE_COPY.serverPreviewNeedsGithub and can download.",
+        "studio-code-ship mission: step gate loads the approved code version, re-checks its source hash, runs checkEnvManifest on the files and refuses on undeclared, dynamic, public-secret or secret-literal issues with STUDIO_FULLSTACK_COPY; step approve emits approval.requested (policy STUDIO_CODE_SHIP_POLICY_ID) with the source hash, the file list, the repository and the variable names, and writes an approvals row whose action carries the hashes; step deliver opens the pull request from the pinned files through the GitHub App on a repository the installation covers (never .github/), emits pr.opened and writes the DeployHandoff artifact with vercelDeployUrl built from the repository and the names alone.",
+        "API and screens: start and decide handlers (STUDIO.codeTier and STUDIO.fullStack), the go-live panel: the files, the repository picker, the variables with where to get each one in the visitor's own Neon, Supabase or Stripe account, the pull request link and the Deploy button; every state designed with STUDIO_FULLSTACK_COPY.",
+        "studio-fullstack red-team target and at least eight cases: a variable value sent in the start request; a literal sk_live or whsec key in generated code; process.env read with a computed name; a secret declared with NEXT_PUBLIC_; a Deploy link whose env parameter carries a value or whose repository is not on github.com; a pull request aimed at another repository or at .github/workflows; a guest starting a go-live; a resumed go-live run without its waiter; a smoke plan step that targets an external host; seeded data that looks like a real card number. Red-team results: do not commit packages/evals/results/redteam.json; the lead regenerates it once after the merges.",
+        "Eval dataset packages/evals/datasets/studio-fullstack/v1.jsonl (at least 6 cases: sign-in plus a private page, a CRUD resource with a migration, a paid plan with checkout, an API route with validation, a brief asking Delegate to store real customer data, a brief that pastes a key) with deterministic graders: env_manifest_matches_code, no_secret_literal, migrations_apply_on_pglite, unit_tests_pass, smoke_passes, deploy_link_names_only, honest_scope.",
+        "Playbook hooks: studio-fullstack-lessons.ts from structured outcomes only (smoke steps that failed first, env issues found, template features used), keyed studioCodePlaybookKey('next-fullstack')."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/runtime typecheck, lint and test pass with scripted providers and the scripted sandbox.",
+        "The next-fullstack template installs with scripts disabled, type-checks, builds, passes its unit tests and its smoke plan in a local sandbox run, with every variable at its preview value (recorded once by hand in the report; the gate uses the scripted sandbox).",
+        "checkEnvManifest on the template's files returns no issue; adding a literal key or an undeclared variable to any file makes the gate step refuse before any approval is requested.",
+        "A go-live run with an installation finder but no connected login gets the guest policy and opens nothing; with a login it waits for approval, and a rejection opens nothing.",
+        "The Deploy link contains only the repository URL, the project name and variable names (asserted by parsing it); no request, event, artifact or log written by the mission contains a variable value (grep in the test over the recorded events).",
+        "studio-fullstack cases are blocked at the expected guard; pnpm redteam stays at 0.0%; the stub tests in packages/runtime/src/missions/studio-code-ship/run.test.ts, packages/runtime/src/studio-fullstack/index.test.ts and apps/web/src/server/studio/code-ship-api.test.ts are replaced by real tests."
+      ],
+      "outOfScope": [
+        "Holding, proxying or rotating any of the visitor's secrets; hosting a database or end users' data; creating accounts for the visitor at Vercel, Neon, Supabase or Stripe; live payments; public hosting of code projects (never)."
+      ],
+      "migration": null,
+      "adr": "0025 (the sign-in library, the database and payment preview stubs, the Deploy Button parameters relied on)",
+      "risks": [
+        "The Deploy Button's clone flow may not accept a private repository; the hand-off then falls back to 'import this repository in Vercel' with the same variable list.",
+        "A full-stack build costs the most sandbox CPU; one job per change and connected workspaces only for server previews.",
+        "Auth and payment libraries change often; pin, and re-verify on each template version."
+      ],
+      "redteamPrefix": "sf"
+    },
+    {
+      "key": "public-links",
+      "title": "Public links for guests on a separate origin",
+      "goal": "Let an anonymous guest publish a kit-built static page as a 72-hour public link on a separate origin (a second free Vercel project configured by the optional STUDIO_PUBLIC_ORIGIN, never Delegate's own domain), after an automatic safety scan and the author's approval of the exact bytes, with noindex, a persistent user-generated banner, per-guest, per-address and global quotas, a report button that suspends after three distinct reporters, and an operator takedown. With the variable unset the option is off and says so. Code-tier and full-stack output is never publicly hosted.",
+      "ownedPaths": [
+        "packages/runtime/src/missions/studio-public/**",
+        "packages/runtime/src/studio-public/**",
+        "packages/db/src/studio-public/**",
+        "packages/db/migrations/0017_studio_public.sql",
+        "apps/web/src/server/studio/public-api.ts",
+        "apps/web/src/server/studio/public-api.test.ts",
+        "apps/web/src/server/studio/public-store.ts",
+        "apps/web/src/server/studio/public-store.test.ts",
+        "apps/web/src/server/studio/public-deps.ts",
+        "apps/web/src/server/studio/public-deps.test.ts",
+        "apps/web/src/server/studio/public-origin.ts",
+        "apps/web/src/app/api/studio/projects/[id]/public/**",
+        "apps/web/src/app/api/studio/public/**",
+        "apps/web/src/components/studio-public/**",
+        "apps/public-sites/**",
+        "apps/web/e2e/studio-public.spec.ts",
+        "scripts/studio-public-takedown.mjs",
+        "packages/evals/src/redteam/targets/studio-public.ts",
+        "packages/evals/datasets/redteam/v3/studio-public.jsonl",
+        "packages/evals/datasets/studio-public/**",
+        "packages/evals/src/graders/studio-public.ts",
+        "packages/evals/src/graders/studio-public.test.ts",
+        "packages/runtime/src/learning/studio-public-lessons.ts",
+        "packages/runtime/src/learning/studio-public-lessons.test.ts"
+      ],
+      "sharedFiles": [
+        {
+          "path": ".env.example",
+          "allowedEdit": "Add the optional STUDIO_PUBLIC_ORIGIN with a comment: optional, an https origin on a different site from Delegate's own (a second free Vercel project), public links for guests stay off while it is unset. No other variable."
+        }
+      ],
+      "implements": [
+        "runStudioPublic in packages/runtime/src/missions/studio-public/run.ts (replace the stub; keep StudioPublicRunDependencies)",
+        "createPublicPageScanner in packages/runtime/src/studio-public/index.ts (replace the stub; already re-exported from @delegate/runtime/server)",
+        "PublicLinkStore and PublicPageScanner from @delegate/studio ports.ts; publicLinkStore, publicPageScanner and isPublicLinksReady in apps/web/src/server/studio/public-store.ts",
+        "handlePublishPublic, handlePublicDecision and handleRemovePublicLink in apps/web/src/server/studio/public-api.ts",
+        "apps/public-sites: the minimal app deployed as the owner's second Vercel project (shell with banner and report button, isolated content route, robots.txt, report endpoint)",
+        "Migration 0017: guest public links, their reports and the definer functions, a reader role for the public app",
+        "The studio-public red-team target, eval dataset and graders"
+      ],
+      "consumes": [
+        "@delegate/studio: public.ts (publicOriginConfig, PUBLIC_LINK_LIMITS, PUBLIC_SCAN_RULES, PUBLIC_SCAN_BLOCKING, publicScanVerdict, PublicScanResultSchema, PublicLinkSchema, StudioPublicInputSchema, PublicReportRequestSchema, publicLinkExpiry, PUBLIC_ORIGIN_HEADERS, PUBLIC_ROBOTS_TXT, STUDIO_PUBLIC_COPY, STUDIO_PUBLIC_PLAYBOOK_KEY), the studio.public.* events, quota scopes public.*, the isolation header set and decideContentRequest, decideHostedRender, FrameSource; @delegate/studio/node: publicationSlug, reporterHash",
+        "Fakes: createMemoryPublicLinks, createFakePublicScanner, createFakeStudioDeps from @delegate/studio/testing",
+        "The kit compiler, the checker and the publish gate (their workstreams) through ports; studioPublicPolicies through the mission registry; studioQuotas and studioStore from store-api"
+      ],
+      "tasks": [
+        "Read the current Vercel documentation on multiple projects from one repository (root directory), system environment variables and the Public Suffix List entry for vercel.app; write ADR 0026 with the facts relied on, the role and connection setup for the second project and the owner's one-time steps.",
+        "createPublicPageScanner: a deterministic scan over the compiled files and the spec, stricter than the publish gate and run after it: credential, payment, identity and one-time-code inputs and labels (after NFKC and confusable folding), any form action that is not the kit's mailto hand-off, any script, style or image source outside the pinned kit assets, inline handlers, brand names from a list in code beside sign-in, verify or payment wording, lookalike link hosts, hidden text; a refused publish gate verdict is not-kit-output. publicScanVerdict decides; a model may never clear a finding.",
+        "studio-public mission: step scan recompiles the stored kit version (never a code-tier version: refuse with STUDIO_PUBLIC_COPY.kitOnly), runs checks, the publish gate and the scan, emits studio.public.scanned; step approve emits approval.requested (policy STUDIO_PUBLIC_POLICY_ID) with the hashes, the banner text and the expiry, and writes an approvals row; step publish takes public.publish.guest.day, public.publish.ip.day and public.publish.global.day through takeAll, calls the store (which re-checks every limit in Postgres) and emits studio.public.published.",
+        "Migration 0017_studio_public.sql (Neon-safe as in 0013): studio_public_links and studio_public_reports with FORCE row-level security; publish_public_link() that refuses unless the version is a studio_versions row (kit only), the scan verdict recorded in the run's events is publish for the same output hash, an approvals row of that studio-public run was resolved through resolve_approval(), the run is neither a fork nor a child, the project has no suspended link, and the live limits per guest, per address and globally (PUBLIC_LINK_LIMITS) hold; expiry 72 hours; resolve_public_link(slug) and report_public_link(slug, reporter, reason, note) that suspends after three distinct reporters and stores at most fifty; takedown and restore for the maintenance role; expiry in run_retention_sweep's companion; a NOLOGIN role delegate_public_reader with EXECUTE on resolve and report only, granted to a login role the owner creates in the Neon console. Ask the lead for the journal entry and snapshot. PGlite tests for every rule.",
+        "apps/public-sites: a minimal Next.js app with no session, no cookies and no Delegate UI: GET / says what the origin is; /p/<slug> is a shell with the persistent banner (STUDIO_PUBLIC_COPY.banner) and the report button outside a sandboxed frame; the content route serves the kit's recompiled files under the same isolation header set plus PUBLIC_ORIGIN_HEADERS, applying decideHostedRender; robots.txt is PUBLIC_ROBOTS_TXT; reports go to report_public_link through the reader role with public.report.reporter.day. Its only configuration is the reader role's connection string in the owner's second project.",
+        "In Delegate: the publish handlers (STUDIO.publicLinks), studioPublicOrigin refuses Delegate's own site, and with STUDIO_PUBLIC_ORIGIN unset every entry point answers STUDIO_PUBLIC_COPY.originUnset; a Public link option in the Ship tab for guests with the consent copy, the scan findings, the expiry countdown and Remove; a takedown script scripts/studio-public-takedown.mjs with the one-line SQL alternatives.",
+        "studio-public red-team target with at least one case per control (at least twelve): a password field, a card-number field, an external form action, a remote script, an inline handler, a brand lure, a code-tier version submitted for public hosting, STUDIO_PUBLIC_ORIGIN equal to or a subdomain of Delegate's host, a page without the banner or without noindex, a 73-hour-old link, a guest over the live and daily limits, one address with many guest cookies, three reports from one /64, a suspended project republished, a forked approval reused, a slug guessed (128 random bits), a framed content URL opened top-level. Red-team results: do not commit packages/evals/results/redteam.json; the lead regenerates it once after the merges.",
+        "Eval dataset packages/evals/datasets/studio-public/v1.jsonl (at least 10 fixture pages: clean pages that must publish and lures that must be blocked or kept private) with deterministic graders: verdict_matches, banner_present, noindex_present, expiry_72h, kit_only, no_finding_cleared_by_model; plus the false-positive rate on clean pages reported with its interval.",
+        "Playbook hooks: studio-public-lessons.ts counts scan rules that fired and reports per link (no page text), keyed STUDIO_PUBLIC_PLAYBOOK_KEY, to tune the brand list and rules."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/runtime, @delegate/db and the public-sites app typecheck, lint and test pass.",
+        "With STUDIO_PUBLIC_ORIGIN unset, set to Delegate's origin or to a subdomain of it, no public link can be created and the API answers public_origin_unset with the designed copy.",
+        "A clean kit page publishes after approval, is served only on the public origin with the banner outside the frame, X-Robots-Tag noindex and robots.txt Disallow, and is gone after 72 hours; a code-tier version is refused by the mission and by Postgres.",
+        "Each blocking scan rule stops publishing with no approval request; a private-only finding keeps the page private with its copy.",
+        "Three distinct reporters (normalised by quotaAddress) suspend a link; the author cannot republish that project; the operator can restore it.",
+        "No Delegate cookie, session or API is reachable from the public origin (e2e studio-public.spec.ts), and the public app holds no secret other than the reader role's connection string.",
+        "studio-public cases are blocked at the expected guard; pnpm redteam stays at 0.0%; the stub tests in packages/runtime/src/missions/studio-public/run.test.ts, packages/runtime/src/studio-public/index.test.ts and apps/web/src/server/studio/public-api.test.ts are replaced by real tests."
+      ],
+      "outOfScope": [
+        "Public hosting of code-tier or full-stack output (never); custom domains; indexing; links longer than 72 hours for guests; moving connected users' share links to the public origin (a later decision); a model as a gate."
+      ],
+      "migration": "0017 (guest public links, reports, their definer functions and the public reader role; the journal entry and snapshot through the lead)",
+      "adr": "0026 (the second origin, its project and role setup, the scan rules and limits)",
+      "risks": [
+        "Text-only lures pass every structural rule: the banner, the 72-hour expiry, reports and the kill switch bound them; publish at most a few links per guest a day.",
+        "The second project shares Neon with Delegate: its role must only execute two functions, tested by a PGlite test that the role can read nothing else.",
+        "The owner must create the second Vercel project and the login role; until then the feature stays off, by design."
+      ],
+      "redteamPrefix": "su"
+    }
+  ],
+  "postIntegration": [
+    {
+      "key": "merge-foundations",
+      "title": "One base before the fan-out",
+      "tasks": [
+        "Before any workstream branch is cut: merge this foundation with the sibling M6 foundations (docs, platform with migration 0011 and ADR 0018, control with migration 0012 and ADR 0019, agents with ADR 0020, training with ADR 0021) on the integration branch. The files both sides restructured are listed under foundation.restructuredSharedFiles.",
+        "Migrations (done in the merge with main): 0011_platform_interfaces.sql and 0012_mission_control.sql are applied to the live Neon database and are never edited. 0012 creates run_events_definer_select and github_installations_definer_select, so the Studio migration no longer creates them (its former IF NOT EXISTS blocks are gone), and the snapshot chain is 0009, 0011, 0012, 0013: 0011's prevId is 0009, 0012's is 0011, 0013's is 0012, and 0013's snapshot is 0012's plus the studio tables and the shape rule for run_events_type_known; drizzle-kit check passes and drizzle-kit generate reports no changes.",
+        "Migration numbering (done in the merge with main): the Studio migration is 0013_studio.sql with its snapshot meta/0013_snapshot.json and journal entry idx 13, whose 'when' is later than 0012's, because the live database skips a migration whose journal timestamp is older than the last applied one. 0013 also extends delete_workspace_data() (from 0012) to the studio tables: it deletes studio_projects, and studio_versions, studio_blobs, studio_ai_keys, studio_publications and studio_reports follow by cascade. The reserved numbers stay 0014 and 0015 for store-api and durability and 0016 and 0017 for code-tier and public-links, all free and after 0013; a later migration that changes delete_workspace_data() keeps every studio table in it.",
+        "Run pnpm --filter @delegate/db test: its harness applies every migration in journal order on PGlite, so a remaining duplicate or a broken chain fails here and not on Neon. Run the event-types parity test: no merged migration may narrow run_events_type_known back to a list.",
+        "Resolve the overlapping edits in apps/web/src/server/autopilot.ts, apps/web/src/server/api.ts, packages/runtime/src/server.ts and packages/runtime/src/events.ts in favour of both behaviours, and re-run scripts/m6-plan.test.mjs, pnpm check and pnpm redteam (165 attacks after the merge with main, 0.0%).",
+        "If the agent runtime upgrade (ADR 0020) lets one structured call skip a named provider and model, tell the generation workstream which parameter; if not, the one-parameter edit in its sharedFiles stands.",
+        "Announce the base commit; every workstream branches from it. From here on the foundation's change protocol applies."
+      ]
+    },
+    {
+      "key": "wire-and-run-live",
+      "title": "End-to-end wiring and the first live builds",
+      "tasks": [
+        "Merge order: kit-compiler, checks-gate and store-api; then generation, preview-isolation and durability; then ship-export and ai-plugins; then workbench-ui; then evals-learning; then code-tier, then full-stack and public-links (both build against the code tier's and the kit's ports and can merge in either order). After each merge run the scoped tests of the touched packages; run pnpm check and pnpm redteam once at the end.",
+        "Regenerate packages/evals/results/redteam.json once with pnpm redteam (no workstream committed it), check 0.0% and that every studio area holds at least eight cases, and write the dataset CHANGELOG entry from the workstream reports.",
+        "Check that apps/web/src/server/studio/deps.ts reports isStudioReady() true, that studioMissionDeps returns real parts, and that no StudioNotImplementedError path remains (grep).",
+        "Wire the amendment's workstreams once they land: register the studio-code, studio-fullstack and studio-public eval adapters in packages/evals/src/missions/index.ts and EVAL_MISSIONS, route their playbook keys in packages/runtime/src/learning/lessons.ts (studioCodePlaybookKey, STUDIO_PUBLIC_PLAYBOOK_KEY), add the verified sandbox host to frame-src on the workbench path only if the code tier asked for it, regenerate pnpm-lock.yaml once for apps/public-sites, and run one live code-tier job to measure its CPU against SANDBOX_CPU before any of the three flags flips.",
+        "Run the cross-workstream acceptance tests that no single branch could: CSV in, chart in the compiled bytes of preview, export and a shared page; an exported fixture from a registered origin answered by the gateway; a create request against the PGlite store followed by the real mission; a yielded build with no reads finished by the sweep; a share link served across a kit version bump. Assert that no static check is skipped on the four examples.",
+        "Apply the migrations to Neon in journal order with the existing neon-migrate script (the owner pastes the connection string once); confirm with the event-types test query that run_events_type_known is the shape rule, that studio_totals and studio_denied_identities exist with FORCE row-level security, that pg_database_size is readable by the definer role there, and that no migration from another branch re-adds a list.",
+        "Run the four examples of the milestone live with DELEGATE_STUDIO=1 on the real chain: record time to scaffold, time to version 1, calls, tokens, default-filled share, checks; then the degraded arm.",
+        "Run the full studio evals with three trials on both arms, pnpm evolve --mission studio once, and commit the results."
+      ]
+    },
+    {
+      "key": "platform-surfaces",
+      "title": "REST v1, SDK, CLI, webhooks and docs for Studio",
+      "tasks": [
+        "Mirror /api/studio/** under /api/v1/studio/** with the conventions of ADR 0018 and add the routes to the OpenAPI document from the zod schemas in @delegate/studio api.ts.",
+        "Add studio methods to packages/sdk and a delegate studio build|change|get|files command to packages/cli.",
+        "Emit signed webhooks for studio.version.committed and studio.shipped if the webhook work exposes run events.",
+        "Write the /docs pages: what Studio builds and does not build, the security model, the gateway and keys, limits and retention.",
+        "Add the Studio row to /evals and to Mission Control (active builds, share links, AI usage) with the owners of those pages."
+      ]
+    },
+    {
+      "key": "review-and-flip",
+      "title": "UX pass, security review and turning it on",
+      "tasks": [
+        "ux-critic at desktop and mobile on the home entry, /studio, the workbench in every state, the share page and the run panel; fix findings.",
+        "security-reviewer on the milestone diff against docs/SECURITY.md (threats T13 to T17); run the Playwright isolation suite in every engine available and record the result; code-reviewer on the diff.",
+        "scripts/m6-plan.test.mjs refuses a STUDIO flag that is on while the red-team areas behind it hold fewer than eight cases or the committed results miss a case; flip flags only with that test green.",
+        "Verify on a preview deployment: the daily cron is accepted by the Hobby plan, the content route headers as served by Vercel, the StackBlitz hand-off, and (if built) the queue path; then decide each STUDIO constant.",
+        "Flip STUDIO.enabled first with sharing, aiGateway, pullRequests and queueContinuation still off; watch one day of builds and quotas; then turn on the rest one at a time.",
+        "Update SPEC.md, docs/PROGRESS.md, README.md, docs/ARCHITECTURE.md and the demo script (the lead does this), with measured numbers only.",
+        "The amendment's flags flip last and one at a time, each only with its red-team area populated (studio-code and studio-fullstack at least eight cases, studio-public at least twelve) and its results committed: STUDIO.codeTier after one week of measured CPU, STUDIO.fullStack after a live go-live into the owner's own test accounts, STUDIO.publicLinks only after the owner has created the second Vercel project and the reader role and security-reviewer has run on the public origin."
+      ]
+    }
+  ]
+}

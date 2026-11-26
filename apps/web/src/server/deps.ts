@@ -16,6 +16,9 @@ import { createRuntimeRunner, loadRepoPrompts } from "./runtime-runner";
 import type { Execution } from "./runs";
 import { secretBoxFromEnv } from "./secrets";
 import { guestRunLimiter, networkRunLimiter, sessionSecret } from "./session";
+import { studioCodeMissionDeps } from "./studio/code-deps";
+import { studioMissionDeps } from "./studio/deps";
+import { studioPublicMissionDeps } from "./studio/public-deps";
 import { createToolApprovalGate } from "./tool-approval";
 
 export function selectRunner(env: Record<string, string | undefined>): {
@@ -48,6 +51,9 @@ export function apiDeps(): ApiDeps {
     production: process.env.NODE_ENV === "production",
     shipEnabled: isShipAPrEnabled(process.env),
     shipInstallations: connectedInstallations(getAppDatabase),
+    studio: (app, ctx) => studioMissionDeps(app, ctx),
+    studioCode: (app, ctx) => studioCodeMissionDeps(app, ctx),
+    studioPublic: (app, ctx) => studioPublicMissionDeps(app, ctx),
     connections: (app, ctx) =>
       loadMissionConnections(app, ctx, {
         ...connectorDeps(process.env),

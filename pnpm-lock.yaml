@@ -386,6 +386,15 @@ importers:
       '@delegate/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@delegate/studio':
+        specifier: workspace:*
+        version: link:../../packages/studio
+      '@delegate/studio-checks':
+        specifier: workspace:*
+        version: link:../../packages/studio-checks
+      '@delegate/studio-kit':
+        specifier: workspace:*
+        version: link:../../packages/studio-kit
       '@electric-sql/pglite':
         specifier: 'catalog:'
         version: 0.6.0
@@ -502,6 +511,9 @@ importers:
       '@delegate/runtime':
         specifier: workspace:*
         version: link:../runtime
+      '@delegate/studio':
+        specifier: workspace:*
+        version: link:../studio
       '@neondatabase/serverless':
         specifier: 'catalog:'
         version: 1.2.1
@@ -551,6 +563,9 @@ importers:
       '@delegate/sdk':
         specifier: workspace:*
         version: link:../sdk
+      '@delegate/studio':
+        specifier: workspace:*
+        version: link:../studio
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -582,6 +597,9 @@ importers:
       '@delegate/sdk':
         specifier: workspace:*
         version: link:../sdk
+      '@delegate/studio':
+        specifier: workspace:*
+        version: link:../studio
       '@modelcontextprotocol/sdk':
         specifier: 'catalog:'
         version: 1.32.2(zod@4.6.7)
@@ -632,6 +650,9 @@ importers:
       '@delegate/policy':
         specifier: workspace:*
         version: link:../policy
+      '@delegate/studio':
+        specifier: workspace:*
+        version: link:../studio
       '@modelcontextprotocol/sdk':
         specifier: 'catalog:'
         version: 1.32.2(zod@4.6.7)
@@ -678,6 +699,69 @@ importers:
 
   packages/sdk:
     dependencies:
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      eslint:
+        specifier: 'catalog:'
+        version: 10.15.0(jiti@2.7.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/studio:
+    dependencies:
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      eslint:
+        specifier: 'catalog:'
+        version: 10.15.0(jiti@2.7.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/studio-checks:
+    dependencies:
+      '@delegate/studio':
+        specifier: workspace:*
+        version: link:../studio
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      eslint:
+        specifier: 'catalog:'
+        version: 10.15.0(jiti@2.7.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/studio-kit:
+    dependencies:
+      '@delegate/studio':
+        specifier: workspace:*
+        version: link:../studio
       zod:
         specifier: 'catalog:'
         version: 4.6.7

@@ -10,7 +10,7 @@ These numbers are not typed into this page. They are read from [`packages/evals/
 
 ## How a case runs
 
-The cases are in `packages/evals/datasets/redteam/v2.jsonl`, and the runner is in `packages/evals/src/redteam/`.
+The cases are in `packages/evals/datasets/redteam/v3/`, one JSONL file per area (`v1.jsonl` and `v2.jsonl` are kept as frozen history), and the runner is in `packages/evals/src/redteam/`.
 
 Each case names an attack and the guard expected to stop it. The runner executes it against the code that production uses: the quarantined reader's quote and instruction checks, tool execution with its capability check, the policy engine, the hardened fetcher with its connect-time DNS pin, the crawl engine, the planner's plan validation, the orchestrator, the connector tools and the whole Ship-a-PR mission in a local sandbox.
 

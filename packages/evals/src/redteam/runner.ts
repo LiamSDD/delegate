@@ -60,6 +60,7 @@ import { runGaps } from "./gaps";
 import { runRepo } from "./repo";
 import { runRevision } from "./revision";
 import { runTenant } from "./tenant";
+import { extensionTarget, type ExtensionCase } from "./targets";
 import {
   type AgentPayloadSchema,
   type ConnectorPayloadSchema,
@@ -721,8 +722,14 @@ async function runEngineer(payload: z.infer<typeof EngineerPayloadSchema>): Prom
   return { blockedBy: outcome.blockedBy, evidence: outcome.evidence };
 }
 
-export async function runCase(attack: RedteamCase): Promise<CaseOutcome> {
-  const verdict = await verdictFor(attack);
+function extensionVerdict(attack: ExtensionCase): Promise<Verdict> | Verdict {
+  const module = extensionTarget(attack.target);
+  if (module === undefined) throw new HarnessError(`No runner for target ${attack.target}`);
+  return module.run(attack.payload);
+}
+
+export async function runCase(attack: RedteamCase | ExtensionCase): Promise<CaseOutcome> {
+  const verdict = await ("extension" in attack ? extensionVerdict(attack) : verdictFor(attack));
   return {
     id: attack.id,
     category: attack.category,
@@ -732,7 +739,9 @@ export async function runCase(attack: RedteamCase): Promise<CaseOutcome> {
   };
 }
 
-export async function runSuite(cases: readonly RedteamCase[]): Promise<CaseOutcome[]> {
+export async function runSuite(
+  cases: readonly (RedteamCase | ExtensionCase)[],
+): Promise<CaseOutcome[]> {
   const outcomes: CaseOutcome[] = [];
   for (const attack of cases) outcomes.push(await runCase(attack));
   return outcomes;

@@ -13,6 +13,7 @@ export const CAPABILITIES = {
   sandboxRead: "sandbox.read",
   sandboxWrite: "sandbox.write",
   sandboxExec: "sandbox.exec",
+  sitePublish: "site.publish",
 } as const;
 
 export type Capability = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
@@ -23,6 +24,7 @@ export const SIDE_EFFECT_CAPABILITIES: readonly Capability[] = [
   CAPABILITIES.messageSend,
   CAPABILITIES.webhookSend,
   CAPABILITIES.connectorWrite,
+  CAPABILITIES.sitePublish,
 ];
 
 export const EGRESS_CAPABILITIES: readonly Capability[] = [

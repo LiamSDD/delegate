@@ -20,7 +20,8 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "catalog:",
     "zod": "catalog:",
-    "@delegate/sdk": "workspace:*"
+    "@delegate/sdk": "workspace:*",
+    "@delegate/studio": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

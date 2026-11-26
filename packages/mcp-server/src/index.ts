@@ -16,3 +16,11 @@ export {
   mcpUnauthorized,
 } from "./http";
 export { restBackend, STDIO_MISSIONS } from "./rest-backend";
+export {
+  registerStudioTools,
+  STUDIO_TOOL_NAMES,
+  type StudioBackend,
+  type StudioFilesView,
+  type StudioProjectView,
+  type StudioStarted,
+} from "./tools/studio";

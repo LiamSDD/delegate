@@ -1,5 +1,16 @@
-import { type FindInstallation, holdLease, type RunLease } from "@delegate/runtime/server";
+import {
+  type AwaitStudioShipApproval,
+  type FindInstallation,
+  holdLease,
+  type RunLease,
+} from "@delegate/runtime/server";
 import { type AwaitShipApproval, redactPii, type RunEvent } from "@delegate/runtime";
+import {
+  STUDIO_SHIP_MISSION_ID,
+  type StudioCodeMissionDeps,
+  type StudioMissionDeps,
+  type StudioPublicMissionDeps,
+} from "@delegate/studio";
 
 import type { AppDatabase } from "./db";
 import { type ExecutableMissionId, SHIP_MISSION_ID } from "@/lib/m2-contract";
@@ -8,6 +19,7 @@ import type { MissionConnections, MissionRunner } from "./mission-runner";
 import { type AwaitPlanApproval, createPlanApprovalWaiter } from "./plan-approval";
 import type { RunRegistry } from "./run-registry";
 import { createShipApprovalWaiter } from "./ship-approval";
+import { createStudioShipApprovalWaiter } from "./studio/ship-approval";
 import {
   appendEvent,
   type EventDraft,
@@ -41,6 +53,10 @@ export interface ExecuteRunOptions {
   resumeFrom?: readonly RunEvent[];
   connections?: MissionConnections;
   onSettled?: () => Promise<void>;
+  studio?: StudioMissionDeps;
+  awaitStudioShipApproval?: AwaitStudioShipApproval;
+  studioCode?: StudioCodeMissionDeps;
+  studioPublic?: StudioPublicMissionDeps;
 }
 
 export async function executeRun(options: ExecuteRunOptions): Promise<void> {
@@ -117,7 +133,17 @@ async function executeHeld(
       ...(options.findInstallation === undefined
         ? {}
         : { findInstallation: options.findInstallation }),
+      ...(options.studio === undefined ? {} : { studio: options.studio }),
+      ...(options.studioCode === undefined ? {} : { studioCode: options.studioCode }),
+      ...(options.studioPublic === undefined ? {} : { studioPublic: options.studioPublic }),
+      ...(options.missionId === STUDIO_SHIP_MISSION_ID
+        ? {
+            awaitStudioShipApproval:
+              options.awaitStudioShipApproval ?? createStudioShipApprovalWaiter({ app, ctx }),
+          }
+        : {}),
     });
+    if (result.status === "yielded") return;
     if (!progress.terminal && !signal.aborted) {
       await finish(
         result.status === "completed"

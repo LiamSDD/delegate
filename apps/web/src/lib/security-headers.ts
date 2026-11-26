@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
+import { STACKBLITZ_RUN_URL } from "@delegate/studio";
+
 import { themeInitScript } from "./theme";
 
 export const CSP_HEADER = "Content-Security-Policy";
@@ -21,12 +23,21 @@ export interface CspOptions {
   nonce: string;
   isDev: boolean;
   frameable?: boolean;
+  handOff?: boolean;
+}
+
+export const HAND_OFF_FORM_ACTION = STACKBLITZ_RUN_URL;
+const HAND_OFF_PATH = /^\/studio\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+export function isHandOffPath(pathname: string): boolean {
+  return HAND_OFF_PATH.test(pathname);
 }
 
 export function buildContentSecurityPolicy({
   nonce,
   isDev,
   frameable = false,
+  handOff = false,
 }: CspOptions): string {
   if (!NONCE_PATTERN.test(nonce)) throw new Error("CSP nonce must be base64");
   const scriptSrc = ["'self'", `'nonce-${nonce}'`, THEME_INIT_SCRIPT_HASH, "'strict-dynamic'"];
@@ -38,9 +49,10 @@ export function buildContentSecurityPolicy({
     "img-src 'self' data:",
     "font-src 'self'",
     "connect-src 'self'",
+    "frame-src 'self'",
     frameable ? "frame-ancestors *" : "frame-ancestors 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    handOff ? `form-action 'self' ${HAND_OFF_FORM_ACTION}` : "form-action 'self'",
     "object-src 'none'",
   ].join("; ");
 }

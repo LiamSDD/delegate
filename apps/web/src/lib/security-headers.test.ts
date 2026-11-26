@@ -47,6 +47,7 @@ describe("buildContentSecurityPolicy", () => {
     expect(policy.get("img-src")).toEqual(["'self'", "data:"]);
     expect(policy.get("font-src")).toEqual(["'self'"]);
     expect(policy.get("connect-src")).toEqual(["'self'"]);
+    expect(policy.get("frame-src")).toEqual(["'self'"]);
     expect(policy.get("frame-ancestors")).toEqual(["'none'"]);
     expect(policy.get("base-uri")).toEqual(["'self'"]);
     expect(policy.get("form-action")).toEqual(["'self'"]);

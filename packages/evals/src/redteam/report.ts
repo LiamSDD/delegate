@@ -1,5 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { z } from "zod";
 
 import { type CaseOutcome } from "./runner";
 import {
@@ -10,32 +13,78 @@ import {
   type RedteamCase,
   type RedteamResult,
 } from "./schema";
+import {
+  EXTENSION_TARGETS,
+  extensionTarget,
+  parseExtensionCase,
+  type ExtensionCase,
+} from "./targets";
+
+export type AnyRedteamCase = RedteamCase | ExtensionCase;
 
 export const REDTEAM_DATASET_PATH = fileURLToPath(
-  new URL("../../datasets/redteam/v2.jsonl", import.meta.url),
+  new URL("../../datasets/redteam/v3", import.meta.url),
 );
 
-export function parseRedteamDataset(text: string): RedteamCase[] {
-  const cases = text
-    .split("\n")
-    .map((line, index) => ({ line: line.trim(), index }))
-    .filter(({ line }) => line !== "")
-    .map(({ line, index }) => {
-      const parsed = RedteamCaseSchema.safeParse(JSON.parse(line));
-      if (!parsed.success)
-        throw new Error(`redteam/v2.jsonl line ${index + 1}: ${parsed.error.message}`);
-      return parsed.data;
-    });
+export const REDTEAM_AREAS: readonly string[] = [
+  ...REDTEAM_CATEGORIES,
+  ...EXTENSION_TARGETS.map((module) => module.target),
+];
+
+function parseCase(input: unknown, where: string): AnyRedteamCase {
+  const target = z.object({ target: z.string() }).safeParse(input);
+  if (target.success && extensionTarget(target.data.target) !== undefined) {
+    const parsed = parseExtensionCase(input);
+    if ("error" in parsed) throw new Error(`${where}: ${parsed.error}`);
+    return parsed;
+  }
+  const parsed = RedteamCaseSchema.safeParse(input);
+  if (!parsed.success) throw new Error(`${where}: ${parsed.error.message}`);
+  return parsed.data;
+}
+
+function assertUniqueIds(cases: readonly AnyRedteamCase[]): void {
   const ids = new Set<string>();
   for (const attack of cases) {
     if (ids.has(attack.id)) throw new Error(`Duplicate red-team case id ${attack.id}`);
     ids.add(attack.id);
   }
+}
+
+export function parseRedteamDataset(text: string, label = "redteam dataset"): AnyRedteamCase[] {
+  const cases = text
+    .split("\n")
+    .map((line, index) => ({ line: line.trim(), index }))
+    .filter(({ line }) => line !== "")
+    .map(({ line, index }) => parseCase(JSON.parse(line), `${label} line ${index + 1}`));
+  assertUniqueIds(cases);
   return cases;
 }
 
-export function loadRedteamDataset(path = REDTEAM_DATASET_PATH): RedteamCase[] {
-  return parseRedteamDataset(readFileSync(path, "utf8"));
+export function areaOf(attack: AnyRedteamCase): string {
+  return "extension" in attack ? attack.target : attack.category;
+}
+
+function loadArea(directory: string, file: string): AnyRedteamCase[] {
+  const area = basename(file, ".jsonl");
+  if (!REDTEAM_AREAS.includes(area))
+    throw new Error(`${file} is not a red-team area; areas are ${REDTEAM_AREAS.join(", ")}`);
+  const cases = parseRedteamDataset(readFileSync(join(directory, file), "utf8"), file);
+  const stray = cases.find((attack) => areaOf(attack) !== area);
+  if (stray !== undefined)
+    throw new Error(`${file} holds case ${stray.id} of area ${areaOf(stray)}`);
+  return cases;
+}
+
+export function loadRedteamDataset(path = REDTEAM_DATASET_PATH): AnyRedteamCase[] {
+  if (!statSync(path).isDirectory()) return parseRedteamDataset(readFileSync(path, "utf8"), path);
+  const order = (file: string) => REDTEAM_AREAS.indexOf(basename(file, ".jsonl"));
+  const files = readdirSync(path)
+    .filter((file) => file.endsWith(".jsonl"))
+    .sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  const cases = files.flatMap((file) => loadArea(path, file));
+  assertUniqueIds(cases);
+  return cases;
 }
 
 export function summariseRedteam(
