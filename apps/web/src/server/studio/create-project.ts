@@ -115,7 +115,7 @@ export function projectLimitMessage(tier: StudioTier, used: number): string {
   const limit = tierLimits(tier).projects;
   const count = `${String(Math.min(used, limit))} of ${String(limit)} projects`;
   if (tier === "guest")
-    return `Guest workspaces keep up to ${String(limit)} projects at a time, and you have ${count}. Projects are deleted after 7 days; download one to keep it, or connect GitHub for up to ${String(tierLimits("connected").projects)}.`;
+    return `Guest workspaces keep up to ${String(limit)} projects at a time, and you have ${count}. ${STUDIO_COPY.guestRetention} Connecting GitHub raises the limit to ${String(tierLimits("connected").projects)}.`;
   return `This workspace has ${count}, the most it can keep at a time.`;
 }
 
