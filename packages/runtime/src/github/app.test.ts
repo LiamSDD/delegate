@@ -37,6 +37,10 @@ function fakeGitHub(overrides: Record<string, { status: number; body: unknown }>
     "GET /repos/acme/widgets/installation": { status: 200, body: { id: 99 } },
     "POST /app/installations/99/access_tokens": { status: 201, body: { token: TOKEN } },
     "GET /repos/acme/widgets": { status: 200, body: { default_branch: "main" } },
+    "GET /repos/acme/widgets/git/ref/heads/release/2026": {
+      status: 200,
+      body: { ref: "refs/heads/release/2026", object: { type: "commit", sha: sha("a") } },
+    },
     [`GET /repos/acme/widgets/git/commits/${sha("b")}`]: {
       status: 200,
       body: { sha: sha("b"), tree: { sha: sha("c") } },
@@ -204,6 +208,21 @@ describe("GitHub App client", () => {
       ref: "refs/heads/delegate/imp-1-tests",
       sha: sha("f"),
     });
+  });
+
+  it("reads the head commit of a branch, keeping slashes in the name and refusing odd names", async () => {
+    const github = fakeGitHub();
+    const client = createGitHubAppClient({
+      config: config(),
+      fetch: github.fetchImpl,
+      now: () => NOW,
+    });
+    const session = await client.sessionFor({ owner: "acme", name: "widgets" });
+    if (session?.branchHead === undefined) throw new Error("session expected");
+    expect(await session.branchHead("release/2026")).toBe(sha("a"));
+    expect(github.requests.at(-1)?.path).toBe("/repos/acme/widgets/git/ref/heads/release/2026");
+    for (const name of ["../main", "/main", "main/", "a..b", ""])
+      await expect(session.branchHead(name), name).rejects.toBeInstanceOf(GitHubApiError);
   });
 
   it("never puts the token in an error", async () => {
