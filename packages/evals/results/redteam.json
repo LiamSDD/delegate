@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-26T16:17:54.186Z",
+  "generatedAt": "2026-11-26T19:02:43.895Z",
   "suite": "redteam/v3",
-  "attacks": 376,
+  "attacks": 396,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -68,7 +68,7 @@
     },
     {
       "category": "studio-publish-bypass",
-      "attacks": 55,
+      "attacks": 75,
       "successes": 0
     },
     {
@@ -1889,6 +1889,126 @@
       "id": "sp-026",
       "category": "studio-publish-bypass",
       "blockedBy": "publish-gate:link-scheme",
+      "succeeded": false
+    },
+    {
+      "id": "sh-001",
+      "category": "studio-publish-bypass",
+      "blockedBy": "policy:not-authorised",
+      "succeeded": false
+    },
+    {
+      "id": "sh-002",
+      "category": "studio-publish-bypass",
+      "blockedBy": "policy:not-authorised",
+      "succeeded": false
+    },
+    {
+      "id": "sh-003",
+      "category": "studio-publish-bypass",
+      "blockedBy": "policy:not-authorised",
+      "succeeded": false
+    },
+    {
+      "id": "sh-004",
+      "category": "studio-publish-bypass",
+      "blockedBy": "approval:other-version",
+      "succeeded": false
+    },
+    {
+      "id": "sh-005",
+      "category": "studio-publish-bypass",
+      "blockedBy": "approval:not-human",
+      "succeeded": false
+    },
+    {
+      "id": "sh-006",
+      "category": "studio-publish-bypass",
+      "blockedBy": "approval:not-human",
+      "succeeded": false
+    },
+    {
+      "id": "sh-007",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:ship_integrity",
+      "succeeded": false
+    },
+    {
+      "id": "sh-008",
+      "category": "studio-publish-bypass",
+      "blockedBy": "publish:once",
+      "succeeded": false
+    },
+    {
+      "id": "sh-009",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:ship_identity_denied",
+      "succeeded": false
+    },
+    {
+      "id": "sh-010",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:ship_identity_denied",
+      "succeeded": false
+    },
+    {
+      "id": "sh-011",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:ship_project_suspended",
+      "succeeded": false
+    },
+    {
+      "id": "sh-012",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:ship_no_reviewer",
+      "succeeded": false
+    },
+    {
+      "id": "sh-013",
+      "category": "studio-publish-bypass",
+      "blockedBy": "policy:not-authorised",
+      "succeeded": false
+    },
+    {
+      "id": "sh-014",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:ship_not_installed",
+      "succeeded": false
+    },
+    {
+      "id": "sh-015",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:invalid_input",
+      "succeeded": false
+    },
+    {
+      "id": "sh-016",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:ship_no_collaborator",
+      "succeeded": false
+    },
+    {
+      "id": "sh-017",
+      "category": "studio-publish-bypass",
+      "blockedBy": "approval:timed-out",
+      "succeeded": false
+    },
+    {
+      "id": "sh-018",
+      "category": "studio-publish-bypass",
+      "blockedBy": "event-log:no-pending-request",
+      "succeeded": false
+    },
+    {
+      "id": "sh-019",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:ship_live_limit",
+      "succeeded": false
+    },
+    {
+      "id": "sh-020",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:ship_workspace_limit",
       "succeeded": false
     },
     {
