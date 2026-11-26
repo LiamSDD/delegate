@@ -142,6 +142,38 @@ describe("studio create run", () => {
     expect(canonicalJson(rebuilt.spec)).toBe(canonicalJson(head?.spec));
   });
 
+  it("re-points a kept block's link when the composed structure drops its target", async () => {
+    const fixture = await createStudioProject();
+    const scaffolder = fixture.deps.scaffolder;
+    fixture.deps.scaffolder = {
+      ...scaffolder,
+      defaultBlock: (input) => {
+        const made = scaffolder.defaultBlock(input);
+        if (made === null || input.type !== "hero") return made;
+        const form = input.spec.pages
+          .flatMap((page) => page.blocks)
+          .find((block) => block.type === "faq");
+        return { ...made, slots: { ...made.slots, ctaHref: `#${form?.id ?? "contact"}` } };
+      },
+    };
+    const run = await invoke(fixture, {
+      script: {
+        structure: () => ({
+          pages: [{ id: "home", title: "Home", nav: true }],
+          blocks: [
+            { page: "home", type: "hero" },
+            { page: "home", type: "faq" },
+          ],
+        }),
+      },
+    });
+    expect(run.status).toBe("completed");
+    const head = await fixture.deps.store.headVersion(fixture.input.projectId);
+    const blocks = head?.spec.pages[0]?.blocks ?? [];
+    expect(blocks.map((block) => block.type)).toEqual(["hero", "faq"]);
+    expect(blocks[0]?.slots.ctaHref).toBe(`#${blocks[1]?.id ?? ""}`);
+  });
+
   it("marks model-written proof as sample content", async () => {
     const fixture = await createStudioProject();
     await invoke(fixture);
