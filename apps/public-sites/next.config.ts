@@ -9,12 +9,12 @@ export const EVERY_RESPONSE: readonly { key: string; value: string }[] = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Strict-Transport-Security", value: "max-age=63072000" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-  { key: "X-Frame-Options", value: "SAMEORIGIN" },
 ];
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  skipTrailingSlashRedirect: true,
   transpilePackages: ["@delegate/studio", "@delegate/studio-kit", "@delegate/studio-checks"],
   outputFileTracingRoot: monorepoRoot,
   turbopack: { root: monorepoRoot },
