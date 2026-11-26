@@ -18,6 +18,7 @@ import { z } from "zod";
 
 import { appendRunEvent, createGuestWorkspace, withTenant, type TenantTx } from "./client";
 import {
+  approvals,
   githubInstallations,
   runEvents,
   runs,
@@ -31,9 +32,11 @@ import {
   STUDIO_VERSION_STATUSES,
   studioAiKeys,
   studioBlobs,
+  studioDeniedIdentities,
   studioProjects,
   studioPublications,
   studioReports,
+  studioTotals,
   studioUsage,
   studioVersions,
   workspaces,
@@ -53,6 +56,7 @@ interface Tenant {
 }
 
 const OUTPUT_HASH = "b".repeat(64);
+const KIT_VERSION = "0.0.1";
 const DAY_MS = 86_400_000;
 
 let harness: Awaited<ReturnType<typeof createTestDb>>;
@@ -81,7 +85,7 @@ const anonymous = <T>(fn: (tx: TenantTx) => Promise<T>): Promise<T> =>
     }),
   );
 
-async function connectGithub(tenant: Tenant, login = "octocat") {
+async function connectGithub(tenant: Tenant, login = "octocat", githubUserId?: number) {
   installation += 1;
   await db.insert(githubInstallations).values({
     workspaceId: tenant.workspaceId,
@@ -89,16 +93,21 @@ async function connectGithub(tenant: Tenant, login = "octocat") {
     accountLogin: login,
     accountType: "User",
     repositorySelection: "selected",
-    githubUserId: 583_231 + installation,
+    githubUserId: githubUserId ?? 583_231 + installation,
     githubLogin: login,
   });
 }
 
-async function newRun(tenant: Tenant, mission: string): Promise<string> {
+async function newRun(tenant: Tenant, mission: string, parentRunId?: string): Promise<string> {
   const [run] = await as(tenant, (tx) =>
     tx
       .insert(runs)
-      .values({ workspaceId: tenant.workspaceId, mission, input: {} })
+      .values({
+        workspaceId: tenant.workspaceId,
+        mission,
+        input: {},
+        ...(parentRunId === undefined ? {} : { parentRunId }),
+      })
       .returning({ id: runs.id }),
   );
   if (run === undefined) throw new Error("run not created");
@@ -174,6 +183,10 @@ interface ApprovalOptions {
   decidedBy?: { type: "guest" | "member" | "system"; id: string };
   approvedHash?: string;
   decision?: "approved" | "rejected";
+  approval?: boolean;
+  outputHash?: string;
+  kitVersion?: string;
+  parentRunId?: string;
 }
 
 async function approvedShipRun(
@@ -181,7 +194,23 @@ async function approvedShipRun(
   target: { projectId: string; versionId: string; specHash: string },
   options: ApprovalOptions = {},
 ): Promise<string> {
-  const runId = await newRun(tenant, "studio-ship");
+  const runId = await newRun(tenant, "studio-ship", options.parentRunId);
+  const outputHash = options.outputHash ?? OUTPUT_HASH;
+  if (options.approval !== false)
+    await as(tenant, async (tx) => {
+      const [approval] = await tx
+        .insert(approvals)
+        .values({
+          runId,
+          workspaceId: tenant.workspaceId,
+          stepId: "approve",
+          action: { kind: "studio-ship", specHash: target.specHash, outputHash },
+        })
+        .returning({ id: approvals.id });
+      await tx.execute(
+        sql`select resolve_approval(${approval?.id ?? ""}, ${options.decision ?? "approved"})`,
+      );
+    });
   await as(tenant, async (tx) => {
     await appendRunEvent(tx, {
       runId,
@@ -193,7 +222,8 @@ async function approvedShipRun(
         projectId: target.projectId,
         versionId: target.versionId,
         specHash: target.specHash,
-        outputHash: OUTPUT_HASH,
+        outputHash,
+        kitVersion: options.kitVersion ?? KIT_VERSION,
         title: "Share Paws of Leeds",
         reason: "Publishing a public page always needs human approval",
         files: 3,
@@ -229,13 +259,14 @@ function publishSql(
   runId: string,
   slug: string,
   days = 30,
+  rendering: { outputHash?: string; kitVersion?: string } = {},
 ): SQL {
   const expires = new Date(Date.now() + days * DAY_MS).toISOString();
-  return sql`select * from publish_studio_version(${target.projectId}, ${target.versionId}, ${runId}, ${target.specHash}, ${OUTPUT_HASH}, ${slug}, ${expires}::timestamptz)`;
+  return sql`select * from publish_studio_version(${target.projectId}, ${target.versionId}, ${runId}, ${target.specHash}, ${rendering.outputHash ?? OUTPUT_HASH}, ${rendering.kitVersion ?? KIT_VERSION}, ${slug}, ${expires}::timestamptz)`;
 }
 
-async function published(tenant: Tenant) {
-  await connectGithub(tenant);
+async function published(tenant: Tenant, githubUserId?: number) {
+  await connectGithub(tenant, "octocat", githubUserId);
   const { project, version } = await seedProject(tenant);
   const target = { projectId: project.id, versionId: version.id, specHash: version.specHash };
   const runId = await approvedShipRun(tenant, target);
@@ -273,7 +304,7 @@ describe("studio tables mirror the contracts", () => {
     expect(STUDIO_VERSION_STATUSES).toEqual(VERSION_STATUSES);
     expect(STUDIO_PUBLICATION_STATUSES).toEqual(PUBLICATION_STATUSES);
     expect(STUDIO_REPORT_REASONS).toEqual(REPORT_REASONS);
-    expect(STUDIO_SPEC_MAX_TEXT_BYTES).toBe(STUDIO_LIMITS.specBytes * 2);
+    expect(STUDIO_SPEC_MAX_TEXT_BYTES).toBe(STUDIO_LIMITS.specBytes);
     expect(STUDIO_BLOB_MAX_BYTES).toBe(STUDIO_LIMITS.datasetBytes);
   });
 
@@ -291,9 +322,11 @@ describe("studio tables mirror the contracts", () => {
     expect(rows.map((row) => row.relname)).toEqual([
       "studio_ai_keys",
       "studio_blobs",
+      "studio_denied_identities",
       "studio_projects",
       "studio_publications",
       "studio_reports",
+      "studio_totals",
       "studio_usage",
       "studio_versions",
     ]);
@@ -484,12 +517,21 @@ describe("studio versions", () => {
       })),
       name: "Bloated",
     };
-    const padded = {
-      ...huge,
-      padding: "z".repeat(STUDIO_SPEC_MAX_TEXT_BYTES),
-    } as unknown as ProjectSpec;
+    const padded = (bytes: number) =>
+      ({ ...huge, padding: "z".repeat(bytes) }) as unknown as ProjectSpec;
     await expectDatabaseError(
-      newVersion(tenant, first.project.id, first.runId, { number: 1, spec: padded }),
+      newVersion(tenant, first.project.id, first.runId, {
+        number: 1,
+        spec: padded(STUDIO_LIMITS.guestSpecBytes),
+      }),
+      /studio spec is too large for a guest project/,
+    );
+    await connectGithub(tenant);
+    await expectDatabaseError(
+      newVersion(tenant, first.project.id, first.runId, {
+        number: 1,
+        spec: padded(STUDIO_SPEC_MAX_TEXT_BYTES),
+      }),
       /studio_versions_spec_is_bounded_object/,
     );
   });
@@ -573,6 +615,8 @@ describe("publishing a share link", () => {
       await approvedShipRun(tenant, target, { decision: "rejected" }),
       await approvedShipRun(tenant, target, { decidedBy: { type: "system", id: "auto-approve" } }),
       await approvedShipRun(tenant, target, { approvedHash: "e".repeat(64) }),
+      await approvedShipRun(tenant, target, { approval: false }),
+      await approvedShipRun(tenant, target, { kitVersion: "0.0.2" }),
     ];
     for (const runId of attempts)
       await expectDatabaseError(
@@ -617,6 +661,7 @@ describe("publishing a share link", () => {
           slug: publicationSlug(),
           specHash: version.specHash,
           outputHash: OUTPUT_HASH,
+          kitVersion: KIT_VERSION,
           runId: version.runId,
           githubUserId: 1,
           githubLogin: "octocat",
@@ -914,5 +959,461 @@ describe("retention sweep", () => {
       ),
     );
     expect(usage?.bytes).toBeGreaterThan(200);
+  });
+});
+
+describe("studio abuse cases against the SQL rules", () => {
+  const asOperator = <T>(fn: (tx: TenantTx) => Promise<T>): Promise<T> => db.transaction(fn);
+  const takedown = (slug: string, denyAuthor = true) =>
+    asOperator((tx) =>
+      tx.execute(sql`select takedown_studio_publication(${slug}, 'Phishing', ${denyAuthor})`),
+    );
+  const statusOf = async (slug: string) =>
+    (await db.select().from(studioPublications).where(eq(studioPublications.slug, slug)))[0]
+      ?.status;
+  const attempt = async (tenant: Tenant, target: Parameters<typeof publishSql>[0]) => {
+    const runId = await approvedShipRun(tenant, target);
+    return as(tenant, (tx) => tx.execute(publishSql(target, runId, publicationSlug())));
+  };
+
+  it("republish after a takedown: the same GitHub user is refused in every workspace", async () => {
+    const githubUserId = 9_100_001;
+    const author = await guest();
+    const first = await published(author, githubUserId);
+    const secondRun = await approvedShipRun(author, first.target);
+    const secondSlug = publicationSlug();
+    await as(author, (tx) => tx.execute(publishSql(first.target, secondRun, secondSlug)));
+
+    await takedown(first.slug);
+    expect(await statusOf(first.slug)).toBe("suspended");
+    expect(await statusOf(secondSlug)).toBe("suspended");
+    expect(
+      await db
+        .select()
+        .from(studioDeniedIdentities)
+        .where(eq(studioDeniedIdentities.githubUserId, githubUserId)),
+    ).toMatchObject([{ githubUserId, githubLogin: "octocat", reason: "Phishing" }]);
+    await expectDatabaseError(attempt(author, first.target), /this GitHub account may not publish/);
+
+    const sock = await guest();
+    await connectGithub(sock, "octocat", githubUserId);
+    const fresh = await seedProject(sock);
+    await expectDatabaseError(
+      attempt(sock, {
+        projectId: fresh.project.id,
+        versionId: fresh.version.id,
+        specHash: fresh.version.specHash,
+      }),
+      /this GitHub account may not publish/,
+    );
+    await expectDatabaseError(
+      as(author, (tx) => tx.select().from(studioDeniedIdentities)),
+      /permission denied for table studio_denied_identities/,
+    );
+  });
+
+  it("republish after reports: a project with a suspended page cannot publish again until the operator restores it", async () => {
+    const tenant = await guest();
+    const { slug, target } = await published(tenant);
+    for (const reporter of ["1", "2", "3"]) await reported(slug, reporter);
+    await expectDatabaseError(attempt(tenant, target), /a page of this project was taken down/);
+
+    const restore = sql`select restore_studio_publication(${slug}) as done`;
+    await expectDatabaseError(
+      as(tenant, (tx) => tx.execute(restore)),
+      /permission denied for function restore_studio_publication/,
+    );
+    expect(
+      await asOperator((tx) => rowsOf(z.object({ done: z.boolean() }), tx.execute(restore))),
+    ).toEqual([{ done: true }]);
+    expect(await resolved(slug)).toHaveLength(1);
+    const [row] = await db
+      .select()
+      .from(studioPublications)
+      .where(eq(studioPublications.slug, slug));
+    expect(row).toMatchObject({ status: "live", reports: 0, suspendedReason: null });
+    expect(await reported(slug, "4")).toEqual([{ recorded: true, suspended: false }]);
+  });
+
+  it("one GitHub user in several guest workspaces holds three live links in total", async () => {
+    const githubUserId = 9_100_002;
+    const first = await guest();
+    const one = await published(first, githubUserId);
+    await attempt(first, one.target);
+    const second = await guest();
+    await published(second, githubUserId);
+    const third = await guest();
+    await connectGithub(third, "octocat", githubUserId);
+    const project = await seedProject(third);
+    await expectDatabaseError(
+      attempt(third, {
+        projectId: project.project.id,
+        versionId: project.version.id,
+        specHash: project.version.specHash,
+      }),
+      /3 live links per GitHub account/,
+    );
+  });
+
+  it("publishes at most six links a day, however many are revoked in between", async () => {
+    const tenant = await guest();
+    const { target, publication } = await published(tenant);
+    const revoke = (id: string) =>
+      as(tenant, (tx) => tx.execute(sql`select revoke_studio_publication(${id})`));
+    await revoke(publication.id);
+    for (let index = 0; index < 5; index += 1) {
+      const runId = await approvedShipRun(tenant, target);
+      const [row] = await as(tenant, (tx) =>
+        rowsOf(publicationRow, tx.execute(publishSql(target, runId, publicationSlug()))),
+      );
+      await revoke(row?.id ?? "");
+    }
+    await expectDatabaseError(attempt(tenant, target), /6 links a day/);
+  });
+
+  it("a forked or child ship run cannot publish on the approval it copied", async () => {
+    const tenant = await guest();
+    await connectGithub(tenant);
+    const { project, version } = await seedProject(tenant);
+    const target = { projectId: project.id, versionId: version.id, specHash: version.specHash };
+    const parent = await approvedShipRun(tenant, target);
+    const fork = await approvedShipRun(tenant, target, { parentRunId: parent });
+    await expectDatabaseError(
+      as(tenant, (tx) => tx.execute(publishSql(target, fork, publicationSlug()))),
+      /publishing needs a human approval of these exact bytes/,
+    );
+    await as(tenant, (tx) => tx.execute(publishSql(target, parent, publicationSlug())));
+  });
+
+  it("binds an approval to the bytes of one kit: another rendering needs its own request", async () => {
+    const tenant = await guest();
+    await connectGithub(tenant);
+    const { project, version } = await seedProject(tenant);
+    const target = { projectId: project.id, versionId: version.id, specHash: version.specHash };
+    const other = "c".repeat(64);
+    const sameKit = await approvedShipRun(tenant, target, { outputHash: other });
+    await expectDatabaseError(
+      as(tenant, (tx) =>
+        tx.execute(publishSql(target, sameKit, publicationSlug(), 30, { outputHash: other })),
+      ),
+      /does not match the approved hashes/,
+    );
+    const newKit = await approvedShipRun(tenant, target, {
+      outputHash: other,
+      kitVersion: "0.0.2",
+    });
+    await expectDatabaseError(
+      as(tenant, (tx) => tx.execute(publishSql(target, newKit, publicationSlug()))),
+      /publishing needs a human approval of these exact bytes/,
+    );
+    const rendering = { outputHash: other, kitVersion: "0.0.2" };
+    const [row] = await as(tenant, (tx) =>
+      rowsOf(
+        publicationRow.extend({ kit_version: z.string(), output_hash: z.string() }),
+        tx.execute(publishSql(target, newKit, publicationSlug(), 30, rendering)),
+      ),
+    );
+    expect(row).toMatchObject({ kit_version: "0.0.2", output_hash: other });
+  });
+
+  it("stores at most fifty reports for one link", async () => {
+    const tenant = await guest();
+    const { slug, publication } = await published(tenant);
+    for (let index = 0; index < 52; index += 1)
+      await anonymous((tx) =>
+        tx.execute(
+          sql`select * from report_studio_publication(${slug}, ${index.toString(16).padStart(64, "0")}, 'scam', null)`,
+        ),
+      );
+    const stored = await db
+      .select()
+      .from(studioReports)
+      .where(eq(studioReports.publicationId, publication.id));
+    expect(stored).toHaveLength(STUDIO_RETENTION.publication.reportsStored);
+  });
+
+  it("storage filling: Postgres refuses guest versions near the budget and everyone at it", async () => {
+    const anonymousGuest = await guest();
+    const connected = await guest();
+    await connectGithub(connected);
+    const mine = await seedProject(anonymousGuest);
+    const theirs = await seedProject(connected);
+    const setBytes = (bytes: number) => db.update(studioTotals).set({ bytes });
+    const [before] = await db.select().from(studioTotals);
+    const next = (seed: Awaited<ReturnType<typeof seedProject>>, name: string) => ({
+      number: 1,
+      parentVersionId: seed.version.id,
+      spec: { ...sampleSpec(seed.project.id), name },
+    });
+    try {
+      await setBytes(STUDIO_RETENTION.storageBudgetBytes * STUDIO_RETENTION.storageRefuseGuestsAt);
+      await expectDatabaseError(
+        newVersion(anonymousGuest, mine.project.id, mine.runId, next(mine, "Guest change")),
+        /studio storage is full/,
+      );
+      await expectDatabaseError(
+        as(anonymousGuest, (tx) =>
+          tx.insert(studioBlobs).values({
+            projectId: mine.project.id,
+            workspaceId: anonymousGuest.workspaceId,
+            sha256: "a".repeat(64),
+            mediaType: "application/vnd.delegate.dataset+json",
+            bytes: new Uint8Array([123, 125]),
+            size: 2,
+          }),
+        ),
+        /studio storage is full/,
+      );
+      await newVersion(
+        connected,
+        theirs.project.id,
+        theirs.runId,
+        next(theirs, "Connected change"),
+      );
+      await setBytes(STUDIO_RETENTION.storageBudgetBytes);
+      await expectDatabaseError(
+        newVersion(connected, theirs.project.id, theirs.runId, {
+          ...next(theirs, "Once more"),
+          number: 2,
+        }),
+        /studio storage is full/,
+      );
+    } finally {
+      await setBytes(before?.bytes ?? 0);
+    }
+  });
+
+  it("keeps a byte counter in step with versions and datasets, so the budget needs no scan", async () => {
+    const tenant = await guest();
+    const read = async () => (await db.select().from(studioTotals))[0]?.bytes ?? 0;
+    const start = await read();
+    const { project, version } = await seedProject(tenant);
+    const specBytes = Buffer.byteLength(JSON.stringify(version.spec));
+    const afterVersion = await read();
+    expect(afterVersion - start).toBeGreaterThan(specBytes * 0.8);
+    expect(afterVersion - start).toBeLessThan(specBytes * 1.5);
+    await as(tenant, (tx) =>
+      tx.insert(studioBlobs).values({
+        projectId: project.id,
+        workspaceId: tenant.workspaceId,
+        sha256: "d".repeat(64),
+        mediaType: "application/vnd.delegate.dataset+json",
+        bytes: new Uint8Array(1_000).fill(32),
+        size: 1_000,
+      }),
+    );
+    expect(await read()).toBe(afterVersion + 1_000);
+    await db.delete(studioProjects).where(eq(studioProjects.id, project.id));
+    expect(await read()).toBe(start);
+    await expectDatabaseError(
+      as(tenant, (tx) => tx.select().from(studioTotals)),
+      /permission denied for table studio_totals/,
+    );
+  });
+
+  it("refuses a version equal to its parent and a seventh stored dataset", async () => {
+    const tenant = await guest();
+    const { project, runId, version } = await seedProject(tenant);
+    await expectDatabaseError(
+      newVersion(tenant, project.id, runId, { number: 1, parentVersionId: version.id }),
+      /studio version is unchanged/,
+    );
+    const blob = (index: number) =>
+      as(tenant, (tx) =>
+        tx.insert(studioBlobs).values({
+          projectId: project.id,
+          workspaceId: tenant.workspaceId,
+          sha256: index.toString(16).padStart(64, "0"),
+          mediaType: "application/vnd.delegate.dataset+json",
+          bytes: new Uint8Array([123, 125]),
+          size: 2,
+        }),
+      );
+    for (let index = 0; index < STUDIO_LIMITS.blobsPerProject; index += 1) await blob(index);
+    await expectDatabaseError(blob(99), /studio dataset limit reached/);
+  });
+
+  it("accepts a scaffold's first built version even when no model changed a word", async () => {
+    const tenant = await guest();
+    const project = await newProject(tenant);
+    const runId = await newRun(tenant, "studio");
+    const scaffold = await newVersion(tenant, project.id, runId, { status: "scaffold" });
+    const built = await newVersion(tenant, project.id, runId, {
+      number: 1,
+      parentVersionId: scaffold.id,
+    });
+    expect(built).toMatchObject({ number: 1, specHash: scaffold.specHash, status: "checked" });
+  });
+
+  it("quota drain: a caller over its own limit never touches the shared windows", async () => {
+    const batch = (ip: string) =>
+      anonymous((tx) =>
+        rowsOf(
+          z.object({
+            ordinal: z.number(),
+            scope: z.string(),
+            allowed: z.boolean(),
+            refused: z.boolean(),
+            used: z.number(),
+          }),
+          tx.execute(
+            sql`select * from take_studio_quotas(${JSON.stringify([
+              { scope: "ai.ip.hour", subject: ip, windowSeconds: 3600, limit: 2 },
+              { scope: "ai.global.minute", subject: "drain-test", windowSeconds: 60, limit: 100 },
+              { scope: "ai.global.day", subject: "drain-test", windowSeconds: 86400, limit: 100 },
+            ])}::jsonb)`,
+          ),
+        ),
+      );
+    expect(await batch("203.0.113.7")).toMatchObject([
+      { scope: "ai.ip.hour", allowed: true, used: 1 },
+      { scope: "ai.global.minute", allowed: true, used: 1 },
+      { scope: "ai.global.day", allowed: true, used: 1 },
+    ]);
+    await batch("203.0.113.7");
+    for (let index = 0; index < 25; index += 1) await batch("203.0.113.7");
+    const drained = await batch("203.0.113.7");
+    expect(drained).toMatchObject([
+      { scope: "ai.ip.hour", allowed: false, refused: true, used: 2 },
+      { scope: "ai.global.minute", allowed: false, refused: false },
+      { scope: "ai.global.day", allowed: false, refused: false, used: 2 },
+    ]);
+    expect((await batch("198.51.100.20"))[2]).toMatchObject({ allowed: true, used: 3 });
+    await expectDatabaseError(
+      anonymous((tx) => tx.execute(sql`select * from take_studio_quotas('[]'::jsonb)`)),
+      /invalid studio quota batch/,
+    );
+  });
+
+  it("keeps one usage row per subject and sweeps windows that have ended", async () => {
+    await db.insert(studioUsage).values([
+      {
+        scope: "ai.ip.hour",
+        subject: "sweep-me",
+        windowStart: new Date(Date.now() - 3 * 3_600_000),
+        used: 4,
+        expiresAt: new Date(Date.now() - 2 * 3_600_000),
+      },
+    ]);
+    await anonymous((tx) =>
+      tx.execute(sql`select * from take_studio_quota('ai.ip.hour', 'sweep-me', 3600, 30, 1)`),
+    );
+    const rows = () => db.select().from(studioUsage).where(eq(studioUsage.subject, "sweep-me"));
+    expect(await rows()).toMatchObject([{ used: 1 }]);
+    await db.insert(studioUsage).values({
+      scope: "ai.key-ip.minute",
+      subject: "sweep-me",
+      windowStart: new Date(Date.now() - 3 * 3_600_000),
+      used: 9,
+      expiresAt: new Date(Date.now() - 2 * 3_600_000),
+    });
+    const tenant = await guest();
+    await as(tenant, (tx) => tx.execute(sql`select * from run_retention_sweep()`));
+    expect(await rows()).toMatchObject([{ scope: "ai.ip.hour", used: 1 }]);
+  });
+
+  it("names the owner of a yielded build from the run row, never from a request", async () => {
+    const tenant = await guest();
+    const yielded = await newRun(tenant, "studio");
+    const busy = await newRun(tenant, "studio");
+    const other = await newRun(tenant, "company-xray");
+    const marker = {
+      type: "policy.decided",
+      payload: {
+        tool: "run.yield",
+        decision: "allow",
+        policyId: "durable-yield",
+        reason: "Planned hand-off after 240 s inside one invocation.",
+      },
+    } as const;
+    await as(tenant, async (tx) => {
+      for (const runId of [yielded, other])
+        await appendRunEvent(tx, { runId, workspaceId: tenant.workspaceId, ...marker });
+      await appendRunEvent(tx, {
+        runId: busy,
+        workspaceId: tenant.workspaceId,
+        ...marker,
+        payload: { ...marker.payload, policyId: "durable-resume", tool: "run.resume" },
+      });
+    });
+    const target = (runId: string) =>
+      anonymous((tx) =>
+        rowsOf(
+          z.object({ workspace_id: z.uuid(), user_id: z.uuid(), mission: z.string() }),
+          tx.execute(sql`select * from studio_continuation_target(${runId})`),
+        ),
+      );
+    expect(await target(yielded)).toEqual([
+      { workspace_id: tenant.workspaceId, user_id: tenant.userId, mission: "studio" },
+    ]);
+    expect(await target(busy)).toEqual([]);
+    expect(await target(other)).toEqual([]);
+    expect(await target("00000000-0000-4000-8000-000000000000")).toEqual([]);
+
+    const [old] = await db
+      .insert(runs)
+      .values({
+        workspaceId: tenant.workspaceId,
+        mission: "studio",
+        input: {},
+        createdBy: tenant.userId,
+        createdAt: new Date(Date.now() - 10 * 60_000),
+      })
+      .returning({ id: runs.id });
+    const stalled = await anonymous((tx) =>
+      rowsOf(
+        z.object({ run_id: z.uuid(), user_id: z.uuid() }),
+        tx.execute(sql`select * from list_stalled_studio_runs(500)`),
+      ),
+    );
+    expect(stalled.length).toBeLessThanOrEqual(20);
+    expect(stalled).toContainEqual({ run_id: old?.id, user_id: tenant.userId });
+    expect(stalled.every((row) => row.run_id !== other && row.run_id !== yielded)).toBe(true);
+  });
+
+  it("hands the public reader the stored tables a published version names, and no others", async () => {
+    const tenant = await guest();
+    await connectGithub(tenant);
+    const project = await newProject(tenant);
+    const runId = await newRun(tenant, "studio");
+    const named = "1".repeat(64);
+    const blob = (sha256: string) =>
+      as(tenant, (tx) =>
+        tx.insert(studioBlobs).values({
+          projectId: project.id,
+          workspaceId: tenant.workspaceId,
+          sha256,
+          mediaType: "application/vnd.delegate.dataset+json",
+          bytes: new Uint8Array([123, 125]),
+          size: 2,
+        }),
+      );
+    await blob(named);
+    await blob("2".repeat(64));
+    const spec: ProjectSpec = {
+      ...sampleSpec(project.id),
+      datasets: [
+        {
+          id: "walks",
+          name: "Walks",
+          blobSha256: named,
+          bytes: 2,
+          rows: 0,
+          columns: [{ id: "day", label: "Day", type: "text" }],
+        },
+      ],
+    };
+    const version = await newVersion(tenant, project.id, runId, { spec });
+    const target = { projectId: project.id, versionId: version.id, specHash: version.specHash };
+    const shipRun = await approvedShipRun(tenant, target);
+    const slug = publicationSlug();
+    await as(tenant, (tx) => tx.execute(publishSql(target, shipRun, slug)));
+    const blobs = await anonymous((tx) =>
+      rowsOf(
+        z.object({ sha256: z.string(), media_type: z.string() }),
+        tx.execute(sql`select sha256, media_type from resolve_studio_publication_blobs(${slug})`),
+      ),
+    );
+    expect(blobs).toEqual([{ sha256: named, media_type: "application/vnd.delegate.dataset+json" }]);
   });
 });

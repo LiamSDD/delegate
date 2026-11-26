@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   customType,
   foreignKey,
@@ -41,7 +42,7 @@ export const STUDIO_REPORT_REASONS = [
   "illegal",
   "other",
 ] as const;
-export const STUDIO_SPEC_MAX_TEXT_BYTES = 262_144;
+export const STUDIO_SPEC_MAX_TEXT_BYTES = 131_072;
 export const STUDIO_BLOB_MAX_BYTES = 262_144;
 
 const list = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
@@ -195,6 +196,7 @@ export const studioPublications = pgTable(
     status: text("status").notNull().default("live"),
     specHash: text("spec_hash").notNull(),
     outputHash: text("output_hash").notNull(),
+    kitVersion: text("kit_version").notNull(),
     runId: uuid("run_id").notNull(),
     publishedBy: uuid("published_by").references(() => users.id, { onDelete: "set null" }),
     githubUserId: bigint("github_user_id", { mode: "number" }).notNull(),
@@ -216,6 +218,12 @@ export const studioPublications = pgTable(
       foreignColumns: [studioVersions.id, studioVersions.projectId],
     }).onDelete("cascade"),
     index("studio_publications_workspace_status_idx").on(t.workspaceId, t.status),
+    index("studio_publications_github_user_idx").on(t.githubUserId, t.createdAt),
+    unique("studio_publications_run_unique").on(t.runId),
+    check(
+      "studio_publications_kit_version_format",
+      sql`${t.kitVersion} ~ '^[0-9]{1,4}(\\.[0-9]{1,4}){2}$'`,
+    ),
     check("studio_publications_slug_format", sql`${t.slug} ~ '^[A-Za-z0-9_-]{22}$'`),
     check(
       "studio_publications_status_known",
@@ -251,7 +259,7 @@ export const studioReports = pgTable(
     check("studio_reports_reason_known", sql`${t.reason} in (${list(STUDIO_REPORT_REASONS)})`),
     check("studio_reports_note_length", sql`${t.note} is null or char_length(${t.note}) <= 500`),
     ...tenantPolicies("studio_reports", t.workspaceId, { select: readers }),
-    ...definerPolicies("studio_reports", ["select", "insert"]),
+    ...definerPolicies("studio_reports", ["select", "insert", "delete"]),
   ],
 ).enableRLS();
 
@@ -301,13 +309,45 @@ export const studioUsage = pgTable(
     subject: text("subject").notNull(),
     windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
     used: integer("used").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   },
   (t) => [
     primaryKey({ name: "studio_usage_pk", columns: [t.scope, t.subject, t.windowStart] }),
-    index("studio_usage_window_idx").on(t.windowStart),
+    index("studio_usage_expires_idx").on(t.expiresAt),
+    check("studio_usage_expiry_after_window", sql`${t.expiresAt} > ${t.windowStart}`),
     check("studio_usage_scope_format", sql`${t.scope} ~ '^[a-z][a-z0-9.-]{0,63}$'`),
     check("studio_usage_subject_length", sql`char_length(${t.subject}) between 1 and 200`),
     check("studio_usage_used_nonnegative", sql`${t.used} >= 0`),
     ...definerPolicies("studio_usage", ["select", "insert", "update", "delete"]),
+  ],
+).enableRLS();
+
+export const studioDeniedIdentities = pgTable(
+  "studio_denied_identities",
+  {
+    githubUserId: bigint("github_user_id", { mode: "number" }).primaryKey(),
+    githubLogin: text("github_login").notNull(),
+    reason: text("reason").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "studio_denied_identities_reason_length",
+      sql`char_length(${t.reason}) between 1 and 200`,
+    ),
+    ...definerPolicies("studio_denied_identities", ["select", "insert", "delete"]),
+  ],
+).enableRLS();
+
+export const studioTotals = pgTable(
+  "studio_totals",
+  {
+    id: boolean("id").primaryKey().default(true),
+    bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+  },
+  (t) => [
+    check("studio_totals_single_row", sql`${t.id}`),
+    check("studio_totals_bytes_nonnegative", sql`${t.bytes} >= 0`),
+    ...definerPolicies("studio_totals", ["select", "insert", "update"]),
   ],
 ).enableRLS();

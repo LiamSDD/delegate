@@ -1,5 +1,5 @@
 {
-  "id": "9c2675bf-46fa-425d-aa1d-7e4abbf6914f",
+  "id": "b804a07a-f80a-461f-8055-8b0b211ed2ac",
   "prevId": "40a20b4e-43b9-4c00-90d7-9df009631b10",
   "version": "7",
   "dialect": "postgresql",
@@ -3262,6 +3262,77 @@
       },
       "isRLSEnabled": true
     },
+    "public.studio_denied_identities": {
+      "name": "studio_denied_identities",
+      "schema": "",
+      "columns": {
+        "github_user_id": {
+          "name": "github_user_id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "github_login": {
+          "name": "github_login",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "studio_denied_identities_definer_select": {
+          "name": "studio_denied_identities_definer_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "delegate_definer"
+          ],
+          "using": "true"
+        },
+        "studio_denied_identities_definer_insert": {
+          "name": "studio_denied_identities_definer_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "delegate_definer"
+          ],
+          "withCheck": "true"
+        },
+        "studio_denied_identities_definer_delete": {
+          "name": "studio_denied_identities_definer_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "delegate_definer"
+          ],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {
+        "studio_denied_identities_reason_length": {
+          "name": "studio_denied_identities_reason_length",
+          "value": "char_length(\"studio_denied_identities\".\"reason\") between 1 and 200"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.studio_projects": {
       "name": "studio_projects",
       "schema": "",
@@ -3543,6 +3614,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "kit_version": {
+          "name": "kit_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "run_id": {
           "name": "run_id",
           "type": "uuid",
@@ -3615,6 +3692,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "studio_publications_github_user_idx": {
+          "name": "studio_publications_github_user_idx",
+          "columns": [
+            {
+              "expression": "github_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -3670,6 +3768,13 @@
           "columns": [
             "slug"
           ]
+        },
+        "studio_publications_run_unique": {
+          "name": "studio_publications_run_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "run_id"
+          ]
         }
       },
       "policies": {
@@ -3712,6 +3817,10 @@
         }
       },
       "checkConstraints": {
+        "studio_publications_kit_version_format": {
+          "name": "studio_publications_kit_version_format",
+          "value": "\"studio_publications\".\"kit_version\" ~ '^[0-9]{1,4}(\\.[0-9]{1,4}){2}$'"
+        },
         "studio_publications_slug_format": {
           "name": "studio_publications_slug_format",
           "value": "\"studio_publications\".\"slug\" ~ '^[A-Za-z0-9_-]{22}$'"
@@ -3838,6 +3947,15 @@
             "delegate_definer"
           ],
           "withCheck": "true"
+        },
+        "studio_reports_definer_delete": {
+          "name": "studio_reports_definer_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "delegate_definer"
+          ],
+          "using": "true"
         }
       },
       "checkConstraints": {
@@ -3852,6 +3970,71 @@
         "studio_reports_note_length": {
           "name": "studio_reports_note_length",
           "value": "\"studio_reports\".\"note\" is null or char_length(\"studio_reports\".\"note\") <= 500"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.studio_totals": {
+      "name": "studio_totals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "boolean",
+          "primaryKey": true,
+          "notNull": true,
+          "default": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "studio_totals_definer_select": {
+          "name": "studio_totals_definer_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "delegate_definer"
+          ],
+          "using": "true"
+        },
+        "studio_totals_definer_insert": {
+          "name": "studio_totals_definer_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "delegate_definer"
+          ],
+          "withCheck": "true"
+        },
+        "studio_totals_definer_update": {
+          "name": "studio_totals_definer_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "delegate_definer"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {
+        "studio_totals_single_row": {
+          "name": "studio_totals_single_row",
+          "value": "\"studio_totals\".\"id\""
+        },
+        "studio_totals_bytes_nonnegative": {
+          "name": "studio_totals_bytes_nonnegative",
+          "value": "\"studio_totals\".\"bytes\" >= 0"
         }
       },
       "isRLSEnabled": true
@@ -3883,14 +4066,20 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {
-        "studio_usage_window_idx": {
-          "name": "studio_usage_window_idx",
+        "studio_usage_expires_idx": {
+          "name": "studio_usage_expires_idx",
           "columns": [
             {
-              "expression": "window_start",
+              "expression": "expires_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -3954,6 +4143,10 @@
         }
       },
       "checkConstraints": {
+        "studio_usage_expiry_after_window": {
+          "name": "studio_usage_expiry_after_window",
+          "value": "\"studio_usage\".\"expires_at\" > \"studio_usage\".\"window_start\""
+        },
         "studio_usage_scope_format": {
           "name": "studio_usage_scope_format",
           "value": "\"studio_usage\".\"scope\" ~ '^[a-z][a-z0-9.-]{0,63}$'"
@@ -4216,7 +4409,7 @@
         },
         "studio_versions_spec_is_bounded_object": {
           "name": "studio_versions_spec_is_bounded_object",
-          "value": "jsonb_typeof(\"studio_versions\".\"spec\") = 'object' and octet_length(\"studio_versions\".\"spec\"::text) <= 262144"
+          "value": "jsonb_typeof(\"studio_versions\".\"spec\") = 'object' and octet_length(\"studio_versions\".\"spec\"::text) <= 131072"
         },
         "studio_versions_spec_belongs_to_project": {
           "name": "studio_versions_spec_belongs_to_project",

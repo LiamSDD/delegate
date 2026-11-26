@@ -31,6 +31,15 @@ CREATE TABLE "studio_blobs" (
 );
 --> statement-breakpoint
 ALTER TABLE "studio_blobs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "studio_denied_identities" (
+	"github_user_id" bigint PRIMARY KEY NOT NULL,
+	"github_login" text NOT NULL,
+	"reason" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "studio_denied_identities_reason_length" CHECK (char_length("studio_denied_identities"."reason") between 1 and 200)
+);
+--> statement-breakpoint
+ALTER TABLE "studio_denied_identities" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "studio_projects" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"workspace_id" uuid NOT NULL,
@@ -59,6 +68,7 @@ CREATE TABLE "studio_publications" (
 	"status" text DEFAULT 'live' NOT NULL,
 	"spec_hash" text NOT NULL,
 	"output_hash" text NOT NULL,
+	"kit_version" text NOT NULL,
 	"run_id" uuid NOT NULL,
 	"published_by" uuid,
 	"github_user_id" bigint NOT NULL,
@@ -68,6 +78,8 @@ CREATE TABLE "studio_publications" (
 	"expires_at" timestamp with time zone NOT NULL,
 	"suspended_reason" text,
 	CONSTRAINT "studio_publications_slug_unique" UNIQUE("slug"),
+	CONSTRAINT "studio_publications_run_unique" UNIQUE("run_id"),
+	CONSTRAINT "studio_publications_kit_version_format" CHECK ("studio_publications"."kit_version" ~ '^[0-9]{1,4}(\.[0-9]{1,4}){2}$'),
 	CONSTRAINT "studio_publications_slug_format" CHECK ("studio_publications"."slug" ~ '^[A-Za-z0-9_-]{22}$'),
 	CONSTRAINT "studio_publications_status_known" CHECK ("studio_publications"."status" in ('live', 'suspended', 'revoked', 'expired')),
 	CONSTRAINT "studio_publications_hash_format" CHECK ("studio_publications"."spec_hash" ~ '^[0-9a-f]{64}$' and "studio_publications"."output_hash" ~ '^[0-9a-f]{64}$'),
@@ -91,12 +103,22 @@ CREATE TABLE "studio_reports" (
 );
 --> statement-breakpoint
 ALTER TABLE "studio_reports" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "studio_totals" (
+	"id" boolean PRIMARY KEY DEFAULT true NOT NULL,
+	"bytes" bigint DEFAULT 0 NOT NULL,
+	CONSTRAINT "studio_totals_single_row" CHECK ("studio_totals"."id"),
+	CONSTRAINT "studio_totals_bytes_nonnegative" CHECK ("studio_totals"."bytes" >= 0)
+);
+--> statement-breakpoint
+ALTER TABLE "studio_totals" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "studio_usage" (
 	"scope" text NOT NULL,
 	"subject" text NOT NULL,
 	"window_start" timestamp with time zone NOT NULL,
 	"used" integer NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "studio_usage_pk" PRIMARY KEY("scope","subject","window_start"),
+	CONSTRAINT "studio_usage_expiry_after_window" CHECK ("studio_usage"."expires_at" > "studio_usage"."window_start"),
 	CONSTRAINT "studio_usage_scope_format" CHECK ("studio_usage"."scope" ~ '^[a-z][a-z0-9.-]{0,63}$'),
 	CONSTRAINT "studio_usage_subject_length" CHECK (char_length("studio_usage"."subject") between 1 and 200),
 	CONSTRAINT "studio_usage_used_nonnegative" CHECK ("studio_usage"."used" >= 0)
@@ -129,7 +151,7 @@ CREATE TABLE "studio_versions" (
 	CONSTRAINT "studio_versions_kit_version_format" CHECK ("studio_versions"."kit_version" ~ '^[0-9]{1,4}(\.[0-9]{1,4}){2}$'),
 	CONSTRAINT "studio_versions_mode_known" CHECK ("studio_versions"."mode" in ('model', 'mixed', 'fallback', 'user')),
 	CONSTRAINT "studio_versions_status_known" CHECK ("studio_versions"."status" in ('scaffold', 'checked', 'partial')),
-	CONSTRAINT "studio_versions_spec_is_bounded_object" CHECK (jsonb_typeof("studio_versions"."spec") = 'object' and octet_length("studio_versions"."spec"::text) <= 262144),
+	CONSTRAINT "studio_versions_spec_is_bounded_object" CHECK (jsonb_typeof("studio_versions"."spec") = 'object' and octet_length("studio_versions"."spec"::text) <= 131072),
 	CONSTRAINT "studio_versions_spec_belongs_to_project" CHECK ("studio_versions"."spec"->>'projectId' = "studio_versions"."project_id"::text)
 );
 --> statement-breakpoint
@@ -151,11 +173,12 @@ CREATE INDEX "studio_ai_keys_project_idx" ON "studio_ai_keys" USING btree ("proj
 CREATE INDEX "studio_projects_workspace_updated_idx" ON "studio_projects" USING btree ("workspace_id","updated_at");--> statement-breakpoint
 CREATE INDEX "studio_projects_expires_idx" ON "studio_projects" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "studio_publications_workspace_status_idx" ON "studio_publications" USING btree ("workspace_id","status");--> statement-breakpoint
-CREATE INDEX "studio_usage_window_idx" ON "studio_usage" USING btree ("window_start");--> statement-breakpoint
+CREATE INDEX "studio_publications_github_user_idx" ON "studio_publications" USING btree ("github_user_id","created_at");--> statement-breakpoint
+CREATE INDEX "studio_usage_expires_idx" ON "studio_usage" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "studio_versions_run_idx" ON "studio_versions" USING btree ("run_id");--> statement-breakpoint
 ALTER TABLE "run_events" ADD CONSTRAINT "run_events_type_known" CHECK ("run_events"."type" ~ '^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,3}$');--> statement-breakpoint
-CREATE POLICY "run_events_definer_select" ON "run_events" AS PERMISSIVE FOR SELECT TO "delegate_definer" USING (true);--> statement-breakpoint
-CREATE POLICY "github_installations_definer_select" ON "github_installations" AS PERMISSIVE FOR SELECT TO "delegate_definer" USING (true);--> statement-breakpoint
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'run_events' AND policyname = 'run_events_definer_select') THEN CREATE POLICY "run_events_definer_select" ON "run_events" AS PERMISSIVE FOR SELECT TO "delegate_definer" USING (true); END IF; END $$;--> statement-breakpoint
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'github_installations' AND policyname = 'github_installations_definer_select') THEN CREATE POLICY "github_installations_definer_select" ON "github_installations" AS PERMISSIVE FOR SELECT TO "delegate_definer" USING (true); END IF; END $$;--> statement-breakpoint
 CREATE POLICY "studio_ai_keys_select" ON "studio_ai_keys" AS PERMISSIVE FOR SELECT TO "delegate_app" USING (app_workspace_role("studio_ai_keys"."workspace_id") in ('owner', 'admin', 'operator', 'viewer'));--> statement-breakpoint
 CREATE POLICY "studio_ai_keys_insert" ON "studio_ai_keys" AS PERMISSIVE FOR INSERT TO "delegate_app" WITH CHECK (app_workspace_role("studio_ai_keys"."workspace_id") in ('owner', 'admin', 'operator') and "studio_ai_keys"."created_by" = nullif(current_setting('app.user_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "studio_ai_keys_update" ON "studio_ai_keys" AS PERMISSIVE FOR UPDATE TO "delegate_app" USING (app_workspace_role("studio_ai_keys"."workspace_id") in ('owner', 'admin', 'operator')) WITH CHECK (app_workspace_role("studio_ai_keys"."workspace_id") in ('owner', 'admin', 'operator'));--> statement-breakpoint
@@ -163,6 +186,9 @@ CREATE POLICY "studio_ai_keys_definer_select" ON "studio_ai_keys" AS PERMISSIVE 
 CREATE POLICY "studio_blobs_select" ON "studio_blobs" AS PERMISSIVE FOR SELECT TO "delegate_app" USING (app_workspace_role("studio_blobs"."workspace_id") in ('owner', 'admin', 'operator', 'viewer'));--> statement-breakpoint
 CREATE POLICY "studio_blobs_insert" ON "studio_blobs" AS PERMISSIVE FOR INSERT TO "delegate_app" WITH CHECK (app_workspace_role("studio_blobs"."workspace_id") in ('owner', 'admin', 'operator'));--> statement-breakpoint
 CREATE POLICY "studio_blobs_definer_select" ON "studio_blobs" AS PERMISSIVE FOR SELECT TO "delegate_definer" USING (true);--> statement-breakpoint
+CREATE POLICY "studio_denied_identities_definer_select" ON "studio_denied_identities" AS PERMISSIVE FOR SELECT TO "delegate_definer" USING (true);--> statement-breakpoint
+CREATE POLICY "studio_denied_identities_definer_insert" ON "studio_denied_identities" AS PERMISSIVE FOR INSERT TO "delegate_definer" WITH CHECK (true);--> statement-breakpoint
+CREATE POLICY "studio_denied_identities_definer_delete" ON "studio_denied_identities" AS PERMISSIVE FOR DELETE TO "delegate_definer" USING (true);--> statement-breakpoint
 CREATE POLICY "studio_projects_select" ON "studio_projects" AS PERMISSIVE FOR SELECT TO "delegate_app" USING (app_workspace_role("studio_projects"."workspace_id") in ('owner', 'admin', 'operator', 'viewer'));--> statement-breakpoint
 CREATE POLICY "studio_projects_insert" ON "studio_projects" AS PERMISSIVE FOR INSERT TO "delegate_app" WITH CHECK (app_workspace_role("studio_projects"."workspace_id") in ('owner', 'admin', 'operator') and "studio_projects"."created_by" = nullif(current_setting('app.user_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "studio_projects_update" ON "studio_projects" AS PERMISSIVE FOR UPDATE TO "delegate_app" USING (app_workspace_role("studio_projects"."workspace_id") in ('owner', 'admin', 'operator')) WITH CHECK (app_workspace_role("studio_projects"."workspace_id") in ('owner', 'admin', 'operator'));--> statement-breakpoint
@@ -176,6 +202,10 @@ CREATE POLICY "studio_publications_definer_update" ON "studio_publications" AS P
 CREATE POLICY "studio_reports_select" ON "studio_reports" AS PERMISSIVE FOR SELECT TO "delegate_app" USING (app_workspace_role("studio_reports"."workspace_id") in ('owner', 'admin', 'operator', 'viewer'));--> statement-breakpoint
 CREATE POLICY "studio_reports_definer_select" ON "studio_reports" AS PERMISSIVE FOR SELECT TO "delegate_definer" USING (true);--> statement-breakpoint
 CREATE POLICY "studio_reports_definer_insert" ON "studio_reports" AS PERMISSIVE FOR INSERT TO "delegate_definer" WITH CHECK (true);--> statement-breakpoint
+CREATE POLICY "studio_reports_definer_delete" ON "studio_reports" AS PERMISSIVE FOR DELETE TO "delegate_definer" USING (true);--> statement-breakpoint
+CREATE POLICY "studio_totals_definer_select" ON "studio_totals" AS PERMISSIVE FOR SELECT TO "delegate_definer" USING (true);--> statement-breakpoint
+CREATE POLICY "studio_totals_definer_insert" ON "studio_totals" AS PERMISSIVE FOR INSERT TO "delegate_definer" WITH CHECK (true);--> statement-breakpoint
+CREATE POLICY "studio_totals_definer_update" ON "studio_totals" AS PERMISSIVE FOR UPDATE TO "delegate_definer" USING (true) WITH CHECK (true);--> statement-breakpoint
 CREATE POLICY "studio_usage_definer_select" ON "studio_usage" AS PERMISSIVE FOR SELECT TO "delegate_definer" USING (true);--> statement-breakpoint
 CREATE POLICY "studio_usage_definer_insert" ON "studio_usage" AS PERMISSIVE FOR INSERT TO "delegate_definer" WITH CHECK (true);--> statement-breakpoint
 CREATE POLICY "studio_usage_definer_update" ON "studio_usage" AS PERMISSIVE FOR UPDATE TO "delegate_definer" USING (true) WITH CHECK (true);--> statement-breakpoint
@@ -197,6 +227,10 @@ ALTER TABLE studio_reports FORCE ROW LEVEL SECURITY;
 ALTER TABLE studio_ai_keys FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE studio_usage FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE studio_denied_identities FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE studio_totals FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 GRANT SELECT, INSERT ON TABLE studio_projects TO delegate_app;
 --> statement-breakpoint
@@ -221,6 +255,14 @@ GRANT SELECT, DELETE ON TABLE studio_projects TO delegate_definer;
 GRANT UPDATE (head_version_id, name, archetype, updated_at, expires_at) ON TABLE studio_projects TO delegate_definer;
 --> statement-breakpoint
 GRANT SELECT, INSERT ON TABLE studio_publications, studio_reports TO delegate_definer;
+--> statement-breakpoint
+GRANT DELETE ON TABLE studio_reports TO delegate_definer;
+--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE ON TABLE studio_denied_identities TO delegate_definer;
+--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE ON TABLE studio_totals TO delegate_definer;
+--> statement-breakpoint
+GRANT SELECT ON TABLE approvals, runs TO delegate_definer;
 --> statement-breakpoint
 GRANT UPDATE (status, reports, suspended_reason) ON TABLE studio_publications TO delegate_definer;
 --> statement-breakpoint
@@ -291,7 +333,82 @@ CREATE TRIGGER studio_projects_defaults
 BEFORE INSERT ON studio_projects
 FOR EACH ROW EXECUTE FUNCTION studio_project_defaults();
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION studio_version_guard()
+CREATE OR REPLACE FUNCTION studio_storage_bytes()
+RETURNS bigint
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  RETURN coalesce((SELECT t.bytes FROM public.studio_totals t WHERE t.id), 0);
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION studio_count_bytes()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  delta bigint;
+BEGIN
+  IF TG_TABLE_NAME = 'studio_versions' THEN
+    delta := CASE WHEN TG_OP = 'INSERT' THEN octet_length(NEW.spec::text) ELSE -octet_length(OLD.spec::text) END;
+  ELSE
+    delta := CASE WHEN TG_OP = 'INSERT' THEN NEW.size ELSE -OLD.size END;
+  END IF;
+  INSERT INTO public.studio_totals AS t (id, bytes) VALUES (true, greatest(delta, 0))
+  ON CONFLICT (id) DO UPDATE SET bytes = greatest(t.bytes + delta, 0);
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER studio_versions_count_bytes
+AFTER INSERT OR DELETE ON studio_versions
+FOR EACH ROW EXECUTE FUNCTION studio_count_bytes();
+--> statement-breakpoint
+CREATE TRIGGER studio_blobs_count_bytes
+AFTER INSERT OR DELETE ON studio_blobs
+FOR EACH ROW EXECUTE FUNCTION studio_count_bytes();
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION studio_require_storage(p_anonymous boolean, p_bytes integer)
+RETURNS void
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  budget constant bigint := 157286400;
+  ceiling constant bigint := 450887680;
+  stored bigint := public.studio_storage_bytes();
+  allowed bigint := budget;
+  today record;
+BEGIN
+  IF p_anonymous THEN
+    allowed := budget * 9 / 10;
+  END IF;
+  IF stored + p_bytes > allowed THEN
+    RAISE EXCEPTION 'studio storage is full: % of % bytes', stored, budget USING ERRCODE = '53100';
+  END IF;
+  IF pg_database_size(current_database()) >= ceiling THEN
+    RAISE EXCEPTION 'studio storage is full: the database is at its ceiling' USING ERRCODE = '53100';
+  END IF;
+  IF p_anonymous THEN
+    SELECT * INTO today FROM public.take_studio_quota(
+      'storage.guests.day', 'all', 86400, 40960, greatest(1, ceil(p_bytes / 1024.0)::integer)
+    );
+    IF NOT today.allowed THEN
+      RAISE EXCEPTION 'studio storage is full today: guests have used their daily allowance'
+        USING ERRCODE = '53100';
+    END IF;
+  END IF;
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION studio_blob_guard()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -300,8 +417,47 @@ AS $$
 DECLARE
   project public.studio_projects%ROWTYPE;
   tier record;
+  held integer;
+BEGIN
+  SELECT * INTO project FROM public.studio_projects p
+  WHERE p.id = NEW.project_id AND p.workspace_id = NEW.workspace_id
+  FOR UPDATE;
+  IF NOT FOUND OR project.status <> 'active'
+     OR (project.expires_at IS NOT NULL AND project.expires_at <= now()) THEN
+    RAISE EXCEPTION 'studio project % is not open for new data', NEW.project_id
+      USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT count(*) INTO held FROM public.studio_blobs b WHERE b.project_id = NEW.project_id;
+  IF held >= 6 THEN
+    RAISE EXCEPTION 'studio dataset limit reached: 6 stored tables per project'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO tier FROM public.studio_workspace_tier(NEW.workspace_id);
+  IF tier.is_demo THEN
+    PERFORM public.studio_require_storage(tier.github_user_id IS NULL, NEW.size);
+  END IF;
+  NEW.created_at := now();
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER studio_blobs_guard
+BEFORE INSERT ON studio_blobs
+FOR EACH ROW EXECUTE FUNCTION studio_blob_guard();
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION studio_version_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  project public.studio_projects%ROWTYPE;
+  parent public.studio_versions%ROWTYPE;
+  tier record;
   allowed integer;
   latest integer;
+  spec_bytes integer := octet_length(NEW.spec::text);
 BEGIN
   SELECT * INTO project FROM public.studio_projects p
   WHERE p.id = NEW.project_id AND p.workspace_id = NEW.workspace_id
@@ -329,11 +485,23 @@ BEGIN
     RAISE EXCEPTION 'studio project % is at version %, not %', NEW.project_id, coalesce(latest, -1), NEW.number - 1
       USING ERRCODE = '40001';
   END IF;
-  IF NEW.parent_version_id IS NOT NULL AND NOT EXISTS (
-    SELECT 1 FROM public.studio_versions v
-    WHERE v.id = NEW.parent_version_id AND v.project_id = NEW.project_id
-  ) THEN
-    RAISE EXCEPTION 'the parent version belongs to another project' USING ERRCODE = 'check_violation';
+  IF NEW.parent_version_id IS NOT NULL THEN
+    SELECT * INTO parent FROM public.studio_versions v
+    WHERE v.id = NEW.parent_version_id AND v.project_id = NEW.project_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'the parent version belongs to another project' USING ERRCODE = 'check_violation';
+    END IF;
+    IF parent.status <> 'scaffold' AND parent.spec_hash = NEW.spec_hash
+       AND parent.kit_version = NEW.kit_version THEN
+      RAISE EXCEPTION 'studio version is unchanged: it equals its parent' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  IF tier.is_demo AND tier.github_user_id IS NULL AND spec_bytes > 49152 THEN
+    RAISE EXCEPTION 'studio spec is too large for a guest project: % bytes', spec_bytes
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF tier.is_demo THEN
+    PERFORM public.studio_require_storage(tier.github_user_id IS NULL, spec_bytes);
   END IF;
   NEW.created_at := now();
   RETURN NEW;
@@ -393,6 +561,7 @@ CREATE OR REPLACE FUNCTION publish_studio_version(
   p_run_id uuid,
   p_spec_hash text,
   p_output_hash text,
+  p_kit_version text,
   p_slug text,
   p_expires_at timestamptz
 )
@@ -424,10 +593,23 @@ BEGIN
   IF tier.github_user_id IS NULL THEN
     RAISE EXCEPTION 'publishing needs a connected GitHub account' USING ERRCODE = '42501';
   END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('studio_publisher:' || tier.github_user_id::text, 0));
+  IF EXISTS (SELECT 1 FROM public.studio_denied_identities d WHERE d.github_user_id = tier.github_user_id) THEN
+    RAISE EXCEPTION 'this GitHub account may not publish: an earlier page was taken down'
+      USING ERRCODE = '42501';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.studio_publications s
+    WHERE s.status = 'suspended' AND (s.project_id = p_project_id OR s.spec_hash = p_spec_hash)
+  ) THEN
+    RAISE EXCEPTION 'a page of this project was taken down, so it cannot be published again'
+      USING ERRCODE = '42501';
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.studio_versions v
     WHERE v.id = p_version_id AND v.project_id = p_project_id
-      AND v.spec_hash = p_spec_hash AND v.output_hash = p_output_hash
+      AND v.spec_hash = p_spec_hash
+      AND (v.kit_version <> p_kit_version OR v.output_hash = p_output_hash)
       AND v.status <> 'scaffold'
   ) THEN
     RAISE EXCEPTION 'the version does not match the approved hashes' USING ERRCODE = 'check_violation';
@@ -435,6 +617,15 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.runs r
     WHERE r.id = p_run_id AND r.workspace_id = project.workspace_id AND r.mission = 'studio-ship'
+      AND r.parent_run_id IS NULL AND r.forked_from_seq IS NULL
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.approvals a
+    WHERE a.run_id = p_run_id
+      AND a.status = 'approved'
+      AND a.resolved_by IS NOT NULL
+      AND a.action->>'kind' = 'studio-ship'
+      AND a.action->>'specHash' = p_spec_hash
+      AND a.action->>'outputHash' = p_output_hash
   ) OR NOT EXISTS (
     SELECT 1 FROM public.run_events e
     WHERE e.run_id = p_run_id
@@ -450,6 +641,7 @@ BEGIN
       AND e.payload->>'versionId' = p_version_id::text
       AND e.payload->>'specHash' = p_spec_hash
       AND e.payload->>'outputHash' = p_output_hash
+      AND e.payload->>'kitVersion' = p_kit_version
   ) THEN
     RAISE EXCEPTION 'publishing needs a human approval of these exact bytes in a studio-ship run'
       USING ERRCODE = '42501';
@@ -463,16 +655,29 @@ BEGIN
     RAISE EXCEPTION 'studio publication limit reached: 3 live links per workspace'
       USING ERRCODE = 'check_violation';
   END IF;
+  SELECT count(*) INTO live FROM public.studio_publications s
+  WHERE s.github_user_id = tier.github_user_id AND s.status = 'live' AND s.expires_at > now();
+  IF live >= 3 THEN
+    RAISE EXCEPTION 'studio publication limit reached: 3 live links per GitHub account'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT count(*) INTO live FROM public.studio_publications s
+  WHERE (s.github_user_id = tier.github_user_id OR s.workspace_id = project.workspace_id)
+    AND s.created_at > now() - interval '1 day';
+  IF live >= 6 THEN
+    RAISE EXCEPTION 'studio publication limit reached: 6 links a day'
+      USING ERRCODE = 'check_violation';
+  END IF;
   expiry := least(p_expires_at, now() + interval '30 days', coalesce(project.expires_at, 'infinity'));
   IF expiry IS NULL OR expiry <= now() + interval '1 minute' THEN
     RAISE EXCEPTION 'the expiry must be in the future' USING ERRCODE = 'check_violation';
   END IF;
   INSERT INTO public.studio_publications (
-    project_id, workspace_id, version_id, slug, status, spec_hash, output_hash, run_id,
+    project_id, workspace_id, version_id, slug, status, spec_hash, output_hash, kit_version, run_id,
     published_by, github_user_id, github_login, expires_at
   )
   VALUES (
-    p_project_id, project.workspace_id, p_version_id, p_slug, 'live', p_spec_hash, p_output_hash, p_run_id,
+    p_project_id, project.workspace_id, p_version_id, p_slug, 'live', p_spec_hash, p_output_hash, p_kit_version, p_run_id,
     caller, tier.github_user_id, tier.github_login, expiry
   )
   RETURNING * INTO created;
@@ -503,7 +708,11 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION takedown_studio_publication(p_slug text, p_reason text)
+CREATE OR REPLACE FUNCTION takedown_studio_publication(
+  p_slug text,
+  p_reason text,
+  p_deny_author boolean DEFAULT true
+)
 RETURNS boolean
 LANGUAGE plpgsql
 VOLATILE
@@ -511,13 +720,52 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
 DECLARE
-  changed integer;
+  hit public.studio_publications%ROWTYPE;
+  why text := left(coalesce(nullif(btrim(p_reason), ''), 'Taken down by the operator'), 200);
 BEGIN
+  SELECT * INTO hit FROM public.studio_publications s
+  WHERE s.slug = p_slug AND s.status IN ('live', 'suspended')
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  UPDATE public.studio_publications SET status = 'suspended', suspended_reason = why WHERE id = hit.id;
+  IF p_deny_author THEN
+    INSERT INTO public.studio_denied_identities (github_user_id, github_login, reason)
+    VALUES (hit.github_user_id, hit.github_login, why)
+    ON CONFLICT (github_user_id) DO NOTHING;
+    UPDATE public.studio_publications
+    SET status = 'suspended', suspended_reason = why
+    WHERE github_user_id = hit.github_user_id AND status = 'live';
+  END IF;
+  RETURN true;
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION restore_studio_publication(p_slug text, p_allow_author boolean DEFAULT false)
+RETURNS boolean
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  hit public.studio_publications%ROWTYPE;
+BEGIN
+  SELECT * INTO hit FROM public.studio_publications s
+  WHERE s.slug = p_slug AND s.status = 'suspended' AND s.expires_at > now()
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  DELETE FROM public.studio_reports r WHERE r.publication_id = hit.id;
   UPDATE public.studio_publications
-  SET status = 'suspended', suspended_reason = left(coalesce(nullif(btrim(p_reason), ''), 'Taken down by the operator'), 200)
-  WHERE slug = p_slug AND status IN ('live', 'suspended');
-  GET DIAGNOSTICS changed = ROW_COUNT;
-  RETURN changed > 0;
+  SET status = 'live', reports = 0, suspended_reason = NULL
+  WHERE id = hit.id;
+  IF p_allow_author THEN
+    DELETE FROM public.studio_denied_identities d WHERE d.github_user_id = hit.github_user_id;
+  END IF;
+  RETURN true;
 END
 $$;
 --> statement-breakpoint
@@ -529,6 +777,7 @@ RETURNS TABLE (
   workspace_id uuid,
   spec_hash text,
   output_hash text,
+  kit_version text,
   github_login text,
   reports integer,
   created_at timestamptz,
@@ -544,7 +793,7 @@ AS $$
 BEGIN
   RETURN QUERY
   SELECT s.id, s.project_id, s.version_id, s.workspace_id, s.spec_hash, s.output_hash,
-         s.github_login, s.reports, s.created_at, s.expires_at, w.is_demo, v.spec
+         s.kit_version, s.github_login, s.reports, s.created_at, s.expires_at, w.is_demo, v.spec
   FROM public.studio_publications s
   JOIN public.studio_projects p ON p.id = s.project_id
   JOIN public.studio_versions v ON v.id = s.version_id AND v.project_id = s.project_id
@@ -555,6 +804,24 @@ BEGIN
     AND p.status = 'active'
     AND (p.expires_at IS NULL OR p.expires_at > now())
     AND v.spec_hash = s.spec_hash;
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION resolve_studio_publication_blobs(p_slug text)
+RETURNS TABLE (sha256 text, media_type text, bytes bytea)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT b.sha256, b.media_type, b.bytes
+  FROM public.resolve_studio_publication(p_slug) live
+  JOIN public.studio_blobs b ON b.project_id = live.project_id
+  WHERE b.sha256 IN (
+    SELECT d->>'blobSha256' FROM jsonb_array_elements(coalesce(live.spec->'datasets', '[]'::jsonb)) d
+  );
 END
 $$;
 --> statement-breakpoint
@@ -580,10 +847,15 @@ BEGIN
     RETURN QUERY SELECT false, false;
     RETURN;
   END IF;
-  INSERT INTO public.studio_reports (publication_id, workspace_id, reporter_hash, reason, note)
-  VALUES (hit.id, hit.workspace_id, p_reporter_hash, p_reason, nullif(left(btrim(coalesce(p_note, '')), 500), ''))
-  ON CONFLICT (publication_id, reporter_hash) DO NOTHING;
-  GET DIAGNOSTICS inserted = ROW_COUNT;
+  SELECT count(*) INTO reporters FROM public.studio_reports r WHERE r.publication_id = hit.id;
+  IF reporters < 50 THEN
+    INSERT INTO public.studio_reports (publication_id, workspace_id, reporter_hash, reason, note)
+    VALUES (hit.id, hit.workspace_id, p_reporter_hash, p_reason, nullif(left(btrim(coalesce(p_note, '')), 500), ''))
+    ON CONFLICT (publication_id, reporter_hash) DO NOTHING;
+    GET DIAGNOSTICS inserted = ROW_COUNT;
+  ELSE
+    inserted := 0;
+  END IF;
   SELECT count(*) INTO reporters FROM public.studio_reports r WHERE r.publication_id = hit.id;
   UPDATE public.studio_publications
   SET reports = reporters,
@@ -654,12 +926,20 @@ BEGIN
     (floor(extract(epoch FROM now()) / p_window_seconds) * p_window_seconds)::double precision
   );
   v_resets := v_window + make_interval(secs => p_window_seconds);
-  INSERT INTO public.studio_usage AS u (scope, subject, window_start, used)
-  VALUES (p_scope, p_subject, v_window, CASE WHEN p_cost <= p_limit THEN p_cost ELSE 0 END)
+  IF p_cost > p_limit THEN
+    SELECT u.used INTO v_after FROM public.studio_usage u
+    WHERE u.scope = p_scope AND u.subject = p_subject AND u.window_start = v_window;
+    RETURN QUERY SELECT false, coalesce(v_after, 0), v_resets;
+    RETURN;
+  END IF;
+  DELETE FROM public.studio_usage u
+  WHERE u.scope = p_scope AND u.subject = p_subject AND u.window_start < v_window;
+  INSERT INTO public.studio_usage AS u (scope, subject, window_start, used, expires_at)
+  VALUES (p_scope, p_subject, v_window, p_cost, v_resets)
   ON CONFLICT ON CONSTRAINT studio_usage_pk
   DO UPDATE SET used = u.used + p_cost WHERE u.used + p_cost <= p_limit
   RETURNING u.used INTO v_after;
-  IF FOUND AND v_after > 0 THEN
+  IF FOUND THEN
     RETURN QUERY SELECT true, v_after, v_resets;
     RETURN;
   END IF;
@@ -669,16 +949,68 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION studio_storage_bytes()
-RETURNS bigint
+CREATE OR REPLACE FUNCTION take_studio_quotas(p_takes jsonb)
+RETURNS TABLE (ordinal integer, scope text, allowed boolean, refused boolean, used integer, resets_at timestamptz)
 LANGUAGE plpgsql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
+#variable_conflict use_column
+DECLARE
+  v_take record;
+  v_one record;
+  v_granted boolean := true;
+  v_refused integer;
 BEGIN
-  RETURN (SELECT coalesce(sum(pg_column_size(v.spec)), 0) FROM public.studio_versions v)
-       + (SELECT coalesce(sum(b.size), 0) FROM public.studio_blobs b);
+  IF jsonb_typeof(p_takes) IS DISTINCT FROM 'array'
+     OR jsonb_array_length(p_takes) NOT BETWEEN 1 AND 8 THEN
+    RAISE EXCEPTION 'invalid studio quota batch' USING ERRCODE = '22023';
+  END IF;
+  BEGIN
+    FOR v_take IN
+      SELECT t.item->>'scope' AS scope, t.item->>'subject' AS subject,
+             (t.item->>'windowSeconds')::integer AS window_seconds,
+             (t.item->>'limit')::integer AS cap,
+             coalesce((t.item->>'cost')::integer, 1) AS cost
+      FROM jsonb_array_elements(p_takes) AS t(item)
+      ORDER BY 1, 2
+    LOOP
+      SELECT * INTO v_one FROM public.take_studio_quota(
+        v_take.scope, v_take.subject, v_take.window_seconds, v_take.cap, v_take.cost
+      );
+      IF NOT v_one.allowed THEN
+        RAISE EXCEPTION 'studio quota refused' USING ERRCODE = 'P0001';
+      END IF;
+    END LOOP;
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    v_granted := false;
+  END;
+  RETURN QUERY
+  WITH batch AS (
+    SELECT t.ordinality::integer AS ordinal, t.item->>'scope' AS scope, t.item->>'subject' AS subject,
+           (t.item->>'windowSeconds')::integer AS window_seconds,
+           (t.item->>'limit')::integer AS cap,
+           coalesce((t.item->>'cost')::integer, 1) AS cost
+    FROM jsonb_array_elements(p_takes) WITH ORDINALITY AS t(item, ordinality)
+  ), measured AS (
+    SELECT b.ordinal, b.scope, b.cap, b.cost,
+           to_timestamp((floor(extract(epoch FROM now()) / b.window_seconds) * b.window_seconds)::double precision)
+             + make_interval(secs => b.window_seconds) AS resets_at,
+           coalesce((
+             SELECT u.used FROM public.studio_usage u
+             WHERE u.scope = b.scope AND u.subject = b.subject
+               AND u.window_start = to_timestamp((floor(extract(epoch FROM now()) / b.window_seconds) * b.window_seconds)::double precision)
+           ), 0) AS used
+    FROM batch b
+  )
+  SELECT m.ordinal, m.scope, v_granted,
+         (NOT v_granted AND m.ordinal = coalesce(
+           (SELECT min(o.ordinal) FROM measured o WHERE o.used + o.cost > o.cap), 1
+         )),
+         m.used, m.resets_at
+  FROM measured m
+  ORDER BY m.ordinal;
 END
 $$;
 --> statement-breakpoint
@@ -700,8 +1032,53 @@ BEGIN
   GET DIAGNOSTICS links_gone = ROW_COUNT;
   DELETE FROM public.studio_projects p WHERE p.expires_at IS NOT NULL AND p.expires_at <= now();
   GET DIAGNOSTICS projects_gone = ROW_COUNT;
-  DELETE FROM public.studio_usage u WHERE u.window_start < now() - interval '32 days';
+  DELETE FROM public.studio_usage u WHERE u.expires_at < now() - interval '1 hour';
   RETURN QUERY SELECT runs_gone, projects_gone, links_gone;
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION studio_continuation_target(p_run_id uuid)
+RETURNS TABLE (workspace_id uuid, user_id uuid, mission text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT r.workspace_id, r.created_by, r.mission
+  FROM public.runs r
+  JOIN LATERAL (
+    SELECT e.type, e.payload FROM public.run_events e
+    WHERE e.run_id = r.id ORDER BY e.seq DESC LIMIT 1
+  ) latest ON true
+  WHERE r.id = p_run_id
+    AND r.mission = 'studio'
+    AND r.created_by IS NOT NULL
+    AND r.status NOT IN ('completed', 'failed')
+    AND latest.type = 'policy.decided'
+    AND latest.payload->>'policyId' = 'durable-yield';
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION list_stalled_studio_runs(p_limit integer)
+RETURNS TABLE (run_id uuid, workspace_id uuid, user_id uuid, mission text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT r.id, r.workspace_id, r.created_by, r.mission
+  FROM public.runs r
+  WHERE r.mission IN ('studio', 'studio-ship')
+    AND r.created_by IS NOT NULL
+    AND r.status NOT IN ('completed', 'failed')
+    AND (r.lease_expires_at IS NULL OR r.lease_expires_at < now())
+    AND r.created_at < now() - interval '1 minute'
+  ORDER BY r.created_at
+  LIMIT least(greatest(coalesce(p_limit, 1), 1), 20);
 END
 $$;
 --> statement-breakpoint
@@ -715,11 +1092,27 @@ ALTER FUNCTION studio_version_guard() OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION studio_version_becomes_head() OWNER TO delegate_definer;
 --> statement-breakpoint
-ALTER FUNCTION publish_studio_version(uuid, uuid, uuid, text, text, text, timestamptz) OWNER TO delegate_definer;
+ALTER FUNCTION publish_studio_version(uuid, uuid, uuid, text, text, text, text, timestamptz) OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION revoke_studio_publication(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
-ALTER FUNCTION takedown_studio_publication(text, text) OWNER TO delegate_definer;
+ALTER FUNCTION takedown_studio_publication(text, text, boolean) OWNER TO delegate_definer;
+--> statement-breakpoint
+ALTER FUNCTION restore_studio_publication(text, boolean) OWNER TO delegate_definer;
+--> statement-breakpoint
+ALTER FUNCTION resolve_studio_publication_blobs(text) OWNER TO delegate_definer;
+--> statement-breakpoint
+ALTER FUNCTION studio_count_bytes() OWNER TO delegate_definer;
+--> statement-breakpoint
+ALTER FUNCTION studio_require_storage(boolean, integer) OWNER TO delegate_definer;
+--> statement-breakpoint
+ALTER FUNCTION studio_blob_guard() OWNER TO delegate_definer;
+--> statement-breakpoint
+ALTER FUNCTION take_studio_quotas(jsonb) OWNER TO delegate_definer;
+--> statement-breakpoint
+ALTER FUNCTION studio_continuation_target(uuid) OWNER TO delegate_definer;
+--> statement-breakpoint
+ALTER FUNCTION list_stalled_studio_runs(integer) OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION resolve_studio_publication(text) OWNER TO delegate_definer;
 --> statement-breakpoint
@@ -741,10 +1134,18 @@ REVOKE ALL ON FUNCTION
   studio_version_guard(),
   studio_version_becomes_head(),
   studio_keep_ai_key_revoked(),
-  publish_studio_version(uuid, uuid, uuid, text, text, text, timestamptz),
+  publish_studio_version(uuid, uuid, uuid, text, text, text, text, timestamptz),
   revoke_studio_publication(uuid),
-  takedown_studio_publication(text, text),
+  takedown_studio_publication(text, text, boolean),
+  restore_studio_publication(text, boolean),
   resolve_studio_publication(text),
+  resolve_studio_publication_blobs(text),
+  studio_count_bytes(),
+  studio_require_storage(boolean, integer),
+  studio_blob_guard(),
+  take_studio_quotas(jsonb),
+  studio_continuation_target(uuid),
+  list_stalled_studio_runs(integer),
   report_studio_publication(text, text, text, text),
   resolve_studio_ai_key(text, text),
   take_studio_quota(text, text, integer, integer, integer),
@@ -753,9 +1154,13 @@ REVOKE ALL ON FUNCTION
 FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION
-  publish_studio_version(uuid, uuid, uuid, text, text, text, timestamptz),
+  publish_studio_version(uuid, uuid, uuid, text, text, text, text, timestamptz),
   revoke_studio_publication(uuid),
   resolve_studio_publication(text),
+  resolve_studio_publication_blobs(text),
+  take_studio_quotas(jsonb),
+  studio_continuation_target(uuid),
+  list_stalled_studio_runs(integer),
   report_studio_publication(text, text, text, text),
   resolve_studio_ai_key(text, text),
   take_studio_quota(text, text, integer, integer, integer),
@@ -763,4 +1168,8 @@ GRANT EXECUTE ON FUNCTION
   run_retention_sweep()
 TO delegate_app;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION takedown_studio_publication(text, text), run_retention_sweep() TO delegate_maintenance;
+GRANT EXECUTE ON FUNCTION
+  takedown_studio_publication(text, text, boolean),
+  restore_studio_publication(text, boolean),
+  run_retention_sweep()
+TO delegate_maintenance;
