@@ -45,7 +45,6 @@ import {
   type StudioFixture,
 } from "../datasets/studio";
 import {
-  STUDIO_HARD_CHECKS,
   StudioTrialExtrasSchema,
   gradeStudio,
   studioDeliverable,
@@ -313,9 +312,11 @@ interface StudioTrial {
 
 const trials = new Map<string, StudioTrial>();
 const scriptedRuns = new Map<string, { evalCase: StudioArmCase; phase: ScriptPhase }>();
+const attempts = new Map<string, string>();
 
-export function studioTrialFor(runId: string): StudioTrial | undefined {
-  return trials.get(runId);
+function forget(runId: string): void {
+  trials.delete(runId);
+  scriptedRuns.delete(runId);
 }
 
 function fixtureFor(evalCase: StudioArmCase): StudioFixture | null {
@@ -615,6 +616,10 @@ export async function prepareStudioTrial(context: TrialContext<StudioArmCase>): 
     input = setup.input;
     trial = { evalCase, deps, projectId, ...setup.trial };
   }
+  const slot = context.runId.replace(/_\d+$/, "");
+  const previous = attempts.get(slot);
+  if (previous !== undefined) forget(previous);
+  attempts.set(slot, runId);
   trials.set(runId, trial);
   scriptedRuns.set(runId, { evalCase, phase: "graded" });
   const late = evalCase.arm === "late";
@@ -659,8 +664,8 @@ export async function collectStudioExtras(runId: string): Promise<StudioTrialExt
       setupRuns: trial.setupRuns,
     });
   } finally {
-    trials.delete(runId);
-    scriptedRuns.delete(runId);
+    forget(runId);
+    for (const [slot, value] of attempts) if (value === runId) attempts.delete(slot);
   }
 }
 
@@ -723,8 +728,6 @@ function renderJudgeInput(evalCase: StudioArmCase, deliverable: unknown): string
   }
   return lines.join("\n").slice(0, 24_000);
 }
-
-export const STUDIO_HARD_CHECK_KINDS: readonly string[] = STUDIO_HARD_CHECKS;
 
 export const studioMission: MissionAdapter<StudioArmCase, StudioTrialExtras | null> = {
   mission: "studio",
