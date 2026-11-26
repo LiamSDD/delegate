@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the block gallery > renders every block in every variant in every theme 1`] = `
+{
+  "forest": "3bb4d94f94425ecfde59bcffa103419b29e21294240ef990130ec8c5cb449f23",
+  "harbor": "1bd25f94968dcc800528c1ef3e621b831c7b5f00d0f20942d6565d1f75ca39d1",
+  "linen": "965abc8259223d6942aad61b1ba3dadac691dc3f7e84a3c8fb0afcdb5fd99a1e",
+  "mono": "220ed50957cbb223dee347c03c572b59dcd66730da7b91f87698789ab6d138e7",
+  "night": "82945586963c825646b0e27ed8090134d152bb422670fa4baffc675c2bf1f9b9",
+  "paper": "4d9d133db31b211c9b5b48a547fd56c151b088b5490189973e20085c54ff0619",
+  "studio": "9ea97ad2ae8c8cfe544e48d7bfee44f424c78d42a2611056f6da0915c82bef09",
+}
+`;

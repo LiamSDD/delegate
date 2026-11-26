@@ -1,0 +1,57 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`scaffold > builds a complete, valid, compiling business from the visitor's words 1`] = `
+{
+  "archetype": "business",
+  "outputHash": "19c1c54d793576b81d365ffa2d405267d4e0dcd5fd1e9c7c6e7ef6da3256f967",
+}
+`;
+
+exports[`scaffold > builds a complete, valid, compiling dashboard from the visitor's words 1`] = `
+{
+  "archetype": "dashboard",
+  "outputHash": "881e97f53666ad029543fe2ad33297afd6c0170bb8e48af438aa685a8199634f",
+}
+`;
+
+exports[`scaffold > builds a complete, valid, compiling directory from the visitor's words 1`] = `
+{
+  "archetype": "directory",
+  "outputHash": "69dba31ab70197c15173f45451a96509a342d4db6439c0868966c764710c6c2f",
+}
+`;
+
+exports[`scaffold > builds a complete, valid, compiling docs from the visitor's words 1`] = `
+{
+  "archetype": "docs",
+  "outputHash": "63656f1a414754cdc6a6c067462beb72c5ed49d75ccf3a9d18f239b0df6bbc83",
+}
+`;
+
+exports[`scaffold > builds a complete, valid, compiling intake from the visitor's words 1`] = `
+{
+  "archetype": "intake",
+  "outputHash": "1e24d8bf14646732dbe8ae633345633ec96080cee11f2d221e4fafd14fc89e86",
+}
+`;
+
+exports[`scaffold > builds a complete, valid, compiling landing from the visitor's words 1`] = `
+{
+  "archetype": "landing",
+  "outputHash": "d8248c418aece8b1b6b84354c7e3f81cec75ab472b8a9fc3b3a01eff5862668a",
+}
+`;
+
+exports[`scaffold > builds a complete, valid, compiling portfolio from the visitor's words 1`] = `
+{
+  "archetype": "portfolio",
+  "outputHash": "ed53d02593cbbb71e1506febc315fa5908a2681c78cc00009bb5929ee2fc91cd",
+}
+`;
+
+exports[`scaffold > builds a complete, valid, compiling tracker from the visitor's words 1`] = `
+{
+  "archetype": "tracker",
+  "outputHash": "6522d9d493efde3da81b4c8809e54363bbdcf693a8d63f5646793fa45afdbea0",
+}
+`;
