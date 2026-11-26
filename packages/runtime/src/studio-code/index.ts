@@ -1,27 +1,49 @@
-import {
-  StudioNotImplementedError,
-  type CodeSandboxRunner,
-  type CodeTemplates,
-  type Diagnostic,
-} from "@delegate/studio";
+import { type CodeSandboxRunner } from "@delegate/studio";
 
 import { type SandboxProvider } from "../sandbox/types";
+import { createCodeSandboxRunner as createRunner, type CodeSandboxRunnerOptions } from "./runner";
+import { loadCodeTemplates, type CodeTemplateCatalogue } from "./templates";
+
+export { parseDiagnostics, cleanOutput } from "./diagnostics";
+export {
+  buildMediaType,
+  checkCodeSource,
+  checkIndexHtml,
+  checkStaticBuild,
+  importedModules,
+} from "./guards";
+export {
+  CodeTemplateError,
+  defaultTemplatesRoot,
+  loadCodeTemplate,
+  loadCodeTemplates,
+  type CodeTemplateCatalogue,
+  type LoadedCodeTemplate,
+  type TemplateArchiveFile,
+} from "./templates";
+export { SERVER_PREVIEW_MS, type CodeSandboxRunnerOptions } from "./runner";
+
+let catalogue: CodeTemplateCatalogue | null | undefined;
+
+function sharedTemplates(): CodeTemplateCatalogue | null {
+  if (catalogue === undefined) {
+    try {
+      catalogue = loadCodeTemplates();
+    } catch {
+      catalogue = null;
+    }
+  }
+  return catalogue;
+}
 
 export function isCodeSandboxReady(): boolean {
-  return false;
+  return sharedTemplates() !== null;
 }
 
-export function createCodeSandboxRunner(_sandboxes: SandboxProvider): CodeSandboxRunner {
-  throw new StudioNotImplementedError("code sandbox runner");
-}
-
-export function loadCodeTemplates(): CodeTemplates {
-  throw new StudioNotImplementedError("code templates");
-}
-
-export function parseDiagnostics(
-  _source: Diagnostic["source"],
-  _output: string,
-): readonly Diagnostic[] {
-  throw new StudioNotImplementedError("diagnostics parser");
+export function createCodeSandboxRunner(
+  sandboxes: SandboxProvider,
+  options: Partial<CodeSandboxRunnerOptions> = {},
+): CodeSandboxRunner {
+  const templates = options.templates ?? sharedTemplates() ?? loadCodeTemplates();
+  return createRunner(sandboxes, { ...options, templates });
 }
