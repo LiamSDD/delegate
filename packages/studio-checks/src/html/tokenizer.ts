@@ -97,7 +97,7 @@ function isAsciiLetter(code: number): boolean {
 }
 
 function codePointText(code: number): string {
-  if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return "�";
+  if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return "\ufffd";
   return String.fromCodePoint(code);
 }
 
