@@ -738,3 +738,19 @@ export {
   type StudioAiCall,
   type StudioAiResult,
 } from "./missions/studio-assistant";
+export {
+  ASSISTANT_LIMITS,
+  GATEWAY_GUARDS,
+  aiUsageToday,
+  createStudioAiGateway,
+  gatewayError,
+  gatewayResponse,
+  runStudioAi,
+  type AiProjectSource,
+  type AiUsageToday,
+  type GatewayGuard,
+  type GatewayOutcome,
+  type StudioAiGateway,
+  type StudioAiGatewayDeps,
+  type StudioAiPrompts,
+} from "./missions/studio-assistant";
