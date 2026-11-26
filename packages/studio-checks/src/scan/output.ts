@@ -275,11 +275,13 @@ export function scanCss(css: string): CssFinding {
     imports.push((match[1] ?? match[2] ?? match[3] ?? "").trim());
   const executable: string[] = [];
   for (const match of cleaned.matchAll(
-    /expression\s*\(|behaviou?r\s*:|-moz-binding\s*:|javascript\s*:/gi,
+    /expression\s*\(|[\w-]*behaviou?r\s*:|-moz-binding\s*:|javascript\s*:/gi,
   ))
-    executable.push(match[0]);
+    if (!STANDARD_BEHAVIOUR_PROPERTY.test(match[0])) executable.push(match[0]);
   return { urls, imports, executable };
 }
+
+const STANDARD_BEHAVIOUR_PROPERTY = /^(?:scroll|overscroll|transition)-behavior\s*:$/i;
 
 const RAW_DANGEROUS_NAMES = [
   "script",
