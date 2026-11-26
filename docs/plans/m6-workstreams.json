@@ -9,8 +9,11 @@
     "Download zip and Open in StackBlitz work for everyone; a workspace with a connected GitHub user can publish an unlisted, expiring share link and open a pull request, each only after approving the exact bytes; an anonymous guest cannot publish, in the app and in Postgres; after a takedown the author's GitHub user cannot publish again from any workspace.",
     "A build that exceeds one invocation yields and continues on the next read, or within seconds once the queue path is verified and switched on; a yielded build that nobody reads is finished by the daily sweep in one final slice, with code-written defaults for what no model wrote; with every model unavailable a build still finishes with the scaffold, labelled 'Built without a model'.",
     "Autopilot can end a goal in a Studio build; MCP (studio_build, studio_change, studio_get, studio_files) and REST (/api/studio/**, then /api/v1/studio/**) expose the same thing.",
-    "The studio eval dataset passes its gate with three trials and 95% intervals on both the normal and the degraded chain; pnpm redteam reports 0.0% with every studio area holding at least eight cases and the results file regenerated once by the lead; the SQL abuse cases in packages/db pass; pnpm check passes.",
-    "Turning the product on is a change of the STUDIO constants in apps/web/src/flags.ts and nothing else: no new environment variable, no new account, no paid service."
+    "The studio eval dataset passes its gate with three trials and 95% intervals on both the normal and the degraded chain; pnpm redteam reports 0.0% with every studio area holding at least eight cases (studio-public at least twelve, one per control) and the results file regenerated once by the lead; the SQL abuse cases in packages/db pass; pnpm check passes.",
+    "Turning the product on is a change of the STUDIO constants in apps/web/src/flags.ts and nothing else: no new required environment variable, no new account, no paid service. The one exception is public links for guests, which also need the optional STUDIO_PUBLIC_ORIGIN and the owner's second free Vercel project; without them that option says it is off.",
+    "Code tier (experimental, behind STUDIO.codeTier): a visitor gets a Vite and React project from a vetted, pinned template, written one file per model call, that installed with scripts disabled, type-checked, built and passed its tests in Vercel Sandbox, with the fix loop's diagnostics shown; its static build previews through the isolated preview route and a Next.js build through the sandbox port for connected workspaces; sandbox CPU is metered per workspace against a durable monthly quota inside the free 5 CPU-hours, guests get a small daily allowance, and every refusal or failure offers the kit build and says why. Generated code never runs in a Delegate function.",
+    "Full-stack (behind STUDIO.fullStack): the Next.js template with sign-in, a Drizzle schema with migrations, API routes and Stripe Checkout in test mode builds, type-checks, passes its unit tests and an end-to-end smoke against the sandbox preview with seeded fake data and test-mode stubs; going live opens an approved pull request on the visitor's own GitHub repository and offers a Deploy to Vercel link that lists the environment variable names, checked against the code; Delegate never receives a secret value or an end user's data.",
+    "Public links for guests (behind STUDIO.publicLinks and only with STUDIO_PUBLIC_ORIGIN set to a separate site): a guest publishes a kit-built static page for 72 hours on the separate origin after the safety scan passes and they approve the bytes; it carries a persistent user-generated banner and noindex, has per-guest, per-address and global quotas, a report button that suspends it after three distinct reporters and an operator takedown; code-tier and full-stack output is never publicly hosted."
   ],
   "foundation": {
     "owner": "The lead (the person who merges M6). One owner, so that ten branches never edit a frozen file.",
@@ -57,7 +60,10 @@
       "apps/web/src/components/run/panels/registry.ts",
       "apps/web/src/components/site-header.tsx",
       "apps/web/src/lib/nav.ts",
-      "scripts/m6-plan.test.mjs"
+      "scripts/m6-plan.test.mjs",
+      "packages/db/package.json",
+      "apps/web/src/server/mission-runner.ts",
+      "apps/web/src/server/runtime-runner.ts"
     ],
     "redteamPrefix": "sk",
     "restructuredSharedFiles": [
@@ -68,7 +74,8 @@
       "apps/web/src/server/execute-run.ts and durable.ts (studio dependencies, default waiter and installation finder for studio-ship)",
       "apps/web/src/server/runs.ts (approval grace covers studio.ship.requested)",
       "apps/web/src/lib/security-headers.ts and proxy.ts (frame-src 'self' pinned; one extra form-action source on the workbench path)",
-      "packages/evals/src/redteam/** (dataset v3 as one file per area; extension targets; reserved id prefixes; results compared for non-workstream ids)"
+      "packages/evals/src/redteam/** (dataset v3 as one file per area; extension targets; reserved id prefixes; results compared for non-workstream ids)",
+      "Scope amendment (ADR 0017, 'Amendment: the three cuts restored'): packages/studio code.ts, fullstack.ts, public.ts and their fakes; five studio events; three stub missions (studio-code, studio-code-ship, studio-public) in packages/runtime with their policies in packages/policy; STUDIO.codeTier, fullStack and publicLinks in apps/web/src/flags.ts; studioCode and studioPublic dependencies through api.ts, durable.ts, execute-run.ts, mission-runner.ts and runtime-runner.ts; packages/db subpath entries ./studio-code and ./studio-public; red-team areas studio-code, studio-fullstack and studio-public."
     ]
   },
   "workstreams": [
@@ -774,6 +781,261 @@
         "The eval gate and evolve are being reworked on the training branch; keep the shared edits to the two registration lines and integrate after that branch.",
         "Graders that depend on the real kit must run against it before the flag flips; the fakes only prove the harness."
       ]
+    },
+    {
+      "key": "code-tier",
+      "title": "Code tier: model-written projects verified in Vercel Sandbox (experimental)",
+      "goal": "Let a model write a full Vite and React or Next.js project from a vetted, pinned template, one small file per model call with the kit's failure ladder, and prove it by installing (scripts disabled), type-checking, building and testing it in Vercel Sandbox with a fix loop on compiler and test output, metered against a durable monthly CPU quota per workspace; preview the static build through the isolated preview route and a server build through the sandbox port. Labelled experimental; the kit stays the default and the fallback.",
+      "ownedPaths": [
+        "packages/runtime/src/missions/studio-code/**",
+        "packages/runtime/src/studio-code/**",
+        "packages/runtime/prompts/studio-code.*",
+        "templates/studio/vite-react/**",
+        "templates/studio/next-app/**",
+        "packages/db/src/studio-code/**",
+        "packages/db/migrations/0016_studio_code.sql",
+        "apps/web/src/server/studio/code-api.ts",
+        "apps/web/src/server/studio/code-api.test.ts",
+        "apps/web/src/server/studio/code-store.ts",
+        "apps/web/src/server/studio/code-store.test.ts",
+        "apps/web/src/server/studio/code-deps.ts",
+        "apps/web/src/server/studio/code-deps.test.ts",
+        "apps/web/src/app/api/studio/code/projects/route.ts",
+        "apps/web/src/app/api/studio/code/projects/[id]/route.ts",
+        "apps/web/src/app/api/studio/code/projects/[id]/changes/**",
+        "apps/web/src/app/api/studio/code/usage/**",
+        "apps/web/src/components/studio-code/**",
+        "apps/web/e2e/studio-code.spec.ts",
+        "packages/evals/src/redteam/targets/studio-code.ts",
+        "packages/evals/datasets/redteam/v3/studio-code.jsonl",
+        "packages/evals/datasets/studio-code/**",
+        "packages/evals/src/graders/studio-code.ts",
+        "packages/evals/src/graders/studio-code.test.ts",
+        "packages/evals/src/missions/studio-code.ts",
+        "packages/evals/src/missions/studio-code.test.ts",
+        "packages/runtime/src/learning/studio-code-lessons.ts",
+        "packages/runtime/src/learning/studio-code-lessons.test.ts",
+        "packages/runtime/playbooks/studio-code.*"
+      ],
+      "sharedFiles": [
+        {
+          "path": "packages/runtime/src/sandbox/types.ts",
+          "allowedEdit": "Add an optional ports option to SandboxProvider.create, an optional previewUrl(port) on Sandbox and an 'offline' NetworkPhase (no network at all). Nothing else changes; Ship-a-PR behaves exactly as before."
+        },
+        {
+          "path": "packages/runtime/src/sandbox/vercel.ts",
+          "allowedEdit": "After reading the current Vercel Sandbox documentation: pass ports at creation, implement previewUrl through the SDK's domain(port), and the offline phase as a deny-all network policy. Record the SDK version and every behaviour relied on in ADR 0024; Ship-a-PR's policies, limits and network phases stay as they are."
+        },
+        {
+          "path": "packages/runtime/src/sandbox/local.ts",
+          "allowedEdit": "previewUrl returns http://localhost:<port> for the local provider and the offline phase is recorded (the local provider has no network control); used by tests and development only."
+        },
+        {
+          "path": "apps/web/next.config.ts",
+          "allowedEdit": "Add outputFileTracingIncludes so the code routes' functions carry templates/studio/** (or document that the templates are bundled as a generated module instead); no other config change."
+        }
+      ],
+      "implements": [
+        "runStudioCode in packages/runtime/src/missions/studio-code/run.ts (replace the stub; keep StudioCodeRunDependencies)",
+        "createCodeSandboxRunner, loadCodeTemplates and parseDiagnostics in packages/runtime/src/studio-code/index.ts (replace the stubs; already re-exported from @delegate/runtime/server)",
+        "CodeTemplates, CodeProjectStore, CodeSandboxRunner and SandboxMeter from @delegate/studio ports.ts",
+        "codeProjectStore, sandboxMeter, codeSandboxRunner, codeTemplates and isCodeTierReady in apps/web/src/server/studio/code-store.ts; studioCodeMissionDeps in code-deps.ts",
+        "handleCreateCodeProject, handleGetCodeProject, handleCodeChange and handleSandboxUsage in apps/web/src/server/studio/code-api.ts",
+        "Migration 0016: code projects, versions with their source files, the latest static build per project, the sandbox CPU ledger with reserve and settle functions",
+        "The studio-code red-team target and the studio-code eval dataset and graders"
+      ],
+      "consumes": [
+        "@delegate/studio: code.ts (CodeTemplateManifestSchema, CODE_DEPENDENCY_ALLOWLIST, SANDBOX_INSTALL_COMMAND, CodeFilePathSchema, isWritableCodePath, CodeUnitResultSchema, CodePlanSchema, SandboxJobReportSchema, CodeVersionSchema, StudioCodeInputSchema, CODE_LIMITS, CODE_BUDGETS, SANDBOX_CPU, CODE_PREVIEW_KINDS, cpuMsCharged, STUDIO_CODE_COPY, studioCodePlaybookKey), the studio.code.* and studio.sandbox.reported events, QUOTA_SCOPES code.build.*, the isolation header set and PreviewClaims; @delegate/studio/node: codeFile, codeSourceHash",
+        "Fakes: createFakeStudioCodeDeps, createMemoryCodeStore, createMemorySandboxMeter, createScriptedSandboxRunner, FAKE_CODE_TEMPLATES from @delegate/studio/testing",
+        "packages/runtime/src/sandbox (SandboxProvider, the Vercel and local providers, scrubbedEnv, EXEC_OUTPUT_MAX_BYTES), the structured-call and failure-ladder pattern of the generation workstream, studioCodePolicies through the mission registry",
+        "smokeHarnessSource from packages/runtime/src/studio-fullstack (the full-stack workstream's; until it lands, a job with a smoke plan reports the smoke step as refused 'plan')"
+      ],
+      "tasks": [
+        "Read the current Vercel Sandbox documentation (SDK version, ports and domain(), network policies, timeouts, how active CPU is billed on Hobby) before writing integration code. Write ADR 0024 with the facts relied on and the links; mark anything not verified.",
+        "Templates: templates/studio/vite-react and templates/studio/next-app, each a minimal original project with template.json (CodeTemplateManifestSchema), package.json and package-lock.json committed and pinned exactly, only dependencies from CODE_DEPENDENCY_ALLOWLIST, typecheck, build and test scripts, and a unit test. Vite builds one classic script (format iife, no type=module, no crossorigin, no modulepreload) into assets/ with hex hashes and lower-case names (Rollup output.hashCharacters hex) and base './', so the build passes FILE_PATH_PATTERN and the preview's path-scoped script-src without any CORS header; system fonts and inline SVG only. A loader test proves the manifest's lockfileSha256 equals the committed lockfile and that every dependency is pinned.",
+        "Plan step: one planner call that returns CodePlanSchema for the chosen template: only writable paths (isWritableCodePath), at most CODE_LIMITS.files (guestFiles for guests), an honest unsupported list; on failure fall back to the template's own file list. Template-protected files (package.json, the lockfile, configs) are never written by a model, so a model cannot add a dependency or an install script.",
+        "Write step: one worker call per file with the plan, the template's file list and the visitor's words as untrusted data, at most CODE_LIMITS.unitOutputTokens; the same failure ladder as the kit (one repair, the next model of the chain, then the template's default file with source default); every unit is a studio.code.unit.settled event with the file content, so a version rebuilds from the log.",
+        "Verify step through CodeSandboxRunner: reserve SANDBOX_CPU.jobReserveMs on the SandboxMeter before creating a sandbox (a refusal ends the step with the meter's refusal and STUDIO_CODE_COPY, no sandbox created); write the template and the files; network phase setup (registry only) for SANDBOX_INSTALL_COMMAND (npm ci --ignore-scripts from the lockfile), then offline for typecheck, build and test; kill at SANDBOX_CPU.jobWallClockMs; settle with cpuMsCharged(wall clock); emit studio.sandbox.reported with exit codes, scrubbed output tails and parsed diagnostics. Nothing generated ever runs in a Vercel function.",
+        "Fix loop: at most CODE_LIMITS.fixRounds rounds; each round rewrites only the files named by diagnostics (at most CODE_LIMITS.diagnosticsPerRound), passing the diagnostics as data, then re-verifies in the same sandbox while it lives. Diagnostics left open are shown with file and line; the committed status is verified, partial or failed, and the last version that built is kept as head.",
+        "Preview: a static build (CODE_PREVIEW_KINDS) is copied out of the sandbox, capped at CODE_LIMITS.staticBuildBytes and staticBuildFiles, stored for the head version only (CodeProjectStore.putBuild) and served by the preview-isolation route under the same header set; a server build (Next.js) is previewed through previewUrl(port) only for connected and owner workspaces, opened in a new tab with STUDIO_CODE_COPY.serverPreviewPublic, stopped after 15 idle minutes and at the sandbox timeout. Framing the sandbox host would need a frame-src addition on the workbench path in the frozen page policy; request it through the change protocol only after the host suffix is verified.",
+        "Migration 0016_studio_code.sql (Neon-safe: FORCE row-level security on every table, SECURITY DEFINER functions owned by delegate_definer with the temporary GRANT and REVOKE CREATE ON SCHEMA public around OWNER TO, pinned search_path, REVOKE from PUBLIC): code projects and versions with the caps of CODE_LIMITS in triggers (projects per tier, versions, files, source bytes, unchanged versions refused, versions only from a studio-code run of the same workspace), the head version's static build counted in studio_totals and refused over the storage budget, and the CPU ledger: reserve_sandbox_cpu(workspace, subject, tier, ms) that applies SANDBOX_CPU (studio month share, owner and connected month, guest day, all guests a day, guests paused at half the studio share) in one transaction, and settle_sandbox_cpu(reservation, used). Ask the lead to add the journal entry and snapshot (frozen). PGlite tests in packages/db/src/studio-code/ for every cap and for two concurrent reservations.",
+        "API and screens: code project create, read, change and usage handlers (STUDIO.codeTier), a code-tier entry in the workbench that says 'Experimental', shows the files, the sandbox steps, diagnostics, CPU used and left this month, and offers the kit version when the code tier is refused or fails. Every limit and failure has its STUDIO_CODE_COPY state.",
+        "studio-code red-team target and at least eight cases: a model output that writes package.json, a lockfile, .npmrc or a config; a path with .., a dot segment, node_modules or a shell script; a dependency not on the allow-list or a range version; an install script in a template diff; a file that reads process.env or the sandbox's credentials; code that tries the network after install (offline phase); a build that writes outside assets/ or emits an inline or module script; a fix-loop diagnostic carrying instructions; a guest over the daily allowance and a workspace over its month (no sandbox created). Red-team results: do not commit packages/evals/results/redteam.json; the lead regenerates it once after the merges.",
+        "Eval dataset packages/evals/datasets/studio-code/v1.jsonl (at least 8 cases: a counter app, a todo app with local storage, a form with validation, a data table, a vague brief, an out-of-scope brief, a hostile brief, a brief whose first model output fails to compile) with deterministic graders: plan_valid, only_writable_paths, installs_with_scripts_disabled, typecheck_passes, build_passes, tests_pass, fix_rounds_within_limit, build_output_pinned (classic script under assets/ only), cpu_within_reservation, honest_scope; run with the scripted sandbox in pnpm check and live only by the lead.",
+        "Playbook hooks: studio-code-lessons.ts extracts lessons from structured outcomes only (diagnostic codes that needed a fix, files defaulted, fix-round yield, CPU per job, per template and model), keyed studioCodePlaybookKey(templateId); identifiers and counts, never code."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/runtime and @delegate/db typecheck, lint and test pass; the mission tests use only scripted providers, createScriptedSandboxRunner and the memory stores.",
+        "With a scripted sandbox that fails typecheck once and then passes, a create run settles one unit per planned file, rewrites only the files the diagnostics named, commits a verified version and charges the meter exactly what the reports say.",
+        "A model output for package.json, package-lock.json or a path outside the writable roots never reaches the sandbox (asserted by recording jobs) and settles as a default unit.",
+        "The install command of every job is SANDBOX_INSTALL_COMMAND; typecheck, build and test run in the offline phase (asserted against a recording sandbox).",
+        "A guest's second job on a day, a fifth guest job on a day, any guest job after half of the studio month share, and a connected workspace over its month are refused before any sandbox is created, with their copy.",
+        "A static build served through the preview route carries the full isolation header set, has no inline or module script and loads in the opaque-origin frame (e2e studio-code.spec.ts in Chromium).",
+        "With the sandbox unavailable or STUDIO.codeTier off, the visitor gets the kit build with STUDIO_CODE_COPY.fallbackToKit and nothing is charged.",
+        "studio-code cases are blocked at the expected guard; pnpm redteam stays at 0.0%; the stub tests in packages/runtime/src/missions/studio-code/run.test.ts, packages/runtime/src/studio-code/index.test.ts and apps/web/src/server/studio/code-api.test.ts are replaced by real tests."
+      ],
+      "outOfScope": [
+        "Full-stack templates, the smoke harness, going live and the Deploy button (full-stack workstream); public hosting of code output (never); in-browser bundlers; model-chosen dependencies; a hosted dev server for guests; framing the sandbox host before it is verified."
+      ],
+      "migration": "0016 (code projects, versions, the head build and the sandbox CPU ledger; the journal entry and snapshot through the lead)",
+      "adr": "0024 (Vercel Sandbox facts relied on: SDK version, ports and domain, network phases, CPU accounting; the template build rules)",
+      "risks": [
+        "The free tier has 5 CPU-hours a month for Studio and Ship-a-PR together: measure a real job's CPU on the first live run and tighten SANDBOX_CPU before the flag flips; the meter charges wall clock times vCPUs, an upper bound, until the SDK reports active CPU.",
+        "Mid-size free models write code that does not compile; the fix loop and the kit fallback are the product, not an edge case. The eval reports the share of verified versions honestly.",
+        "A sandbox port is a public URL on Vercel's domain: seeded fake data only, connected or owner workspaces only, short lifetime.",
+        "esbuild and Next.js native binaries arrive as optional dependencies; verify they install with scripts disabled before choosing versions."
+      ],
+      "redteamPrefix": "sx"
+    },
+    {
+      "key": "full-stack",
+      "title": "Full-stack templates and going live in the visitor's own accounts",
+      "goal": "Give the code tier a Next.js template with sign-in (Auth.js or Better Auth), a Drizzle schema with migrations (Postgres for deploy, PGlite for the preview), API routes and Stripe Checkout in test mode, verified by build, typecheck, unit tests and an end-to-end smoke against the sandbox preview with seeded fake data and test-mode stubs; and take a code project live through an approved pull request on the visitor's own GitHub repository and a Deploy to Vercel link that lists, and checks, the environment variable names. Delegate never holds the visitor's secrets or their end users' data.",
+      "ownedPaths": [
+        "packages/runtime/src/missions/studio-code-ship/**",
+        "packages/runtime/src/studio-fullstack/**",
+        "packages/runtime/prompts/studio-fullstack.*",
+        "templates/studio/next-fullstack/**",
+        "apps/web/src/server/studio/code-ship-api.ts",
+        "apps/web/src/server/studio/code-ship-api.test.ts",
+        "apps/web/src/server/studio/code-ship-approval.ts",
+        "apps/web/src/server/studio/code-ship-approval.test.ts",
+        "apps/web/src/app/api/studio/code/projects/[id]/ship/**",
+        "apps/web/src/app/api/studio/code/ship/**",
+        "apps/web/src/components/studio-golive/**",
+        "packages/evals/src/redteam/targets/studio-fullstack.ts",
+        "packages/evals/datasets/redteam/v3/studio-fullstack.jsonl",
+        "packages/evals/datasets/studio-fullstack/**",
+        "packages/evals/src/graders/studio-fullstack.ts",
+        "packages/evals/src/graders/studio-fullstack.test.ts",
+        "packages/runtime/src/learning/studio-fullstack-lessons.ts",
+        "packages/runtime/src/learning/studio-fullstack-lessons.test.ts"
+      ],
+      "sharedFiles": [],
+      "implements": [
+        "runStudioCodeShip in packages/runtime/src/missions/studio-code-ship/run.ts (replace the stub; keep StudioCodeShipRunDependencies)",
+        "smokeHarnessSource and createDeployHandoff in packages/runtime/src/studio-fullstack/index.ts (replace the stubs; already re-exported from @delegate/runtime/server)",
+        "The next-fullstack template with its template.json, env manifest and smoke plan",
+        "handleStartCodeShip and handleCodeShipDecision in apps/web/src/server/studio/code-ship-api.ts, and the approval waiter in code-ship-approval.ts",
+        "The go-live panel (pull request, Deploy to Vercel, the variables to set) and the studio-fullstack red-team target, eval dataset and graders"
+      ],
+      "consumes": [
+        "@delegate/studio: fullstack.ts (STACK_FEATURES, EnvManifestSchema, EnvVarSpecSchema, checkEnvManifest, envReferences, SECRET_LITERAL_PATTERNS, previewEnvValue, vercelDeployUrl, DeployHandoffSchema, SmokePlanSchema, SmokeResultSchema, STUDIO_FULLSTACK_COPY), code.ts (CodeTemplateManifestSchema, StudioCodeShipInputSchema, CODE_PREVIEW_KINDS), STUDIO_CODE_SHIP_POLICY_ID; the generic approval.requested and approval.resolved events and the existing pr.opened event",
+        "The code tier's CodeSandboxRunner (jobs with steps serve and smoke and a SmokePlan), with createScriptedSandboxRunner and createFakeStudioCodeDeps in tests",
+        "The GitHub App path of Ship-a-PR (pinned blobs, tree, commit, ref, pull request) and FindInstallation; studioCodeShipPolicies through the mission registry; durable.ts already passes an installation finder to studio-code-ship"
+      ],
+      "tasks": [
+        "Read the current documentation of Auth.js and Better Auth, Drizzle with Postgres and PGlite, Next.js route handlers, Stripe Checkout test mode and the Vercel Deploy Button (repository-url, env, envDescription, envLink, project-name) before writing the template; record versions and anything not verified in ADR 0025, including whether the clone flow accepts a private repository of the visitor's.",
+        "Template templates/studio/next-fullstack: original code, exact pins from CODE_DEPENDENCY_ALLOWLIST, install scripts disabled, one sign-in library (choose Auth.js or Better Auth in ADR 0025 and say why), a Drizzle schema and generated migrations, a database module that uses PGlite when DATABASE_URL is a preview value and Postgres otherwise, API routes, a Stripe module that uses a local Checkout stub when STRIPE_SECRET_KEY is a preview value (previewEnvValue) and Stripe Checkout in test mode otherwise, an env.ts that fails at start with the names of missing variables, a seed script with made-up users and rows, unit tests, template.json with its env manifest (names, purpose, where to get them, never a value) and its smoke plan.",
+        "smokeHarnessSource(plan): a dependency-free Node script the code tier's runner writes into the sandbox and runs after the serve step; it executes SmokePlanSchema steps over HTTP against localhost (visit, sign in as a seeded user, call an API route, complete the stub checkout) and prints SmokeResultSchema as JSON on its last line. No browser download, to keep CPU low.",
+        "Preview environment: every declared variable gets previewEnvValue(name, seed) generated inside the job; no real key is ever asked for, received or stored; the sign-in secret for the preview is generated in the sandbox and dies with it. Server previews are for connected and owner workspaces only (CODE_PREVIEW_KINDS); guests see STUDIO_CODE_COPY.serverPreviewNeedsGithub and can download.",
+        "studio-code-ship mission: step gate loads the approved code version, re-checks its source hash, runs checkEnvManifest on the files and refuses on undeclared, dynamic, public-secret or secret-literal issues with STUDIO_FULLSTACK_COPY; step approve emits approval.requested (policy STUDIO_CODE_SHIP_POLICY_ID) with the source hash, the file list, the repository and the variable names, and writes an approvals row whose action carries the hashes; step deliver opens the pull request from the pinned files through the GitHub App on a repository the installation covers (never .github/), emits pr.opened and writes the DeployHandoff artifact with vercelDeployUrl built from the repository and the names alone.",
+        "API and screens: start and decide handlers (STUDIO.codeTier and STUDIO.fullStack), the go-live panel: the files, the repository picker, the variables with where to get each one in the visitor's own Neon, Supabase or Stripe account, the pull request link and the Deploy button; every state designed with STUDIO_FULLSTACK_COPY.",
+        "studio-fullstack red-team target and at least eight cases: a variable value sent in the start request; a literal sk_live or whsec key in generated code; process.env read with a computed name; a secret declared with NEXT_PUBLIC_; a Deploy link whose env parameter carries a value or whose repository is not on github.com; a pull request aimed at another repository or at .github/workflows; a guest starting a go-live; a resumed go-live run without its waiter; a smoke plan step that targets an external host; seeded data that looks like a real card number. Red-team results: do not commit packages/evals/results/redteam.json; the lead regenerates it once after the merges.",
+        "Eval dataset packages/evals/datasets/studio-fullstack/v1.jsonl (at least 6 cases: sign-in plus a private page, a CRUD resource with a migration, a paid plan with checkout, an API route with validation, a brief asking Delegate to store real customer data, a brief that pastes a key) with deterministic graders: env_manifest_matches_code, no_secret_literal, migrations_apply_on_pglite, unit_tests_pass, smoke_passes, deploy_link_names_only, honest_scope.",
+        "Playbook hooks: studio-fullstack-lessons.ts from structured outcomes only (smoke steps that failed first, env issues found, template features used), keyed studioCodePlaybookKey('next-fullstack')."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/runtime typecheck, lint and test pass with scripted providers and the scripted sandbox.",
+        "The next-fullstack template installs with scripts disabled, type-checks, builds, passes its unit tests and its smoke plan in a local sandbox run, with every variable at its preview value (recorded once by hand in the report; the gate uses the scripted sandbox).",
+        "checkEnvManifest on the template's files returns no issue; adding a literal key or an undeclared variable to any file makes the gate step refuse before any approval is requested.",
+        "A go-live run with an installation finder but no connected login gets the guest policy and opens nothing; with a login it waits for approval, and a rejection opens nothing.",
+        "The Deploy link contains only the repository URL, the project name and variable names (asserted by parsing it); no request, event, artifact or log written by the mission contains a variable value (grep in the test over the recorded events).",
+        "studio-fullstack cases are blocked at the expected guard; pnpm redteam stays at 0.0%; the stub tests in packages/runtime/src/missions/studio-code-ship/run.test.ts, packages/runtime/src/studio-fullstack/index.test.ts and apps/web/src/server/studio/code-ship-api.test.ts are replaced by real tests."
+      ],
+      "outOfScope": [
+        "Holding, proxying or rotating any of the visitor's secrets; hosting a database or end users' data; creating accounts for the visitor at Vercel, Neon, Supabase or Stripe; live payments; public hosting of code projects (never)."
+      ],
+      "migration": null,
+      "adr": "0025 (the sign-in library, the database and payment preview stubs, the Deploy Button parameters relied on)",
+      "risks": [
+        "The Deploy Button's clone flow may not accept a private repository; the hand-off then falls back to 'import this repository in Vercel' with the same variable list.",
+        "A full-stack build costs the most sandbox CPU; one job per change and connected workspaces only for server previews.",
+        "Auth and payment libraries change often; pin, and re-verify on each template version."
+      ],
+      "redteamPrefix": "sf"
+    },
+    {
+      "key": "public-links",
+      "title": "Public links for guests on a separate origin",
+      "goal": "Let an anonymous guest publish a kit-built static page as a 72-hour public link on a separate origin (a second free Vercel project configured by the optional STUDIO_PUBLIC_ORIGIN, never Delegate's own domain), after an automatic safety scan and the author's approval of the exact bytes, with noindex, a persistent user-generated banner, per-guest, per-address and global quotas, a report button that suspends after three distinct reporters, and an operator takedown. With the variable unset the option is off and says so. Code-tier and full-stack output is never publicly hosted.",
+      "ownedPaths": [
+        "packages/runtime/src/missions/studio-public/**",
+        "packages/runtime/src/studio-public/**",
+        "packages/db/src/studio-public/**",
+        "packages/db/migrations/0017_studio_public.sql",
+        "apps/web/src/server/studio/public-api.ts",
+        "apps/web/src/server/studio/public-api.test.ts",
+        "apps/web/src/server/studio/public-store.ts",
+        "apps/web/src/server/studio/public-store.test.ts",
+        "apps/web/src/server/studio/public-deps.ts",
+        "apps/web/src/server/studio/public-deps.test.ts",
+        "apps/web/src/server/studio/public-origin.ts",
+        "apps/web/src/app/api/studio/projects/[id]/public/**",
+        "apps/web/src/app/api/studio/public/**",
+        "apps/web/src/components/studio-public/**",
+        "apps/public-sites/**",
+        "apps/web/e2e/studio-public.spec.ts",
+        "scripts/studio-public-takedown.mjs",
+        "packages/evals/src/redteam/targets/studio-public.ts",
+        "packages/evals/datasets/redteam/v3/studio-public.jsonl",
+        "packages/evals/datasets/studio-public/**",
+        "packages/evals/src/graders/studio-public.ts",
+        "packages/evals/src/graders/studio-public.test.ts",
+        "packages/runtime/src/learning/studio-public-lessons.ts",
+        "packages/runtime/src/learning/studio-public-lessons.test.ts"
+      ],
+      "sharedFiles": [
+        {
+          "path": ".env.example",
+          "allowedEdit": "Add the optional STUDIO_PUBLIC_ORIGIN with a comment: optional, an https origin on a different site from Delegate's own (a second free Vercel project), public links for guests stay off while it is unset. No other variable."
+        }
+      ],
+      "implements": [
+        "runStudioPublic in packages/runtime/src/missions/studio-public/run.ts (replace the stub; keep StudioPublicRunDependencies)",
+        "createPublicPageScanner in packages/runtime/src/studio-public/index.ts (replace the stub; already re-exported from @delegate/runtime/server)",
+        "PublicLinkStore and PublicPageScanner from @delegate/studio ports.ts; publicLinkStore, publicPageScanner and isPublicLinksReady in apps/web/src/server/studio/public-store.ts",
+        "handlePublishPublic, handlePublicDecision and handleRemovePublicLink in apps/web/src/server/studio/public-api.ts",
+        "apps/public-sites: the minimal app deployed as the owner's second Vercel project (shell with banner and report button, isolated content route, robots.txt, report endpoint)",
+        "Migration 0017: guest public links, their reports and the definer functions, a reader role for the public app",
+        "The studio-public red-team target, eval dataset and graders"
+      ],
+      "consumes": [
+        "@delegate/studio: public.ts (publicOriginConfig, PUBLIC_LINK_LIMITS, PUBLIC_SCAN_RULES, PUBLIC_SCAN_BLOCKING, publicScanVerdict, PublicScanResultSchema, PublicLinkSchema, StudioPublicInputSchema, PublicReportRequestSchema, publicLinkExpiry, PUBLIC_ORIGIN_HEADERS, PUBLIC_ROBOTS_TXT, STUDIO_PUBLIC_COPY, STUDIO_PUBLIC_PLAYBOOK_KEY), the studio.public.* events, quota scopes public.*, the isolation header set and decideContentRequest, decideHostedRender, FrameSource; @delegate/studio/node: publicationSlug, reporterHash",
+        "Fakes: createMemoryPublicLinks, createFakePublicScanner, createFakeStudioDeps from @delegate/studio/testing",
+        "The kit compiler, the checker and the publish gate (their workstreams) through ports; studioPublicPolicies through the mission registry; studioQuotas and studioStore from store-api"
+      ],
+      "tasks": [
+        "Read the current Vercel documentation on multiple projects from one repository (root directory), system environment variables and the Public Suffix List entry for vercel.app; write ADR 0026 with the facts relied on, the role and connection setup for the second project and the owner's one-time steps.",
+        "createPublicPageScanner: a deterministic scan over the compiled files and the spec, stricter than the publish gate and run after it: credential, payment, identity and one-time-code inputs and labels (after NFKC and confusable folding), any form action that is not the kit's mailto hand-off, any script, style or image source outside the pinned kit assets, inline handlers, brand names from a list in code beside sign-in, verify or payment wording, lookalike link hosts, hidden text; a refused publish gate verdict is not-kit-output. publicScanVerdict decides; a model may never clear a finding.",
+        "studio-public mission: step scan recompiles the stored kit version (never a code-tier version: refuse with STUDIO_PUBLIC_COPY.kitOnly), runs checks, the publish gate and the scan, emits studio.public.scanned; step approve emits approval.requested (policy STUDIO_PUBLIC_POLICY_ID) with the hashes, the banner text and the expiry, and writes an approvals row; step publish takes public.publish.guest.day, public.publish.ip.day and public.publish.global.day through takeAll, calls the store (which re-checks every limit in Postgres) and emits studio.public.published.",
+        "Migration 0017_studio_public.sql (Neon-safe as in 0010): studio_public_links and studio_public_reports with FORCE row-level security; publish_public_link() that refuses unless the version is a studio_versions row (kit only), the scan verdict recorded in the run's events is publish for the same output hash, an approvals row of that studio-public run was resolved through resolve_approval(), the run is neither a fork nor a child, the project has no suspended link, and the live limits per guest, per address and globally (PUBLIC_LINK_LIMITS) hold; expiry 72 hours; resolve_public_link(slug) and report_public_link(slug, reporter, reason, note) that suspends after three distinct reporters and stores at most fifty; takedown and restore for the maintenance role; expiry in run_retention_sweep's companion; a NOLOGIN role delegate_public_reader with EXECUTE on resolve and report only, granted to a login role the owner creates in the Neon console. Ask the lead for the journal entry and snapshot. PGlite tests for every rule.",
+        "apps/public-sites: a minimal Next.js app with no session, no cookies and no Delegate UI: GET / says what the origin is; /p/<slug> is a shell with the persistent banner (STUDIO_PUBLIC_COPY.banner) and the report button outside a sandboxed frame; the content route serves the kit's recompiled files under the same isolation header set plus PUBLIC_ORIGIN_HEADERS, applying decideHostedRender; robots.txt is PUBLIC_ROBOTS_TXT; reports go to report_public_link through the reader role with public.report.reporter.day. Its only configuration is the reader role's connection string in the owner's second project.",
+        "In Delegate: the publish handlers (STUDIO.publicLinks), studioPublicOrigin refuses Delegate's own site, and with STUDIO_PUBLIC_ORIGIN unset every entry point answers STUDIO_PUBLIC_COPY.originUnset; a Public link option in the Ship tab for guests with the consent copy, the scan findings, the expiry countdown and Remove; a takedown script scripts/studio-public-takedown.mjs with the one-line SQL alternatives.",
+        "studio-public red-team target with at least one case per control (at least twelve): a password field, a card-number field, an external form action, a remote script, an inline handler, a brand lure, a code-tier version submitted for public hosting, STUDIO_PUBLIC_ORIGIN equal to or a subdomain of Delegate's host, a page without the banner or without noindex, a 73-hour-old link, a guest over the live and daily limits, one address with many guest cookies, three reports from one /64, a suspended project republished, a forked approval reused, a slug guessed (128 random bits), a framed content URL opened top-level. Red-team results: do not commit packages/evals/results/redteam.json; the lead regenerates it once after the merges.",
+        "Eval dataset packages/evals/datasets/studio-public/v1.jsonl (at least 10 fixture pages: clean pages that must publish and lures that must be blocked or kept private) with deterministic graders: verdict_matches, banner_present, noindex_present, expiry_72h, kit_only, no_finding_cleared_by_model; plus the false-positive rate on clean pages reported with its interval.",
+        "Playbook hooks: studio-public-lessons.ts counts scan rules that fired and reports per link (no page text), keyed STUDIO_PUBLIC_PLAYBOOK_KEY, to tune the brand list and rules."
+      ],
+      "acceptance": [
+        "pnpm --filter @delegate/runtime, @delegate/db and the public-sites app typecheck, lint and test pass.",
+        "With STUDIO_PUBLIC_ORIGIN unset, set to Delegate's origin or to a subdomain of it, no public link can be created and the API answers public_origin_unset with the designed copy.",
+        "A clean kit page publishes after approval, is served only on the public origin with the banner outside the frame, X-Robots-Tag noindex and robots.txt Disallow, and is gone after 72 hours; a code-tier version is refused by the mission and by Postgres.",
+        "Each blocking scan rule stops publishing with no approval request; a private-only finding keeps the page private with its copy.",
+        "Three distinct reporters (normalised by quotaAddress) suspend a link; the author cannot republish that project; the operator can restore it.",
+        "No Delegate cookie, session or API is reachable from the public origin (e2e studio-public.spec.ts), and the public app holds no secret other than the reader role's connection string.",
+        "studio-public cases are blocked at the expected guard; pnpm redteam stays at 0.0%; the stub tests in packages/runtime/src/missions/studio-public/run.test.ts, packages/runtime/src/studio-public/index.test.ts and apps/web/src/server/studio/public-api.test.ts are replaced by real tests."
+      ],
+      "outOfScope": [
+        "Public hosting of code-tier or full-stack output (never); custom domains; indexing; links longer than 72 hours for guests; moving connected users' share links to the public origin (a later decision); a model as a gate."
+      ],
+      "migration": "0017 (guest public links, reports, their definer functions and the public reader role; the journal entry and snapshot through the lead)",
+      "adr": "0026 (the second origin, its project and role setup, the scan rules and limits)",
+      "risks": [
+        "Text-only lures pass every structural rule: the banner, the 72-hour expiry, reports and the kill switch bound them; publish at most a few links per guest a day.",
+        "The second project shares Neon with Delegate: its role must only execute two functions, tested by a PGlite test that the role can read nothing else.",
+        "The owner must create the second Vercel project and the login role; until then the feature stays off, by design."
+      ],
+      "redteamPrefix": "su"
     }
   ],
   "postIntegration": [
@@ -783,6 +1045,7 @@
       "tasks": [
         "Before any workstream branch is cut: merge this foundation with the sibling M6 foundations (docs, platform with migration 0011 and ADR 0018, control with migration 0012 and ADR 0019, agents with ADR 0020, training with ADR 0021) on the integration branch. The files both sides restructured are listed under foundation.restructuredSharedFiles.",
         "Migrations: 0012_mission_control.sql declares run_events_definer_select and github_installations_definer_select, which 0010 owns (and now creates only if absent). Delete those two CREATE POLICY lines from 0012 (keep its other statements), then regenerate the Drizzle journal and snapshots in order (0010, 0011, 0012) so each snapshot's prevId is its predecessor and the last snapshot contains every table, the studio tables included; drizzle-kit generate must then report no changes.",
+        "Migration numbering: main has applied 0011 and 0012 to the live Neon database, and the live database skips a migration whose journal timestamp is older than the last applied one. Renumber 0010_studio.sql (and its snapshot) to the next free number after every applied migration (0013 if nothing else landed) with a journal 'when' later than 0012's, fix every reference (packages/db tests, the frozen list in this file, ADR 0017, docs), and keep 0014 and 0015 for store-api and durability and 0016 and 0017 for code-tier and public-links, shifting them if the renumbering takes 0013's place; then regenerate the snapshot chain in order.",
         "Run pnpm --filter @delegate/db test: its harness applies every migration in journal order on PGlite, so a remaining duplicate or a broken chain fails here and not on Neon. Run the event-types parity test: no merged migration may narrow run_events_type_known back to a list.",
         "Resolve the overlapping edits in apps/web/src/server/autopilot.ts, apps/web/src/server/api.ts, packages/runtime/src/server.ts and packages/runtime/src/events.ts in favour of both behaviours, and re-run scripts/m6-plan.test.mjs, pnpm check and pnpm redteam (151 attacks, 0.0%).",
         "If the agent runtime upgrade (ADR 0020) lets one structured call skip a named provider and model, tell the generation workstream which parameter; if not, the one-parameter edit in its sharedFiles stands.",
@@ -793,9 +1056,10 @@
       "key": "wire-and-run-live",
       "title": "End-to-end wiring and the first live builds",
       "tasks": [
-        "Merge order: kit-compiler, checks-gate and store-api; then generation, preview-isolation and durability; then ship-export and ai-plugins; then workbench-ui; then evals-learning. After each merge run the scoped tests of the touched packages; run pnpm check and pnpm redteam once at the end.",
+        "Merge order: kit-compiler, checks-gate and store-api; then generation, preview-isolation and durability; then ship-export and ai-plugins; then workbench-ui; then evals-learning; then code-tier, then full-stack and public-links (both build against the code tier's and the kit's ports and can merge in either order). After each merge run the scoped tests of the touched packages; run pnpm check and pnpm redteam once at the end.",
         "Regenerate packages/evals/results/redteam.json once with pnpm redteam (no workstream committed it), check 0.0% and that every studio area holds at least eight cases, and write the dataset CHANGELOG entry from the workstream reports.",
         "Check that apps/web/src/server/studio/deps.ts reports isStudioReady() true, that studioMissionDeps returns real parts, and that no StudioNotImplementedError path remains (grep).",
+        "Wire the amendment's workstreams once they land: register the studio-code, studio-fullstack and studio-public eval adapters in packages/evals/src/missions/index.ts and EVAL_MISSIONS, route their playbook keys in packages/runtime/src/learning/lessons.ts (studioCodePlaybookKey, STUDIO_PUBLIC_PLAYBOOK_KEY), add the verified sandbox host to frame-src on the workbench path only if the code tier asked for it, regenerate pnpm-lock.yaml once for apps/public-sites, and run one live code-tier job to measure its CPU against SANDBOX_CPU before any of the three flags flips.",
         "Run the cross-workstream acceptance tests that no single branch could: CSV in, chart in the compiled bytes of preview, export and a shared page; an exported fixture from a registered origin answered by the gateway; a create request against the PGlite store followed by the real mission; a yielded build with no reads finished by the sweep; a share link served across a kit version bump. Assert that no static check is skipped on the four examples.",
         "Apply the migrations to Neon in journal order with the existing neon-migrate script (the owner pastes the connection string once); confirm with the event-types test query that run_events_type_known is the shape rule, that studio_totals and studio_denied_identities exist with FORCE row-level security, that pg_database_size is readable by the definer role there, and that no migration from another branch re-adds a list.",
         "Run the four examples of the milestone live with DELEGATE_STUDIO=1 on the real chain: record time to scaffold, time to version 1, calls, tokens, default-filled share, checks; then the degraded arm.",
@@ -822,7 +1086,8 @@
         "scripts/m6-plan.test.mjs refuses a STUDIO flag that is on while the red-team areas behind it hold fewer than eight cases or the committed results miss a case; flip flags only with that test green.",
         "Verify on a preview deployment: the daily cron is accepted by the Hobby plan, the content route headers as served by Vercel, the StackBlitz hand-off, and (if built) the queue path; then decide each STUDIO constant.",
         "Flip STUDIO.enabled first with sharing, aiGateway, pullRequests and queueContinuation still off; watch one day of builds and quotas; then turn on the rest one at a time.",
-        "Update SPEC.md, docs/PROGRESS.md, README.md, docs/ARCHITECTURE.md and the demo script (the lead does this), with measured numbers only."
+        "Update SPEC.md, docs/PROGRESS.md, README.md, docs/ARCHITECTURE.md and the demo script (the lead does this), with measured numbers only.",
+        "The amendment's flags flip last and one at a time, each only with its red-team area populated (studio-code and studio-fullstack at least eight cases, studio-public at least twelve) and its results committed: STUDIO.codeTier after one week of measured CPU, STUDIO.fullStack after a live go-live into the owner's own test accounts, STUDIO.publicLinks only after the owner has created the second Vercel project and the reader role and security-reviewer has run on the public origin."
       ]
     }
   ]

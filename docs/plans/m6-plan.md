@@ -42,11 +42,19 @@ Accounts and sign-in, payments, anything that needs a server or a database, file
 
 ## What was cut, and why
 
-- **AI-written code and "any app you can imagine".** The free models are not reliable enough, and it would need paid or scarce infrastructure to run that code safely. Studio builds what the kit can express, and the kit grows over time.
+- **AI-written code and "any app you can imagine".** The free models are not reliable enough, and it would need paid or scarce infrastructure to run that code safely. Studio builds what the kit can express, and the kit grows over time. *Put back by the owner; see the amendment below.*
 - **A React project export and "it compiled in a sandbox" proof.** The output is plain web files that need no build step, so there is nothing to compile. The proof shown is the checks on the exact files.
-- **Public links for anonymous guests, custom domains, search-engine listing.** Abuse risk.
-- **A form inbox, payments, sign-in for built sites.** They need servers and accounts.
+- **Public links for anonymous guests, custom domains, search-engine listing.** Abuse risk. *Public links for guests were put back by the owner, on a separate address only; custom domains and search listing stay cut.*
+- **A form inbox, payments, sign-in for built sites.** They need servers and accounts. *Payments and sign-in were put back for the code tier, running in the visitor's own accounts; a hosted form inbox stays cut.*
 - **CodeSandbox.** Only StackBlitz for "open elsewhere".
+
+## Added back by the owner (amendment)
+
+The owner decided to put three of the cuts back. They are built beside the kit, labelled clearly, and switched on last, one at a time. Three more workstreams build them in parallel with the other ten.
+
+- **AI-written code ("any app"), marked Experimental.** The AI writes a real project, one small file at a time, starting from one of our vetted templates (a React site or a Next.js app) whose list of libraries is fixed: the AI cannot add a library or anything that runs on install. The project is installed, checked, built and tested inside Vercel's isolated sandbox, never on our own servers, and the AI fixes what the compiler and the tests complain about, up to three rounds. The free sandbox allowance is about 5 hours of computer time a month, shared with Ship-a-PR, so it is rationed: connected workspaces get about 20 minutes a month, guests one build a day (and guests pause for the month once half of Studio's share is used). When the allowance is used or the build fails, the visitor gets the normal kit version and is told why.
+- **Full apps with sign-in, payments and a database.** A Next.js template already has sign-in, a database with migrations, API routes and Stripe payments in test mode. In the preview everything is fake: made-up users, a throwaway database inside the sandbox, a pretend checkout. Delegate never sees anyone's keys or their customers' data. Going live means a pull request in the visitor's own GitHub repository and a "Deploy to Vercel" button into their own free accounts, with the list of settings they need to fill in; we check that list against the code.
+- **Public links for guests.** A guest can publish a page built with the kit for 72 hours, but only on a separate web address (a second free Vercel project that you create and name in the optional setting STUDIO_PUBLIC_ORIGIN), never on Delegate's own address. Without that setting the option stays off and says so. Before publishing, an automatic safety scan blocks password and card fields, forms that send data elsewhere, outside scripts and brand look-alikes. Every page carries a "user-generated, made with Delegate" banner, is hidden from search engines, is limited per guest and per address, and goes down after three visitors report it, or when we take it down. AI-written code and full apps are never hosted publicly for guests.
 
 ## What exists today (this step)
 
@@ -56,6 +64,6 @@ The foundation was then reviewed by three independent reviewers (security, feasi
 
 ## What happens next
 
-First the lead merges this foundation with the four other foundations of the milestone, so that everyone starts from one base. Then ten workstreams build in parallel: the kit; the checks; the builder agents; storage and API; the safe preview; the Studio screens; export and shipping; AI plug-ins; long-running builds; and the tests that measure quality. Then: wire it together, run the four example projects live, measure, review the screens and the security, and switch it on in steps (building first, sharing and AI features after a day of watching).
+First the lead merges this foundation with the four other foundations of the milestone, so that everyone starts from one base. Then ten workstreams build in parallel (and three more workstreams for the amendment: the code tier, full-stack apps and public links): the kit; the checks; the builder agents; storage and API; the safe preview; the Studio screens; export and shipping; AI plug-ins; long-running builds; and the tests that measure quality. Then: wire it together, run the four example projects live, measure, review the screens and the security, and switch it on in steps (building first, sharing and AI features after a day of watching).
 
 **Not verified yet, to be honest about it:** nothing here has run on a live model (there is no key in the build environment); the background fast path and the StackBlitz hand-off each depend on an outside service behaving as documented and must be tried on the real site before they are switched on; the isolation of previews has been tested as rules in code, not yet in real browsers (that is the preview team's first deliverable); and the database changes have run on the test database, not on Neon.

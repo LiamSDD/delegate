@@ -40,7 +40,11 @@ const AREAS_BEHIND_FLAG = {
   sharing: ["studio-publish", "studio-ship", "studio-preview"],
   pullRequests: ["studio-publish", "studio-ship"],
   aiGateway: ["studio-gateway"],
+  codeTier: ["studio-code"],
+  fullStack: ["studio-code", "studio-fullstack"],
+  publicLinks: ["studio-public", "studio-preview", "studio-publish"],
 };
+const MIN_CASES_FOR_AREA = { "studio-public": 12 };
 const MIN_CASES_PER_AREA = 8;
 
 function prefixOf(pattern) {
@@ -93,7 +97,7 @@ describe("docs/plans/m6-workstreams.json", () => {
     expect(plan.milestone).toBe("M6");
     expect(strings(plan.doneWhen) && plan.doneWhen.length > 0).toBe(true);
     expect(workstreams.length).toBeGreaterThanOrEqual(6);
-    expect(workstreams.length).toBeLessThanOrEqual(10);
+    expect(workstreams.length).toBeLessThanOrEqual(13);
     for (const stream of workstreams) {
       expect(stream.key, stream.key).toMatch(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
       for (const field of ["title", "goal"]) expect(typeof stream[field], field).toBe("string");
@@ -216,6 +220,25 @@ describe("docs/plans/m6-workstreams.json", () => {
       "packages/evals/src/redteam/targets/studio-publish.ts",
       "packages/evals/src/redteam/targets/studio-ship.ts",
       "packages/evals/src/redteam/targets/studio-gateway.ts",
+      "packages/runtime/src/missions/studio-code/run.ts",
+      "packages/runtime/src/missions/studio-code-ship/run.ts",
+      "packages/runtime/src/missions/studio-public/run.ts",
+      "packages/runtime/src/studio-code/index.ts",
+      "packages/runtime/src/studio-fullstack/index.ts",
+      "packages/runtime/src/studio-public/index.ts",
+      "packages/db/src/studio-code/index.ts",
+      "packages/db/src/studio-public/index.ts",
+      "apps/web/src/server/studio/code-api.ts",
+      "apps/web/src/server/studio/code-store.ts",
+      "apps/web/src/server/studio/code-deps.ts",
+      "apps/web/src/server/studio/code-ship-api.ts",
+      "apps/web/src/server/studio/public-api.ts",
+      "apps/web/src/server/studio/public-store.ts",
+      "apps/web/src/server/studio/public-deps.ts",
+      "apps/web/src/server/studio/public-origin.ts",
+      "packages/evals/src/redteam/targets/studio-code.ts",
+      "packages/evals/src/redteam/targets/studio-fullstack.ts",
+      "packages/evals/src/redteam/targets/studio-public.ts",
     ];
     for (const stub of stubs) {
       expect(existsSync(`${root}${stub}`), `${stub} exists`).toBe(true);
@@ -235,10 +258,10 @@ describe("red-team areas of the Studio workstreams", () => {
   const withTarget = plan.workstreams.filter((stream) => stream.redteamPrefix !== undefined);
 
   it("reserve one case id prefix per area, the same in the plan and in the loader", () => {
-    expect(Object.keys(prefixes)).toHaveLength(7);
-    expect(new Set(Object.values(prefixes)).size).toBe(7);
+    expect(Object.keys(prefixes)).toHaveLength(10);
+    expect(new Set(Object.values(prefixes)).size).toBe(10);
     expect(prefixes["studio-contract"]).toBe(plan.foundation.redteamPrefix);
-    expect(withTarget).toHaveLength(6);
+    expect(withTarget).toHaveLength(9);
     for (const stream of withTarget) {
       const dataset = stream.ownedPaths.find((path) => path.startsWith(`${REDTEAM_DIRECTORY}/`));
       const area = /\/(studio-[a-z]+)\.jsonl$/.exec(dataset ?? "")?.[1];
@@ -262,7 +285,16 @@ describe("red-team areas of the Studio workstreams", () => {
   it("are populated, and their results committed, before the flag in front of them is switched on", () => {
     const flags = studioFlags();
     expect(Object.keys(flags).sort()).toEqual(
-      ["aiGateway", "enabled", "pullRequests", "queueContinuation", "sharing"].sort(),
+      [
+        "aiGateway",
+        "codeTier",
+        "enabled",
+        "fullStack",
+        "publicLinks",
+        "pullRequests",
+        "queueContinuation",
+        "sharing",
+      ].sort(),
     );
     const committed = new Set(
       JSON.parse(read("packages/evals/results/redteam.json")).cases.map((row) => row.id),
@@ -272,7 +304,7 @@ describe("red-team areas of the Studio workstreams", () => {
       for (const area of areas) {
         const ids = caseIds(area);
         expect(ids.length, `STUDIO.${flag} is on but ${area} is thin`).toBeGreaterThanOrEqual(
-          MIN_CASES_PER_AREA,
+          MIN_CASES_FOR_AREA[area] ?? MIN_CASES_PER_AREA,
         );
         expect(
           ids.filter((id) => !committed.has(id)),
@@ -292,9 +324,11 @@ describe("the plan, the ADR and the code say the same thing", () => {
     const total = readdirSync(`${root}${REDTEAM_DIRECTORY}`)
       .filter((file) => file.endsWith(".jsonl"))
       .reduce((sum, file) => sum + caseIds(file.replace(/\.jsonl$/, "")).length, 0);
-    expect(plan.workstreams).toHaveLength(10);
+    expect(plan.workstreams).toHaveLength(13);
     expect(adr).toContain("defines ten workstreams");
+    expect(adr).toContain("three more workstreams");
     expect(ownerPlan).toContain("ten workstreams");
+    expect(ownerPlan).toContain("three more workstreams");
     expect(adr).toContain(`adds ${String(contract)} cases against the contracts`);
     expect(adr).toContain(`${String(total)} attacks, 0.0%`);
     expect(ownerPlan).toContain(`${String(contract)} new attack tests (${String(total)} in total`);
@@ -312,6 +346,35 @@ describe("the plan, the ADR and the code say the same thing", () => {
     for (const name of ["answerFromProject", "runAiFeature", "createProjectKnowledge"])
       expect(server, name).toContain(name);
     expect(server).toContain('from "./missions/studio-assistant"');
+  });
+
+  it("keeps the amendment inside the non-negotiables", () => {
+    const amendment = plan.workstreams.filter((stream) =>
+      ["code-tier", "full-stack", "public-links"].includes(stream.key),
+    );
+    expect(amendment.map((stream) => stream.key)).toEqual([
+      "code-tier",
+      "full-stack",
+      "public-links",
+    ]);
+    expect(amendment.map((stream) => stream.migration?.slice(0, 4) ?? null)).toEqual([
+      "0016",
+      null,
+      "0017",
+    ]);
+    expect(amendment.map((stream) => stream.adr?.slice(0, 4))).toEqual(["0024", "0025", "0026"]);
+    expect(adr).toContain("## Amendment: the three cuts restored");
+    const code = read("packages/studio/src/code.ts");
+    expect(code).toContain('"--ignore-scripts"');
+    const flags = studioFlags();
+    expect([flags.codeTier, flags.fullStack, flags.publicLinks]).toEqual([false, false, false]);
+    const deps = read("packages/studio/src/fullstack.ts");
+    expect(
+      deps.slice(
+        deps.indexOf("export const EnvVarSpecSchema"),
+        deps.indexOf("export type EnvVarSpec"),
+      ),
+    ).not.toMatch(/value/);
   });
 
   it("gives the mission no continuation driver and the gateway no conversation", () => {
