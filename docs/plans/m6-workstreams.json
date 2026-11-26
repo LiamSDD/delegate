@@ -818,7 +818,7 @@
       "title": "UX pass, security review and turning it on",
       "tasks": [
         "ux-critic at desktop and mobile on the home entry, /studio, the workbench in every state, the share page and the run panel; fix findings.",
-        "security-reviewer on the milestone diff against docs/SECURITY.md (threats T13 to T16); run the Playwright isolation suite in every engine available and record the result; code-reviewer on the diff.",
+        "security-reviewer on the milestone diff against docs/SECURITY.md (threats T13 to T17); run the Playwright isolation suite in every engine available and record the result; code-reviewer on the diff.",
         "scripts/m6-plan.test.mjs refuses a STUDIO flag that is on while the red-team areas behind it hold fewer than eight cases or the committed results miss a case; flip flags only with that test green.",
         "Verify on a preview deployment: the daily cron is accepted by the Hobby plan, the content route headers as served by Vercel, the StackBlitz hand-off, and (if built) the queue path; then decide each STUDIO constant.",
         "Flip STUDIO.enabled first with sharing, aiGateway, pullRequests and queueContinuation still off; watch one day of builds and quotas; then turn on the rest one at a time.",

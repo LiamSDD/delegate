@@ -91,6 +91,7 @@ Residual risk: text-only lures on a shared page pass every structural control (T
 | T14 | A generated page attacks Delegate | A preview reads the session, calls the API or navigates the top window | Opaque origin, no network, capability tokens, typed bridge, `Origin: null` refused on writes | Low; rests on header discipline on one host |
 | T15 | Abuse of hosted pages | A phishing or scam page under Delegate's host name | Publishing only for a connected GitHub user (the author's own approval is consent, not review), publish gate, caps per workspace and per GitHub user, shell bar outside the frame, noindex, expiry, reports, takedown that denies the identity, kill switch | Medium for text-only lures and throwaway accounts |
 | T16 | Free inference through the AI gateway | A site key is used as a general model endpoint | Declared features only, one input and no conversation, no tools, origin-bound keys, quotas taken together so refusals cost nothing shared, /64 address subjects, capped global share | Medium under distributed load |
+| T17 | Storage filled by guests | One visitor commits versions and datasets until the free database is full and every guest is refused | Caps per project, a 48 KB guest spec, a byte counter and the database size checked in Postgres on every insert, a daily guest allowance, unchanged versions refused | Low |
 
 ## PII redaction
 

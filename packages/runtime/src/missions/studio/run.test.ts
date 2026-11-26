@@ -13,6 +13,7 @@ describe("studio mission, until the generation workstream lands", () => {
       input: {
         mode: "create",
         projectId: "00000000-0000-4000-8000-000000000001",
+        scaffoldVersionId: "00000000-0000-4000-8000-000000000002",
         brief: "A habit tracker",
       },
       context: { audience: "public-demo", classification: "public" },
