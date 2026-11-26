@@ -301,9 +301,7 @@ export class StudioBuild {
   }
 
   private words(): string {
-    if (this.input.mode === "create") return this.input.brief;
-    if (this.input.mode === "change" && this.input.request !== undefined) return this.input.request;
-    return this.working.name;
+    return this.input.mode === "create" ? this.input.brief : this.working.name;
   }
 
   private scrubber(): DatasetScrubber {
@@ -370,23 +368,27 @@ export class StudioBuild {
     const queue = [...units];
     const running = new Set<Promise<void>>();
     let stop = false;
-    while (queue.length > 0 || running.size > 0) {
-      while (!stop && queue.length > 0 && running.size < STUDIO_BUDGETS.fillConcurrency) {
-        if (this.slice === "continue" && this.expired()) {
-          stop = true;
-          break;
+    try {
+      while (queue.length > 0 || running.size > 0) {
+        while (!stop && queue.length > 0 && running.size < STUDIO_BUDGETS.fillConcurrency) {
+          if (this.slice === "continue" && this.expired()) {
+            stop = true;
+            break;
+          }
+          const make = queue.shift();
+          const unit = make?.();
+          if (unit === null || unit === undefined || this.settled.has(unit.unitId)) continue;
+          const task = this.runUnit(unit).then(() => undefined);
+          const tracked = task.finally(() => running.delete(tracked));
+          running.add(tracked);
         }
-        const make = queue.shift();
-        const unit = make?.();
-        if (unit === null || unit === undefined || this.settled.has(unit.unitId)) continue;
-        const task = this.runUnit(unit).then(() => undefined);
-        const tracked = task.finally(() => running.delete(tracked));
-        running.add(tracked);
+        if (running.size === 0) break;
+        await Promise.race(running);
       }
-      if (running.size === 0) break;
-      await Promise.race(running);
+    } catch (error) {
+      await Promise.allSettled(running);
+      throw error;
     }
-    await Promise.all(running);
     if (stop) await this.checkpoint(queue.length);
   }
 
