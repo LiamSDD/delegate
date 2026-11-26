@@ -1,5 +1,5 @@
 import { KIT_COPY } from "../runtime/copy";
-import { type BlockView, headingId, linkTo, slotText } from "./context";
+import { type BlockView, boundCollection, headingId, linkTo, slotText } from "./context";
 import { html, join, type HtmlPart, type SafeHtml } from "./html";
 
 export function prose(text: string, className = "k-prose"): SafeHtml {
@@ -57,8 +57,15 @@ export function sectionHead(
   </div>`;
 }
 
+const ROW_BLOCKS = new Set(["records", "board", "calendar", "checklist", "directory-list"]);
+
+export function showsSample(view: BlockView): boolean {
+  if (view.block.sample === true) return true;
+  return ROW_BLOCKS.has(view.block.type) && boundCollection(view)?.sample === true;
+}
+
 export function sampleRibbon(view: BlockView): SafeHtml | null {
-  if (view.block.sample !== true) return null;
+  if (!showsSample(view)) return null;
   return html`<p class="k-sample"><span class="k-sample-badge">${KIT_COPY.sample}</span></p>`;
 }
 
@@ -87,7 +94,7 @@ export function section(view: BlockView, inner: HtmlPart, extraClass = ""): Safe
     data-block-type="${block.type}"
     data-source="${block.source}"
     ${
-      block.sample === true ? html` data-sample="true"` : null
+      showsSample(view) ? html` data-sample="true"` : null
     }${hasHeading ? html` aria-labelledby="${headingId(view)}"` : null}
   >
     ${sampleRibbon(view)}${inner}

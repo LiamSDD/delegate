@@ -206,6 +206,14 @@ export function faqItems(ctx: DefaultContext): SlotItem[] {
   return items.slice(0, 6);
 }
 
+function heroInvitation(words: BriefWords): string {
+  if (words.kinds.includes("booking"))
+    return " Choose a day and send a booking request in a minute.";
+  if (words.kinds.includes("signup")) return " Leave your e-mail address to hear what comes next.";
+  if (words.kinds.includes("contact")) return " Send a message from this page.";
+  return "";
+}
+
 export function contactTarget(spec: ProjectSpec): string | null {
   const order = [
     "booking-form",
@@ -278,7 +286,7 @@ export function defaultSlots(type: string, ctx: DefaultContext): Slots | null {
       return {
         ...(words.place === null ? {} : { eyebrow: clip(words.place, 48) }),
         headline: clip(name, 90),
-        subline: purpose,
+        subline: clip(`${purpose}${heroInvitation(words)}`, 260),
         ...(target === null
           ? {}
           : {

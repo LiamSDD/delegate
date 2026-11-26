@@ -20,6 +20,9 @@ export function readme(spec: ProjectSpec): string {
     ),
   );
   const hasCollections = spec.collections.length > 0;
+  const hasSample =
+    spec.collections.some((collection) => collection.sample === true) ||
+    spec.pages.some((page) => page.blocks.some((block) => block.sample === true));
   const hasAi = spec.aiFeatures.length > 0 || spec.assistant.enabled;
   const lines = [
     `# ${markdownText(spec.name)}`,
@@ -57,7 +60,11 @@ export function readme(spec: ProjectSpec): string {
           `- AI features need \`${EXPORT_AI_CONFIG_PATH}\` with a publishable key from Delegate Studio. Without it they say that AI is not set up for this copy and make no request.`,
         ]
       : []),
-    '- Blocks marked "Sample content" hold example text. Replace them with your own before you publish.',
+    ...(hasSample
+      ? [
+          '- Blocks marked "Sample content" hold example text. Replace them with your own before you publish.',
+        ]
+      : []),
     "",
   ];
   return lines.join("\n");
