@@ -63,15 +63,15 @@ describe("AI keys and the gateway behind their flag", () => {
     expect(preflight.headers.get("access-control-allow-origin")).toBeNull();
   });
 
-  it("say the store is not built yet when switched on before it lands", async () => {
+  it("read the real project store once it is built: an unknown project is not found", async () => {
     const response = await handleAiKeys(
       keysRequest("GET"),
       AI_PROJECT,
       studioTestDeps(app),
       STUDIO_ON,
     );
-    expect(response.status).toBe(501);
-    expect(await errorCode(response)).toBe("not_implemented");
+    expect(response.status).toBe(404);
+    expect(await errorCode(response)).toBe("not_found");
   });
 });
 

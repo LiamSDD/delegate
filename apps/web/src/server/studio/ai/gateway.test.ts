@@ -109,11 +109,10 @@ describe("the gateway route, switched off and before its parts exist", () => {
     expect(preflight.headers.get("access-control-allow-origin")).toBeNull();
   });
 
-  it("says the store is not built yet, in the contract shape, when it is switched on early", async () => {
+  it("reaches the real project store once it is built, and refuses a malformed request in the contract shape", async () => {
     const response = await handleAiGateway(relayed({}), studioTestDeps(app), STUDIO_ON);
     const body = await parsed(response);
-    expect(body).toMatchObject({ ok: false, error: { code: "not_available" } });
-    expect(body.ok ? "" : body.error.message).toContain("not built yet");
+    expect(body).toMatchObject({ ok: false, error: { code: "invalid_request" } });
   });
 });
 
