@@ -1,7 +1,13 @@
 import { CAPABILITIES } from "@delegate/policy";
 import {
+  CodeVersionArtifactSchema,
+  DeployHandoffSchema,
+  PublicLinkResultSchema,
   STUDIO_ARTIFACT_KINDS,
+  StudioCodeInputSchema,
+  StudioCodeShipInputSchema,
   StudioInputSchema,
+  StudioPublicInputSchema,
   StudioShipInputSchema,
   StudioShipResultSchema,
   StudioVersionArtifactSchema,
@@ -24,6 +30,9 @@ import { REPO_PLAN } from "./repo-xray/plan";
 import { REPO_XRAY_KIND, RepoXraySchema } from "./repo-xray/schema";
 import { STUDIO_CAPABILITIES } from "./studio/plan";
 import { STUDIO_SHIP_CAPABILITIES } from "./studio-ship/plan";
+import { STUDIO_CODE_CAPABILITIES } from "./studio-code/plan";
+import { STUDIO_CODE_SHIP_CAPABILITIES } from "./studio-code-ship/plan";
+import { STUDIO_PUBLIC_CAPABILITIES } from "./studio-public/plan";
 
 export const MISSIONS = {
   "company-xray": {
@@ -111,6 +120,36 @@ export const MISSIONS = {
     deliverableKind: STUDIO_ARTIFACT_KINDS.shipResult,
     capabilities: [...STUDIO_SHIP_CAPABILITIES],
   },
+  "studio-code": {
+    id: "studio-code",
+    title: "Studio code tier",
+    description:
+      "Experimental. Writes a full project from a vetted, pinned template (Vite and React, or Next.js), one small file per model call, and verifies it by installing, type-checking, building and testing it in an isolated sandbox with install scripts disabled, with a fix loop on the compiler and test output. Generated code never runs in Delegate's own functions. The kit stays the default and the fallback.",
+    inputSchema: StudioCodeInputSchema,
+    deliverableSchema: CodeVersionArtifactSchema,
+    deliverableKind: STUDIO_ARTIFACT_KINDS.codeVersion,
+    capabilities: [...STUDIO_CODE_CAPABILITIES],
+  },
+  "studio-code-ship": {
+    id: "studio-code-ship",
+    title: "Studio code go-live",
+    description:
+      "Opens one pull request with an approved code project on the visitor's own GitHub repository and hands over a Deploy to Vercel link with the environment variable names to set in their own accounts. Delegate never holds their secrets or their users' data. Anonymous guests cannot open a pull request.",
+    inputSchema: StudioCodeShipInputSchema,
+    deliverableSchema: DeployHandoffSchema,
+    deliverableKind: STUDIO_ARTIFACT_KINDS.deployHandoff,
+    capabilities: [...STUDIO_CODE_SHIP_CAPABILITIES],
+  },
+  "studio-public": {
+    id: "studio-public",
+    title: "Studio public link",
+    description:
+      "Publishes a kit-built static page as a 72-hour public link on a separate origin, never on Delegate's own domain, after an automatic safety scan and the author's approval of the exact bytes. The page carries a persistent user-generated banner, is not indexed and can be reported.",
+    inputSchema: StudioPublicInputSchema,
+    deliverableSchema: PublicLinkResultSchema,
+    deliverableKind: STUDIO_ARTIFACT_KINDS.publicLink,
+    capabilities: [...STUDIO_PUBLIC_CAPABILITIES],
+  },
 } as const;
 
 export type MissionId = keyof typeof MISSIONS;
@@ -126,3 +165,6 @@ export * from "./autopilot";
 export * from "./repo-xray";
 export * from "./studio";
 export * from "./studio-ship";
+export * from "./studio-code";
+export * from "./studio-code-ship";
+export * from "./studio-public";

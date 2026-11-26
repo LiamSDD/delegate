@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 
 import { defaultPolicy, ownerDefaultPolicy, withConnectorAccess } from "@delegate/policy";
-import { type StudioMissionDeps } from "@delegate/studio";
+import {
+  type StudioCodeMissionDeps,
+  type StudioMissionDeps,
+  type StudioPublicMissionDeps,
+} from "@delegate/studio";
 
 import {
   createRunContext,
@@ -53,6 +57,9 @@ import { STUDIO_AI_PROMPT_FILES } from "./missions/studio-assistant/prompt-files
 import { STUDIO_SHIP_PROMPT_FILES } from "./missions/studio-ship/prompt-files";
 import { type AwaitStudioShipApproval } from "./missions/studio-ship/run";
 import { STUDIO_PROMPT_FILES } from "./missions/studio/prompt-files";
+import { STUDIO_CODE_PROMPT_FILES } from "./missions/studio-code/prompt-files";
+import { STUDIO_CODE_SHIP_PROMPT_FILES } from "./missions/studio-code-ship/prompt-files";
+import { STUDIO_PUBLIC_PROMPT_FILES } from "./missions/studio-public/prompt-files";
 import { type GitHubAppClient, type RepoRef } from "./github/app";
 import { type SandboxProvider } from "./sandbox/types";
 import { type AwaitPlanApproval } from "./plan-approval";
@@ -116,6 +123,8 @@ export interface RunMissionOptions {
   connections?: MissionConnections;
   studio?: StudioMissionDeps;
   awaitStudioShipApproval?: AwaitStudioShipApproval;
+  studioCode?: StudioCodeMissionDeps;
+  studioPublic?: StudioPublicMissionDeps;
 }
 
 export interface MissionConnections {
@@ -166,6 +175,9 @@ export const FEATURE_PROMPT_FILES = {
   ...STUDIO_PROMPT_FILES,
   ...STUDIO_SHIP_PROMPT_FILES,
   ...STUDIO_AI_PROMPT_FILES,
+  ...STUDIO_CODE_PROMPT_FILES,
+  ...STUDIO_CODE_SHIP_PROMPT_FILES,
+  ...STUDIO_PUBLIC_PROMPT_FILES,
 } as const;
 
 export const RUNTIME_PROMPT_FILES = { ...CORE_PROMPT_FILES, ...FEATURE_PROMPT_FILES } as const;
@@ -679,6 +691,18 @@ export { readGitHubAppConfig, type GitHubAppClient } from "./github/app";
 export { createSandboxProvider, sandboxKindFor } from "./sandbox";
 export { STUDIO_NOT_AVAILABLE, type StudioRunDependencies } from "./missions/studio/run";
 export { type StudioShipRunDependencies } from "./missions/studio-ship/run";
+export {
+  STUDIO_CODE_NOT_AVAILABLE,
+  type StudioCodeRunDependencies,
+} from "./missions/studio-code/run";
+export {
+  STUDIO_CODE_SHIP_NOT_AVAILABLE,
+  type StudioCodeShipRunDependencies,
+} from "./missions/studio-code-ship/run";
+export {
+  STUDIO_PUBLIC_NOT_AVAILABLE,
+  type StudioPublicRunDependencies,
+} from "./missions/studio-public/run";
 export {
   answerFromProject,
   createProjectKnowledge,

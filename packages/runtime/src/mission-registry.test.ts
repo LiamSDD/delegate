@@ -52,6 +52,9 @@ describe("mission registry", () => {
       "repo-xray",
       "ship-a-pr",
       "studio",
+      "studio-code",
+      "studio-code-ship",
+      "studio-public",
       "studio-ship",
     ]);
     expect(MISSION_RUNTIMES["build-agent"].fetchPages).toBe(BUILD_AGENT_FETCH_PAGES);

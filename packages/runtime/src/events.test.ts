@@ -389,6 +389,88 @@ const samples: Record<RunEvent["type"], unknown> = {
       },
     },
   },
+  "studio.code.unit.settled": {
+    type: "studio.code.unit.settled",
+    stepId: "s1",
+    payload: {
+      unitId: "c".repeat(64),
+      step: "write",
+      path: "src/App.tsx",
+      action: "write",
+      content: "export default function App() { return null; }\n",
+      sha256: "d".repeat(64),
+      source: "model",
+      attempts: 1,
+      modelsTried: 1,
+      failures: [],
+    },
+  },
+  "studio.code.version.committed": {
+    type: "studio.code.version.committed",
+    stepId: "s1",
+    payload: {
+      projectId: STUDIO_PROJECT,
+      versionId: STUDIO_VERSION,
+      number: 1,
+      parentVersionId: null,
+      templateId: "vite-react",
+      templateVersion: "1.0.0",
+      sourceHash: "a".repeat(64),
+      status: "verified",
+      buildHash: "b".repeat(64),
+      files: { total: 4, template: 2, model: 2, default: 0, user: 0 },
+    },
+  },
+  "studio.sandbox.reported": {
+    type: "studio.sandbox.reported",
+    stepId: "s1",
+    payload: {
+      jobId: "job-1",
+      sourceHash: "a".repeat(64),
+      templateId: "vite-react",
+      templateVersion: "1.0.0",
+      round: 0,
+      status: "passed",
+      refusal: null,
+      steps: [
+        {
+          step: "typecheck",
+          exitCode: 0,
+          durationMs: 4_000,
+          timedOut: false,
+          outputTail: "",
+          diagnostics: [],
+        },
+      ],
+      cpuMsCharged: 8_000,
+      preview: { kind: "static", buildHash: "b".repeat(64), files: 3, bytes: 40_000 },
+    },
+  },
+  "studio.public.scanned": {
+    type: "studio.public.scanned",
+    stepId: "s1",
+    payload: {
+      scannerVersion: "1.0.0",
+      specHash: "a".repeat(64),
+      outputHash: "b".repeat(64),
+      kitVersion: "1.0.0",
+      verdict: "publish",
+      findings: [],
+    },
+  },
+  "studio.public.published": {
+    type: "studio.public.published",
+    stepId: "s1",
+    payload: {
+      linkId: "00000000-0000-4000-8000-000000000010",
+      slug: "AbCdEfGhIjKlMnOpQrStUw",
+      projectId: STUDIO_PROJECT,
+      versionId: STUDIO_VERSION,
+      specHash: "a".repeat(64),
+      outputHash: "b".repeat(64),
+      expiresAt: "2026-12-05T10:00:00.000Z",
+    },
+  },
 };
 
 function envelope(seq: number, body: unknown): unknown {
@@ -400,9 +482,9 @@ function build(bodies: unknown[]): RunEvent[] {
 }
 
 describe("RunEvent", () => {
-  it("lists exactly the thirty-four event types", () => {
-    expect(RUN_EVENT_TYPES).toHaveLength(34);
-    expect(new Set(RUN_EVENT_TYPES).size).toBe(34);
+  it("lists exactly the thirty-nine event types", () => {
+    expect(RUN_EVENT_TYPES).toHaveLength(39);
+    expect(new Set(RUN_EVENT_TYPES).size).toBe(39);
     expect(Object.keys(samples).sort()).toEqual([...RUN_EVENT_TYPES].sort());
   });
 
@@ -495,6 +577,31 @@ describe("studio events", () => {
     );
     expect(shipped.pendingApprovals).toEqual([]);
     expect(shipped.studio?.ship?.shipped?.publication?.slug).toBe("AbCdEfGhIjKlMnOpQrStUv");
+  });
+
+  it("folds code tier units, sandbox reports and public links, and refuses a link without a passing scan", () => {
+    const code = foldRun(
+      build([
+        ...studioRun,
+        samples["studio.code.unit.settled"],
+        samples["studio.code.unit.settled"],
+        samples["studio.sandbox.reported"],
+        samples["studio.code.version.committed"],
+      ]),
+    );
+    expect(code.studio?.code?.files).toMatchObject({ settled: 1, model: 1 });
+    expect(code.studio?.code).toMatchObject({ sandboxJobs: 1, cpuMsCharged: 8_000 });
+    expect(code.studio?.code?.version).toMatchObject({
+      status: "verified",
+      templateId: "vite-react",
+    });
+    const linked = foldRun(
+      build([...studioRun, samples["studio.public.scanned"], samples["studio.public.published"]]),
+    );
+    expect(linked.studio?.public?.published?.slug).toBe("AbCdEfGhIjKlMnOpQrStUw");
+    expect(() => foldRun(build([...studioRun, samples["studio.public.published"]]))).toThrow(
+      EventOrderError,
+    );
   });
 
   it("refuses to ship without an approval, as an event order error", () => {

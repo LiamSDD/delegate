@@ -5,6 +5,9 @@ import {
   shipDemoPolicy,
   shipOwnerPolicy,
   studioBuildPolicies,
+  studioCodePolicies,
+  studioCodeShipPolicies,
+  studioPublicPolicies,
   studioShipPolicies,
   type Policy,
 } from "@delegate/policy";
@@ -26,6 +29,9 @@ import { runRepoXray } from "./missions/repo-xray/run";
 import { runShipAPr } from "./missions/ship-a-pr/run";
 import { runStudioShip } from "./missions/studio-ship/run";
 import { runStudio } from "./missions/studio/run";
+import { runStudioCode } from "./missions/studio-code/run";
+import { runStudioCodeShip } from "./missions/studio-code-ship/run";
+import { runStudioPublic } from "./missions/studio-public/run";
 import { type ModelsConfig } from "./models";
 import { createSandboxProvider } from "./sandbox";
 import { SandboxUnavailableError, type SandboxProvider } from "./sandbox/types";
@@ -281,6 +287,62 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
           ...(options.awaitStudioShipApproval === undefined
             ? {}
             : { awaitShipApproval: options.awaitStudioShipApproval }),
+          ...existing(execution),
+          run,
+        }),
+      );
+    },
+  },
+  "studio-code": {
+    restorable: true,
+    fetchPages: RESEARCH_FETCH_PAGES,
+    policies: (audience) => studioCodePolicies(audience),
+    async execute(execution) {
+      const { options, ctx, run } = execution;
+      const input = MISSIONS["studio-code"].inputSchema.parse(execution.input);
+      return done(
+        await runStudioCode({
+          ctx,
+          input,
+          deps: options.studioCode,
+          ...existing(execution),
+          ...(execution.priorEvents === undefined ? {} : { priorEvents: execution.priorEvents }),
+          run,
+        }),
+      );
+    },
+  },
+  "studio-code-ship": {
+    restorable: true,
+    fetchPages: RESEARCH_FETCH_PAGES,
+    policies: (audience, connected) => studioCodeShipPolicies(audience, connected),
+    connected: (options) => options.studioCode?.connectedGithubLogin !== undefined,
+    async execute(execution) {
+      const { options, ctx, run } = execution;
+      const input = MISSIONS["studio-code-ship"].inputSchema.parse(execution.input);
+      return done(
+        await runStudioCodeShip({
+          ctx,
+          input,
+          deps: options.studioCode,
+          ...existing(execution),
+          run,
+        }),
+      );
+    },
+  },
+  "studio-public": {
+    restorable: true,
+    fetchPages: RESEARCH_FETCH_PAGES,
+    policies: (audience) => studioPublicPolicies(audience),
+    async execute(execution) {
+      const { options, ctx, run } = execution;
+      const input = MISSIONS["studio-public"].inputSchema.parse(execution.input);
+      return done(
+        await runStudioPublic({
+          ctx,
+          input,
+          deps: options.studioPublic,
           ...existing(execution),
           run,
         }),
