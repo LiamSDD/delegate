@@ -71,6 +71,11 @@ export const STUDIO_PUBLIC_FAILURES = {
       "The approval request expired after 30 minutes, so nothing was published. Start the public link again when you are ready.",
   },
   quota: { code: "public_quota", message: STUDIO_PUBLIC_COPY.quota },
+  notHuman: {
+    code: "public_approval_not_human",
+    message:
+      "Only a person can approve a public link, so nothing was published. Approve it yourself in the Ship tab.",
+  },
 } as const;
 
 const REFUSAL_COPY: Readonly<Record<PublicLinkRefusal, { code: string; message: string }>> = {
@@ -413,6 +418,25 @@ export async function runStudioPublic(deps: StudioPublicRunDependencies): Promis
       });
       await step.done(ids.approve, "The approval request expired", "failed");
       return fail(STUDIO_PUBLIC_FAILURES.approvalExpired);
+    }
+    if (
+      decided.decision === "approved" &&
+      decided.decidedBy.type !== "guest" &&
+      decided.decidedBy.type !== "member"
+    ) {
+      await emit({
+        runId,
+        type: "approval.resolved",
+        stepId: ids.approve,
+        payload: {
+          approvalId,
+          resolution: "rejected",
+          resolvedBy: STUDIO_PUBLIC_SYSTEM_ACTOR,
+          note: STUDIO_PUBLIC_FAILURES.notHuman.message,
+        },
+      });
+      await step.done(ids.approve, "Approved by something other than a person", "failed");
+      return fail(STUDIO_PUBLIC_FAILURES.notHuman);
     }
     await emit({
       runId,

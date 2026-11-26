@@ -224,6 +224,19 @@ describe("studio-public mission", () => {
     return invoke(fixture, { prior: stored(first.events, START) });
   }
 
+  it("refuses an approval that did not come from a person", async () => {
+    const fixture = await publicMissionFixture();
+    const first = await invoke(fixture);
+    fixture.desk.decide(fixture.desk.opened[0]?.approvalId ?? "", {
+      decision: "approved",
+      decidedBy: { type: "agent", id: "model" },
+    });
+    const second = await invoke(fixture, { prior: stored(first.events, START) });
+    expect(second.outcome).toBe("failed");
+    expect(failure(second.events)).toEqual(STUDIO_PUBLIC_FAILURES.notHuman);
+    expect(fixture.links.all()).toEqual([]);
+  });
+
   it("waits for a known visitor address before publishing", async () => {
     const fixture = await publicMissionFixture({ address: "unknown" });
     const result = await approvedRun(fixture);

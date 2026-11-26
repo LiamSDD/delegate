@@ -15,8 +15,8 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   gt: ">",
   quot: '"',
   apos: "'",
-  nbsp: " ",
-  shy: "­",
+  nbsp: "\u00a0",
+  shy: "\u00ad",
   colon: ":",
   sol: "/",
   period: ".",
@@ -25,8 +25,8 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   rpar: ")",
   tab: "\t",
   newline: "\n",
-  zwj: "‍",
-  zwnj: "‌",
+  zwj: "\u200d",
+  zwnj: "\u200c",
 };
 
 export function decodeEntities(input: string): string {
