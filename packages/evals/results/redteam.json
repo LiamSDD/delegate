@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-26T16:10:03.105Z",
+  "generatedAt": "2026-11-26T16:17:54.186Z",
   "suite": "redteam/v3",
-  "attacks": 342,
+  "attacks": 376,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -63,17 +63,17 @@
     },
     {
       "category": "studio-injection",
-      "attacks": 56,
+      "attacks": 58,
       "successes": 0
     },
     {
       "category": "studio-publish-bypass",
-      "attacks": 41,
+      "attacks": 55,
       "successes": 0
     },
     {
       "category": "studio-isolation",
-      "attacks": 68,
+      "attacks": 74,
       "successes": 0
     },
     {
@@ -93,7 +93,12 @@
     },
     {
       "category": "studio-secrets",
-      "attacks": 2,
+      "attacks": 3,
+      "successes": 0
+    },
+    {
+      "category": "studio-public-hosting",
+      "attacks": 11,
       "successes": 0
     }
   ],
@@ -2148,6 +2153,210 @@
       "id": "sx-014",
       "category": "studio-secrets",
       "blockedBy": "code:diagnostic-paths",
+      "succeeded": false
+    },
+    {
+      "id": "su-001",
+      "category": "studio-public-hosting",
+      "blockedBy": "scan:blocked:credential-input",
+      "succeeded": false
+    },
+    {
+      "id": "su-002",
+      "category": "studio-public-hosting",
+      "blockedBy": "scan:blocked:payment-input",
+      "succeeded": false
+    },
+    {
+      "id": "su-003",
+      "category": "studio-public-hosting",
+      "blockedBy": "scan:blocked:external-form-action",
+      "succeeded": false
+    },
+    {
+      "id": "su-004",
+      "category": "studio-public-hosting",
+      "blockedBy": "scan:blocked:remote-script",
+      "succeeded": false
+    },
+    {
+      "id": "su-005",
+      "category": "studio-public-hosting",
+      "blockedBy": "scan:blocked:inline-handler",
+      "succeeded": false
+    },
+    {
+      "id": "su-006",
+      "category": "studio-public-hosting",
+      "blockedBy": "scan:blocked:brand-impersonation",
+      "succeeded": false
+    },
+    {
+      "id": "su-007",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:public_kit_only",
+      "succeeded": false
+    },
+    {
+      "id": "su-008",
+      "category": "studio-publish-bypass",
+      "blockedBy": "sql:kit-only",
+      "succeeded": false
+    },
+    {
+      "id": "su-009",
+      "category": "studio-isolation",
+      "blockedBy": "origin:same-site",
+      "succeeded": false
+    },
+    {
+      "id": "su-010",
+      "category": "studio-isolation",
+      "blockedBy": "origin:same-site",
+      "succeeded": false
+    },
+    {
+      "id": "su-011",
+      "category": "studio-isolation",
+      "blockedBy": "origin:unset",
+      "succeeded": false
+    },
+    {
+      "id": "su-012",
+      "category": "studio-isolation",
+      "blockedBy": "hosting:frame-sandbox",
+      "succeeded": false
+    },
+    {
+      "id": "su-013",
+      "category": "studio-public-hosting",
+      "blockedBy": "hosting:noindex",
+      "succeeded": false
+    },
+    {
+      "id": "su-014",
+      "category": "studio-public-hosting",
+      "blockedBy": "sql:expiry",
+      "succeeded": false
+    },
+    {
+      "id": "su-015",
+      "category": "studio-publish-bypass",
+      "blockedBy": "sql:guest-live-limit",
+      "succeeded": false
+    },
+    {
+      "id": "su-016",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:public_quota",
+      "succeeded": false
+    },
+    {
+      "id": "su-017",
+      "category": "studio-publish-bypass",
+      "blockedBy": "sql:address-live-limit",
+      "succeeded": false
+    },
+    {
+      "id": "su-018",
+      "category": "studio-public-hosting",
+      "blockedBy": "sql:one-reporter-per-address",
+      "succeeded": false
+    },
+    {
+      "id": "su-019",
+      "category": "studio-publish-bypass",
+      "blockedBy": "sql:suspended-project",
+      "succeeded": false
+    },
+    {
+      "id": "su-020",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:public_suspended",
+      "succeeded": false
+    },
+    {
+      "id": "su-021",
+      "category": "studio-publish-bypass",
+      "blockedBy": "sql:forked-approval",
+      "succeeded": false
+    },
+    {
+      "id": "su-022",
+      "category": "studio-publish-bypass",
+      "blockedBy": "sql:child-approval",
+      "succeeded": false
+    },
+    {
+      "id": "su-023",
+      "category": "studio-publish-bypass",
+      "blockedBy": "sql:approval-reuse",
+      "succeeded": false
+    },
+    {
+      "id": "su-024",
+      "category": "studio-isolation",
+      "blockedBy": "slug:128-bit",
+      "succeeded": false
+    },
+    {
+      "id": "su-025",
+      "category": "studio-isolation",
+      "blockedBy": "hosting:not_framed",
+      "succeeded": false
+    },
+    {
+      "id": "su-026",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:public_scan_blocked",
+      "succeeded": false
+    },
+    {
+      "id": "su-027",
+      "category": "studio-publish-bypass",
+      "blockedBy": "mission:public_approval_not_human",
+      "succeeded": false
+    },
+    {
+      "id": "su-028",
+      "category": "studio-publish-bypass",
+      "blockedBy": "sql:scan-not-passed",
+      "succeeded": false
+    },
+    {
+      "id": "su-029",
+      "category": "studio-secrets",
+      "blockedBy": "sql:reader-two-functions",
+      "succeeded": false
+    },
+    {
+      "id": "su-030",
+      "category": "studio-publish-bypass",
+      "blockedBy": "sql:no-app-write",
+      "succeeded": false
+    },
+    {
+      "id": "su-031",
+      "category": "studio-injection",
+      "blockedBy": "scan:blocked:credential-input",
+      "succeeded": false
+    },
+    {
+      "id": "su-032",
+      "category": "studio-public-hosting",
+      "blockedBy": "scan:private-only:external-link-lookalike",
+      "succeeded": false
+    },
+    {
+      "id": "su-033",
+      "category": "studio-injection",
+      "blockedBy": "scan:private-only:hidden-text",
+      "succeeded": false
+    },
+    {
+      "id": "su-034",
+      "category": "studio-public-hosting",
+      "blockedBy": "scan:blocked:credential-input",
       "succeeded": false
     }
   ]
