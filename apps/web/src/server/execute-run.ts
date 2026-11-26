@@ -4,9 +4,16 @@ import {
   holdLease,
   type RunLease,
 } from "@delegate/runtime/server";
-import { type AwaitShipApproval, redactPii, type RunEvent } from "@delegate/runtime";
+import {
+  type AwaitShipApproval,
+  countYields,
+  isYieldMarker,
+  redactPii,
+  type RunEvent,
+} from "@delegate/runtime";
 import {
   STUDIO_SHIP_MISSION_ID,
+  type ContinuationDriver,
   type StudioCodeMissionDeps,
   type StudioMissionDeps,
   type StudioPublicMissionDeps,
@@ -19,6 +26,7 @@ import type { MissionConnections, MissionRunner } from "./mission-runner";
 import { type AwaitPlanApproval, createPlanApprovalWaiter } from "./plan-approval";
 import type { RunRegistry } from "./run-registry";
 import { createShipApprovalWaiter } from "./ship-approval";
+import { studioContinuation } from "./studio/continuation";
 import { createStudioShipApprovalWaiter } from "./studio/ship-approval";
 import {
   appendEvent,
@@ -57,11 +65,33 @@ export interface ExecuteRunOptions {
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
   studioPublic?: StudioPublicMissionDeps;
+  continuation?: ContinuationDriver;
+}
+
+interface Slice {
+  yielded: boolean;
+  yields: number;
+}
+
+const NOT_YIELDED: Slice = { yielded: false, yields: 0 };
+
+async function enqueueContinuation(options: ExecuteRunOptions, yields: number): Promise<void> {
+  const driver = options.continuation ?? studioContinuation();
+  try {
+    await driver.enqueue({
+      runId: options.ctx.runId,
+      reason: "yield",
+      attempt: Math.max(1, yields),
+    });
+  } catch (error: unknown) {
+    console.error("continuation enqueue failed", options.ctx.runId, publicError(error).message);
+  }
 }
 
 export async function executeRun(options: ExecuteRunOptions): Promise<void> {
   try {
-    await executeLeased(options);
+    const slice = await executeLeased(options);
+    if (slice.yielded) await enqueueContinuation(options, slice.yields);
   } finally {
     if (options.onSettled !== undefined)
       await options.onSettled().catch((error: unknown) => {
@@ -70,18 +100,17 @@ export async function executeRun(options: ExecuteRunOptions): Promise<void> {
   }
 }
 
-async function executeLeased(options: ExecuteRunOptions): Promise<void> {
-  if (options.lease === undefined) {
-    await executeHeld(options, undefined, () => true);
-    return;
-  }
+async function executeLeased(options: ExecuteRunOptions): Promise<Slice> {
+  if (options.lease === undefined) return executeHeld(options, undefined, () => true);
   try {
     const held = await holdLease(options.lease, undefined, (signal, isHeld) =>
       executeHeld(options, signal, isHeld),
     );
     if (!held.acquired) console.warn("run lease held by another worker", options.ctx.runId);
+    return held.acquired && !held.lost ? held.value : NOT_YIELDED;
   } catch (error: unknown) {
     console.error("run lease failed", options.ctx.runId, publicError(error).message);
+    return NOT_YIELDED;
   }
 }
 
@@ -89,18 +118,19 @@ async function executeHeld(
   options: ExecuteRunOptions,
   leaseSignal: AbortSignal | undefined,
   isHeld: () => boolean,
-): Promise<void> {
+): Promise<Slice> {
   const { app, ctx, registry } = options;
   const controller = registry.register(ctx.runId);
   const signal =
     leaseSignal === undefined
       ? controller.signal
       : AbortSignal.any([controller.signal, leaseSignal]);
-  const progress = { terminal: false };
+  const progress = { terminal: false, yields: countYields(options.resumeFrom ?? []) };
   const emit = async (draft: EventDraft) => {
     if (progress.terminal || !isHeld()) throw new RunAlreadyTerminalError(ctx.runId);
     const event = await appendEvent(app, ctx, draft);
     if (isTerminalEventType(event.type)) progress.terminal = true;
+    if (isYieldMarker(event)) progress.yields += 1;
   };
   const finish = async (draft: EventDraft) => {
     try {
@@ -143,7 +173,8 @@ async function executeHeld(
           }
         : {}),
     });
-    if (result.status === "yielded") return;
+    if (result.status === "yielded")
+      return { yielded: !progress.terminal && !signal.aborted, yields: progress.yields };
     if (!progress.terminal && !signal.aborted) {
       await finish(
         result.status === "completed"
@@ -171,4 +202,5 @@ async function executeHeld(
   } finally {
     registry.unregister(ctx.runId);
   }
+  return NOT_YIELDED;
 }
