@@ -66,6 +66,8 @@ const ICONS: Record<CommandId, typeof Plus> = {
   "go-evals": ArrowRight,
   "go-settings": ArrowRight,
   "open-docs": BookOpen,
+  "go-studio": ArrowRight,
+  "new-project": Plus,
 };
 
 export function CommandPaletteProvider({ children }: { children: ReactNode }) {

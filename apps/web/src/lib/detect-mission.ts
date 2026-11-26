@@ -22,6 +22,37 @@ export type DetectedMission =
 
 export type DetectedKind = DetectedMission["kind"];
 
+export interface BuildDetection {
+  kind: "build";
+  label: "Build";
+  missionIds: readonly ["studio"];
+  target: string;
+}
+
+export type AnyDetectedMission = DetectedMission | BuildDetection;
+
+const BUILD_NOUN =
+  "(?:web ?sites?|sites?|landing pages?|home ?pages?|portfolio|web ?apps?|apps?|tracker|dashboard|docs site|documentation site|directory|intake form|booking page|one-pager)";
+const BUILDER_VERB =
+  "(?:build|make|create|design|generate|launch|spin up|set up|put together|mock up)";
+const BUILD_RULES: readonly RegExp[] = [
+  new RegExp(
+    `\\b${BUILDER_VERB}\\b(?:\\s+(?:me|us))?\\s+(?:a|an|my|our|the|new|some)\\b[^.?!]{0,40}?\\b${BUILD_NOUN}\\b`,
+    "i",
+  ),
+  new RegExp(
+    `^(?:a|an)\\s+(?:[\\w-]+\\s+){0,3}?${BUILD_NOUN}\\s+(?:for|that|with|to|where)\\b`,
+    "i",
+  ),
+  /\b(?:dashboard|docs|tracker|landing page|website)\s+for\b/i,
+];
+const NOT_A_BUILD =
+  /\b(?:audit|review|analy[sz]e|analysis|teardown|x-?ray|seo|benchmark|contradict|compare|competitive|competitor|kpis?|drop off)\b|\?$/i;
+
+export function isBuildRequest(text: string): boolean {
+  return !NOT_A_BUILD.test(text) && BUILD_RULES.some((rule) => rule.test(text));
+}
+
 export const MAX_INPUT_LENGTH = 2000;
 
 const HTTP_SCHEME = /^https?:\/\//i;
@@ -86,7 +117,21 @@ function companyUrl(url: URL): string {
   return `${url.protocol}//${url.hostname}${path}`;
 }
 
-export function detectMission(raw: string): DetectedMission | null {
+export function detectMission(raw: string): DetectedMission | null;
+export function detectMission(raw: string, options: { studio: boolean }): AnyDetectedMission | null;
+export function detectMission(
+  raw: string,
+  options: { studio: boolean } = { studio: false },
+): AnyDetectedMission | null {
+  const detected = detectRun(raw);
+  if (detected?.kind !== "goal" || !options.studio) return detected;
+  const text = raw.trim().slice(0, MAX_INPUT_LENGTH);
+  return isBuildRequest(text)
+    ? { kind: "build", label: "Build", missionIds: ["studio"], target: text }
+    : detected;
+}
+
+function detectRun(raw: string): DetectedMission | null {
   const text = raw.trim().slice(0, MAX_INPUT_LENGTH);
   if (text === "") return null;
 

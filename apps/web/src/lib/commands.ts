@@ -1,3 +1,5 @@
+import { isStudioEnabled } from "@/flags";
+
 export type CommandId =
   | "new-run"
   | "go-runs"
@@ -9,7 +11,9 @@ export type CommandId =
   | "open-docs"
   | "agent-focus"
   | "agent-reset"
-  | "agent-copy-embed";
+  | "agent-copy-embed"
+  | "go-studio"
+  | "new-project";
 
 export interface CommandDefinition {
   id: CommandId;
@@ -18,6 +22,7 @@ export interface CommandDefinition {
   keywords: readonly string[];
   href?: string;
   scope?: RegExp;
+  feature?: "studio";
 }
 
 export const ASSISTANT_PAGE = /^\/agents\/[^/]+\/?$/;
@@ -29,6 +34,14 @@ export const COMMANDS: readonly CommandDefinition[] = [
     group: "Actions",
     label: "New run",
     keywords: ["start", "mission", "goal", "url"],
+  },
+  {
+    id: "new-project",
+    group: "Actions",
+    label: "New project",
+    keywords: ["studio", "build", "site", "website", "app"],
+    href: "/studio",
+    feature: "studio",
   },
   {
     id: "toggle-theme",
@@ -63,6 +76,14 @@ export const COMMANDS: readonly CommandDefinition[] = [
     label: "Go to Runs",
     keywords: ["history", "trace"],
     href: "/runs",
+  },
+  {
+    id: "go-studio",
+    group: "Navigate",
+    label: "Go to Studio",
+    keywords: ["projects", "sites", "apps", "build"],
+    href: "/studio",
+    feature: "studio",
   },
   {
     id: "go-agents",
@@ -103,8 +124,15 @@ export const COMMANDS: readonly CommandDefinition[] = [
 export function commandsFor(
   commands: readonly CommandDefinition[],
   pathname: string,
+  features: Readonly<Record<NonNullable<CommandDefinition["feature"]>, boolean>> = {
+    studio: isStudioEnabled({}),
+  },
 ): readonly CommandDefinition[] {
-  return commands.filter((command) => command.scope === undefined || command.scope.test(pathname));
+  return commands.filter(
+    (command) =>
+      (command.feature === undefined || features[command.feature]) &&
+      (command.scope === undefined || command.scope.test(pathname)),
+  );
 }
 
 export function filterCommands(

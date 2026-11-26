@@ -1,6 +1,7 @@
 "use client";
 
-import { CornerDownLeft } from "lucide-react";
+import { studioPath } from "@delegate/studio";
+import { CornerDownLeft, LayoutTemplate } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Form from "next/form";
 import { useRouter } from "next/navigation";
@@ -8,8 +9,14 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { MISSION_INPUT_ID } from "@/components/command-palette";
 import { KindGlyph } from "@/components/kind-glyph";
+import { isStudioEnabled } from "@/flags";
 import { detectMission, MAX_INPUT_LENGTH } from "@/lib/detect-mission";
-import { type CompanyMission, runLabelFor, runRequestFor } from "@/lib/run-request";
+import {
+  type CompanyMission,
+  runLabelFor,
+  runRequestFor,
+  startStudioBuild,
+} from "@/lib/run-request";
 import { AUTO_APPROVE_COOKIE, writeClientCookie } from "@/lib/runs/preferences";
 import { startRun } from "@/lib/runs/start-run";
 import { cn } from "@/lib/utils";
@@ -22,15 +29,19 @@ export interface ExampleTarget {
 export function MissionInput({
   examples,
   initialAutoApprove = false,
+  studio = isStudioEnabled({}),
 }: {
   examples: readonly ExampleTarget[];
   initialAutoApprove?: boolean;
+  studio?: boolean;
 }) {
   const [value, setValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const statusId = useId();
   const labelId = useId();
-  const detected = detectMission(value);
+  const [asGoal, setAsGoal] = useState(false);
+  const offered = detectMission(value, { studio });
+  const detected = offered?.kind === "build" && asGoal ? detectMission(value) : offered;
   const router = useRouter();
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -65,6 +76,18 @@ export function MissionInput({
           if (starting) return;
           setStarting(true);
           setStartError(null);
+          if (detected.kind === "build") {
+            void startStudioBuild(detected).then((result) => {
+              if (result.ok) {
+                router.push(studioPath(result.projectId));
+                return;
+              }
+              setStarting(false);
+              setStartError(result.message);
+              inputRef.current?.focus();
+            });
+            return;
+          }
           void startRun(
             runRequestFor(detected, {
               companyMission: mission,
@@ -97,7 +120,11 @@ export function MissionInput({
             setStartError(null);
           }}
           maxLength={MAX_INPUT_LENGTH}
-          placeholder="A company URL, a GitHub repo, or a goal"
+          placeholder={
+            studio
+              ? "A company URL, a GitHub repo, a goal, or a site to build"
+              : "A company URL, a GitHub repo, or a goal"
+          }
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
@@ -136,6 +163,12 @@ export function MissionInput({
                   <span className="font-mono text-xs">github.com/owner/repo</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono text-xs">a goal</span>
+                  {studio ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono text-xs">a site to build</span>
+                    </>
+                  ) : null}
                 </motion.span>
               ) : (
                 <motion.span
@@ -148,10 +181,14 @@ export function MissionInput({
                 >
                   <span className="sr-only">Detected mission:</span>
                   <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2 text-xs font-medium text-text">
-                    <KindGlyph kind={detected.kind} />
+                    {detected.kind === "build" ? (
+                      <LayoutTemplate className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <KindGlyph kind={detected.kind} />
+                    )}
                     {detected.label}
                   </span>
-                  {detected.kind === "goal" ? null : (
+                  {detected.kind === "goal" || detected.kind === "build" ? null : (
                     <span className="truncate font-mono text-xs text-text-muted">
                       {detected.target}
                     </span>
@@ -178,10 +215,42 @@ export function MissionInput({
         </div>
       </Form>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        {offered?.kind === "build" ? (
+          <div
+            role="radiogroup"
+            aria-label="Build in Studio or run as a goal"
+            className="flex rounded-lg border border-border bg-surface-2 p-0.5"
+          >
+            {(
+              [
+                [false, "Build in Studio"],
+                [true, "Run as a goal"],
+              ] as const
+            ).map(([choice, label]) => (
+              <button
+                key={label}
+                type="button"
+                role="radio"
+                aria-checked={asGoal === choice}
+                onClick={() => {
+                  setAsGoal(choice);
+                }}
+                className={cn(
+                  "h-7 rounded-md px-2.5 text-xs font-medium transition-colors",
+                  asGoal === choice
+                    ? "bg-surface text-text shadow-sm"
+                    : "text-text-muted hover:text-text",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div
           role="radiogroup"
           aria-label="Mission for a company URL"
-          hidden={detected?.kind === "repo"}
+          hidden={detected?.kind === "repo" || detected?.kind === "build"}
           className="flex rounded-lg border border-border bg-surface-2 p-0.5"
         >
           {(
@@ -209,7 +278,9 @@ export function MissionInput({
             </button>
           ))}
         </div>
-        {mission === "automation-audit" && detected?.kind !== "repo" ? (
+        {mission === "automation-audit" &&
+        detected?.kind !== "repo" &&
+        detected?.kind !== "build" ? (
           <div className="flex items-center gap-2">
             <label htmlFor={departmentId} className="text-xs text-text-muted">
               Department

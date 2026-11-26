@@ -26,6 +26,8 @@ describe("filterCommands", () => {
         "go-evals",
         "go-runs",
         "go-settings",
+        "go-studio",
+        "new-project",
         "new-run",
         "open-docs",
         "toggle-theme",
