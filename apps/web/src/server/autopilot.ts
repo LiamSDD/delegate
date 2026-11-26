@@ -50,6 +50,7 @@ import {
   type RunRecord,
 } from "./runs";
 import type { GuestSession } from "./session";
+import { launchStudioChild } from "./studio/create-project";
 import { readAutomation, readRunsPaused } from "./workspace-settings";
 
 export const AUTOPILOT_STEP_LIMIT = 8;
@@ -426,6 +427,10 @@ export async function launchChild(
   started: ChildStartedPayload,
   deps: DurableDeps,
 ): Promise<void> {
+  if (started.missionId === "studio") {
+    await launchStudioChild(app, parent, started, deps);
+    return;
+  }
   const runner = deps.runner();
   if (!(await createChildRecord(app, parent, started, runner.execution))) return;
   const ctx = { runId: started.childRunId, workspaceId: parent.workspaceId, userId: parent.userId };
