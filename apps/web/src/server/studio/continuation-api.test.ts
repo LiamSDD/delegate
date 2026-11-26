@@ -467,6 +467,22 @@ describe("two continuations of one run at the same time", () => {
     const units = settledUnits(await events(studio, runId)).map((unit) => unit.unitId);
     expect(new Set(units).size).toBe(units.length);
   });
+
+  it("leave a run that another instance holds to that instance", async () => {
+    const seen: MissionRunArgs[] = [];
+    const { deps, studio, runId } = await startYielded(yieldingMission(1, seen));
+    const ctx = { runId, workspaceId: studio.session.workspaceId, userId: studio.session.userId };
+    const elsewhere = createDbLease(app, ctx, "web-another-instance");
+    expect(await elsewhere.acquire()).toBe(true);
+    const message = { runId, reason: "yield" as const, attempt: 1 };
+    expect(await continueStudioRun(app, message, deps)).toBe("busy");
+    await reviveOrSweep(app, studio.session.userId, await read(studio, runId), deps);
+    expect(deps.tasks).toEqual([]);
+    await elsewhere.release();
+    expect(await continueStudioRun(app, message, deps)).toBe("continued");
+    await drain(deps);
+    expect(seen).toHaveLength(2);
+  });
 });
 
 describe("POST /api/internal/studio/continue", () => {
