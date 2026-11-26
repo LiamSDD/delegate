@@ -1,0 +1,33 @@
+{
+  "name": "@delegate/public-sites",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The separate public origin for guests' 72-hour Studio pages: a banner shell, an isolated content route, robots.txt and the report endpoint. No session, no cookies, no Delegate interface.",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3100",
+    "build": "next build",
+    "start": "next start --port 3100",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@delegate/studio": "workspace:*",
+    "@delegate/studio-checks": "workspace:*",
+    "@delegate/studio-kit": "workspace:*",
+    "@neondatabase/serverless": "catalog:",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
