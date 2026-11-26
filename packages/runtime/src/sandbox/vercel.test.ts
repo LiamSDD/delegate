@@ -28,6 +28,7 @@ vi.mock("@vercel/sandbox", () => {
     mkDir: () => Promise.resolve(),
     writeFiles: () => Promise.resolve(),
     readFileToBuffer: () => Promise.resolve(Buffer.from("content")),
+    domain: (port: number) => `https://sb-${String(port)}.vercel.run`,
   };
   return {
     Sandbox: {
@@ -82,6 +83,20 @@ describe("VercelSandbox", () => {
     const sandbox = await createVercelSandboxProvider().create();
     await sandbox.setNetwork("work");
     expect(calls.update).toEqual([{ networkPolicy: NETWORK_POLICIES.work }]);
+  });
+
+  it("blocks all traffic, DNS included, in the offline phase", async () => {
+    const sandbox = await createVercelSandboxProvider().create();
+    await sandbox.setNetwork("offline");
+    expect(calls.update).toEqual([{ networkPolicy: "deny-all" }]);
+  });
+
+  it("exposes only the ports asked for at creation and resolves their public domain", async () => {
+    const plain = await createVercelSandboxProvider().create();
+    expect(calls.create[0]).not.toHaveProperty("ports");
+    expect(plain.previewUrl?.(3000)).toBe("https://sb-3000.vercel.run");
+    await createVercelSandboxProvider().create({ ports: [3000] });
+    expect(calls.create[1]).toMatchObject({ ports: [3000], networkPolicy: NETWORK_POLICIES.setup });
   });
 
   it("fails honestly, without leaking credentials, when the service is unavailable", async () => {

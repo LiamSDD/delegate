@@ -20,6 +20,7 @@ import {
   keepTail,
   type ExecRequest,
   type ExecResult,
+  type NetworkPhase,
   type Sandbox,
   type SandboxProvider,
 } from "./types";
@@ -220,8 +221,15 @@ class LocalProcessSandbox implements Sandbox {
     }
   }
 
-  setNetwork(): Promise<void> {
+  readonly phases: NetworkPhase[] = [];
+
+  setNetwork(phase: NetworkPhase): Promise<void> {
+    this.phases.push(phase);
     return Promise.resolve();
+  }
+
+  previewUrl(port: number): string {
+    return `http://localhost:${String(port)}`;
   }
 
   extend(): Promise<void> {

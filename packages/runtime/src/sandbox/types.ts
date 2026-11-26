@@ -1,7 +1,7 @@
 export const SANDBOX_KINDS = ["local", "vercel"] as const;
 export type SandboxKind = (typeof SANDBOX_KINDS)[number];
 
-export type NetworkPhase = "setup" | "work";
+export type NetworkPhase = "setup" | "work" | "offline";
 
 export interface ExecRequest {
   cmd: string;
@@ -32,11 +32,12 @@ export interface Sandbox {
   setNetwork(phase: NetworkPhase): Promise<void>;
   extend(ms: number): Promise<void>;
   close(): Promise<void>;
+  previewUrl?(port: number): string;
 }
 
 export interface SandboxProvider {
   readonly kind: SandboxKind;
-  create(options?: { signal?: AbortSignal }): Promise<Sandbox>;
+  create(options?: { signal?: AbortSignal; ports?: readonly number[] }): Promise<Sandbox>;
   attach(id: string): Promise<Sandbox | null>;
 }
 

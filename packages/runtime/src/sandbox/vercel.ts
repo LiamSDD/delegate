@@ -41,6 +41,7 @@ const SOURCE_HOSTS = ["github.com", "codeload.github.com"];
 export const NETWORK_POLICIES: Record<NetworkPhase, NetworkPolicy> = {
   setup: { allow: [...SOURCE_HOSTS, ...REGISTRY_HOSTS], subnets: { deny: PRIVATE_SUBNETS } },
   work: { allow: [...REGISTRY_HOSTS], subnets: { deny: PRIVATE_SUBNETS } },
+  offline: "deny-all",
 };
 
 const COMMAND_ENV = {
@@ -147,6 +148,10 @@ class VercelSandbox implements Sandbox {
   async close(): Promise<void> {
     await this.handle.stop().catch(() => undefined);
   }
+
+  previewUrl(port: number): string {
+    return this.handle.domain(port);
+  }
 }
 
 export function createVercelSandboxProvider(): SandboxProvider {
@@ -161,6 +166,7 @@ export function createVercelSandboxProvider(): SandboxProvider {
           networkPolicy: NETWORK_POLICIES.setup,
           persistent: false,
           tags: { app: "delegate", mission: "ship-a-pr" },
+          ...(options?.ports === undefined ? {} : { ports: [...options.ports] }),
           ...(options?.signal === undefined ? {} : { signal: options.signal }),
         });
         return new VercelSandbox(handle);
