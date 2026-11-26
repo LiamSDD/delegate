@@ -428,12 +428,20 @@ export function editOps(
           });
         break;
       }
-      case "set_theme":
+      case "set_theme": {
+        const theme = kit.catalogue.themes.find((candidate) => candidate.id === op.theme);
+        const kept = trial.spec.theme.accent;
+        const accent =
+          op.accent ??
+          (theme !== undefined && kept !== undefined && !theme.accents.includes(kept)
+            ? theme.accents[0]
+            : undefined);
         pushed = trial.push({
           op: "set_theme",
-          theme: { themeId: op.theme, ...(op.accent === undefined ? {} : { accent: op.accent }) },
+          theme: { themeId: op.theme, ...(accent === undefined ? {} : { accent }) },
         });
         break;
+      }
       case "set_name":
         pushed = trial.push({ op: "set_meta", name: op.name });
         break;

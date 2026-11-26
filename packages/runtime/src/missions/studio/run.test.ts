@@ -450,6 +450,36 @@ describe("studio change runs", () => {
     expect(edit === undefined ? "" : userText(edit)).not.toContain("Headline for Paws on the Aire");
   });
 
+  it("switches theme from words when the current accent does not exist in the new theme", async () => {
+    const fixture = await builtProject();
+    const accented = uuid(4);
+    fixture.deps.memory.registerRun(accented);
+    await invoke(
+      { ...fixture, runId: accented },
+      {
+        input: changeInput(fixture, fixture.v1, {
+          ops: [{ op: "set_theme", theme: { themeId: "paper", accent: "moss" } }],
+        }),
+      },
+    );
+    const parent = await fixture.deps.store.headVersion(fixture.input.projectId);
+    if (parent === null) throw new Error("no version 2");
+    expect(parent.spec.theme).toMatchObject({ themeId: "paper", accent: "moss" });
+    const runId = uuid(5);
+    fixture.deps.memory.registerRun(runId);
+    const run = await invoke(
+      { ...fixture, runId },
+      {
+        input: changeInput(fixture, parent.id, { request: "Use a dark theme" }),
+        script: { edit: () => ({ ops: [{ op: "set_theme", theme: "night" }], rewrite: [] }) },
+      },
+    );
+    expect(run.status).toBe("completed");
+    const head = await fixture.deps.store.headVersion(fixture.input.projectId);
+    expect(head?.number).toBe(3);
+    expect(head?.spec.theme).toMatchObject({ themeId: "night", accent: "sand" });
+  });
+
   it("completes without a new version when a change changes nothing", async () => {
     const fixture = await builtProject();
     const runId = uuid(3);
