@@ -78,6 +78,10 @@ const CommitSchema = z
   .object({ sha: z.string(), tree: z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/) }) })
   .loose();
 const RepositorySchema = z.object({ default_branch: z.string().min(1) }).loose();
+const RefSchema = z
+  .object({ object: z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/) }).loose() })
+  .loose();
+const BRANCH_PATTERN = /^(?!.*\.\.)(?!\/)(?!.*\/$)[\w./-]{1,200}$/;
 const CollaboratorPermissionSchema = z
   .object({ permission: z.string().min(1).max(40), role_name: z.string().max(100).optional() })
   .loose();
@@ -118,6 +122,7 @@ const PUSH_PERMISSIONS: ReadonlySet<string> = new Set(["admin", "maintain", "wri
 export interface RepoSession {
   readonly repo: RepoRef;
   defaultBranch(): Promise<string>;
+  branchHead?(branch: string): Promise<string>;
   pushAccess(login: string): Promise<PushAccess>;
   openPullRequest(change: PullRequestChange): Promise<PullRequestResult>;
 }
@@ -235,6 +240,20 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
         async defaultBranch() {
           const repository = must(await call("repository", "GET", base, token, RepositorySchema));
           return repository.default_branch;
+        },
+        async branchHead(branch) {
+          if (!BRANCH_PATTERN.test(branch))
+            throw new GitHubApiError(422, "branch head", "invalid branch name");
+          const ref = must(
+            await call(
+              "branch head",
+              "GET",
+              `${base}/git/ref/heads/${branch.split("/").map(encodeURIComponent).join("/")}`,
+              token,
+              RefSchema,
+            ),
+          );
+          return ref.object.sha;
         },
         async pushAccess(login) {
           if (!GITHUB_LOGIN_PATTERN.test(login)) return { allowed: false, permission: "none" };

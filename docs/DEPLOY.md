@@ -65,3 +65,19 @@ GitHub App settings for the connect flow:
 Delegate never stores the GitHub user access token; it only uses it during the callback request.
 
 The MCP endpoint (`/api/mcp`) needs no extra variables: it is stateless Streamable HTTP, so it works on serverless functions, and `wait_for_run` long-polls for at most 120 s, inside the 300 s function limit.
+
+## Studio takedown
+
+A Studio share link (`/s/<slug>`) is taken down with one database call. A takedown suspends the link, denies the author's GitHub account so it cannot publish again from any workspace, and suspends that account's other live links; restore undoes a wrong suspension. The CDN drops a page within 60 seconds.
+
+```bash
+DATABASE_URL_UNPOOLED=... node scripts/studio-takedown.mjs <slug> "<reason>"            # add --keep-author to suspend this link only
+DATABASE_URL_UNPOOLED=... node scripts/studio-takedown.mjs --restore <slug>             # add --allow-author to lift the denial
+```
+
+Or in the Neon console, as the owner:
+
+```sql
+SET ROLE delegate_definer; SELECT takedown_studio_publication('<slug>', '<reason>', true); RESET ROLE;
+SET ROLE delegate_definer; SELECT restore_studio_publication('<slug>', false); RESET ROLE;
+```
