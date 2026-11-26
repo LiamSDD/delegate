@@ -10,6 +10,7 @@ import {
   testRun,
   textTurn,
 } from "../testing/fakes";
+import { NoModelAvailableError } from "../router";
 import { ModelStreamError } from "./model-call";
 import {
   STREAM_RETRY_BACKOFF_MS,
@@ -292,6 +293,49 @@ describe("callStructured follow-up turn", () => {
     const json = scriptedProvider("fake", [textTurn(JSON.stringify(full))]);
     await callStructured(testRun({ provider: json, config }).ctx, options);
     expect(json.requests[0]?.responseFormat).toEqual({ type: "json_object" });
+  });
+});
+
+describe("callStructured skip", () => {
+  const options = {
+    role: "fast" as const,
+    stepId: "s1",
+    system: "Return JSON.",
+    user: "Describe.",
+    schema: Schema,
+    maxTokens: 200,
+  };
+  const config = parseModelsConfig({
+    ...TEST_MODELS_CONFIG,
+    roles: {
+      ...TEST_MODELS_CONFIG.roles,
+      fast: [
+        { provider: "fake", model: "fake-fast", contextWindow: 32000, supportsTools: true },
+        { provider: "fake", model: "fake-fast-2", contextWindow: 32000, supportsTools: true },
+      ],
+    },
+  });
+
+  it("routes one call past a named provider and model to the next entry of the chain", async () => {
+    const provider = scriptedProvider("fake", () => textTurn('{"name":"Acme","count":3}'));
+    const { ctx } = testRun({ provider, config });
+    const result = await callStructured(ctx, {
+      ...options,
+      skip: { provider: "fake", model: "fake-fast" },
+    });
+    expect(result.calls.map((call) => call.model)).toEqual(["fake-fast-2"]);
+    expect(provider.requests.map((request) => request.model)).toEqual(["fake-fast-2"]);
+    await callStructured(ctx, options);
+    expect(provider.requests.map((request) => request.model)).toEqual(["fake-fast-2", "fake-fast"]);
+  });
+
+  it("finds no model when the skipped entry is the only one", async () => {
+    const provider = scriptedProvider("fake", () => textTurn('{"name":"Acme","count":3}'));
+    const { ctx } = testRun({ provider });
+    await expect(
+      callStructured(ctx, { ...options, skip: { provider: "fake", model: "fake-fast" } }),
+    ).rejects.toBeInstanceOf(NoModelAvailableError);
+    expect(provider.requests).toHaveLength(0);
   });
 });
 

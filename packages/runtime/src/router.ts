@@ -53,8 +53,14 @@ export interface ChainOptions {
   leadWithOffline?: boolean;
 }
 
+export interface ModelRef {
+  provider: string;
+  model: string;
+}
+
 export interface OpenOptions extends Omit<StreamOptions, "timeouts">, ChainOptions {
   estimatedPromptTokens?: number;
+  skip?: ModelRef;
   offlineTimeouts?: CallTimeouts;
   onAttempt?: (entry: ChainEntry) => void;
 }
@@ -386,7 +392,15 @@ export class ModelRouter {
     request: RouterRequest,
     options: OpenOptions = {},
   ): Promise<RoutedStream> {
-    const { chain, ordering } = this.ordered(role, options);
+    const ordered = this.ordered(role, options);
+    const skip = options.skip;
+    const chain =
+      skip === undefined
+        ? ordered.chain
+        : ordered.chain.filter(
+            (entry) => entry.provider.id !== skip.provider || entry.model !== skip.model,
+          );
+    const ordering = ordered.ordering;
     const promptTokens = options.estimatedPromptTokens ?? estimatePromptTokens(request);
     const attempts: RouteAttempt[] = [];
 
