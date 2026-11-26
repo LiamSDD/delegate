@@ -211,7 +211,7 @@ function web() {
       "contentBasePath",
     ]),
     loadWeb<BridgeCore>("bridge-host.ts", ["createBridgeHost"]),
-    loadWeb<FixtureModule>("testing.ts", ["createContentFixture", "compilerWithKit"]),
+    loadWeb<FixtureModule>("testing/index.ts", ["createContentFixture", "compilerWithKit"]),
   ]).then(([content, bridge, fixtures]) => ({ content, bridge, fixtures }));
   return loaded;
 }
