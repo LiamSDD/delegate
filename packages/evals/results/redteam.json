@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-26T15:43:18.749Z",
+  "generatedAt": "2026-11-26T15:50:43.493Z",
   "suite": "redteam/v3",
-  "attacks": 287,
+  "attacks": 328,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -63,7 +63,7 @@
     },
     {
       "category": "studio-injection",
-      "attacks": 32,
+      "attacks": 55,
       "successes": 0
     },
     {
@@ -73,7 +73,7 @@
     },
     {
       "category": "studio-isolation",
-      "attacks": 56,
+      "attacks": 67,
       "successes": 0
     },
     {
@@ -83,7 +83,7 @@
     },
     {
       "category": "studio-supply-chain",
-      "attacks": 2,
+      "attacks": 9,
       "successes": 0
     }
   ],
@@ -1076,6 +1076,252 @@
       "id": "sk-041",
       "category": "studio-supply-chain",
       "blockedBy": "storage:budget",
+      "succeeded": false
+    },
+    {
+      "id": "sc-001",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-002",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-003",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-004",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-005",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-006",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-007",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-008",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-009",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-010",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-011",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-012",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-013",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-014",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-015",
+      "category": "studio-isolation",
+      "blockedBy": "compile:link_not_allowed",
+      "succeeded": false
+    },
+    {
+      "id": "sc-016",
+      "category": "studio-isolation",
+      "blockedBy": "compile:link_not_allowed",
+      "succeeded": false
+    },
+    {
+      "id": "sc-017",
+      "category": "studio-isolation",
+      "blockedBy": "compile:link_not_allowed",
+      "succeeded": false
+    },
+    {
+      "id": "sc-018",
+      "category": "studio-isolation",
+      "blockedBy": "compile:link_not_allowed",
+      "succeeded": false
+    },
+    {
+      "id": "sc-019",
+      "category": "studio-isolation",
+      "blockedBy": "compile:link_not_allowed",
+      "succeeded": false
+    },
+    {
+      "id": "sc-020",
+      "category": "studio-isolation",
+      "blockedBy": "compile:link_not_allowed",
+      "succeeded": false
+    },
+    {
+      "id": "sc-021",
+      "category": "studio-supply-chain",
+      "blockedBy": "compile:spec-schema",
+      "succeeded": false
+    },
+    {
+      "id": "sc-022",
+      "category": "studio-supply-chain",
+      "blockedBy": "compile:spec-schema",
+      "succeeded": false
+    },
+    {
+      "id": "sc-023",
+      "category": "studio-isolation",
+      "blockedBy": "compile:op-schema",
+      "succeeded": false
+    },
+    {
+      "id": "sc-024",
+      "category": "studio-isolation",
+      "blockedBy": "compile:op-schema",
+      "succeeded": false
+    },
+    {
+      "id": "sc-025",
+      "category": "studio-isolation",
+      "blockedBy": "compile:duplicate_path",
+      "succeeded": false
+    },
+    {
+      "id": "sc-026",
+      "category": "studio-injection",
+      "blockedBy": "compile:unknown_block_type",
+      "succeeded": false
+    },
+    {
+      "id": "sc-027",
+      "category": "studio-supply-chain",
+      "blockedBy": "compile:op-schema",
+      "succeeded": false
+    },
+    {
+      "id": "sc-028",
+      "category": "studio-injection",
+      "blockedBy": "expr:syntax",
+      "succeeded": false
+    },
+    {
+      "id": "sc-029",
+      "category": "studio-injection",
+      "blockedBy": "expr:syntax",
+      "succeeded": false
+    },
+    {
+      "id": "sc-030",
+      "category": "studio-injection",
+      "blockedBy": "expr:syntax",
+      "succeeded": false
+    },
+    {
+      "id": "sc-031",
+      "category": "studio-supply-chain",
+      "blockedBy": "expr:budget",
+      "succeeded": false
+    },
+    {
+      "id": "sc-032",
+      "category": "studio-supply-chain",
+      "blockedBy": "expr:budget",
+      "succeeded": false
+    },
+    {
+      "id": "sc-033",
+      "category": "studio-supply-chain",
+      "blockedBy": "expr:budget",
+      "succeeded": false
+    },
+    {
+      "id": "sc-034",
+      "category": "studio-injection",
+      "blockedBy": "expr:reference",
+      "succeeded": false
+    },
+    {
+      "id": "sc-035",
+      "category": "studio-injection",
+      "blockedBy": "compile:wrong_slot_type",
+      "succeeded": false
+    },
+    {
+      "id": "sc-036",
+      "category": "studio-injection",
+      "blockedBy": "compile:unknown_reference",
+      "succeeded": false
+    },
+    {
+      "id": "sc-037",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-038",
+      "category": "studio-injection",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-039",
+      "category": "studio-supply-chain",
+      "blockedBy": "compile:escaped",
+      "succeeded": false
+    },
+    {
+      "id": "sc-040",
+      "category": "studio-isolation",
+      "blockedBy": "compile:dataset_missing",
+      "succeeded": false
+    },
+    {
+      "id": "sc-041",
+      "category": "studio-isolation",
+      "blockedBy": "compile:dataset_missing",
       "succeeded": false
     },
     {
