@@ -27,16 +27,18 @@ import { z } from "zod";
 import { withTenant, type Database, type TenantTx } from "../client";
 
 export const STUDIO_CODE_MIGRATION = "0016_studio_code" as const;
+const MIGRATIONS_FROM_HERE = "../../migrations";
+
+function fromHere(relative: string): string {
+  return fileURLToPath(new URL(relative, import.meta.url));
+}
 
 export function studioCodeMigrationSql(): string {
-  return readFileSync(
-    new URL(`../../migrations/${STUDIO_CODE_MIGRATION}.sql`, import.meta.url),
-    "utf8",
-  );
+  return readFileSync(fromHere(`${MIGRATIONS_FROM_HERE}/${STUDIO_CODE_MIGRATION}.sql`), "utf8");
 }
 
 export function migrationsFolderWithStudioCode(): string {
-  const source = fileURLToPath(new URL("../../migrations", import.meta.url));
+  const source = fromHere(MIGRATIONS_FROM_HERE);
   const target = join(mkdtempSync(join(tmpdir(), "delegate-migrations-")), "migrations");
   cpSync(source, target, { recursive: true });
   const journalPath = join(target, "meta", "_journal.json");

@@ -40,8 +40,14 @@ export class CodeTemplateError extends Error {
   override readonly name = "CodeTemplateError";
 }
 
+const TEMPLATES_FROM_HERE = "../../../../templates/studio/";
+
+function fromHere(relative: string): string {
+  return fileURLToPath(new URL(relative, import.meta.url));
+}
+
 export function defaultTemplatesRoot(): string {
-  return fileURLToPath(new URL("../../../../templates/studio/", import.meta.url));
+  return fromHere(TEMPLATES_FROM_HERE);
 }
 
 function listFiles(dir: string, root: string, out: string[]): void {
