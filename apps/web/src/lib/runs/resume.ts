@@ -26,12 +26,19 @@ export interface ResumeCandidate {
   createdAt: Date;
   activeHere: boolean;
   resumes: number;
+  yielded?: boolean;
 }
 
-export type ResumeDecision = "none" | "resume" | "sweep";
+export type ResumeDecision = "none" | "resume" | "continue" | "sweep";
+
+function continueDecision(run: ResumeCandidate, now: Date): ResumeDecision {
+  if (run.leaseExpiresAt !== null && run.leaseExpiresAt.getTime() > now.getTime()) return "none";
+  return run.execution === "live" && RESUMABLE_MISSIONS.has(run.mission) ? "continue" : "none";
+}
 
 export function resumeDecision(run: ResumeCandidate, now: Date): ResumeDecision {
   if (run.terminal || run.activeHere) return "none";
+  if (run.yielded === true) return continueDecision(run, now);
   if (run.leaseExpiresAt !== null) {
     if (run.leaseExpiresAt.getTime() > now.getTime()) return "none";
   } else {
