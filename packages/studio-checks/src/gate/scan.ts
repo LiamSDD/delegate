@@ -9,7 +9,14 @@ export interface TextRegion {
   origin: "spec" | "output" | "data";
 }
 
-const ATTRIBUTE_TEXTS = ["alt", "title", "placeholder", "aria-label", "aria-description", "label"];
+const ATTRIBUTE_TEXTS: ReadonlySet<string> = new Set([
+  "alt",
+  "title",
+  "placeholder",
+  "aria-label",
+  "aria-description",
+  "label",
+]);
 
 function attributeTexts(page: PageView, root: HtmlElement): string[] {
   const texts: string[] = [];
@@ -17,10 +24,8 @@ function attributeTexts(page: PageView, root: HtmlElement): string[] {
   for (let index = root.index; index < elements.length; index += 1) {
     const element = elements[index];
     if (element === undefined || element.firstToken > root.lastToken) break;
-    for (const name of ATTRIBUTE_TEXTS) {
-      const value = page.doc.attr(element, name);
-      if (value !== null && value.trim() !== "") texts.push(value);
-    }
+    for (const attr of element.attrs)
+      if (ATTRIBUTE_TEXTS.has(attr.name) && attr.value.trim() !== "") texts.push(attr.value);
     if (element.name === "input" || element.name === "button" || element.name === "option") {
       const value = page.doc.attr(element, "value");
       if (value !== null && value.trim() !== "") texts.push(value);

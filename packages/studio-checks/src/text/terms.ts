@@ -1,7 +1,7 @@
-import { foldText, type FoldedText, plainFold, skeletonOfPlain } from "./fold";
+import { escapeRegExp, foldText, plainFold, skeletonOfPlain, type FoldedText } from "./fold";
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function skeletonPattern(phrase: string): string {
+  return escapeRegExp(skeletonOfPlain(plainFold(phrase)));
 }
 
 export interface PhraseMatcher {
@@ -13,18 +13,17 @@ export function phraseMatcher(
   options: { patterns?: readonly RegExp[]; exempt?: string } = {},
 ): PhraseMatcher {
   const exempt = options.exempt === undefined ? "" : `(?!${options.exempt})`;
-  const build = (fold: (phrase: string) => string) => {
-    const alternatives = [...new Set(phrases.map(fold))]
+  const build = (pattern: (phrase: string) => string) => {
+    const alternatives = [...new Set(phrases.map(pattern))]
       .filter((phrase) => phrase !== "")
-      .sort((a, b) => b.length - a.length)
-      .map(escapeRegExp);
+      .sort((a, b) => b.length - a.length);
     return new RegExp(
       `(?<![a-z0-9])(?:${alternatives.join("|")})(?:e?s)?(?![a-z0-9])${exempt}`,
       "u",
     );
   };
-  const plain = build(plainFold);
-  const skeleton = build((phrase) => skeletonOfPlain(plainFold(phrase)));
+  const plain = build((phrase) => escapeRegExp(plainFold(phrase)));
+  const skeleton = build(skeletonPattern);
   const patterns = options.patterns ?? [];
   return {
     find(text) {
@@ -224,11 +223,10 @@ const REQUESTED_TERMS = [
   "credentials",
 ];
 
-function requestPattern(fold: (phrase: string) => string): RegExp {
-  const verbs = [...new Set(REQUEST_VERBS.map(fold))].map(escapeRegExp).join("|");
-  const terms = [...new Set(REQUESTED_TERMS.map(fold))]
+function requestPattern(pattern: (phrase: string) => string): RegExp {
+  const verbs = [...new Set(REQUEST_VERBS.map(pattern))].join("|");
+  const terms = [...new Set(REQUESTED_TERMS.map(pattern))]
     .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp)
     .join("|");
   return new RegExp(
     `(?<![a-z0-9])(?:${verbs})(?:\\s+[^\\s]+){0,3}?\\s+(?:${terms}|pin)(?:e?s)?(?![a-z0-9])(?!${PRODUCT_EXEMPTION})`,
@@ -236,8 +234,8 @@ function requestPattern(fold: (phrase: string) => string): RegExp {
   );
 }
 
-const REQUEST_PLAIN = requestPattern(plainFold);
-const REQUEST_SKELETON = requestPattern((phrase) => skeletonOfPlain(plainFold(phrase)));
+const REQUEST_PLAIN = requestPattern((phrase) => escapeRegExp(plainFold(phrase)));
+const REQUEST_SKELETON = requestPattern(skeletonPattern);
 
 export function findSensitiveRequest(text: FoldedText): string | null {
   return (REQUEST_PLAIN.exec(text.plain) ?? REQUEST_SKELETON.exec(text.skeleton))?.[0] ?? null;

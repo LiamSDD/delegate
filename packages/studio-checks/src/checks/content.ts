@@ -134,6 +134,18 @@ function longestRun(text: string): string {
   return longest;
 }
 
+function longRun(text: string, limit: number): string | null {
+  let start = 0;
+  for (let index = 0; index <= text.length; index += 1) {
+    const code = index === text.length ? 0x20 : text.charCodeAt(index);
+    if (code === 0x20 || code === 0x0a || code === 0x09 || code === 0x0d) {
+      if (index - start >= limit) return text.slice(start, index);
+      start = index + 1;
+    }
+  }
+  return null;
+}
+
 export function contentOverflow(context: CheckContext): CheckResult[] {
   const title = "Text fits its space on a phone";
   const findings: Finding[] = [];
@@ -178,12 +190,12 @@ export function contentOverflow(context: CheckContext): CheckResult[] {
       });
   }
   for (const column of context.datasetColumns) {
-    const long = /[^\s]{48,}/.exec(column.joined);
+    const long = longRun(column.joined, 48);
     if (long !== null)
       findings.push({
         status: "warn",
-        evidence: `A cell in the ${quote(column.column, 30)} column of ${column.datasetName} holds a ${String(long[0].length)}-character word; the table will scroll sideways on a phone.`,
-        measured: long[0].length,
+        evidence: `A cell in the ${quote(column.column, 30)} column of ${column.datasetName} holds a ${String(long.length)}-character word; the table will scroll sideways on a phone.`,
+        measured: long.length,
       });
   }
   return emit("content.overflow", title, findings, {

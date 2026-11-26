@@ -9,9 +9,9 @@ function idsOf(context: CheckContext, file: string): ReadonlySet<string> | null 
   const page = context.pages.find((candidate) => candidate.file === file);
   if (page === undefined) return null;
   const ids = new Set(page.doc.ids.keys());
-  for (const element of page.doc.elements) {
+  for (const element of page.doc.byName("a")) {
     const name = page.doc.attr(element, "name");
-    if (element.name === "a" && name !== null) ids.add(name);
+    if (name !== null) ids.add(name);
   }
   return ids;
 }

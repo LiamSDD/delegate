@@ -228,6 +228,22 @@ function collectDatasetColumns(input: CheckInput): DatasetColumnText[] {
   return columns;
 }
 
+const PARSE_CACHE_ENTRIES = 16;
+const parseCache = new Map<string, { doc: HtmlDocument; scan: OutputScan }>();
+
+export function parsePage(source: string): { doc: HtmlDocument; scan: OutputScan } {
+  const cached = parseCache.get(source);
+  if (cached !== undefined) return cached;
+  const doc = parseHtmlDocument(source);
+  const parsed = { doc, scan: scanOutput(doc) };
+  if (parseCache.size >= PARSE_CACHE_ENTRIES) {
+    const oldest = parseCache.keys().next();
+    if (oldest.done !== true) parseCache.delete(oldest.value);
+  }
+  parseCache.set(source, parsed);
+  return parsed;
+}
+
 export function createCheckContext(
   input: CheckInput,
   catalogue: KitCatalogue,
@@ -250,13 +266,13 @@ export function createCheckContext(
     .filter((file) => file.mediaType.startsWith("text/html"))
     .map((file) => {
       const entry = pageByFile.get(file.path);
-      const doc = parseHtmlDocument(text(file));
+      const { doc, scan } = parsePage(text(file));
       return {
         file: file.path,
         pageId: entry?.pageId ?? null,
         urlPath: entry?.path ?? null,
         doc,
-        scan: scanOutput(doc),
+        scan,
       };
     });
   const styles = served

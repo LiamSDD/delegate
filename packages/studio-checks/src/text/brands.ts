@@ -346,12 +346,11 @@ export function createBrandIndex(brands: readonly Brand[] = DEFAULT_BRANDS): Bra
     mention(text) {
       const found = matcher.find(text);
       if (found === null) return null;
-      return (
-        byPhrase.get(found) ??
-        byPhrase.get(found.replace(/es$/, "")) ??
-        byPhrase.get(found.replace(/s$/, "")) ??
-        null
-      );
+      for (const candidate of [found, found.replace(/e?s$/, ""), found.replace(/s$/, "")]) {
+        const brand = byPhrase.get(candidate) ?? byPhrase.get(skeletonOfPlain(candidate));
+        if (brand !== undefined) return brand;
+      }
+      return null;
     },
     isOfficial,
     lookalike(rawHost) {

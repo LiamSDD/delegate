@@ -34,6 +34,8 @@ export interface OutputScan {
   controls: HtmlElement[];
   forms: HtmlElement[];
   inlineStyles: { element: HtmlElement; style: string }[];
+  hidden: HtmlElement[];
+  roles: HtmlElement[];
 }
 
 const NON_EXECUTABLE_SCRIPT_TYPES: ReadonlySet<string> = new Set([
@@ -150,10 +152,16 @@ export function scanOutput(doc: HtmlDocument): OutputScan {
     controls: [],
     forms: [],
     inlineStyles: [],
+    hidden: [],
+    roles: [],
   };
   for (const element of doc.elements) {
     const name = element.name;
+    if (name === "template") scan.hidden.push(element);
     for (const attr of element.attrs) {
+      if (attr.name === "hidden" || (attr.name === "aria-hidden" && attr.value === "true"))
+        scan.hidden.push(element);
+      if (attr.name === "role") scan.roles.push(element);
       if (attr.name.startsWith("on") && attr.name.length > 2)
         scan.handlers.push({ element, attr: attr.name });
       if (attr.name === "style" && attr.value.trim() !== "") {
@@ -270,6 +278,20 @@ export function scanCss(css: string): CssFinding {
   return { urls, imports, executable };
 }
 
+const RAW_DANGEROUS_NAMES = [
+  "script",
+  "iframe",
+  "frame",
+  "frameset",
+  "object",
+  "embed",
+  "applet",
+  "base",
+  "portal",
+  "fencedframe",
+  "meta",
+] as const;
+
 const RAW_DANGEROUS =
   /<(script|iframe|frame|frameset|object|embed|applet|base|portal|fencedframe|meta)(?=[\s/>])/gi;
 
@@ -284,7 +306,7 @@ export function rawDangerousCounts(source: string): Map<string, number> {
 
 export function parsedCounts(doc: HtmlDocument): Map<string, number> {
   const counts = new Map<string, number>();
-  for (const element of doc.elements) counts.set(element.name, (counts.get(element.name) ?? 0) + 1);
+  for (const name of RAW_DANGEROUS_NAMES) counts.set(name, doc.byName(name).length);
   return counts;
 }
 

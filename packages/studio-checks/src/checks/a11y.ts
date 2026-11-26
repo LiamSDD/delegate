@@ -120,16 +120,20 @@ export function a11yAltText(context: CheckContext): CheckResult[] {
   let images = 0;
   for (const page of context.pages) {
     const { doc } = page;
-    for (const element of doc.elements) {
-      const location = () => context.locate(page, element);
-      if (
-        element.name === "img" ||
-        element.name === "area" ||
-        (element.name === "input" && (doc.attr(element, "type") ?? "").toLowerCase() === "image")
-      ) {
+    const pictures = [
+      ...doc.byName("img"),
+      ...doc.byName("area"),
+      ...doc
+        .byName("input")
+        .filter((input) => (doc.attr(input, "type") ?? "").toLowerCase() === "image"),
+      ...doc.byName("svg"),
+    ].sort((a, b) => a.index - b.index);
+    const titles = doc.byName("title");
+    for (const element of pictures) {
+      if (element.name !== "svg") {
         images += 1;
         const alt = doc.attr(element, "alt");
-        const where = location();
+        const where = context.locate(page, element);
         if (alt === null)
           findings.push({
             status: "fail",
@@ -146,17 +150,14 @@ export function a11yAltText(context: CheckContext): CheckResult[] {
           });
         continue;
       }
-      if (element.name === "svg" && (doc.attr(element, "role") ?? "") === "img") {
+      if ((doc.attr(element, "role") ?? "") === "img") {
         images += 1;
         const named =
           (doc.attr(element, "aria-label") ?? "").trim() !== "" ||
           (doc.attr(element, "aria-labelledby") ?? "").trim() !== "" ||
-          doc.elements.some(
-            (child) =>
-              child.parent === element.index && child.name === "title" && doc.textOf(child) !== "",
-          );
+          titles.some((child) => child.parent === element.index && doc.textOf(child) !== "");
         if (!named) {
-          const where = location();
+          const where = context.locate(page, element);
           findings.push({
             status: "fail",
             evidence: `${context.describe(where)}, a chart or picture drawn in SVG has no title or label.`,

@@ -226,7 +226,6 @@ export function tokenizeHtml(source: string): TokenizedHtml {
     }
     const name = source.slice(lt + 1, cursor).toLowerCase();
     const attrs: HtmlAttribute[] = [];
-    const seen = new Set<string>();
     let selfClosing = false;
     let closed = false;
     while (cursor < length) {
@@ -301,10 +300,9 @@ export function tokenizeHtml(source: string): TokenizedHtml {
           cursor = probe;
         }
       }
-      if (seen.has(attrName))
+      if (attrs.some((attr) => attr.name === attrName))
         errors.push({ message: `<${name}> repeats the attribute ${attrName}`, offset: nameStart });
       else {
-        seen.add(attrName);
         attrs.push({ name: attrName, value: raw === null ? "" : decodeEntities(raw), raw });
       }
     }

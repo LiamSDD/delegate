@@ -577,12 +577,7 @@ function scanHidden(context: CheckContext, findings: Findings): void {
         location,
       );
     }
-    for (const element of doc.elements) {
-      const hiddenAttr =
-        doc.attr(element, "hidden") !== null ||
-        doc.attr(element, "aria-hidden") === "true" ||
-        element.name === "template";
-      if (!hiddenAttr) continue;
+    for (const element of page.scan.hidden) {
       const text = doc.textOf(element);
       if ((text.match(/\p{L}/gu)?.length ?? 0) < 20) continue;
       const { location, here } = describe(context, page, element);

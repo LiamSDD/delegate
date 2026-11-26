@@ -17,6 +17,7 @@ export interface HtmlElement {
   lastToken: number;
   foreign: boolean;
   start: number;
+  end: number;
 }
 
 export interface HtmlDocument {
@@ -31,6 +32,7 @@ export interface HtmlDocument {
   textOf(element: HtmlElement, options?: { withAlt?: boolean }): string;
   ancestor(element: HtmlElement, names: ReadonlySet<string>): HtmlElement | null;
   byName(name: string): HtmlElement[];
+  children(element: HtmlElement): HtmlElement[];
 }
 
 const NESTING_FORBIDDEN: Readonly<Record<string, ReadonlySet<string>>> = {
@@ -108,6 +110,7 @@ export function parseHtmlDocument(source: string): HtmlDocument {
         lastToken: index,
         foreign,
         start: token.start,
+        end: elements.length,
       };
       elements.push(element);
       const list = byName.get(token.name);
@@ -166,6 +169,7 @@ export function parseHtmlDocument(source: string): HtmlDocument {
       const closed = elements[stack.pop() ?? -1];
       if (closed === undefined) continue;
       closed.lastToken = index;
+      closed.end = elements.length - 1;
       if ((closed.name === "svg" || closed.name === "math") && foreignDepth > 0) foreignDepth -= 1;
     }
   });
@@ -173,9 +177,11 @@ export function parseHtmlDocument(source: string): HtmlDocument {
     const element = elements[open];
     if (element === undefined) continue;
     element.lastToken = tokens.length - 1;
+    element.end = elements.length - 1;
     errors.push({ message: `<${element.name}> is never closed`, offset: element.start });
   }
 
+  const textCache = new Map<number, string>();
   const document: HtmlDocument = {
     source,
     tokens,
@@ -186,7 +192,11 @@ export function parseHtmlDocument(source: string): HtmlDocument {
     duplicateIds: [...duplicates],
     attr: (element, name) => attribute(element.attrs, name),
     textOf(element, options = {}) {
-      const parts: string[] = [];
+      const key = options.withAlt === true ? element.index + 0.5 : element.index;
+      const cached = textCache.get(key);
+      if (cached !== undefined) return cached;
+      let out = "";
+      let spaced = true;
       for (let index = element.firstToken; index <= element.lastToken; index += 1) {
         const token = tokens[index];
         if (token === undefined) continue;
@@ -194,18 +204,27 @@ export function parseHtmlDocument(source: string): HtmlDocument {
           if (token.raw) continue;
           const owner = elements[tokenElement[index] ?? -1];
           if (owner !== undefined && SKIPPED_TEXT_PARENTS.has(owner.name)) continue;
-          parts.push(token.text);
+          out += token.text;
+          spaced = false;
         } else if (token.kind === "start" || token.kind === "end") {
-          if (!INLINE_ELEMENTS.has(token.name)) parts.push(" ");
+          if (!spaced && !INLINE_ELEMENTS.has(token.name)) {
+            out += " ";
+            spaced = true;
+          }
           if (options.withAlt === true && token.kind === "start") {
             const alt =
               attribute(token.attrs, "alt") ??
               (token.name === "svg" ? attribute(token.attrs, "aria-label") : null);
-            if (alt !== null) parts.push(` ${alt} `);
+            if (alt !== null) {
+              out += ` ${alt} `;
+              spaced = true;
+            }
           }
         }
       }
-      return collapseWhitespace(parts.join(""));
+      const text = collapseWhitespace(out);
+      textCache.set(key, text);
+      return text;
     },
     ancestor(element, names) {
       let current = element.parent;
@@ -218,6 +237,17 @@ export function parseHtmlDocument(source: string): HtmlDocument {
       return null;
     },
     byName: (name) => byName.get(name) ?? [],
+    children(element) {
+      const children: HtmlElement[] = [];
+      let index = element.index + 1;
+      while (index <= element.end) {
+        const child = elements[index];
+        if (child === undefined) break;
+        children.push(child);
+        index = child.end + 1;
+      }
+      return children;
+    },
   };
   return document;
 }

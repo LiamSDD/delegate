@@ -104,11 +104,14 @@ export function htmlHeadings(context: CheckContext): CheckResult[] {
     const where = pageLabel(page);
     let previous = 0;
     let topLevel = 0;
-    for (const element of doc.elements) {
-      const match = /^h([1-6])$/.exec(element.name);
-      if (match === null) continue;
+    const headingElements = ["h1", "h2", "h3", "h4", "h5", "h6"]
+      .flatMap((name) => doc.byName(name))
+      .sort((a, b) => a.index - b.index);
+    for (const element of headingElements) {
+      if (element.name.length !== 2 || element.name.charCodeAt(0) !== 0x68) continue;
+      const level = element.name.charCodeAt(1) - 0x30;
+      if (level < 1 || level > 6) continue;
       headings += 1;
-      const level = Number(match[1]);
       const text = doc.textOf(element, { withAlt: true });
       const location = context.locate(page, element);
       if (text === "")
@@ -150,15 +153,30 @@ export function htmlHeadings(context: CheckContext): CheckResult[] {
   });
 }
 
+const REGION_ELEMENTS: ReadonlySet<string> = new Set([
+  "main",
+  "header",
+  "footer",
+  "nav",
+  "script",
+  "noscript",
+  "template",
+  "aside",
+  "dialog",
+]);
+
 export function htmlLandmarks(context: CheckContext): CheckResult[] {
   const title = "Pages have a main region";
   const findings: Finding[] = [];
   for (const page of context.pages) {
     const { doc } = page;
     const where = pageLabel(page);
-    const mains = doc.elements.filter(
-      (element) => element.name === "main" || doc.attr(element, "role") === "main",
-    );
+    const mains = [
+      ...doc.byName("main"),
+      ...page.scan.roles.filter(
+        (element) => element.name !== "main" && doc.attr(element, "role") === "main",
+      ),
+    ];
     if (mains.length === 0)
       findings.push({
         status: "fail",
@@ -192,23 +210,14 @@ export function htmlLandmarks(context: CheckContext): CheckResult[] {
     }
     const body = doc.byName("body")[0];
     if (body !== undefined && mains[0] !== undefined) {
-      const outside = doc.elements.filter(
-        (element) =>
-          element.parent === body.index &&
-          ![
-            "main",
-            "header",
-            "footer",
-            "nav",
-            "script",
-            "noscript",
-            "template",
-            "aside",
-            "dialog",
-          ].includes(element.name) &&
-          doc.attr(element, "role") === null &&
-          doc.textOf(element) !== "",
-      );
+      const outside = doc
+        .children(body)
+        .filter(
+          (element) =>
+            !REGION_ELEMENTS.has(element.name) &&
+            doc.attr(element, "role") === null &&
+            doc.textOf(element) !== "",
+        );
       if (outside.length > 0)
         findings.push({
           status: "warn",

@@ -144,11 +144,9 @@ const LEET: Readonly<Record<string, string>> = {
   $: "s",
   "|": "l",
   "!": "l",
-  i: "l",
 };
 
 const CONFUSABLE_PATTERN = new RegExp(`[${Object.keys(CONFUSABLES).join("")}]`, "gu");
-const LEET_PATTERN = /[013457@$|!i]/g;
 const SPACED_LETTERS = /(?<![a-z0-9])[a-z0-9](?:[\s._*·•|/-]+[a-z0-9](?![a-z0-9])){2,}/g;
 const INNER_SEPARATORS = /([a-z0-9])[._*·•'-]+(?=[a-z0-9])/g;
 
@@ -156,10 +154,10 @@ export function stripInvisible(text: string): string {
   return text.replace(INVISIBLE, "");
 }
 
+const NOT_ASCII = /[^\t\n\r -~]/;
+
 function isAscii(text: string): boolean {
-  for (let index = 0; index < text.length; index += 1)
-    if (text.charCodeAt(index) > 0x7e) return false;
-  return true;
+  return !NOT_ASCII.test(text);
 }
 
 export function plainFold(text: string): string {
@@ -172,13 +170,32 @@ export function plainFold(text: string): string {
     .trim();
 }
 
-export function skeletonOfPlain(plain: string): string {
+const LEET_TOKEN = /(?<![a-z0-9@$|!])(?:[a-z]+[013457@$|!]|[013457@$|!]+[a-z])[a-z0-9@$|!]*/g;
+const HAS_LETTER = /[a-z]/;
+
+function mapToken(token: string): string {
+  if (!HAS_LETTER.test(token)) return token;
+  let out = "";
+  for (const char of token) out += LEET[char] ?? char;
+  return out;
+}
+
+export function compactOfPlain(plain: string): string {
   return plain
-    .replace(LEET_PATTERN, (char) => LEET[char] ?? char)
-    .replace(/rn/g, "m")
-    .replace(/vv/g, "w")
     .replace(SPACED_LETTERS, (run) => run.replace(/[^a-z0-9]/g, ""))
     .replace(INNER_SEPARATORS, "$1");
+}
+
+export function skeletonOfPlain(plain: string): string {
+  return compactOfPlain(plain)
+    .replace(LEET_TOKEN, mapToken)
+    .replaceAll("i", "l")
+    .replaceAll("rn", "m")
+    .replaceAll("vv", "w");
+}
+
+export function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 }
 
 export function skeleton(text: string): string {
