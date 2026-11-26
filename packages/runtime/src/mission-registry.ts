@@ -29,7 +29,7 @@ import { runStudio } from "./missions/studio/run";
 import { type ModelsConfig } from "./models";
 import { createSandboxProvider } from "./sandbox";
 import { SandboxUnavailableError, type SandboxProvider } from "./sandbox/types";
-import { type RunMissionOptions, type RuntimePrompts } from "./server";
+import type { RunMissionOptions, RuntimePrompts } from "./server";
 import { type Fetcher } from "./tools/fetch";
 
 export const BUILD_AGENT_FETCH_PAGES = 340;
