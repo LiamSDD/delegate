@@ -202,11 +202,11 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
       if (blob.bytes.byteLength > STUDIO_LIMITS.datasetBytes)
         return Promise.resolve(refuse("spec_too_large"));
       const held = [...blobs.keys()].filter((key) => key.startsWith(`${projectId}/`));
-      if (
-        !held.includes(`${projectId}/${blob.sha256}`) &&
-        held.length >= STUDIO_LIMITS.blobsPerProject
-      )
+      const known = held.includes(`${projectId}/${blob.sha256}`);
+      if (!known && held.length >= STUDIO_LIMITS.blobsPerProject)
         return Promise.resolve(refuse("blob_limit"));
+      if (!known && guest && bytes() >= budget * STUDIO_RETENTION.storageRefuseGuestsAt)
+        return Promise.resolve(refuse("storage_full"));
       blobs.set(`${projectId}/${blob.sha256}`, blob.bytes);
       return Promise.resolve({ ok: true, value: { sha256: blob.sha256 } });
     },
