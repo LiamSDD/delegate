@@ -300,7 +300,12 @@ describe("training loaders", () => {
         ],
       },
     ]);
-    expect(lineage.at(-1)).toMatchObject({ mission: "goal", steps: 1, promoted: 0, prompts: [] });
+    expect(lineage.find((entry) => entry.mission === "goal")).toMatchObject({
+      mission: "goal",
+      steps: 1,
+      promoted: 0,
+      prompts: [],
+    });
     expect(lineage[1]).toMatchObject({ steps: 0, promoted: 0 });
   });
 });
@@ -348,7 +353,9 @@ describe("live prompt versions", () => {
       shared: true,
       awaitingPointer: null,
     });
-    expect(missions.at(-1)?.playbooks.map((entry) => entry.key)).toEqual(["custom-goal:growth"]);
+    expect(
+      missions.find((entry) => entry.mission === "goal")?.playbooks.map((entry) => entry.key),
+    ).toEqual(["custom-goal:growth"]);
     const moved = livePromptVersions({
       catalog: loadPromptCatalog(path.join(root, "packages/runtime/prompts")),
       records: [promoted],

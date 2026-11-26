@@ -1,8 +1,10 @@
+import { STUDIO_MISSION_ID } from "@delegate/studio";
 import { z } from "zod";
 
 import { type RunEventDraft } from "../events";
 import { redactPii } from "../privacy/redact";
 import { detectInjection } from "../quarantine/reader";
+import { extractStudioLessons, studioRunPlaybookKey } from "./studio-lessons";
 
 export const LESSON_KINDS = [
   "plan_shape",
@@ -157,7 +159,13 @@ export function goalCategory(goal: string): GoalCategory {
   return best;
 }
 
-export function playbookKey(missionId: string, input: unknown): string {
+export function playbookKey(
+  missionId: string,
+  input: unknown,
+  events?: readonly { type: string; payload: unknown }[],
+): string {
+  if (missionId === STUDIO_MISSION_ID)
+    return events === undefined ? STUDIO_MISSION_ID : studioRunPlaybookKey(events);
   const mission = safeIdent(missionId)?.replace(/[_.]/g, "-") ?? "mission";
   const category = z.object({ category: z.string() }).safeParse(input);
   const goal = z.object({ goal: z.string() }).safeParse(input);
@@ -553,10 +561,16 @@ function research(events: readonly LoggedEvent[]): Lesson[] {
   return out;
 }
 
+function studio(events: readonly LoggedEvent[], frame: RunFrame): Lesson[] {
+  if (frame.missionId !== STUDIO_MISSION_ID) return [];
+  return extractStudioLessons(events).flatMap((draft) => lesson(draft) ?? []);
+}
+
 export function extractLessonCandidates(events: readonly LoggedEvent[], frame: RunFrame): Lesson[] {
   const all = [
     ...planShape(events),
     ...failures(events),
+    ...studio(events, frame),
     ...approvals(events),
     ...sandbox(events),
     ...critic(events),

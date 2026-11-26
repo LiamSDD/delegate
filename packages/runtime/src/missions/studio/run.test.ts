@@ -142,6 +142,38 @@ describe("studio create run", () => {
     expect(canonicalJson(rebuilt.spec)).toBe(canonicalJson(head?.spec));
   });
 
+  it("re-points a kept block's link when the composed structure drops its target", async () => {
+    const fixture = await createStudioProject();
+    const scaffolder = fixture.deps.scaffolder;
+    fixture.deps.scaffolder = {
+      ...scaffolder,
+      defaultBlock: (input) => {
+        const made = scaffolder.defaultBlock(input);
+        if (made === null || input.type !== "hero") return made;
+        const form = input.spec.pages
+          .flatMap((page) => page.blocks)
+          .find((block) => block.type === "faq");
+        return { ...made, slots: { ...made.slots, ctaHref: `#${form?.id ?? "contact"}` } };
+      },
+    };
+    const run = await invoke(fixture, {
+      script: {
+        structure: () => ({
+          pages: [{ id: "home", title: "Home", nav: true }],
+          blocks: [
+            { page: "home", type: "hero" },
+            { page: "home", type: "faq" },
+          ],
+        }),
+      },
+    });
+    expect(run.status).toBe("completed");
+    const head = await fixture.deps.store.headVersion(fixture.input.projectId);
+    const blocks = head?.spec.pages[0]?.blocks ?? [];
+    expect(blocks.map((block) => block.type)).toEqual(["hero", "faq"]);
+    expect(blocks[0]?.slots.ctaHref).toBe(`#${blocks[1]?.id ?? ""}`);
+  });
+
   it("marks model-written proof as sample content", async () => {
     const fixture = await createStudioProject();
     await invoke(fixture);
@@ -448,6 +480,36 @@ describe("studio change runs", () => {
     expect(JSON.stringify(blocksOf(after).get("home/faq-2"))).toContain("rewritten");
     const edit = run.requests.find((request) => promptKind(request) === "edit");
     expect(edit === undefined ? "" : userText(edit)).not.toContain("Headline for Paws on the Aire");
+  });
+
+  it("switches theme from words when the current accent does not exist in the new theme", async () => {
+    const fixture = await builtProject();
+    const accented = uuid(4);
+    fixture.deps.memory.registerRun(accented);
+    await invoke(
+      { ...fixture, runId: accented },
+      {
+        input: changeInput(fixture, fixture.v1, {
+          ops: [{ op: "set_theme", theme: { themeId: "paper", accent: "moss" } }],
+        }),
+      },
+    );
+    const parent = await fixture.deps.store.headVersion(fixture.input.projectId);
+    if (parent === null) throw new Error("no version 2");
+    expect(parent.spec.theme).toMatchObject({ themeId: "paper", accent: "moss" });
+    const runId = uuid(5);
+    fixture.deps.memory.registerRun(runId);
+    const run = await invoke(
+      { ...fixture, runId },
+      {
+        input: changeInput(fixture, parent.id, { request: "Use a dark theme" }),
+        script: { edit: () => ({ ops: [{ op: "set_theme", theme: "night" }], rewrite: [] }) },
+      },
+    );
+    expect(run.status).toBe("completed");
+    const head = await fixture.deps.store.headVersion(fixture.input.projectId);
+    expect(head?.number).toBe(3);
+    expect(head?.spec.theme).toMatchObject({ themeId: "night", accent: "sand" });
   });
 
   it("completes without a new version when a change changes nothing", async () => {

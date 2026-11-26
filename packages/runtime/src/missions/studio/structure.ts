@@ -5,6 +5,7 @@ import {
   blockCount,
   blockDefinition,
   modelSlotDefinitions,
+  parseStudioLink,
   validateSpec,
   type Block,
   type BlockDefinition,
@@ -232,7 +233,60 @@ function buildStructure(
         trial.push({ op: "move_block", pageId, blockId, index });
     });
   }
+  for (const op of relinkOps(trial.spec, kit, brief)) trial.push(op);
   return { trial, added };
+}
+
+function dangling(spec: ProjectSpec, pageId: string, raw: unknown): boolean {
+  if (typeof raw !== "string") return false;
+  const parsed = parseStudioLink(raw);
+  if (!parsed.ok) return false;
+  const link = parsed.link;
+  if (link.kind !== "anchor" && link.kind !== "page") return false;
+  const page = spec.pages.find(
+    (candidate) => candidate.id === (link.kind === "anchor" ? pageId : link.pageId),
+  );
+  if (page === undefined) return true;
+  return link.anchor !== undefined && !page.blocks.some((block) => block.id === link.anchor);
+}
+
+export function relinkOps(spec: ProjectSpec, kit: KitParts, brief: ProductBrief): SpecOp[] {
+  const ops: SpecOp[] = [];
+  for (const page of spec.pages)
+    for (const block of page.blocks) {
+      const definition = blockDefinition(kit.catalogue, block.type);
+      const broken = (definition?.slots ?? []).filter(
+        (slot) =>
+          slot.kind === "link" &&
+          slot.filledBy === "code" &&
+          dangling(spec, page.id, block.slots[slot.name]),
+      );
+      if (broken.length === 0) continue;
+      const fresh = kit.scaffolder.defaultBlock({
+        spec,
+        brief,
+        type: block.type,
+        blockId: block.id,
+      });
+      const slots = Object.fromEntries(
+        broken.flatMap((slot) => {
+          const value = fresh?.slots[slot.name];
+          return typeof value === "string" && !dangling(spec, page.id, value)
+            ? [[slot.name, value] as const]
+            : [];
+        }),
+      );
+      if (Object.keys(slots).length === 0) continue;
+      ops.push({
+        op: "set_slots",
+        pageId: page.id,
+        blockId: block.id,
+        slots,
+        source: block.source,
+        ...(block.sample === true ? { sample: true } : {}),
+      });
+    }
+  return ops;
 }
 
 export function structureOps(
@@ -428,12 +482,20 @@ export function editOps(
           });
         break;
       }
-      case "set_theme":
+      case "set_theme": {
+        const theme = kit.catalogue.themes.find((candidate) => candidate.id === op.theme);
+        const kept = trial.spec.theme.accent;
+        const accent =
+          op.accent ??
+          (theme !== undefined && kept !== undefined && !theme.accents.includes(kept)
+            ? theme.accents[0]
+            : undefined);
         pushed = trial.push({
           op: "set_theme",
-          theme: { themeId: op.theme, ...(op.accent === undefined ? {} : { accent: op.accent }) },
+          theme: { themeId: op.theme, ...(accent === undefined ? {} : { accent }) },
         });
         break;
+      }
       case "set_name":
         pushed = trial.push({ op: "set_meta", name: op.name });
         break;
