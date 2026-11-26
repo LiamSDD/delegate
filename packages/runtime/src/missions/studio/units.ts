@@ -170,6 +170,10 @@ function aborted(ctx: RunContext): boolean {
   return ctx.signal?.aborted === true;
 }
 
+function noNextModel(tier: number, error: unknown): boolean {
+  return tier > 0 && error instanceof NoModelAvailableError && error.attempts.length === 0;
+}
+
 export function failureCode(error: unknown): UnitFailureCode {
   if (error instanceof StructuredOutputError) {
     if (error.issues === "refusal") return "refused";
@@ -272,7 +276,7 @@ export async function runModelUnit<T>(
       failures.push(accepted.ok ? "schema_invalid" : accepted.code);
     } catch (error) {
       if (error instanceof RunAbortedError || aborted(env.ctx)) throw new RunAbortedError();
-      failures.push(failureCode(error));
+      if (!noNextModel(tier, error)) failures.push(failureCode(error));
     } finally {
       release();
     }
