@@ -1,9 +1,15 @@
-import { AUTOPILOT_MISSION_ID, type ChildStartedPayload, foldRun } from "@delegate/runtime";
+import {
+  AUTOPILOT_MISSION_ID,
+  type ChildStartedPayload,
+  endedWithYield,
+  foldRun,
+} from "@delegate/runtime";
 import { analyseForResume, type FindInstallation } from "@delegate/runtime/server";
 import {
   STUDIO_CODE_MISSION_ID,
   STUDIO_CODE_SHIP_MISSION_ID,
   STUDIO_PUBLIC_MISSION_ID,
+  type ContinuationDriver,
   type StudioCodeMissionDeps,
   type StudioMissionDeps,
   type StudioPublicMissionDeps,
@@ -47,6 +53,7 @@ export interface DurableDeps {
     app: AppDatabase,
     ctx: RunContext,
   ) => Promise<StudioPublicMissionDeps | undefined>;
+  continuation?: ContinuationDriver;
 }
 
 const CODE_MISSIONS: ReadonlySet<string> = new Set([
@@ -60,11 +67,19 @@ const SHIPPING_MISSIONS: ReadonlySet<string> = new Set([
   "studio-code-ship",
 ]);
 
-const holder = globalThis as typeof globalThis & { __delegateResuming?: Set<string> };
+const holder = globalThis as typeof globalThis & {
+  __delegateResuming?: Set<string>;
+  __delegateContinuing?: Set<string>;
+};
 
 function resuming(): Set<string> {
   holder.__delegateResuming ??= new Set();
   return holder.__delegateResuming;
+}
+
+function continuing(): Set<string> {
+  holder.__delegateContinuing ??= new Set();
+  return holder.__delegateContinuing;
 }
 
 async function failWorkerLost(
@@ -89,12 +104,18 @@ async function resumeRun(
   userId: string,
   record: RunRecord,
   deps: DurableDeps,
+  mode: "resume" | "continue" = "resume",
 ): Promise<void> {
   const ctx = { runId: record.id, workspaceId: record.workspaceId, userId };
   const lease = createDbLease(app, ctx);
   if (!(await lease.acquire())) return;
   const events = await readAllEvents(app, userId, record.id);
-  if (resumeNotices(events).length >= MAX_RESUMES) {
+  const yielded = endedWithYield(events);
+  if (mode === "continue" && !yielded) {
+    await lease.release();
+    return;
+  }
+  if (!yielded && resumeNotices(events).length >= MAX_RESUMES) {
     await lease.release();
     await failWorkerLost(app, userId, record, "worker lost again after the maximum resumes");
     return;
@@ -107,15 +128,17 @@ async function resumeRun(
   const runner = deps.runner();
   if (runner.execution !== "live") {
     await lease.release();
-    await failWorkerLost(app, userId, record, "worker lost");
+    if (!yielded) await failWorkerLost(app, userId, record, "worker lost");
     return;
   }
-  const marker = resumeMarkerDraft({
-    skipped: analysis.completedSteps.length,
-    rerun: analysis.rerunSteps.length,
-  });
-  await appendEvent(app, ctx, marker);
-  const resumeFrom = await readAllEvents(app, userId, record.id);
+  if (!yielded) {
+    const marker = resumeMarkerDraft({
+      skipped: analysis.completedSteps.length,
+      rerun: analysis.rerunSteps.length,
+    });
+    await appendEvent(app, ctx, marker);
+  }
+  const resumeFrom = yielded ? events : await readAllEvents(app, userId, record.id);
   const missionId = record.mission;
   const link = autopilotLinkOf(resumeFrom);
   const approvals =
@@ -137,8 +160,9 @@ async function resumeRun(
     deps.studioPublic === undefined || missionId !== STUDIO_PUBLIC_MISSION_ID
       ? undefined
       : await deps.studioPublic(app, ctx).catch(() => undefined);
-  deps.schedule(() =>
-    executeRun({
+  if (yielded) continuing().add(record.id);
+  deps.schedule(() => {
+    const run = executeRun({
       app,
       ctx,
       missionId,
@@ -152,14 +176,20 @@ async function resumeRun(
       ...(studio === undefined ? {} : { studio }),
       ...(studioCode === undefined ? {} : { studioCode }),
       ...(studioPublic === undefined ? {} : { studioPublic }),
+      ...(deps.continuation === undefined ? {} : { continuation: deps.continuation }),
       ...(SHIPPING_MISSIONS.has(missionId) && mayAsk && deps.shipInstallations !== undefined
         ? { findInstallation: deps.shipInstallations(record.workspaceId, userId) }
         : {}),
       ...(link === undefined
         ? {}
         : { onSettled: () => advanceAutopilot(app, userId, link.parentRunId, deps) }),
-    }),
-  );
+    });
+    return yielded
+      ? run.finally(() => {
+          continuing().delete(record.id);
+        })
+      : run;
+  });
 }
 
 async function childApprovals(
@@ -177,6 +207,21 @@ async function childApprovals(
   }
 }
 
+async function mayContinue(
+  app: AppDatabase,
+  userId: string,
+  record: RunRecord,
+  deps: DurableDeps,
+  now: Date,
+): Promise<boolean> {
+  if (record.lastEventType !== "policy.decided") return false;
+  if (deps.registry.has(record.id) || resuming().has(record.id) || continuing().has(record.id))
+    return false;
+  if (record.leaseExpiresAt !== null && record.leaseExpiresAt.getTime() > now.getTime())
+    return false;
+  return endedWithYield(await readAllEvents(app, userId, record.id));
+}
+
 export async function reviveOrSweep(
   app: AppDatabase,
   userId: string,
@@ -189,6 +234,7 @@ export async function reviveOrSweep(
     return getRunRecord(app, userId, record.id);
   }
   const now = deps.now?.() ?? new Date();
+  const yielded = await mayContinue(app, userId, record, deps, now);
   const decision = resumeDecision(
     {
       terminal: record.lastEventType !== null && isTerminalEventType(record.lastEventType),
@@ -197,15 +243,17 @@ export async function reviveOrSweep(
       leaseExpiresAt: record.leaseExpiresAt,
       lastEventAt: record.lastEventAt,
       createdAt: record.createdAt,
-      activeHere: deps.registry.has(record.id) || resuming().has(record.id),
+      activeHere:
+        deps.registry.has(record.id) || resuming().has(record.id) || continuing().has(record.id),
       resumes: 0,
+      yielded,
     },
     now,
   );
-  if (decision === "resume") {
+  if (decision === "resume" || decision === "continue") {
     resuming().add(record.id);
     try {
-      await resumeRun(app, userId, record, deps);
+      await resumeRun(app, userId, record, deps, decision);
     } catch (error: unknown) {
       console.error("resume failed", record.id, error);
     } finally {

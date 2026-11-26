@@ -1,4 +1,4 @@
-import type { RunEvent } from "@delegate/runtime";
+import { type RunEvent, yieldMarkerDraft } from "@delegate/runtime";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -52,6 +52,58 @@ describe("resumeDecision", () => {
   });
 });
 
+describe("resumeDecision for a run whose log ends with a planned yield", () => {
+  const yielded = { ...base, mission: "studio", yielded: true };
+
+  it("continues at once, with no quiet period", () => {
+    expect(resumeDecision({ ...yielded, lastEventAt: ago(0) }, now)).toBe("continue");
+    expect(resumeDecision({ ...yielded, lastEventAt: ago(1) }, now)).toBe("continue");
+    expect(resumeDecision({ ...yielded, leaseExpiresAt: ago(1) }, now)).toBe("continue");
+  });
+
+  it("does not count earlier resumes and does not apply the resume age", () => {
+    expect(resumeDecision({ ...yielded, resumes: MAX_RESUMES + 3 }, now)).toBe("continue");
+    expect(resumeDecision({ ...yielded, createdAt: ago(20 * 3_600_000) }, now)).toBe("continue");
+    expect(resumeDecision({ ...yielded, createdAt: ago(MAX_RESUME_AGE_MS * 100) }, now)).toBe(
+      "continue",
+    );
+  });
+
+  it("is never handed to the stale sweeper as worker lost", () => {
+    const old = { ...yielded, createdAt: ago(48 * 3_600_000), lastEventAt: ago(47 * 3_600_000) };
+    for (const run of [
+      old,
+      { ...old, execution: "simulated" as const },
+      { ...old, mission: "unknown" },
+      { ...old, resumes: MAX_RESUMES },
+    ])
+      expect(resumeDecision(run, now)).not.toBe("sweep");
+    expect(resumeDecision({ ...old, execution: "simulated" }, now)).toBe("none");
+  });
+
+  it("still waits for a live lease, a worker in this instance and a finished run", () => {
+    expect(
+      resumeDecision({ ...yielded, leaseExpiresAt: new Date(now.getTime() + 5_000) }, now),
+    ).toBe("none");
+    expect(resumeDecision({ ...yielded, activeHere: true }, now)).toBe("none");
+    expect(resumeDecision({ ...yielded, terminal: true }, now)).toBe("none");
+  });
+
+  it("leaves every run that did not yield to the existing rules", () => {
+    for (const run of [
+      { ...base, lastEventAt: ago(1_000) },
+      { ...base, leaseExpiresAt: ago(1) },
+      { ...base, leaseExpiresAt: ago(1), resumes: MAX_RESUMES },
+      { ...base, leaseExpiresAt: ago(1), createdAt: ago(MAX_RESUME_AGE_MS + 1) },
+      { ...base, mission: "studio", leaseExpiresAt: ago(1), createdAt: ago(MAX_RESUME_AGE_MS + 1) },
+    ]) {
+      const decision = resumeDecision(run, now);
+      expect(resumeDecision({ ...run, yielded: false }, now)).toBe(decision);
+      expect(decision).not.toBe("continue");
+    }
+  });
+});
+
 describe("resume notices", () => {
   it("are read back from the marker events in the log", () => {
     const draft = resumeMarkerDraft({ skipped: 3, rerun: 2 });
@@ -75,5 +127,17 @@ describe("resume notices", () => {
       { at: "2026-11-25T10:00:00.000Z", reason: draft.payload.reason },
     ]);
     expect(draft.payload.reason).toContain("3 completed steps kept");
+  });
+
+  it("never count a planned yield as a lost worker", () => {
+    const marker = yieldMarkerDraft("r", { settled: 8, remaining: 22, elapsedMs: 240_000 });
+    const events = [1, 2, 3].map((seq) => ({
+      runId: "r",
+      seq,
+      at: "2026-11-25T10:00:00.000Z",
+      type: marker.type,
+      payload: marker.payload,
+    })) as RunEvent[];
+    expect(resumeNotices(events)).toEqual([]);
   });
 });
