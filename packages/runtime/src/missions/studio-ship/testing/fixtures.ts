@@ -1,10 +1,12 @@
 import {
   STUDIO_SHIP_MISSION_ID,
+  type ProjectCompiler,
   type ProjectSpec,
   type StudioMissionDeps,
   type StudioShipDecidedPayload,
   type StudioShipRequestedPayload,
 } from "@delegate/studio";
+import { sha256Hex } from "@delegate/studio/node";
 import {
   createFakeStudioDeps,
   FAKE_KIT_VERSION,
@@ -32,6 +34,26 @@ export type ShipDecision = Pick<
   StudioShipDecidedPayload,
   "decision" | "decidedBy" | "specHash" | "reason"
 >;
+
+export function withReadme(compiler: ProjectCompiler): ProjectCompiler {
+  return {
+    ...compiler,
+    compile(spec, target, assets) {
+      const compiled = compiler.compile(spec, target, assets);
+      if (!compiled.ok || target !== "export") return compiled;
+      const content = `# ${spec.name}\n\nA static site built with Delegate Studio.\n`;
+      const readme = {
+        path: "README.md",
+        mediaType: "text/markdown; charset=utf-8" as const,
+        encoding: "utf8" as const,
+        content,
+        sha256: sha256Hex(content),
+        bytes: Buffer.byteLength(content),
+      };
+      return { ...compiled, files: [...compiled.files, readme] };
+    },
+  };
+}
 
 export interface ShipFixture {
   studio: ReturnType<typeof createFakeStudioDeps>;

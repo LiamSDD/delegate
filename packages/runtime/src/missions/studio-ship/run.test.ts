@@ -24,6 +24,7 @@ import {
   SHIP_RUN_ID,
   shipFixture,
   storedLog,
+  withReadme,
   type ShipFixture,
 } from "./testing/fixtures";
 
@@ -535,6 +536,22 @@ describe("studio-ship mission: pull requests", () => {
     expect(github.calls.indexOf("pushAccess octocat")).toBeLessThan(
       github.calls.findIndex((call) => call.startsWith("openPullRequest")),
     );
+  });
+
+  it("pushes the export-only README with the site, as the real kit writes it", async () => {
+    const fixture = await shipFixture();
+    const readme = {
+      ...fixture,
+      studio: { ...fixture.studio, compiler: withReadme(fixture.studio.compiler) },
+    };
+    const github = recordingGitHub();
+    const { outcome, events } = await invoke(readme, pullRequest(fixture), {
+      waiter: approving,
+      extra: { github: github.client, findInstallation: github.findInstallation },
+    });
+    expect(outcome).toBe("completed");
+    expect(github.pulls[0]?.files.map((file) => file.path)).toContain("site/README.md");
+    expect(verdictOf(events)?.files.map((file) => file.path)).toContain("README.md");
   });
 
   it("pushes nothing after a rejection or a timeout", async () => {

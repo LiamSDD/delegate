@@ -6,6 +6,7 @@ import {
   STUDIO_PUBLISH_TOOL,
 } from "@delegate/policy";
 import {
+  FILE_PATH_PATTERN,
   loadDatasetTables,
   PublishVerdictSchema,
   sharePath,
@@ -18,7 +19,6 @@ import {
   StudioShipResultSchema,
   type CompileResult,
   type DatasetTables,
-  type PinnedFile,
   type ProjectFile,
   type Publication,
   type StoreRefusal,
@@ -61,6 +61,7 @@ import {
   STUDIO_SHIP_SYSTEM_ACTOR_ID,
   studioShipApprovalId,
   StudioShipVerdictArtifactSchema,
+  type ShipPinnedFile,
   type StudioShipVerdictArtifact,
 } from "./schema";
 
@@ -124,8 +125,8 @@ function kilobytes(bytes: number): string {
   return `${String(Math.max(1, Math.round(bytes / 1024)))} KB`;
 }
 
-function pinFiles(files: readonly ProjectFile[]): PinnedFile[] | null {
-  const pinned: PinnedFile[] = [];
+function pinFiles(files: readonly ProjectFile[]): ShipPinnedFile[] | null {
+  const pinned: ShipPinnedFile[] = [];
   for (const file of files) {
     const bytes = fileBytes(file);
     const sha256 = sha256Hex(bytes);
@@ -135,7 +136,7 @@ function pinFiles(files: readonly ProjectFile[]): PinnedFile[] | null {
   return pinned;
 }
 
-function samePins(a: readonly PinnedFile[], b: readonly PinnedFile[]): boolean {
+function samePins(a: readonly ShipPinnedFile[], b: readonly ShipPinnedFile[]): boolean {
   if (a.length !== b.length) return false;
   const byPath = new Map(b.map((file) => [file.path, file]));
   return a.every((file) => {
@@ -147,7 +148,7 @@ function samePins(a: readonly PinnedFile[], b: readonly PinnedFile[]): boolean {
 interface Rebuilt {
   version: VersionWithSpec;
   compiled: Extract<CompileResult, { ok: true }>;
-  pinned: PinnedFile[];
+  pinned: ShipPinnedFile[];
   datasets: DatasetTables;
 }
 
@@ -263,7 +264,7 @@ export async function runStudioShip(deps: StudioShipRunDependencies): Promise<Ou
     versionId: input.versionId,
     specHash: verdict.specHash,
     outputHash: verdict.outputHash,
-    files: verdict.files,
+    files: verdict.files.filter((file) => FILE_PATH_PATTERN.test(file.path)),
   });
 
   const policyDecision = async (stepId: string) => {

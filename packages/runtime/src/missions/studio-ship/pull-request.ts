@@ -1,8 +1,13 @@
-import { FILE_PATH_PATTERN, type PinnedFile, type ProjectFile } from "@delegate/studio";
+import { type ProjectFile } from "@delegate/studio";
 import { sha256Hex } from "@delegate/studio/node";
 
 import { type FileChange } from "../../github/app";
-import { STUDIO_SHIP_COPY, type StudioShipVerdictArtifact } from "./schema";
+import {
+  SHIP_FILE_PATH_PATTERN,
+  STUDIO_SHIP_COPY,
+  type ShipPinnedFile,
+  type StudioShipVerdictArtifact,
+} from "./schema";
 
 const DIRECTORY_SEGMENT = /^[A-Za-z0-9][\w.-]{0,63}$/;
 
@@ -18,7 +23,7 @@ export function safeDirectory(directory: string): string | null {
 
 export function repoPath(directory: string, file: string): string | null {
   const root = safeDirectory(directory);
-  if (root === null || !FILE_PATH_PATTERN.test(file)) return null;
+  if (root === null || !SHIP_FILE_PATH_PATTERN.test(file)) return null;
   const path = `${root}/${file}`;
   const parts = path.split("/");
   if (
@@ -38,7 +43,7 @@ export type PinnedChanges =
   { ok: true; changes: FileChange[] } | { ok: false; reason: "missing" | "changed" | "path" };
 
 export function pinnedChanges(input: {
-  pinned: readonly PinnedFile[];
+  pinned: readonly ShipPinnedFile[];
   files: readonly ProjectFile[];
   directory: string;
 }): PinnedChanges {

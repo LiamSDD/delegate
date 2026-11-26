@@ -1,7 +1,6 @@
 import {
   CheckSummarySchema,
   KitVersionSchema,
-  PinnedFileSchema,
   PublishVerdictSchema,
   Sha256Schema,
   STUDIO_COPY,
@@ -12,6 +11,16 @@ import {
 import { z } from "zod";
 
 export const STUDIO_SHIP_SYSTEM_ACTOR_ID = "studio-ship";
+
+export const SHIP_FILE_PATH_PATTERN =
+  /^(?!\/)(?!.*(?:^|\/)\.{1,2}(?:\/|$))[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$/;
+
+export const ShipPinnedFileSchema = z.strictObject({
+  path: z.string().regex(SHIP_FILE_PATH_PATTERN),
+  sha256: Sha256Schema,
+  bytes: z.number().int().nonnegative(),
+});
+export type ShipPinnedFile = z.infer<typeof ShipPinnedFileSchema>;
 
 export const StudioShipVerdictArtifactSchema = z.strictObject({
   target: ShipTargetSchema,
@@ -27,7 +36,7 @@ export const StudioShipVerdictArtifactSchema = z.strictObject({
   checks: z.strictObject({ gate: z.enum(["pass", "fail"]), summary: CheckSummarySchema }),
   verdict: PublishVerdictSchema,
   integrity: z.string().max(400).nullable(),
-  files: z.array(PinnedFileSchema).max(64),
+  files: z.array(ShipPinnedFileSchema).min(1).max(64),
   bytes: z.number().int().nonnegative(),
 });
 export type StudioShipVerdictArtifact = z.infer<typeof StudioShipVerdictArtifactSchema>;
