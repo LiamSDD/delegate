@@ -95,6 +95,18 @@ describe("Ship tab", () => {
 });
 
 describe("ship run card", () => {
+  const allowed: NonNullable<ShipRunView["verdict"]> = {
+    allowed: true,
+    integrity: null,
+    checks: { gate: "pass", summary: { passed: 12, failed: 0, warned: 1, skipped: 0 } },
+    findings: [],
+    outboundHosts: [],
+    files: 4,
+    bytes: 4_200,
+    kitVersion: "1.0.0",
+    kitUpdated: false,
+  };
+
   const waiting: ShipRunView = {
     runId: "66666666-6666-4666-8666-000000000001",
     target: "share",
@@ -116,17 +128,7 @@ describe("ship run card", () => {
       verdictArtifactId: "v",
       expiresAt: "2026-12-03T10:00:00.000Z",
     },
-    verdict: {
-      allowed: true,
-      integrity: null,
-      checks: { gate: "pass", summary: { passed: 12, failed: 0, warned: 1, skipped: 0 } },
-      findings: [],
-      outboundHosts: [],
-      files: 4,
-      bytes: 4_200,
-      kitVersion: "1.0.0",
-      kitUpdated: false,
-    },
+    verdict: allowed,
     result: null,
     error: null,
     consent: STUDIO_COPY.shareIsConsent,
@@ -157,7 +159,7 @@ describe("ship run card", () => {
           state: "blocked",
           request: null,
           verdict: {
-            ...waiting.verdict!,
+            ...allowed,
             allowed: false,
             findings: [
               {
