@@ -2,7 +2,22 @@ import { type AiGatewayRequest, type AiGatewayResponse, type AiKeyRecord } from 
 import { type AppRuntime } from "./app";
 import { type KitCatalogue, type SpecIssue } from "./catalogue";
 import { type BrowserProbe, type PublishVerdict, type VerificationReport } from "./checks";
+import {
+  type CodeFile,
+  type CodeProject,
+  type CodeTemplateId,
+  type CodeTemplateManifest,
+  type CodeVersion,
+  type CodeVersionStatus,
+  type SandboxJobReport,
+  type SandboxJobStep,
+  type SandboxReservation,
+  type SandboxTier,
+  type SandboxUsage,
+} from "./code";
 import { type DatasetTables } from "./datasets";
+import { type SmokePlan } from "./fullstack";
+import { type PublicLink, type PublicOriginConfig, type PublicScanResult } from "./public";
 import { type Archetype } from "./ids";
 import { type SpecOp } from "./ops";
 import { type QuotaBatchDecision, type QuotaDecision, type QuotaTake } from "./quota";
@@ -269,4 +284,172 @@ export interface StudioMissionDeps {
   quotas: QuotaStore;
   newId(): string;
   connectedGithubLogin?: string;
+}
+
+export interface CodeTemplates {
+  list(): readonly CodeTemplateManifest[];
+  get(id: CodeTemplateId): CodeTemplateManifest | null;
+  files(id: CodeTemplateId): readonly CodeFile[];
+}
+
+export interface BuildFile {
+  path: string;
+  mediaType: string;
+  bytes: Uint8Array;
+  sha256: string;
+}
+
+export type CodeStoreRefusal =
+  | "project_limit"
+  | "version_limit"
+  | "storage_full"
+  | "not_found"
+  | "stale_parent"
+  | "run_active"
+  | "run_unknown"
+  | "source_too_large"
+  | "too_many_files"
+  | "build_too_large"
+  | "unchanged";
+
+export type CodeStoreResult<T> = { ok: true; value: T } | { ok: false; refusal: CodeStoreRefusal };
+
+export interface NewCodeVersion {
+  id: string;
+  projectId: string;
+  parentVersionId: string | null;
+  runId: string;
+  templateId: CodeTemplateId;
+  templateVersion: string;
+  files: readonly (CodeFile & { source: CodeVersion["files"][number]["source"] })[];
+  status: CodeVersionStatus;
+  buildHash: string | null;
+}
+
+export interface CodeProjectStore {
+  createProject(project: {
+    id: string;
+    name: string;
+    templateId: CodeTemplateId;
+  }): Promise<CodeStoreResult<CodeProject>>;
+  getProject(projectId: string): Promise<CodeProject | null>;
+  claimRun(projectId: string, runId: string): Promise<CodeStoreResult<CodeProject>>;
+  releaseRun(projectId: string, runId: string): Promise<void>;
+  commitVersion(version: NewCodeVersion): Promise<CodeStoreResult<CodeVersion>>;
+  getVersion(
+    projectId: string,
+    versionId: string,
+  ): Promise<{ version: CodeVersion; files: CodeFile[] } | null>;
+  putBuild(input: {
+    projectId: string;
+    versionId: string;
+    buildHash: string;
+    files: readonly BuildFile[];
+  }): Promise<CodeStoreResult<{ buildHash: string }>>;
+  readBuildFile(projectId: string, versionId: string, path: string): Promise<BuildFile | null>;
+}
+
+export interface CodeSandboxJob {
+  jobId: string;
+  workspaceId: string;
+  template: CodeTemplateManifest;
+  files: readonly CodeFile[];
+  steps: readonly SandboxJobStep[];
+  round: number;
+  reservationId: string;
+  reservedMs: number;
+  preview: "static" | "server" | "none";
+  smoke: SmokePlan | null;
+}
+
+export interface CodeSandboxRunner {
+  run(job: CodeSandboxJob): Promise<{ report: SandboxJobReport; build: BuildFile[] | null }>;
+  stopPreview(jobId: string): Promise<void>;
+}
+
+export interface SandboxMeter {
+  reserve(input: {
+    workspaceId: string;
+    subject: string;
+    tier: SandboxTier;
+    ms: number;
+  }): Promise<SandboxReservation>;
+  settle(reservationId: string, usedMs: number): Promise<void>;
+  usage(workspaceId: string, tier: SandboxTier): Promise<SandboxUsage>;
+}
+
+export interface StudioCodeMissionDeps {
+  templates: CodeTemplates;
+  store: CodeProjectStore;
+  sandbox: CodeSandboxRunner;
+  meter: SandboxMeter;
+  tier: SandboxTier;
+  workspaceId: string;
+  subject: string;
+  newId(): string;
+  connectedGithubLogin?: string;
+}
+
+export type PublicLinkRefusal =
+  | "origin_unset"
+  | "not_kit_version"
+  | "scan_failed"
+  | "guest_live_limit"
+  | "address_live_limit"
+  | "global_live_limit"
+  | "quota"
+  | "suspended_project"
+  | "not_found";
+
+export type PublicLinkStoreResult<T> =
+  { ok: true; value: T } | { ok: false; refusal: PublicLinkRefusal };
+
+export interface PublicLinkStore {
+  publish(input: {
+    projectId: string;
+    versionId: string;
+    runId: string;
+    specHash: string;
+    outputHash: string;
+    kitVersion: string;
+    slug: string;
+    scan: PublicScanResult;
+    guestSubject: string;
+    address: string;
+  }): Promise<PublicLinkStoreResult<PublicLink>>;
+  resolve(
+    slug: string,
+  ): Promise<{ link: PublicLink; spec: ProjectSpec; datasets: DatasetTables } | null>;
+  report(input: {
+    slug: string;
+    reporterHash: string;
+    reason: ReportReason;
+    note?: string;
+  }): Promise<{ recorded: boolean; suspended: boolean }>;
+  remove(linkId: string): Promise<boolean>;
+}
+
+export interface PublicPageScanner {
+  readonly scannerVersion: string;
+  scan(input: {
+    spec: ProjectSpec;
+    files: readonly ProjectFile[];
+    manifest: ProjectManifest;
+    verdict: PublishVerdict;
+  }): PublicScanResult;
+}
+
+export interface StudioPublicMissionDeps {
+  origin: PublicOriginConfig;
+  compiler: ProjectCompiler;
+  checker: SpecChecker;
+  gate: PublishGate;
+  scanner: PublicPageScanner;
+  studio: StudioStore;
+  links: PublicLinkStore;
+  quotas: QuotaStore;
+  guestSubject: string;
+  address: string;
+  newId(): string;
+  newSlug(): string;
 }

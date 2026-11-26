@@ -46,6 +46,10 @@ export const STUDIO_API_ERROR_CODES = [
   "unchanged",
   "not_authorised",
   "internal",
+  "sandbox_quota",
+  "sandbox_unavailable",
+  "public_origin_unset",
+  "scan_blocked",
 ] as const;
 export const StudioApiErrorCodeSchema = z.enum(STUDIO_API_ERROR_CODES);
 export type StudioApiErrorCode = z.infer<typeof StudioApiErrorCodeSchema>;

@@ -2,6 +2,16 @@ import { z } from "zod";
 
 import { KitVersionSchema, Sha256Schema, SlugSchema, type StudioEventType } from "./ids";
 import { CheckIdSchema } from "./checks";
+import {
+  CodeTemplateIdSchema,
+  CodeUnitResultSchema,
+  CodeVersionStatusSchema,
+  SandboxJobReportSchema,
+  TemplateVersionSchema,
+  type CodeUnitResult,
+  type SandboxJobReport,
+} from "./code";
+import { PublicScanResultSchema, type PublicScanResult } from "./public";
 import { UnitResultSchema } from "./mission";
 import { PublicationSlugSchema, ShipTargetSchema, StudioShipResultSchema } from "./ship";
 import { GenerationModeSchema } from "./spec";
@@ -103,6 +113,49 @@ export const StudioShippedPayloadSchema = z.strictObject({
 });
 export type StudioShippedPayload = z.infer<typeof StudioShippedPayloadSchema>;
 
+export const StudioCodeUnitSettledPayloadSchema = CodeUnitResultSchema;
+export type StudioCodeUnitSettledPayload = CodeUnitResult;
+
+export const StudioCodeVersionCommittedPayloadSchema = z.strictObject({
+  projectId: z.uuid(),
+  versionId: z.uuid(),
+  number: z.number().int().nonnegative(),
+  parentVersionId: z.uuid().nullable(),
+  templateId: CodeTemplateIdSchema,
+  templateVersion: TemplateVersionSchema,
+  sourceHash: Sha256Schema,
+  status: CodeVersionStatusSchema,
+  buildHash: Sha256Schema.nullable(),
+  files: z.strictObject({
+    total: z.number().int().nonnegative(),
+    template: z.number().int().nonnegative(),
+    model: z.number().int().nonnegative(),
+    default: z.number().int().nonnegative(),
+    user: z.number().int().nonnegative(),
+  }),
+  artifactId: id.optional(),
+});
+export type StudioCodeVersionCommittedPayload = z.infer<
+  typeof StudioCodeVersionCommittedPayloadSchema
+>;
+
+export const StudioSandboxReportedPayloadSchema = SandboxJobReportSchema;
+export type StudioSandboxReportedPayload = SandboxJobReport;
+
+export const StudioPublicScannedPayloadSchema = PublicScanResultSchema;
+export type StudioPublicScannedPayload = PublicScanResult;
+
+export const StudioPublicPublishedPayloadSchema = z.strictObject({
+  linkId: z.uuid(),
+  slug: PublicationSlugSchema,
+  projectId: z.uuid(),
+  versionId: z.uuid(),
+  specHash: Sha256Schema,
+  outputHash: Sha256Schema,
+  expiresAt: z.iso.datetime({ offset: true }),
+});
+export type StudioPublicPublishedPayload = z.infer<typeof StudioPublicPublishedPayloadSchema>;
+
 export const STUDIO_EVENT_PAYLOADS = {
   "studio.unit.settled": StudioUnitSettledPayloadSchema,
   "studio.version.committed": StudioVersionCommittedPayloadSchema,
@@ -110,6 +163,11 @@ export const STUDIO_EVENT_PAYLOADS = {
   "studio.ship.requested": StudioShipRequestedPayloadSchema,
   "studio.ship.decided": StudioShipDecidedPayloadSchema,
   "studio.shipped": StudioShippedPayloadSchema,
+  "studio.code.unit.settled": StudioCodeUnitSettledPayloadSchema,
+  "studio.code.version.committed": StudioCodeVersionCommittedPayloadSchema,
+  "studio.sandbox.reported": StudioSandboxReportedPayloadSchema,
+  "studio.public.scanned": StudioPublicScannedPayloadSchema,
+  "studio.public.published": StudioPublicPublishedPayloadSchema,
 } as const satisfies Record<StudioEventType, z.ZodType>;
 
 export type StudioEventLike =
@@ -118,7 +176,16 @@ export type StudioEventLike =
   | { type: "studio.checks.reported"; seq: number; payload: StudioChecksReportedPayload }
   | { type: "studio.ship.requested"; seq: number; payload: StudioShipRequestedPayload }
   | { type: "studio.ship.decided"; seq: number; payload: StudioShipDecidedPayload }
-  | { type: "studio.shipped"; seq: number; payload: StudioShippedPayload };
+  | { type: "studio.shipped"; seq: number; payload: StudioShippedPayload }
+  | { type: "studio.code.unit.settled"; seq: number; payload: StudioCodeUnitSettledPayload }
+  | {
+      type: "studio.code.version.committed";
+      seq: number;
+      payload: StudioCodeVersionCommittedPayload;
+    }
+  | { type: "studio.sandbox.reported"; seq: number; payload: StudioSandboxReportedPayload }
+  | { type: "studio.public.scanned"; seq: number; payload: StudioPublicScannedPayload }
+  | { type: "studio.public.published"; seq: number; payload: StudioPublicPublishedPayload };
 
 export interface StudioShipState extends StudioShipRequestedPayload {
   seq: number;
@@ -140,6 +207,36 @@ export interface StudioRunState {
   version?: StudioVersionCommittedPayload & { seq: number };
   checks?: StudioChecksReportedPayload & { seq: number };
   ship?: StudioShipState;
+  code?: StudioCodeState;
+  public?: StudioPublicState;
+}
+
+export interface StudioCodeState {
+  files: {
+    settled: number;
+    template: number;
+    model: number;
+    default: number;
+    user: number;
+    ids: string[];
+  };
+  version?: StudioCodeVersionCommittedPayload & { seq: number };
+  sandbox?: StudioSandboxReportedPayload & { seq: number };
+  sandboxJobs: number;
+  cpuMsCharged: number;
+}
+
+export interface StudioPublicState {
+  scan?: StudioPublicScannedPayload & { seq: number };
+  published?: StudioPublicPublishedPayload & { seq: number };
+}
+
+function emptyCodeState(): StudioCodeState {
+  return {
+    files: { settled: 0, template: 0, model: 0, default: 0, user: 0, ids: [] },
+    sandboxJobs: 0,
+    cpuMsCharged: 0,
+  };
 }
 
 export function emptyStudioState(): StudioRunState {
@@ -219,6 +316,68 @@ export function foldStudioEvent(
           `studio.shipped at seq ${String(event.seq)} does not match the approved request`,
         );
       return { ...state, ship: { ...ship, shipped: event.payload } };
+    }
+    case "studio.code.unit.settled": {
+      const code = state.code ?? emptyCodeState();
+      if (code.files.ids.includes(event.payload.unitId)) return state;
+      const source = event.payload.source;
+      return {
+        ...state,
+        code: {
+          ...code,
+          files: {
+            ...code.files,
+            settled: code.files.settled + 1,
+            [source]: code.files[source] + 1,
+            ids: [...code.files.ids, event.payload.unitId],
+          },
+        },
+      };
+    }
+    case "studio.code.version.committed": {
+      const code = state.code ?? emptyCodeState();
+      if (code.version !== undefined && code.version.status !== "scaffold")
+        throw new StudioEventOrderError(
+          `studio.code.version.committed at seq ${String(event.seq)} after the run already committed its version`,
+        );
+      return { ...state, code: { ...code, version: { ...event.payload, seq: event.seq } } };
+    }
+    case "studio.sandbox.reported": {
+      const code = state.code ?? emptyCodeState();
+      return {
+        ...state,
+        code: {
+          ...code,
+          sandbox: { ...event.payload, seq: event.seq },
+          sandboxJobs: code.sandboxJobs + 1,
+          cpuMsCharged: code.cpuMsCharged + event.payload.cpuMsCharged,
+        },
+      };
+    }
+    case "studio.public.scanned":
+      if (state.public?.published !== undefined)
+        throw new StudioEventOrderError(
+          `studio.public.scanned at seq ${String(event.seq)} after the link was published`,
+        );
+      return { ...state, public: { ...state.public, scan: { ...event.payload, seq: event.seq } } };
+    case "studio.public.published": {
+      const scan = state.public?.scan;
+      if (scan?.verdict !== "publish")
+        throw new StudioEventOrderError(
+          `studio.public.published at seq ${String(event.seq)} without a passing safety scan`,
+        );
+      if (
+        state.public?.published !== undefined ||
+        scan.specHash !== event.payload.specHash ||
+        scan.outputHash !== event.payload.outputHash
+      )
+        throw new StudioEventOrderError(
+          `studio.public.published at seq ${String(event.seq)} does not match the scanned bytes or repeats a publish`,
+        );
+      return {
+        ...state,
+        public: { ...state.public, published: { ...event.payload, seq: event.seq } },
+      };
     }
   }
 }

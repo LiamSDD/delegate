@@ -20,5 +20,8 @@ export * from "./rebuild";
 export * from "./bridge";
 export * from "./isolation";
 export * from "./copy";
+export * from "./fullstack";
+export * from "./code";
+export * from "./public";
 export * from "./ports";
 export * from "./api";

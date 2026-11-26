@@ -35,6 +35,17 @@ export function exportHash(files: readonly HashedFile[]): string {
   return hashOfFiles(files);
 }
 
+export function codeSourceHash(files: readonly HashedFile[]): string {
+  return hashOfFiles(files);
+}
+
+export function codeFile(
+  path: string,
+  content: string,
+): { path: string; content: string; sha256: string; bytes: number } {
+  return { path, content, sha256: sha256Hex(content), bytes: Buffer.byteLength(content, "utf8") };
+}
+
 export function scaffoldUnit(
   input: Pick<ScaffoldInput, "projectId" | "brief" | "archetype">,
   result: ScaffoldResult,
