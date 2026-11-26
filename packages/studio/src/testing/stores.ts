@@ -1,6 +1,7 @@
 import { type AiGatewayRequest, type AiGatewayResponse, type AiKeyRecord } from "../ai";
+import { decodeDatasetTable, type DatasetTable } from "../datasets";
 import { STUDIO_LIMITS, STUDIO_RETENTION } from "../limits";
-import { quotaWindowStart, type QuotaDecision } from "../quota";
+import { QUOTA_BATCH_MAX, quotaWindowStart, type QuotaDecision, type QuotaTake } from "../quota";
 import {
   type AiGateway,
   type ContinuationDriver,
@@ -29,7 +30,10 @@ export interface MemoryStudio {
   reader: PublicStudioReader;
   quotas: QuotaStore;
   setGithubLogin(login: string | null): void;
+  registerRun(runId: string): void;
   suspend(slug: string, reason: string): void;
+  takedown(slug: string, reason: string): boolean;
+  restore(slug: string): boolean;
   expireProject(projectId: string): void;
   bytes(): number;
 }
@@ -50,6 +54,9 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
   const reports = new Map<string, Set<string>>();
   const keys = new Map<string, AiKeyRecord & { keyHash: string }>();
   const counters = new Map<string, number>();
+  const runs = new Set<string>();
+  const denied = new Set<string>();
+  const published: number[] = [];
   const tier = guest ? STUDIO_RETENTION.guest : STUDIO_RETENTION.connected;
 
   const refuse = <T>(
@@ -129,15 +136,23 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
       if (project === null || history === undefined) return Promise.resolve(refuse("not_found"));
       const existing = history.find((entry) => entry.id === version.id);
       if (existing !== undefined) return Promise.resolve({ ok: true, value: strip(existing) });
+      if (!runs.has(version.runId)) return Promise.resolve(refuse("run_unknown"));
       if (history.length >= tier.versionsPerProject)
         return Promise.resolve(refuse("version_limit"));
-      if (specBytes(version.spec) > STUDIO_LIMITS.specBytes)
-        return Promise.resolve(refuse("spec_too_large"));
-      if (
-        version.parentVersionId !== null &&
-        !history.some((entry) => entry.id === version.parentVersionId)
-      )
+      const cap = guest ? STUDIO_LIMITS.guestSpecBytes : STUDIO_LIMITS.specBytes;
+      if (specBytes(version.spec) > cap) return Promise.resolve(refuse("spec_too_large"));
+      if (guest && bytes() >= budget * STUDIO_RETENTION.storageRefuseGuestsAt)
+        return Promise.resolve(refuse("storage_full"));
+      const parent = history.find((entry) => entry.id === version.parentVersionId);
+      if (version.parentVersionId !== null && parent === undefined)
         return Promise.resolve(refuse("stale_parent"));
+      if (
+        parent !== undefined &&
+        parent.status !== "scaffold" &&
+        parent.specHash === version.specHash &&
+        parent.kitVersion === version.kitVersion
+      )
+        return Promise.resolve(refuse("unchanged"));
       const committed: VersionWithSpec = {
         id: version.id,
         projectId: version.projectId,
@@ -147,7 +162,7 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
         label: version.label,
         specHash: version.specHash,
         outputHash: version.outputHash,
-        kitVersion: version.spec.kitVersion,
+        kitVersion: version.kitVersion,
         mode: version.mode,
         status: version.status,
         blocks: fillCounts(version.spec),
@@ -186,6 +201,12 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
       if (live(projectId) === null) return Promise.resolve(refuse("not_found"));
       if (blob.bytes.byteLength > STUDIO_LIMITS.datasetBytes)
         return Promise.resolve(refuse("spec_too_large"));
+      const held = [...blobs.keys()].filter((key) => key.startsWith(`${projectId}/`));
+      if (
+        !held.includes(`${projectId}/${blob.sha256}`) &&
+        held.length >= STUDIO_LIMITS.blobsPerProject
+      )
+        return Promise.resolve(refuse("blob_limit"));
       blobs.set(`${projectId}/${blob.sha256}`, blob.bytes);
       return Promise.resolve({ ok: true, value: { sha256: blob.sha256 } });
     },
@@ -195,11 +216,28 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
       ),
     publish(input) {
       if (githubLogin === null) return Promise.resolve(refuse("not_authorised"));
+      if (denied.has(githubLogin)) return Promise.resolve(refuse("identity_denied"));
       const version = versions.get(input.projectId)?.find((entry) => entry.id === input.versionId);
       if (live(input.projectId) === null || version === undefined)
         return Promise.resolve(refuse("not_found"));
-      if (version.specHash !== input.specHash || version.outputHash !== input.outputHash)
+      const sameKit = version.kitVersion === input.kitVersion;
+      if (
+        version.specHash !== input.specHash ||
+        version.status === "scaffold" ||
+        (sameKit && version.outputHash !== input.outputHash)
+      )
         return Promise.resolve(refuse("stale_parent"));
+      const takenDown = [...publications.values()].some(
+        (publication) =>
+          publication.status === "suspended" &&
+          (publication.projectId === input.projectId || publication.specHash === input.specHash),
+      );
+      if (takenDown) return Promise.resolve(refuse("not_authorised"));
+      if ([...publications.values()].some((publication) => publication.runId === input.runId))
+        return Promise.resolve(refuse("not_authorised"));
+      const dayAgo = now().getTime() - DAY_MS;
+      if (published.filter((at) => at > dayAgo).length >= STUDIO_RETENTION.publication.perDay)
+        return Promise.resolve(refuse("publication_limit"));
       const liveCount = [...publications.values()].filter(
         (publication) =>
           publication.status === "live" && Date.parse(publication.expiresAt) > now().getTime(),
@@ -215,6 +253,7 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
         status: "live",
         specHash: input.specHash,
         outputHash: input.outputHash,
+        kitVersion: input.kitVersion,
         runId: input.runId,
         publishedByGithubLogin: githubLogin,
         reports: 0,
@@ -223,6 +262,7 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
         suspendedReason: null,
       };
       publications.set(input.slug, publication);
+      published.push(now().getTime());
       return Promise.resolve({ ok: true, value: publication });
     },
     listPublications: (projectId) =>
@@ -277,16 +317,22 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
       const version = versions
         .get(publication.projectId)
         ?.find((entry) => entry.id === publication.versionId);
-      return Promise.resolve(
-        version === undefined ? null : { publication, spec: version.spec, workspaceId, guest },
-      );
+      if (version === undefined) return Promise.resolve(null);
+      const datasets = new Map<string, DatasetTable>();
+      for (const dataset of version.spec.datasets) {
+        const blob = blobs.get(`${publication.projectId}/${dataset.blobSha256}`);
+        const table = blob === undefined ? null : decodeDatasetTable(blob);
+        if (table !== null) datasets.set(dataset.blobSha256, table);
+      }
+      return Promise.resolve({ publication, spec: version.spec, datasets, workspaceId, guest });
     },
     reportPublication({ slug, reporterHash }) {
       const publication = publications.get(slug);
       if (publication === undefined) return Promise.resolve({ recorded: false, suspended: false });
       const reporters = reports.get(slug) ?? new Set<string>();
-      const recorded = !reporters.has(reporterHash);
-      reporters.add(reporterHash);
+      const recorded =
+        !reporters.has(reporterHash) && reporters.size < STUDIO_RETENTION.publication.reportsStored;
+      if (recorded) reporters.add(reporterHash);
       reports.set(slug, reporters);
       const suspended =
         publication.status === "live" &&
@@ -324,21 +370,38 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
     },
   };
 
+  const peek = ({ scope, subject, limit, windowSeconds, cost = 1 }: QuotaTake) => {
+    const start = quotaWindowStart(now().getTime(), windowSeconds);
+    const key = `${scope}\n${subject}\n${String(start)}`;
+    const used = counters.get(key) ?? 0;
+    const allowed = used + cost <= limit;
+    const decide = (taken: boolean): QuotaDecision => ({
+      allowed,
+      scope,
+      used: taken ? used + cost : used,
+      limit,
+      resetsAt: new Date(start + windowSeconds * 1_000).toISOString(),
+    });
+    return { key, allowed, next: used + cost, decide };
+  };
+
   const quotas: QuotaStore = {
-    take({ scope, subject, limit, windowSeconds, cost = 1 }) {
-      const start = quotaWindowStart(now().getTime(), windowSeconds);
-      const key = `${scope}\n${subject}\n${String(start)}`;
-      const used = counters.get(key) ?? 0;
-      const allowed = used + cost <= limit;
-      if (allowed) counters.set(key, used + cost);
-      const decision: QuotaDecision = {
-        allowed,
-        scope,
-        used: allowed ? used + cost : used,
-        limit,
-        resetsAt: new Date(start + windowSeconds * 1_000).toISOString(),
-      };
-      return Promise.resolve(decision);
+    take(input) {
+      const { key, allowed, next, decide } = peek(input);
+      if (allowed) counters.set(key, next);
+      return Promise.resolve(decide(allowed));
+    },
+    takeAll(takes) {
+      if (takes.length === 0 || takes.length > QUOTA_BATCH_MAX)
+        return Promise.reject(new Error("A quota batch takes between 1 and 8 scopes"));
+      const peeked = takes.map(peek);
+      const refusedAt = peeked.findIndex((entry) => !entry.allowed);
+      if (refusedAt === -1) for (const entry of peeked) counters.set(entry.key, entry.next);
+      return Promise.resolve({
+        allowed: refusedAt === -1,
+        refused: refusedAt === -1 ? null : (peeked[refusedAt]?.decide(false) ?? null),
+        decisions: peeked.map((entry) => entry.decide(refusedAt === -1)),
+      });
     },
     storageBytes: () => Promise.resolve(bytes()),
   };
@@ -350,10 +413,36 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
     setGithubLogin(login) {
       githubLogin = login;
     },
+    registerRun(runId) {
+      runs.add(runId);
+    },
     suspend(slug, reason) {
       const publication = publications.get(slug);
       if (publication !== undefined)
         publications.set(slug, { ...publication, status: "suspended", suspendedReason: reason });
+    },
+    takedown(slug, reason) {
+      const target = publications.get(slug);
+      if (target === undefined) return false;
+      denied.add(target.publishedByGithubLogin);
+      for (const publication of publications.values())
+        if (
+          publication.publishedByGithubLogin === target.publishedByGithubLogin &&
+          (publication.status === "live" || publication.status === "suspended")
+        )
+          publications.set(publication.slug, {
+            ...publication,
+            status: "suspended",
+            suspendedReason: reason,
+          });
+      return true;
+    },
+    restore(slug) {
+      const publication = publications.get(slug);
+      if (publication?.status !== "suspended") return false;
+      publications.set(slug, { ...publication, status: "live", suspendedReason: null });
+      reports.delete(slug);
+      return true;
     },
     expireProject(projectId) {
       const project = projects.get(projectId);

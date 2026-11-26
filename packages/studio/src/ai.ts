@@ -43,17 +43,36 @@ export const AiGatewayRequestSchema = z.strictObject({
   credential: AiCredentialSchema,
   featureId: z.union([z.literal(ASSISTANT_FEATURE_ID), SlugSchema]),
   input: z.string().trim().min(1).max(AI_INPUT_MAX_CHARS),
-  history: z
-    .array(
-      z.strictObject({
-        role: z.enum(["user", "assistant"]),
-        text: z.string().max(AI_INPUT_MAX_CHARS),
-      }),
-    )
-    .max(6)
-    .optional(),
 });
 export type AiGatewayRequest = z.infer<typeof AiGatewayRequestSchema>;
+
+export const EXPORT_AI_CONFIG_PATH = "delegate-ai.json" as const;
+
+export const ExportAiConfigSchema = z.strictObject({
+  v: z.literal(1),
+  gateway: z.string().regex(/^https:\/\/[a-z0-9.-]+(?::\d{2,5})?\/api\/studio\/ai\/v1$/),
+  projectId: z.uuid(),
+  key: z.string().regex(AI_KEY_PATTERN).nullable(),
+});
+export type ExportAiConfig = z.infer<typeof ExportAiConfigSchema>;
+
+export function exportAiConfig(input: {
+  origin: string;
+  projectId: string;
+  key?: string;
+}): ExportAiConfig {
+  return ExportAiConfigSchema.parse({
+    v: 1,
+    gateway: `${input.origin}${AI_GATEWAY_PATH}`,
+    projectId: input.projectId,
+    key: input.key ?? null,
+  });
+}
+
+export const AI_RELAY_REQUIREMENTS = {
+  secFetchSite: "same-origin",
+  contentType: "application/json",
+} as const;
 
 export const AiCitationSchema = z.strictObject({
   pageId: SlugSchema,

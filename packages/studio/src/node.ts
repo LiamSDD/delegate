@@ -3,10 +3,12 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { AI_KEY_PREFIX } from "./ai";
 import { type StudioStepId } from "./ids";
 import { type UnitKind } from "./mission";
+import { type UnitResult } from "./mission";
 import { canonicalJson } from "./ops";
-import { type PreviewTokens } from "./ports";
+import { type PreviewTokens, type ScaffoldInput, type ScaffoldResult } from "./ports";
+import { quotaAddress } from "./quota";
 import { type ProjectSpec } from "./spec";
-import { PreviewClaimsSchema, type FileEntry, type PreviewClaims } from "./version";
+import { PreviewClaimsSchema, servedFiles, type FileEntry, type PreviewClaims } from "./version";
 
 export function sha256Hex(input: string | Uint8Array): string {
   return createHash("sha256").update(input).digest("hex");
@@ -16,11 +18,45 @@ export function specHash(spec: ProjectSpec): string {
   return sha256Hex(canonicalJson(spec));
 }
 
-export function outputHash(files: readonly Pick<FileEntry, "path" | "sha256">[]): string {
+type HashedFile = Pick<FileEntry, "path" | "sha256">;
+
+function hashOfFiles(files: readonly HashedFile[]): string {
   const lines = [...files]
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
     .map((file) => `${file.sha256}  ${file.path}`);
   return sha256Hex(lines.join("\n"));
+}
+
+export function outputHash(files: readonly HashedFile[]): string {
+  return hashOfFiles(servedFiles(files));
+}
+
+export function exportHash(files: readonly HashedFile[]): string {
+  return hashOfFiles(files);
+}
+
+export function scaffoldUnit(
+  input: Pick<ScaffoldInput, "projectId" | "brief" | "archetype">,
+  result: ScaffoldResult,
+): UnitResult {
+  const inputHash = sha256Hex(
+    canonicalJson({
+      projectId: input.projectId,
+      brief: input.brief,
+      archetype: input.archetype ?? null,
+    }),
+  );
+  return {
+    unitId: unitId({ step: "brief", kind: "scaffold", inputHash, promptVersion: 0 }),
+    step: "brief",
+    kind: "scaffold",
+    source: "default",
+    attempts: 0,
+    modelsTried: 0,
+    failures: [],
+    ops: result.ops,
+    brief: result.brief,
+  };
 }
 
 export function unitId(input: {
@@ -55,7 +91,9 @@ export function aiKeyLookup(key: string): { prefix: string; keyHash: string } {
 }
 
 export function reporterHash(secret: string, slug: string, ip: string): string {
-  return createHmac("sha256", secret).update(`studio-report\n${slug}\n${ip}`).digest("hex");
+  return createHmac("sha256", secret)
+    .update(`studio-report\n${slug}\n${quotaAddress(ip)}`)
+    .digest("hex");
 }
 
 const PREVIEW_KEY_CONTEXT = "delegate-studio-preview-v1";

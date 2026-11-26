@@ -21,8 +21,6 @@ export const FILE_MEDIA_TYPES = [
   "text/markdown; charset=utf-8",
   "text/plain; charset=utf-8",
   "text/csv; charset=utf-8",
-  "image/svg+xml",
-  "font/woff2",
 ] as const;
 export const FileMediaTypeSchema = z.enum(FILE_MEDIA_TYPES);
 export type FileMediaType = z.infer<typeof FileMediaTypeSchema>;
@@ -42,11 +40,27 @@ export type ProjectFile = z.infer<typeof ProjectFileSchema>;
 export const FileEntrySchema = ProjectFileSchema.omit({ content: true, encoding: true });
 export type FileEntry = z.infer<typeof FileEntrySchema>;
 
+export const EXPORT_ONLY_PATHS = [
+  "site.json",
+  "README.md",
+  "delegate.json",
+  "delegate-ai.json",
+] as const;
+
+export function isExportOnlyPath(path: string): boolean {
+  return (EXPORT_ONLY_PATHS as readonly string[]).includes(path);
+}
+
+export function servedFiles<T extends { path: string }>(files: readonly T[]): T[] {
+  return files.filter((file) => !isExportOnlyPath(file.path));
+}
+
 export const ProjectManifestSchema = z.strictObject({
   projectId: z.uuid(),
   kitVersion: KitVersionSchema,
   specHash: Sha256Schema,
   outputHash: Sha256Schema,
+  exportHash: Sha256Schema.nullable(),
   target: z.enum(["preview", "export"]),
   files: z.array(FileEntrySchema).min(1).max(STUDIO_LIMITS.outputFiles),
   pages: z
@@ -190,6 +204,23 @@ export const PreviewBundleSchema = z.strictObject({
   expiresAt: z.iso.datetime({ offset: true }),
 });
 export type PreviewBundle = z.infer<typeof PreviewBundleSchema>;
+
+export const HostedBundleSchema = z.strictObject({
+  slug: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
+  basePath: z.string().regex(/^\/api\/studio\/content\/[A-Za-z0-9_-]{22}\/$/),
+  entry: FilePathSchema,
+  pages: ProjectManifestSchema.shape.pages,
+  outputHash: Sha256Schema,
+  kitVersion: KitVersionSchema,
+  expiresAt: z.iso.datetime({ offset: true }),
+});
+export type HostedBundle = z.infer<typeof HostedBundleSchema>;
+
+export const FrameSourceSchema = z.discriminatedUnion("mode", [
+  z.strictObject({ mode: z.literal("preview"), bundle: PreviewBundleSchema }),
+  z.strictObject({ mode: z.literal("hosted"), bundle: HostedBundleSchema }),
+]);
+export type FrameSource = z.infer<typeof FrameSourceSchema>;
 
 export function previewBasePath(token: string): string {
   return `/api/studio/preview/${token}/`;

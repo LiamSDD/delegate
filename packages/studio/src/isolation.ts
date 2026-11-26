@@ -28,7 +28,6 @@ export function contentSecurityPolicy(
     "default-src 'none'",
     `script-src ${assets}`,
     `style-src ${assets}`,
-    `font-src ${assets}`,
     "img-src data:",
     "connect-src 'none'",
     "form-action 'none'",
@@ -76,7 +75,7 @@ export type ContentRequestDecision =
   | { serve: true; kind: ContentKind }
   | { serve: false; reason: "not_framed" | "wrong_destination" | "bad_path" | "method" };
 
-const ASSET_DESTINATIONS: ReadonlySet<string> = new Set(["script", "style", "font", "image"]);
+const ASSET_DESTINATIONS: ReadonlySet<string> = new Set(["script", "style"]);
 
 export function contentPath(segments: readonly string[] | undefined): string | null {
   const path = (segments ?? []).join("/");

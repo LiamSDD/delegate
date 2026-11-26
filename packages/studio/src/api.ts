@@ -1,11 +1,13 @@
 import { z } from "zod";
 
 import { VerificationReportSchema } from "./checks";
+import { CSV_UPLOAD_LIMITS } from "./datasets";
 import { ArchetypeSchema, Sha256Schema, SlugSchema } from "./ids";
 import { STUDIO_LIMITS, STUDIO_RETENTION } from "./limits";
+import { CHANGE_KIND_ERROR, exactlyOneChange } from "./mission";
 import { SpecOpSchema } from "./ops";
 import { PublicationSchema } from "./ship";
-import { ContentPackSchema, ProjectSpecSchema } from "./spec";
+import { DatasetSchema, ProjectSpecSchema } from "./spec";
 import {
   PreviewBundleSchema,
   ProjectManifestSchema,
@@ -17,6 +19,8 @@ export const STUDIO_API = {
   projects: "/api/studio/projects",
   project: (projectId: string) => `/api/studio/projects/${projectId}`,
   changes: (projectId: string) => `/api/studio/projects/${projectId}/changes`,
+  branch: (projectId: string) => `/api/studio/projects/${projectId}/branch`,
+  datasets: (projectId: string) => `/api/studio/projects/${projectId}/datasets`,
   version: (projectId: string, versionId: string) =>
     `/api/studio/projects/${projectId}/versions/${versionId}`,
   probe: (projectId: string, versionId: string) =>
@@ -39,6 +43,7 @@ export const STUDIO_API_ERROR_CODES = [
   "limit_reached",
   "storage_full",
   "run_active",
+  "unchanged",
   "not_authorised",
   "internal",
 ] as const;
@@ -53,10 +58,23 @@ export const StudioApiErrorSchema = z.strictObject({
   }),
 });
 
+export const CsvUploadSchema = z.strictObject({
+  name: z.string().trim().min(1).max(CSV_UPLOAD_LIMITS.nameChars),
+  text: z.string().min(1).max(CSV_UPLOAD_LIMITS.bytes),
+});
+export type CsvUpload = z.infer<typeof CsvUploadSchema>;
+
+export const DatasetUploadedSchema = z.strictObject({ dataset: DatasetSchema });
+export type DatasetUploaded = z.infer<typeof DatasetUploadedSchema>;
+
+export const BranchProjectRequestSchema = z.strictObject({ versionId: z.uuid() });
+export type BranchProjectRequest = z.infer<typeof BranchProjectRequestSchema>;
+
 export const CreateProjectRequestSchema = z.strictObject({
   brief: z.string().trim().min(3).max(STUDIO_LIMITS.briefChars),
   archetype: ArchetypeSchema.optional(),
-  content: ContentPackSchema.optional(),
+  fromRunId: z.uuid().optional(),
+  csv: CsvUploadSchema.optional(),
 });
 export type CreateProjectRequest = z.infer<typeof CreateProjectRequestSchema>;
 
@@ -65,11 +83,10 @@ export const CreateChangeRequestSchema = z
     parentVersionId: z.uuid(),
     request: z.string().trim().min(1).max(STUDIO_LIMITS.changeRequestChars).optional(),
     ops: z.array(SpecOpSchema).min(1).max(STUDIO_LIMITS.directEditOps).optional(),
+    restoreVersionId: z.uuid().optional(),
     target: z.strictObject({ pageId: SlugSchema, blockId: SlugSchema.optional() }).optional(),
   })
-  .refine((change) => (change.request === undefined) !== (change.ops === undefined), {
-    error: "A change is either a request in words or a list of direct edits, not both",
-  });
+  .refine(exactlyOneChange, { error: CHANGE_KIND_ERROR });
 export type CreateChangeRequest = z.infer<typeof CreateChangeRequestSchema>;
 
 export const STUDIO_TIERS = ["guest", "connected", "member"] as const;

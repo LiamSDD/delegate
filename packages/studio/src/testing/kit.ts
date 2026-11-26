@@ -1,3 +1,4 @@
+import { type AppAction, type AppRow, type AppRuntime, type AppState, type AppValue } from "../app";
 import { KitCatalogueSchema, validateSpec, type KitCatalogue } from "../catalogue";
 import {
   gateOf,
@@ -8,7 +9,7 @@ import {
 } from "../checks";
 import { ARCHETYPES, type Archetype } from "../ids";
 import { parseStudioLink } from "../links";
-import { outputHash, sha256Hex, specHash } from "../node";
+import { exportHash, outputHash, sha256Hex, specHash } from "../node";
 import { type SpecOp } from "../ops";
 import {
   type CompileResult,
@@ -17,10 +18,11 @@ import {
   type Scaffolder,
   type SpecChecker,
 } from "../ports";
-import { type Block, type ProductBrief } from "../spec";
+import { type Block, type Collection, type ProductBrief } from "../spec";
 import { type FileMediaType, type ProjectFile } from "../version";
 
 export const FAKE_KIT_VERSION = "0.0.1";
+export const FAKE_THEME_ID = "paper";
 
 const everywhere = [...ARCHETYPES];
 
@@ -363,13 +365,78 @@ function renderBlock(block: Block): string {
   return `<section id="${escapeHtml(block.id)}" data-block="${escapeHtml(block.type)}" data-source="${block.source}"${sample}>${lines.join("")}</section>`;
 }
 
-export function createFakeCompiler(catalogue: KitCatalogue = FAKE_CATALOGUE): ProjectCompiler {
+function seedRows(collection: Collection): AppRow[] {
+  return collection.seed.map((values, index) => ({
+    id: `${collection.id}-${String(index + 1)}`,
+    values: Object.fromEntries(
+      Object.entries(values).map(([field, value]): [string, AppValue] => [field, value]),
+    ),
+  }));
+}
+
+export function createFakeAppRuntime(): AppRuntime {
+  const rowsOf = (state: AppState, action: AppAction) => state[action.collectionId] ?? [];
   return {
-    kitVersion: catalogue.kitVersion,
+    stepBudget: 1_000,
+    initial: (collections) =>
+      Object.fromEntries(collections.map((collection) => [collection.id, seedRows(collection)])),
+    reduce(state, action) {
+      const rows = rowsOf(state, action);
+      if (action.type === "add")
+        return {
+          ...state,
+          [action.collectionId]: [...rows, { id: action.rowId, values: action.values }],
+        };
+      if (action.type === "remove")
+        return {
+          ...state,
+          [action.collectionId]: rows.filter((row) => row.id !== action.rowId),
+        };
+      return {
+        ...state,
+        [action.collectionId]: rows.map((row) =>
+          row.id === action.rowId ? { ...row, values: { ...row.values, ...action.values } } : row,
+        ),
+      };
+    },
+    evaluate(expression, row, rows) {
+      if (expression === "count()") return { ok: true, value: rows.length };
+      const field = /^[a-z][A-Za-z0-9]*$/.exec(expression)?.[0];
+      if (field === undefined) return { ok: false, reason: "syntax" };
+      const value = row.values[field];
+      return value === undefined ? { ok: false, reason: "reference" } : { ok: true, value };
+    },
+  };
+}
+
+export function createFakeCompiler(
+  catalogue: KitCatalogue = FAKE_CATALOGUE,
+  options: { kitVersion?: string } = {},
+): ProjectCompiler {
+  const kitVersion = options.kitVersion ?? catalogue.kitVersion;
+  const kitJs = `document.documentElement.dataset.kit=${JSON.stringify(kitVersion)};\n`;
+  return {
+    kitVersion,
     catalogue: () => catalogue,
-    compile(spec, target): CompileResult {
+    appRuntime: () => createFakeAppRuntime(),
+    compile(spec, target, assets): CompileResult {
       const issues = validateSpec(spec, catalogue);
       if (issues.length > 0) return { ok: false, issues };
+      const absent = spec.datasets.filter(
+        (dataset) => assets?.datasets.has(dataset.blobSha256) !== true,
+      );
+      if (absent.length > 0)
+        return {
+          ok: false,
+          issues: absent.map((dataset) => ({
+            code: "dataset_missing" as const,
+            message: `The rows of dataset "${dataset.id}" were not supplied to the compiler`,
+          })),
+        };
+      const datasetLines = spec.datasets.map((dataset) => {
+        const table = assets?.datasets.get(dataset.blobSha256);
+        return `<p data-dataset="${escapeHtml(dataset.id)}">${String(table?.rows.length ?? 0)} rows, ${String(table?.columns.length ?? 0)} columns</p>`;
+      });
       const pages = spec.pages.map((page) => ({
         page,
         file: page.path === "/" ? "index.html" : `${page.path.slice(1)}/index.html`,
@@ -388,13 +455,14 @@ export function createFakeCompiler(catalogue: KitCatalogue = FAKE_CATALOGUE): Pr
               `<link rel="stylesheet" href="${up}assets/kit.css"></head>`,
               `<body data-theme="${escapeHtml(spec.theme.themeId)}"><main>`,
               ...page.blocks.map(renderBlock),
+              ...datasetLines,
               `</main><script src="${up}assets/kit.js"></script></body></html>`,
               "",
             ].join("\n"),
           );
         }),
         file("assets/kit.css", "text/css; charset=utf-8", FAKE_KIT_CSS),
-        file("assets/kit.js", "text/javascript; charset=utf-8", FAKE_KIT_JS),
+        file("assets/kit.js", "text/javascript; charset=utf-8", kitJs),
         ...(target === "export"
           ? [
               file(
@@ -416,9 +484,10 @@ export function createFakeCompiler(catalogue: KitCatalogue = FAKE_CATALOGUE): Pr
         files,
         manifest: {
           projectId: spec.projectId,
-          kitVersion: catalogue.kitVersion,
+          kitVersion,
           specHash: specHash(spec),
           outputHash: outputHash(entries),
+          exportHash: target === "export" ? exportHash(entries) : null,
           target,
           files: entries,
           pages: pages.map(({ page, file: path }) => ({
@@ -486,7 +555,8 @@ export function createFakeScaffolder(catalogue: KitCatalogue = FAKE_CATALOGUE): 
         source: "default",
       };
       const ops: SpecOp[] = [
-        { op: "set_meta", name, archetype },
+        { op: "set_meta", name, archetype, language: "en" },
+        { op: "set_theme", theme: { themeId: FAKE_THEME_ID } },
         { op: "add_page", page: { id: "home", path: "/", title: "Home", showInNav: true } },
         {
           op: "add_block",

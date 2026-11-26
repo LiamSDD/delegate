@@ -3,17 +3,31 @@ import { z } from "zod";
 import { ArchetypeSchema, SlugSchema, StudioStepIdSchema } from "./ids";
 import { STUDIO_LIMITS } from "./limits";
 import { SpecOpSchema } from "./ops";
-import { ContentPackSchema, FillSourceSchema, ProductBriefSchema } from "./spec";
+import { ContentPackSchema, DatasetSchema, FillSourceSchema, ProductBriefSchema } from "./spec";
 
 const BlockTargetSchema = z.strictObject({ pageId: SlugSchema, blockId: SlugSchema.optional() });
 export type BlockTarget = z.infer<typeof BlockTargetSchema>;
 
+export const CHANGE_KIND_ERROR =
+  "A change is exactly one of: a request in words, a list of direct edits, or a version to restore";
+
+export function exactlyOneChange(change: {
+  request?: string | undefined;
+  ops?: readonly unknown[] | undefined;
+  restoreVersionId?: string | undefined;
+}): boolean {
+  const given = [change.request, change.ops, change.restoreVersionId];
+  return given.filter((part) => part !== undefined).length === 1;
+}
+
 export const StudioCreateInputSchema = z.strictObject({
   mode: z.literal("create"),
   projectId: z.uuid(),
+  scaffoldVersionId: z.uuid(),
   brief: z.string().trim().min(3).max(STUDIO_LIMITS.briefChars),
   archetype: ArchetypeSchema.optional(),
   content: ContentPackSchema.optional(),
+  datasets: z.array(DatasetSchema).max(STUDIO_LIMITS.datasets).optional(),
 });
 export type StudioCreateInput = z.infer<typeof StudioCreateInputSchema>;
 
@@ -24,14 +38,25 @@ export const ChangeRequestSchema = z
     parentVersionId: z.uuid(),
     request: z.string().trim().min(1).max(STUDIO_LIMITS.changeRequestChars).optional(),
     ops: z.array(SpecOpSchema).min(1).max(STUDIO_LIMITS.directEditOps).optional(),
+    restoreVersionId: z.uuid().optional(),
     target: BlockTargetSchema.optional(),
   })
-  .refine((change) => (change.request === undefined) !== (change.ops === undefined), {
-    error: "A change is either a request in words or a list of direct edits, not both",
-  });
+  .refine(exactlyOneChange, { error: CHANGE_KIND_ERROR });
 export type ChangeRequest = z.infer<typeof ChangeRequestSchema>;
 
-export const StudioInputSchema = z.union([StudioCreateInputSchema, ChangeRequestSchema]);
+export const StudioBranchInputSchema = z.strictObject({
+  mode: z.literal("branch"),
+  projectId: z.uuid(),
+  sourceProjectId: z.uuid(),
+  sourceVersionId: z.uuid(),
+});
+export type StudioBranchInput = z.infer<typeof StudioBranchInputSchema>;
+
+export const StudioInputSchema = z.union([
+  StudioCreateInputSchema,
+  ChangeRequestSchema,
+  StudioBranchInputSchema,
+]);
 export type StudioInput = z.infer<typeof StudioInputSchema>;
 
 export const UNIT_KINDS = ["scaffold", "brief", "compose", "edit", "fill", "fix", "user"] as const;
@@ -64,7 +89,7 @@ export const BuildUnitSchema = z.strictObject({
 export type BuildUnit = z.infer<typeof BuildUnitSchema>;
 
 export const BuildPlanSchema = z.strictObject({
-  mode: z.enum(["create", "change"]),
+  mode: z.enum(["create", "change", "branch"]),
   projectId: z.uuid(),
   parentVersionId: z.uuid().nullable(),
   units: z.array(BuildUnitSchema).max(120),

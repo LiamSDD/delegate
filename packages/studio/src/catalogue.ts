@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AppScenarioSchema } from "./app";
 import { ArchetypeSchema, KitVersionSchema } from "./ids";
 import { STUDIO_LIMITS } from "./limits";
 import { parseStudioLink } from "./links";
@@ -92,6 +93,7 @@ export const BlockDefinitionSchema = z.strictObject({
   interactive: z.boolean(),
   mayBeSample: z.boolean(),
   maxPerPage: z.number().int().positive().max(STUDIO_LIMITS.blocksPerPage).optional(),
+  scenarios: z.array(AppScenarioSchema).max(6).optional(),
 });
 export type BlockDefinition = z.infer<typeof BlockDefinitionSchema>;
 
@@ -142,6 +144,7 @@ export const SPEC_ISSUE_CODES = [
   "missing_home_page",
   "spec_too_large",
   "block_not_for_archetype",
+  "dataset_missing",
 ] as const;
 export type SpecIssueCode = (typeof SPEC_ISSUE_CODES)[number];
 
@@ -345,10 +348,14 @@ export function specBytes(spec: ProjectSpec): number {
   return new TextEncoder().encode(JSON.stringify(spec)).byteLength;
 }
 
+export function kitCompatible(specKitVersion: string, catalogueKitVersion: string): boolean {
+  return specKitVersion.split(".")[0] === catalogueKitVersion.split(".")[0];
+}
+
 export function validateSpec(spec: ProjectSpec, catalogue: KitCatalogue): SpecIssue[] {
   const scope = { spec, catalogue };
   const issues: SpecIssue[] = [];
-  if (spec.kitVersion !== catalogue.kitVersion)
+  if (!kitCompatible(spec.kitVersion, catalogue.kitVersion))
     issues.push({
       code: "kit_version_mismatch",
       message: `The spec targets kit ${spec.kitVersion}, the catalogue is ${catalogue.kitVersion}`,

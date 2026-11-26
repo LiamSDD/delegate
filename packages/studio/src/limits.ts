@@ -5,6 +5,7 @@ export const STUDIO_LIMITS = {
   pages: 8,
   blocksPerPage: 16,
   blocks: 48,
+  createBlocks: 24,
   slotsPerBlock: 24,
   slotTextChars: 2_000,
   listItems: 24,
@@ -20,6 +21,8 @@ export const STUDIO_LIMITS = {
   requirements: 12,
   contentFacts: 24,
   specBytes: 131_072,
+  guestSpecBytes: 49_152,
+  blobsPerProject: 6,
   outputBytes: 1_572_864,
   outputFiles: 64,
   opsPerUnit: 64,
@@ -30,11 +33,11 @@ export const STUDIO_LIMITS = {
 } as const;
 
 export const STUDIO_BUDGETS = {
-  create: { modelCalls: 40, tokens: 250_000 },
-  change: { modelCalls: 12, tokens: 80_000 },
+  create: { modelCalls: 40, tokens: 250_000, fixReserve: 6 },
+  change: { modelCalls: 20, tokens: 100_000, fixReserve: 4 },
   sliceMs: 240_000,
   maxYields: 6,
-  wallClockMs: 30 * 60_000,
+  finalSliceAfterIdleMs: 30 * 60_000,
   fillConcurrency: 3,
 } as const;
 
@@ -42,7 +45,17 @@ export const STUDIO_RETENTION = {
   guest: { projects: 3, versionsPerProject: 20, projectDays: 7 },
   connected: { projects: 10, versionsPerProject: 40, projectDays: 7 },
   selfHosted: { projects: 50, versionsPerProject: 40 },
-  publication: { defaultDays: 7, maxDays: 30, livePerWorkspace: 3, reportsToSuspend: 3 },
+  publication: {
+    defaultDays: 7,
+    maxDays: 30,
+    livePerWorkspace: 3,
+    livePerGithubUser: 3,
+    perDay: 6,
+    reportsToSuspend: 3,
+    reportsStored: 50,
+  },
   storageBudgetBytes: 150 * 1024 * 1024,
   storageRefuseGuestsAt: 0.9,
+  databaseCeilingBytes: 430 * 1024 * 1024,
+  guestBytesPerDay: 40 * 1024 * 1024,
 } as const;

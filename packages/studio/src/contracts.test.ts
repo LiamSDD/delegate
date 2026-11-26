@@ -32,10 +32,11 @@ const HASH_B = "b".repeat(64);
 
 describe("mission input", () => {
   it("accepts a create request and both kinds of change, and nothing in between", () => {
-    expect(
-      StudioInputSchema.safeParse({ mode: "create", projectId: PROJECT, brief: "A habit tracker" })
-        .success,
-    ).toBe(true);
+    const create = { mode: "create", projectId: PROJECT, brief: "A habit tracker" };
+    expect(StudioInputSchema.safeParse({ ...create, scaffoldVersionId: VERSION }).success).toBe(
+      true,
+    );
+    expect(StudioInputSchema.safeParse(create).success).toBe(false);
     const change = { mode: "change", projectId: PROJECT, parentVersionId: VERSION };
     expect(ChangeRequestSchema.safeParse({ ...change, request: "Make it warmer" }).success).toBe(
       true,
@@ -123,6 +124,7 @@ describe("studio events", () => {
       versionId: VERSION,
       specHash: HASH_A,
       outputHash: HASH_B,
+      kitVersion: "0.0.1",
       title: "Share Paws of Leeds",
       reason: "Publishing a public page needs approval",
       files: 3,

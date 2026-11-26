@@ -39,6 +39,23 @@ export const STUDIO_COPY = {
   shareNeedsGithub:
     "Share links need a connected GitHub account, so that every public page has an accountable author. Download and Open in StackBlitz work for everyone.",
   guestRetention: "Guest projects are deleted after 7 days. Download the project to keep it.",
+  buildQuota: "You have started as many builds as one hour allows. Your projects are saved.",
+  changeQuota: "This project has had as many changes as one hour allows. Try again shortly.",
+  versionLimit:
+    "This project has reached its version limit. Download it, or branch it into a new project to keep going.",
+  unchanged: "Nothing changed, so no new version was made.",
+  continuing:
+    "Still building. It continues while this page is open, and finishes on its own within a day if you leave.",
+  kitUpdated:
+    "Studio's kit was updated after this version was built. The preview shows the current rendering.",
+  shareReports:
+    "A share link is taken down when visitors report it. Only Delegate's operator can restore it.",
+  shareIsConsent:
+    "Your approval confirms these are the pages you want public. It is not a safety review.",
+  aiKeyFollowsHead:
+    "A key follows the project's latest version: features you remove stop working on exported sites.",
+  datasetRules:
+    "CSV only, up to 256 KB, 2,000 rows and 24 columns. Cells are kept as text or numbers; formulas are never run.",
   outOfScope:
     "Studio builds static sites and browser-only apps. It does not build accounts, payments, server databases, file uploads or custom backends.",
 } as const;

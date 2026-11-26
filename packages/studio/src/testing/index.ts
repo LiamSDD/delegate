@@ -1,6 +1,7 @@
 import { applyOps } from "../ops";
 import { type StudioMissionDeps } from "../ports";
-import { emptySpec, type ProjectSpec } from "../spec";
+import { createBaseSpec } from "../rebuild";
+import { type ProjectSpec } from "../spec";
 import {
   createFakeChecker,
   createFakeCompiler,
@@ -8,11 +9,7 @@ import {
   createFakeScaffolder,
   FAKE_KIT_VERSION,
 } from "./kit";
-import {
-  createMemoryStudio,
-  createRecordingContinuation,
-  type MemoryStudioOptions,
-} from "./stores";
+import { createMemoryStudio, type MemoryStudioOptions } from "./stores";
 
 export * from "./kit";
 export * from "./parts";
@@ -24,12 +21,7 @@ export const SAMPLE_BRIEF =
 
 export function sampleSpec(projectId: string = SAMPLE_PROJECT_ID): ProjectSpec {
   const scaffold = createFakeScaffolder().scaffold({ projectId, brief: SAMPLE_BRIEF });
-  const base = emptySpec({
-    projectId,
-    kitVersion: FAKE_KIT_VERSION,
-    name: "Untitled",
-    themeId: "paper",
-  });
+  const base = createBaseSpec({ projectId, kitVersion: FAKE_KIT_VERSION });
   const built = applyOps(base, scaffold.ops);
   if (!built.ok)
     throw new Error(`The sample scaffold is invalid: ${built.issues[0]?.message ?? ""}`);
@@ -46,7 +38,6 @@ export function createSequentialIds(prefix = "22222222-2222-4222-8222-"): () => 
 
 export function createFakeStudioDeps(options: MemoryStudioOptions = {}): StudioMissionDeps & {
   memory: ReturnType<typeof createMemoryStudio>;
-  continuation: ReturnType<typeof createRecordingContinuation>;
 } {
   const memory = createMemoryStudio(options);
   return {
@@ -56,7 +47,6 @@ export function createFakeStudioDeps(options: MemoryStudioOptions = {}): StudioM
     gate: createFakePublishGate(),
     store: memory.store,
     quotas: memory.quotas,
-    continuation: createRecordingContinuation(),
     newId: createSequentialIds(),
     ...(options.githubLogin === undefined || options.githubLogin === null
       ? {}

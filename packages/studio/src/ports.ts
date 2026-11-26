@@ -1,13 +1,16 @@
 import { type AiGatewayRequest, type AiGatewayResponse, type AiKeyRecord } from "./ai";
+import { type AppRuntime } from "./app";
 import { type KitCatalogue, type SpecIssue } from "./catalogue";
 import { type BrowserProbe, type PublishVerdict, type VerificationReport } from "./checks";
+import { type DatasetTables } from "./datasets";
 import { type Archetype } from "./ids";
 import { type SpecOp } from "./ops";
-import { type QuotaDecision, type QuotaScope } from "./quota";
+import { type QuotaBatchDecision, type QuotaDecision, type QuotaTake } from "./quota";
 import { type Publication, type ReportReason } from "./ship";
 import {
   type Block,
   type ContentPack,
+  type Dataset,
   type GenerationMode,
   type ProductBrief,
   type ProjectSpec,
@@ -36,10 +39,15 @@ export type CompileResult =
   | { ok: true; files: ProjectFile[]; manifest: ProjectManifest }
   | { ok: false; issues: SpecIssue[] };
 
+export interface CompileAssets {
+  datasets: DatasetTables;
+}
+
 export interface ProjectCompiler {
   readonly kitVersion: string;
   catalogue(): KitCatalogue;
-  compile(spec: ProjectSpec, target: CompileTarget): CompileResult;
+  appRuntime(): AppRuntime | null;
+  compile(spec: ProjectSpec, target: CompileTarget, assets?: CompileAssets): CompileResult;
 }
 
 export interface ScaffoldInput {
@@ -47,6 +55,7 @@ export interface ScaffoldInput {
   brief: string;
   archetype?: Archetype;
   content?: ContentPack;
+  datasets?: readonly Dataset[];
 }
 
 export interface ScaffoldResult {
@@ -69,6 +78,7 @@ export interface CheckInput {
   spec: ProjectSpec;
   files: readonly ProjectFile[];
   manifest: ProjectManifest;
+  datasets?: DatasetTables;
   brief?: ProductBrief;
   round: number;
 }
@@ -105,6 +115,7 @@ export interface NewVersion {
   spec: ProjectSpec;
   specHash: string;
   outputHash: string;
+  kitVersion: string;
   mode: GenerationMode;
   status: VersionStatus;
   checks: CheckSummary | null;
@@ -119,7 +130,11 @@ export type StoreRefusal =
   | "run_active"
   | "spec_too_large"
   | "not_authorised"
-  | "publication_limit";
+  | "publication_limit"
+  | "run_unknown"
+  | "unchanged"
+  | "identity_denied"
+  | "blob_limit";
 
 export type StoreResult<T> = { ok: true; value: T } | { ok: false; refusal: StoreRefusal };
 
@@ -145,6 +160,7 @@ export interface StudioStore {
     runId: string;
     specHash: string;
     outputHash: string;
+    kitVersion: string;
     slug: string;
     expiresAt: Date;
   }): Promise<StoreResult<Publication>>;
@@ -164,6 +180,7 @@ export interface StudioStore {
 export interface ResolvedPublication {
   publication: Publication;
   spec: ProjectSpec;
+  datasets: DatasetTables;
   workspaceId: string;
   guest: boolean;
 }
@@ -189,13 +206,8 @@ export interface PublicStudioReader {
 }
 
 export interface QuotaStore {
-  take(input: {
-    scope: QuotaScope;
-    subject: string;
-    limit: number;
-    windowSeconds: number;
-    cost?: number;
-  }): Promise<QuotaDecision>;
+  take(input: QuotaTake): Promise<QuotaDecision>;
+  takeAll(takes: readonly QuotaTake[]): Promise<QuotaBatchDecision>;
   storageBytes(): Promise<number>;
 }
 
@@ -206,8 +218,6 @@ export interface PreviewTokens {
 
 export interface ContinuationRequest {
   runId: string;
-  workspaceId: string;
-  userId: string;
   reason: "yield" | "stalled";
   attempt: number;
   notBefore?: Date;
@@ -257,7 +267,6 @@ export interface StudioMissionDeps {
   gate: PublishGate;
   store: StudioStore;
   quotas: QuotaStore;
-  continuation: ContinuationDriver;
   newId(): string;
   connectedGithubLogin?: string;
 }

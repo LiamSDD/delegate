@@ -64,6 +64,7 @@ export const StudioShipRequestedPayloadSchema = z.strictObject({
   versionId: z.uuid(),
   specHash: Sha256Schema,
   outputHash: Sha256Schema,
+  kitVersion: KitVersionSchema,
   title: z.string().min(1).max(200),
   reason: z.string().min(1).max(500),
   files: z.number().int().positive().max(64),

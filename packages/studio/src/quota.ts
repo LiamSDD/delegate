@@ -8,6 +8,8 @@ export const QUOTA_SCOPES = [
   "build.workspace.hour",
   "build.ip.day",
   "change.project.hour",
+  "edit.project.hour",
+  "storage.ip.day",
   "publish.workspace.day",
   "publish.github-user.day",
   "report.reporter.day",
@@ -18,6 +20,8 @@ export const QUOTA_SCOPES = [
   "ai.project.day",
   "ai.global.minute",
   "ai.global.day",
+  "continue.run.minute",
+  "sweep.global.window",
 ] as const;
 export const QuotaScopeSchema = z.enum(QUOTA_SCOPES);
 export type QuotaScope = z.infer<typeof QuotaScopeSchema>;
@@ -32,6 +36,8 @@ export const STUDIO_QUOTAS: Record<QuotaScope, QuotaRule> = {
   "build.workspace.hour": { windowSeconds: HOUR, limit: 12, guestLimit: 6 },
   "build.ip.day": { windowSeconds: DAY, limit: 40 },
   "change.project.hour": { windowSeconds: HOUR, limit: 40, guestLimit: 20 },
+  "edit.project.hour": { windowSeconds: HOUR, limit: 240, guestLimit: 120 },
+  "storage.ip.day": { windowSeconds: DAY, limit: 8_192, guestLimit: 4_096 },
   "publish.workspace.day": { windowSeconds: DAY, limit: 6 },
   "publish.github-user.day": { windowSeconds: DAY, limit: 6 },
   "report.reporter.day": { windowSeconds: DAY, limit: 5 },
@@ -42,7 +48,25 @@ export const STUDIO_QUOTAS: Record<QuotaScope, QuotaRule> = {
   "ai.project.day": { windowSeconds: DAY, limit: 200, guestLimit: 100 },
   "ai.global.minute": { windowSeconds: MINUTE, limit: 10 },
   "ai.global.day": { windowSeconds: DAY, limit: 2_000 },
+  "continue.run.minute": { windowSeconds: MINUTE, limit: 4 },
+  "sweep.global.window": { windowSeconds: 10 * MINUTE, limit: 1 },
 };
+
+export const AI_GATEWAY_QUOTA_ORDER = [
+  "ai.key-ip.minute",
+  "ai.ip.hour",
+  "ai.project.day",
+  "ai.global.minute",
+  "ai.global.day",
+] as const satisfies readonly QuotaScope[];
+
+export const SHARED_QUOTA_SCOPES: readonly QuotaScope[] = ["ai.global.minute", "ai.global.day"];
+
+export const STORAGE_QUOTA_UNIT_BYTES = 1_024;
+
+export function storageQuotaCost(bytes: number): number {
+  return Math.max(1, Math.ceil(bytes / STORAGE_QUOTA_UNIT_BYTES));
+}
 
 export const AI_GATEWAY_SHARE_OF_MODEL_BUDGET = 0.25;
 
@@ -61,6 +85,80 @@ export const QuotaDecisionSchema = z.strictObject({
   resetsAt: z.iso.datetime({ offset: true }),
 });
 export type QuotaDecision = z.infer<typeof QuotaDecisionSchema>;
+
+export interface QuotaTake {
+  scope: QuotaScope;
+  subject: string;
+  limit: number;
+  windowSeconds: number;
+  cost?: number;
+}
+
+export const QuotaBatchDecisionSchema = z.strictObject({
+  allowed: z.boolean(),
+  refused: QuotaDecisionSchema.nullable(),
+  decisions: z.array(QuotaDecisionSchema).max(8),
+});
+export type QuotaBatchDecision = z.infer<typeof QuotaBatchDecisionSchema>;
+
+export const QUOTA_BATCH_MAX = 8;
+
+const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+const IPV6_GROUP = /^[0-9a-f]{1,4}$/;
+export const UNKNOWN_ADDRESS = "unknown";
+
+function ipv4(candidate: string): string | null {
+  const match = IPV4.exec(candidate);
+  if (match === null) return null;
+  const parts = match.slice(1).map(Number);
+  return parts.every((part) => part <= 255) ? parts.join(".") : null;
+}
+
+function ipv6Groups(candidate: string): number[] | null {
+  const halves = candidate.split("::");
+  if (halves.length > 2) return null;
+  const parse = (half: string): number[] | null => {
+    if (half === "") return [];
+    const groups: number[] = [];
+    const pieces = half.split(":");
+    for (const [index, piece] of pieces.entries()) {
+      if (index === pieces.length - 1 && piece.includes(".")) {
+        const dotted = ipv4(piece);
+        if (dotted === null) return null;
+        const [a = 0, b = 0, c = 0, d = 0] = dotted.split(".").map(Number);
+        groups.push(a * 256 + b, c * 256 + d);
+      } else if (IPV6_GROUP.test(piece)) groups.push(Number.parseInt(piece, 16));
+      else return null;
+    }
+    return groups;
+  };
+  const head = parse(halves[0] ?? "");
+  const tail = halves.length === 2 ? parse(halves[1] ?? "") : [];
+  if (head === null || tail === null) return null;
+  if (halves.length === 1) return head.length === 8 ? head : null;
+  const missing = 8 - head.length - tail.length;
+  return missing < 1 ? null : [...head, ...Array<number>(missing).fill(0), ...tail];
+}
+
+export function quotaAddress(raw: string | null | undefined): string {
+  let candidate = (raw ?? "").trim().toLowerCase();
+  if (candidate.startsWith("[")) candidate = candidate.slice(1, candidate.indexOf("]"));
+  const zone = candidate.indexOf("%");
+  if (zone !== -1) candidate = candidate.slice(0, zone);
+  const plain = ipv4(candidate) ?? ipv4(candidate.replace(/:\d{1,5}$/, ""));
+  if (plain !== null) return plain;
+  const groups = ipv6Groups(candidate);
+  if (groups === null) return UNKNOWN_ADDRESS;
+  const mapped = groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff;
+  if (mapped) {
+    const [high = 0, low = 0] = groups.slice(6);
+    return [high >> 8, high & 255, low >> 8, low & 255].join(".");
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((group) => group.toString(16))
+    .join(":")}::/64`;
+}
 
 export function quotaWindowStart(nowMs: number, windowSeconds: number): number {
   const windowMs = windowSeconds * 1_000;

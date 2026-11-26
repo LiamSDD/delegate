@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { verdictAllows } from "../checks";
-import { STUDIO_RETENTION } from "../limits";
+import { DATASET_BLOB_MEDIA_TYPE, encodeDatasetTable } from "../datasets";
+import { STUDIO_LIMITS, STUDIO_RETENTION } from "../limits";
 import { applyOps } from "../ops";
-import { specHash, publicationSlug } from "../node";
+import { sha256Hex, specHash, publicationSlug } from "../node";
 import {
   createFakeChecker,
   createFakeCompiler,
@@ -173,7 +174,8 @@ describe("memory studio store", () => {
     await deps.store.createProject({ id: projectId, name: "Paws", archetype: "landing" });
     const built = compiled(sampleSpec(projectId));
     const versionId = deps.newId();
-    const version = await deps.store.commitVersion({
+    deps.memory.registerRun(RUN);
+    const row = {
       id: versionId,
       projectId,
       parentVersionId: null,
@@ -182,29 +184,19 @@ describe("memory studio store", () => {
       spec: built.spec,
       specHash: built.manifest.specHash,
       outputHash: built.manifest.outputHash,
-      mode: "fallback",
-      status: "scaffold",
+      kitVersion: built.manifest.kitVersion,
+      mode: "fallback" as const,
+      status: "checked" as const,
       checks: null,
-    });
-    return { deps, projectId, versionId, built, version };
+    };
+    const version = await deps.store.commitVersion(row);
+    return { deps, projectId, versionId, built, version, row };
   }
 
   it("numbers versions, moves the head and is idempotent per version id", async () => {
-    const { deps, projectId, versionId, built, version } = await seeded();
+    const { deps, projectId, versionId, version, row } = await seeded();
     expect(version).toMatchObject({ ok: true, value: { number: 0 } });
-    const again = await deps.store.commitVersion({
-      id: versionId,
-      projectId,
-      parentVersionId: null,
-      runId: RUN,
-      label: "First version",
-      spec: built.spec,
-      specHash: built.manifest.specHash,
-      outputHash: built.manifest.outputHash,
-      mode: "fallback",
-      status: "scaffold",
-      checks: null,
-    });
+    const again = await deps.store.commitVersion(row);
     expect(again).toMatchObject({ ok: true, value: { number: 0 } });
     expect(await deps.store.listVersions(projectId)).toHaveLength(1);
     expect((await deps.store.getProject(projectId))?.headVersionId).toBe(versionId);
@@ -250,9 +242,10 @@ describe("memory studio store", () => {
       deps.store.publish({
         projectId,
         versionId,
-        runId: RUN,
+        runId: deps.newId(),
         specHash: built.manifest.specHash,
         outputHash,
+        kitVersion: built.manifest.kitVersion,
         slug,
         expiresAt: new Date(Date.now() + 400 * 86_400_000),
       });
@@ -283,6 +276,7 @@ describe("memory studio store", () => {
       runId: RUN,
       specHash: built.manifest.specHash,
       outputHash: built.manifest.outputHash,
+      kitVersion: built.manifest.kitVersion,
       slug,
       expiresAt: new Date(Date.now() + 86_400_000),
     });
@@ -304,6 +298,7 @@ describe("memory studio store", () => {
       runId: RUN,
       specHash: built.manifest.specHash,
       outputHash: built.manifest.outputHash,
+      kitVersion: built.manifest.kitVersion,
       slug,
       expiresAt: new Date(Date.now() + 86_400_000),
     });
@@ -322,6 +317,172 @@ describe("memory studio store", () => {
     expect(await deps.store.getProject(projectId)).toBeNull();
     expect(await deps.memory.reader.resolvePublication(slug)).toBeNull();
     expect(await deps.memory.reader.resolveAiKey("dpk_abcdefgh", "e".repeat(64))).toBeNull();
+  });
+
+  it("refuses a version from an unknown run, an unchanged spec and an oversized guest spec", async () => {
+    const { deps, versionId, row } = await seeded();
+    const next = { ...row, id: deps.newId(), parentVersionId: versionId };
+    expect(await deps.store.commitVersion({ ...next, runId: deps.newId() })).toEqual({
+      ok: false,
+      refusal: "run_unknown",
+    });
+    expect(await deps.store.commitVersion(next)).toEqual({ ok: false, refusal: "unchanged" });
+    const filler = "x".repeat(STUDIO_LIMITS.slotTextChars);
+    const slots = Object.fromEntries(
+      Array.from({ length: 24 }, (_, index) => [`s${String(index)}`, filler]),
+    );
+    const heavy = {
+      ...row.spec,
+      pages: row.spec.pages.map((page) => ({
+        ...page,
+        blocks: page.blocks.map((block) => ({ ...block, slots: { ...block.slots, ...slots } })),
+      })),
+    };
+    expect(
+      await deps.store.commitVersion({ ...next, spec: heavy, specHash: specHash(heavy) }),
+    ).toEqual({ ok: false, refusal: "spec_too_large" });
+  });
+
+  it("holds the storage budget on every guest version, not only on new projects", async () => {
+    const { deps, versionId, row } = await seeded({ storageBudgetBytes: 100 });
+    const changed = { ...row.spec, name: "Paws of Leeds, renamed" };
+    expect(
+      await deps.store.commitVersion({
+        ...row,
+        id: deps.newId(),
+        parentVersionId: versionId,
+        spec: changed,
+        specHash: specHash(changed),
+      }),
+    ).toEqual({ ok: false, refusal: "storage_full" });
+  });
+
+  it("stores at most six dataset tables per project and hands them to the public reader", async () => {
+    const { deps, projectId } = await seeded();
+    const table = { v: 1 as const, columns: [{ id: "day", label: "Day", type: "text" as const }] };
+    for (let index = 0; index < STUDIO_LIMITS.blobsPerProject; index += 1) {
+      const bytes = encodeDatasetTable({ ...table, rows: [[`row ${String(index)}`]] });
+      expect(
+        await deps.store.putBlob(projectId, {
+          sha256: sha256Hex(bytes),
+          mediaType: DATASET_BLOB_MEDIA_TYPE,
+          bytes,
+        }),
+      ).toMatchObject({ ok: true });
+    }
+    const extra = encodeDatasetTable({ ...table, rows: [["one too many"]] });
+    expect(
+      await deps.store.putBlob(projectId, {
+        sha256: sha256Hex(extra),
+        mediaType: DATASET_BLOB_MEDIA_TYPE,
+        bytes: extra,
+      }),
+    ).toEqual({ ok: false, refusal: "blob_limit" });
+  });
+
+  it("stops a publisher after a takedown: every link suspended, republishing refused, restore is the operator's", async () => {
+    const { deps, projectId, versionId, built } = await seeded({ githubLogin: "octocat" });
+    const publish = (slug: string) =>
+      deps.store.publish({
+        projectId,
+        versionId,
+        runId: deps.newId(),
+        specHash: built.manifest.specHash,
+        outputHash: built.manifest.outputHash,
+        kitVersion: built.manifest.kitVersion,
+        slug,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+    const [first, second] = [publicationSlug(), publicationSlug()];
+    await publish(first);
+    await publish(second);
+    expect(deps.memory.takedown(first, "Phishing")).toBe(true);
+    expect(await deps.memory.reader.resolvePublication(second)).toBeNull();
+    expect(await publish(publicationSlug())).toEqual({ ok: false, refusal: "identity_denied" });
+    expect(deps.memory.restore(second)).toBe(true);
+    expect((await deps.memory.reader.resolvePublication(second))?.publication.slug).toBe(second);
+    expect(await publish(publicationSlug())).toEqual({ ok: false, refusal: "identity_denied" });
+  });
+
+  it("refuses to republish a project or spec whose link was suspended by reports", async () => {
+    const { deps, projectId, versionId, built } = await seeded({ githubLogin: "octocat" });
+    const publish = (slug: string) =>
+      deps.store.publish({
+        projectId,
+        versionId,
+        runId: deps.newId(),
+        specHash: built.manifest.specHash,
+        outputHash: built.manifest.outputHash,
+        kitVersion: built.manifest.kitVersion,
+        slug,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+    const slug = publicationSlug();
+    await publish(slug);
+    for (const reporter of ["r1", "r2", "r3"])
+      await deps.memory.reader.reportPublication({
+        slug,
+        reporterHash: reporter,
+        reason: "phishing",
+      });
+    expect(await publish(publicationSlug())).toEqual({ ok: false, refusal: "not_authorised" });
+  });
+
+  it("uses one approval once, and accepts a new rendering only under another kit version", async () => {
+    const { deps, projectId, versionId, built } = await seeded({ githubLogin: "octocat" });
+    const base = {
+      projectId,
+      versionId,
+      specHash: built.manifest.specHash,
+      kitVersion: built.manifest.kitVersion,
+      expiresAt: new Date(Date.now() + 86_400_000),
+    };
+    const runId = deps.newId();
+    const outputHash = built.manifest.outputHash;
+    expect(
+      (await deps.store.publish({ ...base, runId, outputHash, slug: publicationSlug() })).ok,
+    ).toBe(true);
+    expect(
+      await deps.store.publish({ ...base, runId, outputHash, slug: publicationSlug() }),
+    ).toEqual({ ok: false, refusal: "not_authorised" });
+    const other = "d".repeat(64);
+    expect(
+      await deps.store.publish({
+        ...base,
+        runId: deps.newId(),
+        outputHash: other,
+        slug: publicationSlug(),
+      }),
+    ).toEqual({ ok: false, refusal: "stale_parent" });
+    expect(
+      (
+        await deps.store.publish({
+          ...base,
+          runId: deps.newId(),
+          outputHash: other,
+          kitVersion: "0.0.2",
+          slug: publicationSlug(),
+        })
+      ).ok,
+    ).toBe(true);
+  });
+
+  it("takes several quotas together or none of them", async () => {
+    const { quotas } = createMemoryStudio({ now: () => new Date("2026-11-25T12:00:30Z") });
+    const takes = (ip: string) => [
+      { scope: "ai.ip.hour" as const, subject: ip, limit: 1, windowSeconds: 3_600 },
+      { scope: "ai.global.day" as const, subject: "all", limit: 5, windowSeconds: 86_400 },
+    ];
+    expect(await quotas.takeAll(takes("203.0.113.9"))).toMatchObject({
+      allowed: true,
+      refused: null,
+    });
+    const refused = await quotas.takeAll(takes("203.0.113.9"));
+    expect(refused).toMatchObject({ allowed: false, refused: { scope: "ai.ip.hour", used: 1 } });
+    expect(refused.decisions[1]).toMatchObject({ scope: "ai.global.day", used: 1 });
+    for (let index = 0; index < 20; index += 1) await quotas.takeAll(takes("203.0.113.9"));
+    expect((await quotas.takeAll(takes("198.51.100.4"))).decisions[1]).toMatchObject({ used: 2 });
+    await expect(quotas.takeAll([])).rejects.toThrow("between 1 and 8");
   });
 
   it("counts quota per scope, subject and window", async () => {

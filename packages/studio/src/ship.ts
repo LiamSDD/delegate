@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { Sha256Schema } from "./ids";
+import { KitVersionSchema, Sha256Schema } from "./ids";
 import { STUDIO_RETENTION } from "./limits";
 import { FileEntrySchema } from "./version";
 
@@ -55,6 +55,7 @@ export const PublicationSchema = z.strictObject({
   status: PublicationStatusSchema,
   specHash: Sha256Schema,
   outputHash: Sha256Schema,
+  kitVersion: KitVersionSchema,
   runId: z.uuid(),
   publishedByGithubLogin: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/),
   reports: z.number().int().nonnegative(),
@@ -63,6 +64,19 @@ export const PublicationSchema = z.strictObject({
   suspendedReason: z.string().max(200).nullable(),
 });
 export type Publication = z.infer<typeof PublicationSchema>;
+
+export type HostedRender = "serve" | "serve_rechecked" | "withhold";
+
+export function decideHostedRender(input: {
+  approved: { outputHash: string; kitVersion: string };
+  rendered: { outputHash: string; kitVersion: string };
+  recheck: () => { gate: "pass" | "fail"; allowed: boolean };
+}): HostedRender {
+  if (input.rendered.outputHash === input.approved.outputHash) return "serve";
+  if (input.rendered.kitVersion === input.approved.kitVersion) return "withhold";
+  const verdict = input.recheck();
+  return verdict.gate === "pass" && verdict.allowed ? "serve_rechecked" : "withhold";
+}
 
 export function sharePath(slug: string): string {
   return `/s/${slug}`;
