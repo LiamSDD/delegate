@@ -40,6 +40,7 @@ interface LiveJob {
   sandbox: Sandbox;
   installed: boolean;
   serving: boolean;
+  usedMs: number;
 }
 
 function tail(text: string): string {
@@ -252,7 +253,7 @@ export function createCodeSandboxRunner(
               ? { ports: [job.template.output.port] }
               : {},
           );
-          entry = { sandbox, installed: false, serving: false };
+          entry = { sandbox, installed: false, serving: false, usedMs: 0 };
           live.set(job.jobId, entry);
         }
       } catch (error) {
@@ -260,7 +261,8 @@ export function createCodeSandboxRunner(
         return { report: refusedReport(job, "unavailable", "sandbox_unavailable"), build: null };
       }
       const sandbox = entry.sandbox;
-      const deadline = started + wallClockMs;
+      const budgetMs = Math.max(0, wallClockMs - entry.usedMs);
+      const deadline = started + budgetMs;
       const steps: SandboxStepReport[] = [];
       let build: BuildFile[] | null = null;
       let preview: CodePreview | null = null;
@@ -321,9 +323,10 @@ export function createCodeSandboxRunner(
           status: passed ? "passed" : "failed",
           refusal: null,
           steps,
-          cpuMsCharged: cpuMsCharged(Math.min(now() - started, wallClockMs)),
+          cpuMsCharged: cpuMsCharged(Math.min(now() - started, budgetMs)),
           preview,
         });
+        entry.usedMs += Math.min(now() - started, budgetMs);
         if (passed && !entry.serving) await close(job.jobId);
         return { report, build };
       } catch (error) {
@@ -333,7 +336,7 @@ export function createCodeSandboxRunner(
           report: SandboxJobReportSchema.parse({
             ...refusedReport(job, "unavailable", "sandbox_unavailable"),
             steps,
-            cpuMsCharged: cpuMsCharged(Math.min(now() - started, wallClockMs)),
+            cpuMsCharged: cpuMsCharged(Math.min(now() - started, budgetMs)),
           }),
           build: null,
         };
