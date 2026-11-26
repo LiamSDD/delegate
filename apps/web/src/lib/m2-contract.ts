@@ -38,7 +38,13 @@ export type RunnableMissionId = (typeof RUNNABLE_MISSION_IDS)[number];
 export const SHIP_MISSION_ID = "ship-a-pr" as const;
 export const AUTOPILOT_MISSION = "autopilot" as const;
 export type AutopilotMissionId = typeof AUTOPILOT_MISSION;
-export const FEATURE_MISSION_IDS = ["studio", "studio-ship"] as const;
+export const FEATURE_MISSION_IDS = [
+  "studio",
+  "studio-ship",
+  "studio-code",
+  "studio-code-ship",
+  "studio-public",
+] as const;
 export type FeatureMissionId = (typeof FEATURE_MISSION_IDS)[number];
 export type ExecutableMissionId = RunnableMissionId | typeof SHIP_MISSION_ID | FeatureMissionId;
 

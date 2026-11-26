@@ -15,6 +15,9 @@ describe("isStudioEnabled", () => {
     pullRequests: true,
     aiGateway: true,
     queueContinuation: true,
+    codeTier: true,
+    fullStack: true,
+    publicLinks: true,
   };
 
   it("is off in production until the code constant is turned on, whatever the environment says", () => {

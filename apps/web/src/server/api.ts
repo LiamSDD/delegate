@@ -5,7 +5,11 @@ import {
   MAX_FORK_OBJECTIVE_CHARS,
   parseGithubRepoUrl,
 } from "@delegate/runtime";
-import type { StudioMissionDeps } from "@delegate/studio";
+import type {
+  StudioCodeMissionDeps,
+  StudioMissionDeps,
+  StudioPublicMissionDeps,
+} from "@delegate/studio";
 import { z } from "zod";
 
 import {
@@ -71,6 +75,11 @@ export interface ApiDeps {
   shipEnabled?: boolean;
   shipInstallations?: (workspaceId: string, userId: string) => FindInstallation;
   studio?: (app: AppDatabase, ctx: RunContext) => Promise<StudioMissionDeps | undefined>;
+  studioCode?: (app: AppDatabase, ctx: RunContext) => Promise<StudioCodeMissionDeps | undefined>;
+  studioPublic?: (
+    app: AppDatabase,
+    ctx: RunContext,
+  ) => Promise<StudioPublicMissionDeps | undefined>;
 }
 
 export type ApiErrorCode =

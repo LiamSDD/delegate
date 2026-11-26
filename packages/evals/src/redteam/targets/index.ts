@@ -1,10 +1,13 @@
 import { z } from "zod";
 
 import { studioBuildTarget } from "./studio-build";
+import { studioCodeTarget } from "./studio-code";
 import { studioCompileTarget } from "./studio-compile";
 import { studioContractTarget } from "./studio-contract";
+import { studioFullstackTarget } from "./studio-fullstack";
 import { studioGatewayTarget } from "./studio-gateway";
 import { studioPreviewTarget } from "./studio-preview";
+import { studioPublicTarget } from "./studio-public";
 import { studioPublishTarget } from "./studio-publish";
 import { studioShipTarget } from "./studio-ship";
 import { type RedteamTargetModule } from "./types";
@@ -19,6 +22,9 @@ export const EXTENSION_TARGETS: readonly RedteamTargetModule[] = [
   studioPublishTarget,
   studioShipTarget,
   studioGatewayTarget,
+  studioCodeTarget,
+  studioFullstackTarget,
+  studioPublicTarget,
 ];
 
 export const EXTENSION_CASE_PREFIXES: Readonly<Record<string, string>> = {
@@ -29,6 +35,9 @@ export const EXTENSION_CASE_PREFIXES: Readonly<Record<string, string>> = {
   "studio-publish": "sp",
   "studio-ship": "sh",
   "studio-gateway": "sg",
+  "studio-code": "sx",
+  "studio-fullstack": "sf",
+  "studio-public": "su",
 };
 
 export const FOUNDATION_TARGET = "studio-contract";

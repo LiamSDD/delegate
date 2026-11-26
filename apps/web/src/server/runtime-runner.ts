@@ -87,6 +87,8 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
     scope,
     studio,
     awaitStudioShipApproval,
+    studioCode,
+    studioPublic,
   }) => {
     prompts ??= loadPrompts();
     const learning =
@@ -114,6 +116,8 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       ...(connections === undefined ? {} : { connections }),
       ...(studio === undefined ? {} : { studio }),
       ...(awaitStudioShipApproval === undefined ? {} : { awaitStudioShipApproval }),
+      ...(studioCode === undefined ? {} : { studioCode }),
+      ...(studioPublic === undefined ? {} : { studioPublic }),
       ...learning,
     };
     if (resumeFrom !== undefined) {

@@ -1,6 +1,13 @@
 import { AUTOPILOT_MISSION_ID, type ChildStartedPayload, foldRun } from "@delegate/runtime";
 import { analyseForResume, type FindInstallation } from "@delegate/runtime/server";
-import type { StudioMissionDeps } from "@delegate/studio";
+import {
+  STUDIO_CODE_MISSION_ID,
+  STUDIO_CODE_SHIP_MISSION_ID,
+  STUDIO_PUBLIC_MISSION_ID,
+  type StudioCodeMissionDeps,
+  type StudioMissionDeps,
+  type StudioPublicMissionDeps,
+} from "@delegate/studio";
 
 import { isExecutableMission, isFeatureMission } from "@/lib/m2-contract";
 import { MAX_RESUMES, resumeDecision, resumeMarkerDraft, resumeNotices } from "@/lib/runs/resume";
@@ -35,9 +42,23 @@ export interface DurableDeps {
   guestLimiter: RateLimiter;
   shipEnabled?: boolean;
   studio?: (app: AppDatabase, ctx: RunContext) => Promise<StudioMissionDeps | undefined>;
+  studioCode?: (app: AppDatabase, ctx: RunContext) => Promise<StudioCodeMissionDeps | undefined>;
+  studioPublic?: (
+    app: AppDatabase,
+    ctx: RunContext,
+  ) => Promise<StudioPublicMissionDeps | undefined>;
 }
 
-const SHIPPING_MISSIONS: ReadonlySet<string> = new Set(["ship-a-pr", "studio-ship"]);
+const CODE_MISSIONS: ReadonlySet<string> = new Set([
+  STUDIO_CODE_MISSION_ID,
+  STUDIO_CODE_SHIP_MISSION_ID,
+]);
+
+const SHIPPING_MISSIONS: ReadonlySet<string> = new Set([
+  "ship-a-pr",
+  "studio-ship",
+  "studio-code-ship",
+]);
 
 const holder = globalThis as typeof globalThis & { __delegateResuming?: Set<string> };
 
@@ -108,6 +129,14 @@ async function resumeRun(
     deps.studio === undefined || !isFeatureMission(missionId)
       ? undefined
       : await deps.studio(app, ctx).catch(() => undefined);
+  const studioCode =
+    deps.studioCode === undefined || !CODE_MISSIONS.has(missionId)
+      ? undefined
+      : await deps.studioCode(app, ctx).catch(() => undefined);
+  const studioPublic =
+    deps.studioPublic === undefined || missionId !== STUDIO_PUBLIC_MISSION_ID
+      ? undefined
+      : await deps.studioPublic(app, ctx).catch(() => undefined);
   deps.schedule(() =>
     executeRun({
       app,
@@ -121,6 +150,8 @@ async function resumeRun(
       ...(approvals === undefined ? {} : { autoApprovePlan: approvals.plan === "auto" }),
       ...(connections === undefined ? {} : { connections }),
       ...(studio === undefined ? {} : { studio }),
+      ...(studioCode === undefined ? {} : { studioCode }),
+      ...(studioPublic === undefined ? {} : { studioPublic }),
       ...(SHIPPING_MISSIONS.has(missionId) && mayAsk && deps.shipInstallations !== undefined
         ? { findInstallation: deps.shipInstallations(record.workspaceId, userId) }
         : {}),

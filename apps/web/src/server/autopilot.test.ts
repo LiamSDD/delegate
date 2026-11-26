@@ -108,6 +108,9 @@ function deliverables(args: MissionRunArgs, track: Track) {
       ];
     case "studio":
     case "studio-ship":
+    case "studio-code":
+    case "studio-code-ship":
+    case "studio-public":
       return [];
   }
 }

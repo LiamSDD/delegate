@@ -12,6 +12,14 @@
     "./schema": {
       "types": "./src/schema/index.ts",
       "default": "./src/schema/index.ts"
+    },
+    "./studio-code": {
+      "types": "./src/studio-code/index.ts",
+      "default": "./src/studio-code/index.ts"
+    },
+    "./studio-public": {
+      "types": "./src/studio-public/index.ts",
+      "default": "./src/studio-public/index.ts"
     }
   },
   "scripts": {

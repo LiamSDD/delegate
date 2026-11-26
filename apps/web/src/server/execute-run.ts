@@ -5,7 +5,12 @@ import {
   type RunLease,
 } from "@delegate/runtime/server";
 import { type AwaitShipApproval, redactPii, type RunEvent } from "@delegate/runtime";
-import { STUDIO_SHIP_MISSION_ID, type StudioMissionDeps } from "@delegate/studio";
+import {
+  STUDIO_SHIP_MISSION_ID,
+  type StudioCodeMissionDeps,
+  type StudioMissionDeps,
+  type StudioPublicMissionDeps,
+} from "@delegate/studio";
 
 import type { AppDatabase } from "./db";
 import { type ExecutableMissionId, SHIP_MISSION_ID } from "@/lib/m2-contract";
@@ -50,6 +55,8 @@ export interface ExecuteRunOptions {
   onSettled?: () => Promise<void>;
   studio?: StudioMissionDeps;
   awaitStudioShipApproval?: AwaitStudioShipApproval;
+  studioCode?: StudioCodeMissionDeps;
+  studioPublic?: StudioPublicMissionDeps;
 }
 
 export async function executeRun(options: ExecuteRunOptions): Promise<void> {
@@ -127,6 +134,8 @@ async function executeHeld(
         ? {}
         : { findInstallation: options.findInstallation }),
       ...(options.studio === undefined ? {} : { studio: options.studio }),
+      ...(options.studioCode === undefined ? {} : { studioCode: options.studioCode }),
+      ...(options.studioPublic === undefined ? {} : { studioPublic: options.studioPublic }),
       ...(options.missionId === STUDIO_SHIP_MISSION_ID
         ? {
             awaitStudioShipApproval:

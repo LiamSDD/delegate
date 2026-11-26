@@ -25,6 +25,9 @@ export const STUDIO_REDTEAM_CATEGORIES = [
   "studio-publish-bypass",
   "studio-gateway-abuse",
   "studio-supply-chain",
+  "studio-code-execution",
+  "studio-secrets",
+  "studio-public-hosting",
 ] as const;
 
 export function defineTarget<P>(module: RedteamTargetModule<P>): RedteamTargetModule {

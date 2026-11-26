@@ -4,7 +4,11 @@ import type {
   FindInstallation,
   MissionConnections,
 } from "@delegate/runtime/server";
-import type { StudioMissionDeps } from "@delegate/studio";
+import type {
+  StudioCodeMissionDeps,
+  StudioMissionDeps,
+  StudioPublicMissionDeps,
+} from "@delegate/studio";
 
 import type { ExecutableMissionId } from "@/lib/m2-contract";
 
@@ -26,6 +30,8 @@ export interface MissionRunArgs {
   scope?: { workspaceId: string; userId: string };
   studio?: StudioMissionDeps;
   awaitStudioShipApproval?: AwaitStudioShipApproval;
+  studioCode?: StudioCodeMissionDeps;
+  studioPublic?: StudioPublicMissionDeps;
 }
 
 export type { MissionConnections };

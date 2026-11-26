@@ -31,10 +31,20 @@ export const STUDIO: Readonly<Record<StudioFeature, boolean>> = {
   pullRequests: false,
   aiGateway: false,
   queueContinuation: false,
+  codeTier: false,
+  fullStack: false,
+  publicLinks: false,
 };
 
 export type StudioFeature =
-  "enabled" | "sharing" | "pullRequests" | "aiGateway" | "queueContinuation";
+  | "enabled"
+  | "sharing"
+  | "pullRequests"
+  | "aiGateway"
+  | "queueContinuation"
+  | "codeTier"
+  | "fullStack"
+  | "publicLinks";
 
 export interface StudioEnv {
   NODE_ENV?: string | undefined;
