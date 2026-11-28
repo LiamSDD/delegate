@@ -781,7 +781,11 @@ export {
 } from "./knowledge/memory-store";
 export { reciprocalRankFusion, retrieve, RETRIEVAL_DEFAULTS } from "./knowledge/retrieve";
 export { memoryNotes, recordRunMemory, MEMORY_KEYS } from "./knowledge/workspace-memory";
-export { assistantIdForRun } from "./missions/build-agent/run";
+export { assistantIdForRun, type AgentAssistantLink } from "./missions/build-agent/run";
+export {
+  type AgentChildRunRequest,
+  type CustomAgentMissionDeps,
+} from "./missions/custom-agent/run";
 export * from "./connectors";
 export * from "./tools/approvals";
 export {

@@ -88,6 +88,8 @@ Two guards worth knowing:
 | `delegate reject-plan <run-id> [--reason <text>]` | Reject it |
 | `delegate artifacts list <run-id>` | List a run's artifacts |
 | `delegate artifacts get <run-id> <artifact-id> [--output <file>]` | Print or save one artifact's content |
+| `delegate agents list` | The workspace's saved agents, by slug |
+| `delegate agents run <slug> <message> [--wait]` | Send a saved agent a message; `--wait` prints its reply |
 
 Every command that talks to the API takes `--api-url <url>` and `--json`.
 

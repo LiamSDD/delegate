@@ -48,6 +48,8 @@ Branch on `code`, never on `message`.
 | `not_found` | 404 | Nothing with that id is visible to this token's workspace. |
 | `run_finished` | 409 | The run already reached a terminal state. |
 | `no_pending_plan` | 409 | The run has no plan waiting for a decision. |
+| `version_conflict` | 409 | Someone saved this agent since you read it; read it again and reapply your edit. |
+| `slug_taken` | 409 | Another agent in this workspace already uses this slug. |
 | `idempotency_in_progress` | 409 | A request with this `Idempotency-Key` is still being processed; retry shortly. |
 | `payload_too_large` | 413 | The body is larger than the operation accepts (8 KB; 64 KB for chat). |
 | `unsupported_media_type` | 415 | The body must be `application/json`. |
@@ -91,6 +93,12 @@ Another workspace's run is `not_found`, not `forbidden`: the API does not reveal
 | `POST /api/v1/model-credentials/{credentialId}/test` | Check a saved model key again |
 | `DELETE /api/v1/model-credentials/{credentialId}` | Delete a saved model key |
 | `PUT /api/v1/model-credentials/settings` | Choose the model for each role, the free-models switches and the spend caps |
+| `GET /api/v1/agents` | Saved agents, most recently changed first |
+| `POST /api/v1/agents` | Save a new agent (`{ "spec": ... }`) |
+| `GET /api/v1/agents/{agentId}` | One saved agent by id or slug, with its definition and version |
+| `PATCH /api/v1/agents/{agentId}` | Replace its definition (`{ "spec": ..., "version": n }`); a stale version answers `version_conflict` |
+| `DELETE /api/v1/agents/{agentId}` | Archive it (204); its trigger token stops working |
+| `POST /api/v1/agents/{agentId}/runs` | Send it a message (`{ "message": "..." }`); the saved definition is the one that runs |
 | `GET /api/v1/openapi.json` | This API as OpenAPI 3.1 |
 
 Approving side effects (a connector tool call, opening a pull request) is deliberately **not** in the API. Those decisions are made by a person in the web app, where the full arguments or the diff are shown. A run that waits for one lists it in `pendingApprovals` and links to the page in `webUrl`.
@@ -195,6 +203,7 @@ console.log(finished.status, finished.deliverable?.title, finished.webUrl);
 - `runs.create`, `get`, `list`, `iterate` (all pages), `cancel`, `approvePlan`, `rejectPlan`, `listEvents`, `events`, `wait`
 - `artifacts.list`, `artifacts.get`
 - `assistants.list`, `assistants.chat`, `assistants.chatStream`
+- `agents.list`, `create`, `get`, `update`, `archive`, `run`
 - `runs.events(runId, { after, signal })` is an async iterator over the event stream. It reconnects from the last sequence when the server closes the stream and ends after the terminal event.
 - `waitForRun(runId, { timeoutMs, until })` polls until the run is terminal, or with `until: "attention"` until it needs a decision. It throws `DelegateTimeoutError` (with `lastRun`) when the time is up; the default is ten minutes.
 - Every `POST` gets an `Idempotency-Key` automatically, so the SDK can retry it safely; pass `{ idempotencyKey }` to choose your own. Requests are retried twice on connection errors, `429`, `502`, `503` and `504`, honouring `Retry-After` up to 30 seconds.

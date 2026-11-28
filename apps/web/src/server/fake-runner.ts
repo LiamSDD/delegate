@@ -1,4 +1,12 @@
-import { foldRun, type PlanStep, type RunEvent } from "@delegate/runtime";
+import {
+  AGENT_REPLY_KIND,
+  CUSTOM_AGENT_STEP_ID,
+  CustomAgentInputSchema,
+  customAgentPlan,
+  foldRun,
+  type PlanStep,
+  type RunEvent,
+} from "@delegate/runtime";
 import { z } from "zod";
 
 import type { Brief } from "@/lib/runs/brief";
@@ -332,6 +340,46 @@ export function resumedScript(
   );
 }
 
+export function simulatedAgentScript(runId: string, input: unknown): EventDraft[] {
+  const { spec, message } = CustomAgentInputSchema.parse(input);
+  const quoted = message.length > 300 ? `${message.slice(0, 299)}…` : message;
+  const text = `Simulated reply from ${spec.name}: the dev runner received "${quoted}". Turn the fake runner off for a real answer from the agent's model, tools and knowledge.`;
+  const artifactId = `${runId}_agent_reply`;
+  return [
+    {
+      type: "plan.proposed",
+      payload: { version: 1, steps: customAgentPlan(spec), source: "default" },
+    },
+    {
+      type: "plan.approved",
+      payload: {
+        version: 1,
+        approvedBy: { type: "system", id: "custom-agent" },
+        reason:
+          "A saved agent answers in one fixed step; each side effect still asks for approval.",
+      },
+    },
+    { type: "step.started", stepId: CUSTOM_AGENT_STEP_ID, payload: {} },
+    {
+      type: "artifact.created",
+      stepId: CUSTOM_AGENT_STEP_ID,
+      payload: {
+        artifactId,
+        kind: AGENT_REPLY_KIND,
+        title: `${spec.name} reply`.slice(0, 200),
+        version: 1,
+        content: { text, citations: [], toolCalls: [] },
+      },
+    },
+    {
+      type: "step.completed",
+      stepId: CUSTOM_AGENT_STEP_ID,
+      payload: { outcome: "succeeded", summary: text.slice(0, 280), artifactIds: [artifactId] },
+    },
+    { type: "run.completed", payload: { summary: text.slice(0, 280) } },
+  ];
+}
+
 export function createFakeRunner(options: { delayMs?: number } = {}): MissionRunner {
   const delayMs = options.delayMs ?? 450;
   return async ({ runId, missionId, input, emit, signal, awaitPlanApproval, resumeFrom }) => {
@@ -348,7 +396,6 @@ export function createFakeRunner(options: { delayMs?: number } = {}): MissionRun
       });
       return { status: "failed" };
     }
-    const { url } = inputSchema.parse(input);
     const play = async (drafts: readonly EventDraft[]) => {
       for (const draft of drafts) {
         if (delayMs > 0) await abortableSleep(delayMs, signal);
@@ -357,6 +404,11 @@ export function createFakeRunner(options: { delayMs?: number } = {}): MissionRun
       }
       return true;
     };
+    if (missionId === "custom-agent")
+      return (await play(simulatedAgentScript(runId, input)))
+        ? { status: "completed" }
+        : { status: "failed" };
+    const { url } = inputSchema.parse(input);
     if (resumeFrom !== undefined) {
       return (await play(resumedScript(runId, missionId, url, resumeFrom)))
         ? { status: "completed" }

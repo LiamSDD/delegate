@@ -10,6 +10,8 @@ export const API_ERROR_STATUS = {
   not_found: 404,
   run_finished: 409,
   no_pending_plan: 409,
+  version_conflict: 409,
+  slug_taken: 409,
   idempotency_in_progress: 409,
   payload_too_large: 413,
   unsupported_media_type: 415,
@@ -33,6 +35,9 @@ export const API_ERROR_MEANINGS: Record<ApiErrorCode, string> = {
   not_found: "Nothing with that id is visible to this token's workspace.",
   run_finished: "The run already reached a terminal state.",
   no_pending_plan: "The run has no plan waiting for a decision.",
+  version_conflict:
+    "Someone saved this agent since you read it; read it again and reapply your edit.",
+  slug_taken: "Another agent in this workspace already uses this slug.",
   idempotency_in_progress: "A request with this Idempotency-Key is still being processed.",
   payload_too_large: "The request body is larger than this operation accepts.",
   unsupported_media_type: "The request body must be application/json.",

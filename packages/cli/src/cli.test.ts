@@ -140,6 +140,8 @@ describe("delegate: usage", () => {
       "delegate reject-plan <run-id>",
       "delegate artifacts list <run-id>",
       "delegate artifacts get <run-id> <artifact-id>",
+      "delegate agents list",
+      "delegate agents run <slug> <message>",
     ]) {
       expect(guide, command).toContain(command);
       expect(HELP, command).toContain(command);
@@ -831,5 +833,64 @@ describe("delegate runs, plans and artifacts", () => {
     expect(JSON.parse(written ?? "null")).toMatchObject({ artifactId: "brief", version: 3 });
     const missing = session(api);
     expect(await runCli(["artifacts", "get", run.id, "nope"], missing)).toBe(EXIT.notFound);
+  });
+});
+
+describe("delegate agents", () => {
+  it("agents list prints each saved agent by slug", async () => {
+    const api = createFakeApi();
+    api.addAgent({ slug: "support-bot", name: "Support bot", description: "Sorts tickets." });
+    const io = session(api);
+    expect(await runCli(["agents", "list"], io)).toBe(EXIT.ok);
+    expect(io.text()).toContain("support-bot");
+    expect(io.text()).toContain("Support bot");
+    expect(api.requests.map((request) => `${request.method} ${request.path}`)).toEqual([
+      "GET /agents",
+    ]);
+  });
+
+  it("agents run --wait prints the reply text and exits 0", async () => {
+    const api = createFakeApi();
+    api.addAgent({ slug: "support-bot" });
+    api.onAgentRun = (run) => {
+      api.setRun(run.id, {
+        status: "completed",
+        terminal: true,
+        finishedAt: "2026-11-25T12:01:00.000Z",
+        deliverable: {
+          artifactId: `${run.id}_agent_reply`,
+          kind: "agent-reply",
+          title: "Support bot reply",
+          version: 1,
+          content: {
+            text: "Ticket 42 is urgent: the customer cannot log in.",
+            citations: [],
+            toolCalls: [],
+          },
+        },
+      });
+    };
+    const io = session(api);
+    expect(
+      await runCli(["agents", "run", "support-bot", "Sort today's tickets", "--wait"], io),
+    ).toBe(EXIT.ok);
+    expect(io.text()).toContain("Ticket 42 is urgent: the customer cannot log in.");
+    const started = api.requests.find((request) => request.method === "POST");
+    expect(started?.path).toBe("/agents/support-bot/runs");
+    expect(started?.body).toEqual({ message: "Sort today's tickets" });
+  });
+
+  it("agents run without --wait prints where the run is and exits 0", async () => {
+    const api = createFakeApi();
+    api.addAgent({ slug: "support-bot" });
+    const io = session(api);
+    expect(await runCli(["agents", "run", "support-bot", "Hi"], io)).toBe(EXIT.ok);
+    expect(io.text()).toMatch(/Started support-bot run [0-9a-f-]{36}/);
+    expect(io.text()).toContain(`${FAKE_ORIGIN}/runs/`);
+  });
+
+  it("agents run on an unknown slug exits 4", async () => {
+    const io = session(createFakeApi());
+    expect(await runCli(["agents", "run", "nobody", "Hi"], io)).toBe(EXIT.notFound);
   });
 });

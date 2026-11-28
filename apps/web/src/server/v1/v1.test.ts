@@ -67,7 +67,7 @@ function deps(overrides: Parameters<typeof testV1Deps>[2] = {}): V1Deps {
 }
 
 function send(
-  method: "GET" | "POST" | "PUT" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   options: SendOptions = {},
   using: V1Deps = deps(),
@@ -120,7 +120,7 @@ describe("v1 authentication", () => {
   it("rejects malformed, unknown and revoked tokens on every operation", async () => {
     const { session, token, tokenId } = await workspaceWithToken(app);
     const run = await createRun(token, XRAY);
-    const calls: ["GET" | "POST" | "PUT" | "DELETE", string, unknown?][] = [
+    const calls: ["GET" | "POST" | "PUT" | "PATCH" | "DELETE", string, unknown?][] = [
       ["POST", "/runs", XRAY],
       ["GET", "/runs"],
       ["GET", `/runs/${run.id}`],
@@ -137,6 +137,12 @@ describe("v1 authentication", () => {
       ["POST", `/model-credentials/${run.id}/test`],
       ["DELETE", `/model-credentials/${run.id}`],
       ["PUT", "/model-credentials/settings", {}],
+      ["GET", "/agents"],
+      ["POST", "/agents", { spec: {} }],
+      ["GET", `/agents/${run.id}`],
+      ["PATCH", `/agents/${run.id}`, { spec: {}, version: 1 }],
+      ["DELETE", `/agents/${run.id}`],
+      ["POST", `/agents/${run.id}/runs`, { message: "hi" }],
     ];
     expect(calls).toHaveLength(Object.keys(OPERATIONS).length - 1);
     for (const bad of ["nope", `${token.slice(0, -2)}xx`, ""]) {

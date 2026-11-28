@@ -103,6 +103,8 @@ export type ApiErrorCode =
   | "not_found"
   | "run_finished"
   | "no_pending_plan"
+  | "version_conflict"
+  | "slug_taken"
   | "invalid_plan"
   | "forbidden"
   | "run_not_finished"

@@ -46,7 +46,10 @@ export const FEATURE_MISSION_IDS = [
   "studio-public",
 ] as const;
 export type FeatureMissionId = (typeof FEATURE_MISSION_IDS)[number];
-export type ExecutableMissionId = RunnableMissionId | typeof SHIP_MISSION_ID | FeatureMissionId;
+export const AGENT_MISSION_ID = "custom-agent" as const;
+export type AgentMissionId = typeof AGENT_MISSION_ID;
+export type ExecutableMissionId =
+  RunnableMissionId | typeof SHIP_MISSION_ID | FeatureMissionId | AgentMissionId;
 
 export const UNFORKABLE_MISSION_IDS = FEATURE_MISSION_IDS;
 export const STUDIO_FORK_REFUSAL =
@@ -59,6 +62,7 @@ export function isFeatureMission(mission: string): mission is FeatureMissionId {
 export function isExecutableMission(mission: string): mission is ExecutableMissionId {
   return (
     mission === SHIP_MISSION_ID ||
+    mission === AGENT_MISSION_ID ||
     isFeatureMission(mission) ||
     (RUNNABLE_MISSION_IDS as readonly string[]).includes(mission)
   );
@@ -84,6 +88,7 @@ export const MISSION_LABELS: Record<string, string> = {
   autopilot: "Autopilot",
   studio: "Studio",
   "studio-ship": "Studio ship",
+  "custom-agent": "Saved agent",
 };
 
 export function missionLabel(id: string): string {

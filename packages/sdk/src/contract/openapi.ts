@@ -14,6 +14,9 @@ import {
   operationErrors,
 } from "./operations";
 import {
+  AgentListSchema,
+  AgentSchema,
+  AgentSpecBodySchema,
   API_BASE_PATH,
   ApprovePlanRequestSchema,
   ArtifactListSchema,
@@ -25,6 +28,8 @@ import {
   ChatRequestSchema,
   ChatTurnSchema,
   CitationSchema,
+  CreateAgentRequestSchema,
+  CreatedAgentSchema,
   CreateRunRequestSchema,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_KEY_MAX_CHARS,
@@ -33,6 +38,7 @@ import {
   RATE_LIMIT_HEADERS,
   REQUEST_ID_HEADER,
   RejectPlanRequestSchema,
+  RunAgentRequestSchema,
   RunChildSchema,
   RunEventPageSchema,
   RunEventSchema,
@@ -41,6 +47,7 @@ import {
   RunSchema,
   RunStepSchema,
   RunSummarySchema,
+  UpdateAgentRequestSchema,
 } from "./schemas";
 import {
   ApprovalRequestedWebhookSchema,
@@ -84,6 +91,13 @@ export const COMPONENT_SCHEMAS = {
   ChatRequest: ChatRequestSchema,
   Citation: CitationSchema,
   ChatAnswer: ChatAnswerSchema,
+  AgentSpec: AgentSpecBodySchema,
+  Agent: AgentSchema,
+  CreatedAgent: CreatedAgentSchema,
+  AgentList: AgentListSchema,
+  CreateAgentRequest: CreateAgentRequestSchema,
+  UpdateAgentRequest: UpdateAgentRequestSchema,
+  RunAgentRequest: RunAgentRequestSchema,
   WebhookRun: WebhookRunSchema,
   WebhookApproval: WebhookApprovalSchema,
   RunCompletedWebhook: RunCompletedWebhookSchema,
@@ -224,12 +238,20 @@ function operationObject(id: string, spec: OperationSpec): Json {
         ? { [IDEMPOTENCY_REPLAYED_HEADER]: { $ref: "#/components/headers/IdempotentReplayed" } }
         : {}),
     },
-    content: {
-      "application/json": { schema: schemaFor(spec.response) },
-      ...(spec.eventStream === null
-        ? {}
-        : { "text/event-stream": { schema: { type: "string", description: spec.eventStream } } }),
-    },
+    ...(spec.status === 204
+      ? {}
+      : {
+          content: {
+            "application/json": { schema: schemaFor(spec.response) },
+            ...(spec.eventStream === null
+              ? {}
+              : {
+                  "text/event-stream": {
+                    schema: { type: "string", description: spec.eventStream },
+                  },
+                }),
+          },
+        }),
   };
   return {
     operationId: id,

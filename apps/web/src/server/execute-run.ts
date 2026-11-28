@@ -1,5 +1,6 @@
 import {
   type AwaitStudioShipApproval,
+  type CustomAgentMissionDeps,
   type FindInstallation,
   holdLease,
   type RunLease,
@@ -78,6 +79,7 @@ export interface ExecuteRunOptions {
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
   studioPublic?: StudioPublicMissionDeps;
+  customAgent?: CustomAgentMissionDeps;
   continuation?: ContinuationDriver;
 }
 
@@ -255,6 +257,7 @@ async function executeHeld(
       ...(options.studio === undefined ? {} : { studio: options.studio }),
       ...(options.studioCode === undefined ? {} : { studioCode: options.studioCode }),
       ...(options.studioPublic === undefined ? {} : { studioPublic: options.studioPublic }),
+      ...(options.customAgent === undefined ? {} : { customAgent: options.customAgent }),
       ...(options.missionId === STUDIO_SHIP_MISSION_ID
         ? {
             awaitStudioShipApproval:

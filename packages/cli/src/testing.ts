@@ -1,10 +1,13 @@
 import {
+  type Agent,
+  AgentSchema,
   type Artifact,
   CreateRunRequestSchema,
   IDEMPOTENCY_KEY_HEADER,
   REQUEST_ID_HEADER,
   type Run,
   type RunEvent,
+  RunAgentRequestSchema,
   RunSchema,
 } from "@delegate/sdk";
 
@@ -32,11 +35,14 @@ export interface FakeApi {
   runs: Map<string, Run>;
   events: Map<string, RunEvent[]>;
   artifacts: Map<string, Artifact>;
+  agents: Map<string, Agent>;
+  onAgentRun: ((run: Run) => void) | null;
   token: string;
   failNext: { status: number; code: string; message: string; headers?: Record<string, string> }[];
   offline: boolean;
   onStream: ((runId: string, stream: EventStream) => void) | null;
   addRun(overrides?: Partial<Run>): Run;
+  addAgent(overrides?: Partial<Agent>): Agent;
   setRun(runId: string, changes: Partial<Run>): Run;
   emit(runId: string, type: string, payload: Record<string, unknown>, stepId?: string): RunEvent;
 }
@@ -74,6 +80,8 @@ export function createFakeApi(): FakeApi {
     runs: new Map(),
     events: new Map(),
     artifacts: new Map(),
+    agents: new Map(),
+    onAgentRun: null,
     token: FAKE_TOKEN,
     failNext: [],
     offline: false,
@@ -104,6 +112,39 @@ export function createFakeApi(): FakeApi {
       api.runs.set(id, run);
       api.events.set(id, api.events.get(id) ?? []);
       return run;
+    },
+    addAgent(overrides = {}) {
+      const id = overrides.id ?? nextId();
+      const slug = overrides.slug ?? "helper";
+      const name = overrides.name ?? "Helper";
+      const agent = AgentSchema.parse({
+        id,
+        slug,
+        name,
+        description: "",
+        version: 1,
+        specHash: "a".repeat(64),
+        spec: {
+          name,
+          slug,
+          description: overrides.description ?? "",
+          instructions: "Answer briefly.",
+          roles: { main: "worker" },
+          tools: [],
+          knowledge: [],
+          triggers: [{ kind: "manual" }],
+          evals: [],
+          approvals: { sideEffects: "ask" },
+          version: 1,
+        },
+        webhook: { enabled: false, tokenPrefix: null },
+        createdAt: "2026-11-25T12:00:00.000Z",
+        updatedAt: "2026-11-25T12:00:00.000Z",
+        webUrl: `${FAKE_ORIGIN}/agents/${id}/edit`,
+        ...overrides,
+      });
+      api.agents.set(id, agent);
+      return agent;
     },
     setRun(runId, changes) {
       const current = api.runs.get(runId);
@@ -169,6 +210,21 @@ export function createFakeApi(): FakeApi {
           });
         keys.set(key, run.id);
         return Response.json(run, { status: 201 });
+      }
+      if (route === "GET /agents") return Response.json({ data: [...api.agents.values()] });
+      const agentRun = /^\/agents\/([^/]+)\/runs$/.exec(path);
+      if (method === "POST" && agentRun !== null) {
+        const ref = decodeURIComponent(agentRun[1] ?? "");
+        const agent = [...api.agents.values()].find(
+          (candidate) => candidate.id === ref || candidate.slug === ref,
+        );
+        if (agent === undefined)
+          return envelope(404, "not_found", "No agent with that id or slug is visible here.");
+        const parsed = RunAgentRequestSchema.safeParse(body);
+        if (!parsed.success) return envelope(400, "invalid_request", "The message is not valid.");
+        const run = api.addRun({ mission: "custom-agent", target: null });
+        api.onAgentRun?.(run);
+        return Response.json(api.runs.get(run.id), { status: 201 });
       }
       if (route === "GET /runs") {
         const limit = Number(url.searchParams.get("limit") ?? "20");

@@ -765,3 +765,72 @@ describe("modelCredentials", () => {
     ]);
   });
 });
+
+describe("agents", () => {
+  const AGENT_ID = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
+  const spec = {
+    name: "Helper",
+    slug: "helper",
+    description: "",
+    instructions: "Answer briefly.",
+    roles: { main: "worker" as const },
+    tools: [],
+    knowledge: [],
+    triggers: [{ kind: "manual" as const }],
+    evals: [],
+    approvals: { sideEffects: "ask" as const },
+    version: 1 as const,
+  };
+  const agent = {
+    id: AGENT_ID,
+    slug: "helper",
+    name: "Helper",
+    description: "",
+    version: 2,
+    specHash: "a".repeat(64),
+    spec,
+    webhook: { enabled: false, tokenPrefix: null },
+    createdAt: "2026-11-28T10:00:00.000Z",
+    updatedAt: "2026-11-28T10:00:00.000Z",
+    webUrl: `${BASE}/agents/${AGENT_ID}/edit`,
+  };
+
+  it("lists, creates, reads, updates, archives and runs on the documented paths", async () => {
+    const { client, calls } = clientFor((call) => {
+      const route = `${call.method} ${call.url.pathname}`;
+      if (route === "GET /api/v1/agents") return Response.json({ data: [agent] });
+      if (route === "POST /api/v1/agents")
+        return Response.json({ ...agent, indexRunId: null }, { status: 201 });
+      if (route === `DELETE /api/v1/agents/${AGENT_ID}`) return new Response(null, { status: 204 });
+      if (route === "POST /api/v1/agents/helper/runs")
+        return Response.json(run({ mission: "custom-agent" }), { status: 201 });
+      return Response.json(agent);
+    });
+    expect((await client.agents.list())[0]?.slug).toBe("helper");
+    expect((await client.agents.create({ spec })).indexRunId).toBeNull();
+    expect((await client.agents.get("helper")).version).toBe(2);
+    expect((await client.agents.update(AGENT_ID, { spec, version: 2 })).id).toBe(AGENT_ID);
+    await expect(client.agents.archive(AGENT_ID)).resolves.toBeUndefined();
+    expect((await client.agents.run("helper", { message: "Hi" })).mission).toBe("custom-agent");
+    expect(calls.map((call) => `${call.method} ${call.url.pathname}`)).toEqual([
+      "GET /api/v1/agents",
+      "POST /api/v1/agents",
+      "GET /api/v1/agents/helper",
+      `PATCH /api/v1/agents/${AGENT_ID}`,
+      `DELETE /api/v1/agents/${AGENT_ID}`,
+      "POST /api/v1/agents/helper/runs",
+    ]);
+    expect(calls[3]?.body).toEqual({ spec, version: 2 });
+    expect(calls[5]?.body).toEqual({ message: "Hi" });
+    expect(calls[5]?.headers.get("idempotency-key")).not.toBeNull();
+  });
+
+  it("surfaces version_conflict as an API error", async () => {
+    const { client } = clientFor(() =>
+      errorResponse(409, "version_conflict", "Someone saved this agent since you read it."),
+    );
+    const error = await failure(client.agents.update(AGENT_ID, { spec, version: 1 }));
+    expect(error).toBeInstanceOf(DelegateApiError);
+    expect((error as DelegateApiError).code).toBe("version_conflict");
+  });
+});

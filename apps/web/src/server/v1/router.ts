@@ -82,10 +82,11 @@ function wantsEventStream(request: Request, spec: OperationSpec): boolean {
 }
 
 function jsonResponse(reply: JsonReply, headers: Record<string, string>): Response {
-  return new Response(reply.body, {
+  const empty = reply.status === 204;
+  return new Response(empty ? null : reply.body, {
     status: reply.status,
     headers: {
-      "Content-Type": "application/json",
+      ...(empty ? {} : { "Content-Type": "application/json" }),
       ...NO_STORE,
       ...reply.headers,
       ...headers,
@@ -117,7 +118,7 @@ async function serialise<Id extends AuthenticatedOperationId>(
     );
   return {
     status: spec.status,
-    body: JSON.stringify(body.data),
+    body: spec.status === 204 ? "" : JSON.stringify(body.data),
     headers: result.headers ?? {},
   };
 }

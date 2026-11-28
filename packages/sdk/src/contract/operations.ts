@@ -2,6 +2,9 @@ import { z } from "zod";
 
 import { type ApiErrorCode } from "./errors";
 import {
+  AgentIdParamsSchema,
+  AgentListSchema,
+  AgentSchema,
   API_BASE_PATH,
   ApprovePlanRequestSchema,
   ArtifactListSchema,
@@ -11,8 +14,13 @@ import {
   AssistantListSchema,
   ChatAnswerSchema,
   ChatRequestSchema,
+  CreateAgentRequestSchema,
+  CreatedAgentSchema,
   CreateRunRequestSchema,
   DeletedSchema,
+  NoContentSchema,
+  RunAgentRequestSchema,
+  UpdateAgentRequestSchema,
   ModelCredentialIdParamsSchema,
   ModelCredentialTestSchema,
   ModelSettingsRequestSchema,
@@ -32,7 +40,7 @@ import {
   RunSchema,
 } from "./schemas";
 
-export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export const OPERATION_TAGS = [
   { name: "Runs", description: "Start missions and follow them to their deliverable." },
@@ -40,6 +48,11 @@ export const OPERATION_TAGS = [
   { name: "Plans", description: "Decide the plan a run proposes before it starts working." },
   { name: "Artifacts", description: "Deliverables, source snapshots and intermediate results." },
   { name: "Assistants", description: "Assistants built by build-agent runs." },
+  {
+    name: "Agents",
+    description:
+      "Saved agents: instructions, tools, knowledge and triggers, run as a mission under their own policy.",
+  },
   {
     name: "Models",
     description: "Saved model keys for any provider, which model each role uses, and spend caps.",
@@ -65,7 +78,7 @@ export interface OperationSpec<
   bodyRequired: boolean;
   maxBodyBytes: number;
   response: Result;
-  status: 200 | 201;
+  status: 200 | 201 | 204;
   errors: readonly ApiErrorCode[];
   authenticated: boolean;
   idempotencyKey: boolean;
@@ -83,6 +96,8 @@ function operation<
 
 const SMALL_BODY_BYTES = 8 * 1024;
 const CHAT_BODY_BYTES = 64 * 1024;
+const AGENT_BODY_BYTES = 256 * 1024;
+const AGENT_RUN_BODY_BYTES = 40 * 1024;
 
 const missionTable = MISSION_IDS.map((id) => {
   const rule = MISSION_INPUT_RULES[id];
@@ -422,6 +437,132 @@ export const OPERATIONS = {
     errors: ["invalid_request", "invalid_json", "unsupported_media_type", "not_found"],
     authenticated: true,
     idempotencyKey: false,
+    eventStream: null,
+  }),
+  listAgents: operation({
+    method: "GET",
+    path: "/agents",
+    tag: "Agents",
+    summary: "List saved agents",
+    description:
+      "The workspace's saved agents, most recently changed first. Archived agents are left out.",
+    params: undefined,
+    query: undefined,
+    body: undefined,
+    bodyRequired: false,
+    maxBodyBytes: 0,
+    response: AgentListSchema,
+    status: 200,
+    errors: ["not_found"],
+    authenticated: true,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
+  createAgent: operation({
+    method: "POST",
+    path: "/agents",
+    tag: "Agents",
+    summary: "Save a new agent",
+    description:
+      "Saves an agent definition. An agent with a website knowledge source also starts a Build-an-Agent run that indexes the site; its id is `indexRunId`.",
+    params: undefined,
+    query: undefined,
+    body: CreateAgentRequestSchema,
+    bodyRequired: true,
+    maxBodyBytes: AGENT_BODY_BYTES,
+    response: CreatedAgentSchema,
+    status: 201,
+    errors: [
+      "invalid_request",
+      "invalid_json",
+      "unsupported_media_type",
+      "slug_taken",
+      "not_found",
+    ],
+    authenticated: true,
+    idempotencyKey: true,
+    eventStream: null,
+  }),
+  getAgent: operation({
+    method: "GET",
+    path: "/agents/{agentId}",
+    tag: "Agents",
+    summary: "Get a saved agent",
+    description: "One saved agent by id or slug, with its full definition and current version.",
+    params: AgentIdParamsSchema,
+    query: undefined,
+    body: undefined,
+    bodyRequired: false,
+    maxBodyBytes: 0,
+    response: AgentSchema,
+    status: 200,
+    errors: ["not_found", "invalid_request"],
+    authenticated: true,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
+  updateAgent: operation({
+    method: "PATCH",
+    path: "/agents/{agentId}",
+    tag: "Agents",
+    summary: "Change a saved agent",
+    description:
+      "Replaces the definition. Send the version you read: when someone saved the agent since, the answer is 409 `version_conflict` and nothing changes.",
+    params: AgentIdParamsSchema,
+    query: undefined,
+    body: UpdateAgentRequestSchema,
+    bodyRequired: true,
+    maxBodyBytes: AGENT_BODY_BYTES,
+    response: AgentSchema,
+    status: 200,
+    errors: [
+      "invalid_request",
+      "invalid_json",
+      "unsupported_media_type",
+      "not_found",
+      "version_conflict",
+      "slug_taken",
+    ],
+    authenticated: true,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
+  archiveAgent: operation({
+    method: "DELETE",
+    path: "/agents/{agentId}",
+    tag: "Agents",
+    summary: "Archive a saved agent",
+    description:
+      "Archives the agent: it leaves the list, its trigger token stops working, and its past runs stay readable.",
+    params: AgentIdParamsSchema,
+    query: undefined,
+    body: undefined,
+    bodyRequired: false,
+    maxBodyBytes: 0,
+    response: NoContentSchema,
+    status: 204,
+    errors: ["not_found"],
+    authenticated: true,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
+  runAgent: operation({
+    method: "POST",
+    path: "/agents/{agentId}/runs",
+    tag: "Agents",
+    summary: "Send a saved agent a message",
+    description:
+      "Starts a run of the agent's saved definition with this message. The definition always comes from the server, never from the request. Follow the run like any other; its deliverable is the reply.",
+    params: AgentIdParamsSchema,
+    query: undefined,
+    body: RunAgentRequestSchema,
+    bodyRequired: true,
+    maxBodyBytes: AGENT_RUN_BODY_BYTES,
+    response: RunSchema,
+    status: 201,
+    errors: ["invalid_request", "invalid_json", "unsupported_media_type", "not_found"],
+    authenticated: true,
+    idempotencyKey: true,
     eventStream: null,
   }),
   getOpenApi: operation({
