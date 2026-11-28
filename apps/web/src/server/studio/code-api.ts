@@ -20,6 +20,7 @@ import type { AppDatabase } from "../db";
 import { executeRun } from "../execute-run";
 import { createDbLease } from "../leases";
 import { createRunRecord, type RunContext } from "../runs";
+import type { GuestSession } from "../session";
 import { studioCodeMissionDeps } from "./code-deps";
 import { isCodeTierReady } from "./code-store";
 import { guardStudio, studioError, studioSession, type StudioSession } from "./http";
@@ -150,6 +151,20 @@ async function missionDeps(
   return studioCodeMissionDeps(app, ctx, env);
 }
 
+export function codeTierParts(
+  app: AppDatabase,
+  session: GuestSession,
+  deps: ApiDeps,
+  env: Env,
+): Promise<StudioCodeMissionDeps | undefined> {
+  const ctx: RunContext = {
+    runId: randomUUID(),
+    workspaceId: session.workspaceId,
+    userId: session.userId,
+  };
+  return missionDeps(deps, app, ctx, env).catch(() => undefined);
+}
+
 async function begin(
   request: Request,
   deps: ApiDeps,
@@ -160,12 +175,7 @@ async function begin(
   if (guarded !== null) return guarded;
   const studio = await studioSession(request, deps, { write });
   if (studio instanceof Response) return studio;
-  const ctx: RunContext = {
-    runId: randomUUID(),
-    workspaceId: studio.session.workspaceId,
-    userId: studio.session.userId,
-  };
-  const code = await missionDeps(deps, studio.app, ctx, env).catch(() => undefined);
+  const code = await codeTierParts(studio.app, studio.session, deps, env);
   if (code === undefined)
     return fallbackResponse(
       503,

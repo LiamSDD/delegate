@@ -48,13 +48,21 @@ Branch on `code`, never on `message`.
 | `not_found` | 404 | Nothing with that id is visible to this token's workspace. |
 | `run_finished` | 409 | The run already reached a terminal state. |
 | `no_pending_plan` | 409 | The run has no plan waiting for a decision. |
+| `conflict` | 409 | The Studio project is busy or moved on: a build is running, nothing changed, or the parent version is no longer the head. |
+| `limit_reached` | 409 | A workspace or project limit is reached (Studio projects, versions or embeds). |
+| `embed_revoked` | 409 | The embed was removed; create a new one instead. |
 | `idempotency_in_progress` | 409 | A request with this `Idempotency-Key` is still being processed; retry shortly. |
-| `payload_too_large` | 413 | The body is larger than the operation accepts (8 KB; 64 KB for chat). |
+| `payload_too_large` | 413 | The body is larger than the operation accepts (8 KB; 16 KB for Studio builds and changes; 64 KB for chat). |
 | `unsupported_media_type` | 415 | The body must be `application/json`. |
 | `idempotency_key_reused` | 422 | The key was already used with a different request. |
+| `static_only` | 422 | Only static builds (kit pages and Vite apps) are served as embeds; embed a server build from your own deployment. |
+| `deployment_url_invalid` | 422 | The deployment address is not a valid https URL with a host name. |
+| `deployment_url_private` | 422 | The deployment address points at a private, local or metadata address. |
+| `deployment_url_not_https` | 422 | The deployment address does not use https. |
 | `rate_limited` | 429 | A request or run quota is used up; `Retry-After` says when to try again. |
 | `internal` | 500 | The server failed; quote the `requestId`. |
 | `unavailable` | 503 | A dependency (model capacity, the knowledge store) is unavailable right now. |
+| `storage_full` | 507 | The workspace or Studio has no storage left. |
 
 Another workspace's run is `not_found`, not `forbidden`: the API does not reveal that an id exists.
 
@@ -91,6 +99,16 @@ Another workspace's run is `not_found`, not `forbidden`: the API does not reveal
 | `POST /api/v1/model-credentials/{credentialId}/test` | Check a saved model key again |
 | `DELETE /api/v1/model-credentials/{credentialId}` | Delete a saved model key |
 | `PUT /api/v1/model-credentials/settings` | Choose the model for each role, the free-models switches and the spend caps |
+| `POST /api/v1/studio/projects` | Start a Studio build (`prompt`, `tier` `kit` or `code`, `templateId`); answers 202 with the run |
+| `GET /api/v1/studio/projects/{projectId}` | A Studio project with its head version and the build running now |
+| `POST /api/v1/studio/projects/{projectId}/changes` | Start a change (`prompt`, optional `parentVersionId`) |
+| `GET /api/v1/studio/projects/{projectId}/versions` | A project's versions, newest first |
+| `GET /api/v1/studio/projects/{projectId}/files` | The exact files of a version (`versionId`, the head when omitted) |
+| `POST /api/v1/studio/projects/{projectId}/embeds` | Create an embed of a static build or of your own deployment |
+| `GET /api/v1/studio/projects/{projectId}/embeds` | A project's embeds |
+| `GET /api/v1/embeds/{embedId}` | One embed, its snippet and its scan and approval |
+| `PATCH /api/v1/embeds/{embedId}` | Replace the sites allowed to frame the embed |
+| `DELETE /api/v1/embeds/{embedId}` | Remove an embed; sites show nothing within a minute |
 | `GET /api/v1/openapi.json` | This API as OpenAPI 3.1 |
 
 Approving side effects (a connector tool call, opening a pull request) is deliberately **not** in the API. Those decisions are made by a person in the web app, where the full arguments or the diff are shown. A run that waits for one lists it in `pendingApprovals` and links to the page in `webUrl`.
@@ -156,6 +174,20 @@ curl -s -X POST "$DELEGATE_URL/api/v1/runs/$RUN/plan/approve" \
 
 Editing a plan before approving it is done in the web app.
 
+### Build and embed with Studio
+
+```bash
+curl -s -X POST "$DELEGATE_URL/api/v1/studio/projects" \
+  -H "Authorization: Bearer $DELEGATE_TOKEN" -H "Content-Type: application/json" \
+  -d '{"prompt":"A landing page for a dog-walking business in Leeds"}'
+
+curl -s -X POST "$DELEGATE_URL/api/v1/studio/projects/$PROJECT/embeds" \
+  -H "Authorization: Bearer $DELEGATE_TOKEN" -H "Content-Type: application/json" \
+  -d '{"origins":["https://www.example.com"]}'
+```
+
+A build answers `202` with `projectId` and `runId`; follow the run like any other. An embed of a static build (kit pages and Vite apps) starts `pending`: Delegate scans the exact files, and the owner approves them in the web app before anything is served. The answer carries the `snippet`, one script tag for the listed sites. A server build is embedded from your own https deployment with `deploymentUrl` and `"confirm": true`. Approving an embed is done in the web app, like approving side effects.
+
 ### Ask an assistant
 
 ```bash
@@ -195,6 +227,8 @@ console.log(finished.status, finished.deliverable?.title, finished.webUrl);
 - `runs.create`, `get`, `list`, `iterate` (all pages), `cancel`, `approvePlan`, `rejectPlan`, `listEvents`, `events`, `wait`
 - `artifacts.list`, `artifacts.get`
 - `assistants.list`, `assistants.chat`, `assistants.chatStream`
+- `studio.create`, `studio.get`, `studio.change`, `studio.versions`, `studio.files`
+- `embeds.create`, `embeds.list`, `embeds.get`, `embeds.updateOrigins`, `embeds.revoke`
 - `runs.events(runId, { after, signal })` is an async iterator over the event stream. It reconnects from the last sequence when the server closes the stream and ends after the terminal event.
 - `waitForRun(runId, { timeoutMs, until })` polls until the run is terminal, or with `until: "attention"` until it needs a decision. It throws `DelegateTimeoutError` (with `lastRun`) when the time is up; the default is ten minutes.
 - Every `POST` gets an `Idempotency-Key` automatically, so the SDK can retry it safely; pass `{ idempotencyKey }` to choose your own. Requests are retried twice on connection errors, `429`, `502`, `503` and `504`, honouring `Retry-After` up to 30 seconds.
@@ -222,7 +256,7 @@ The request and response schemas are exported from `@delegate/sdk/contract` if y
 
 ## What v1 does not cover yet
 
-- Approving side effects (by design, see above) and editing plans
+- Approving side effects and embeds (by design, see above) and editing plans
 - Managing API tokens, connectors and webhook endpoints: those are in the web app
 - Forking a run, playbooks, evals
 - The request counter behind the rate-limit headers is kept per server instance, so under load on several instances the effective limit can be higher than the header says

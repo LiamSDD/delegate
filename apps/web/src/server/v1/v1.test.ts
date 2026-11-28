@@ -5,6 +5,8 @@ import {
   ArtifactSchema,
   AssistantListSchema,
   ChatAnswerSchema,
+  EmbedListSchema,
+  EmbedResourceSchema,
   ErrorEnvelopeSchema,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_REPLAYED_HEADER,
@@ -17,11 +19,29 @@ import {
   RunEventPageSchema,
   RunListSchema,
   RunSchema,
+  StudioFilesSchema,
+  StudioProjectSchema,
+  StudioStartedSchema,
+  StudioVersionListSchema,
 } from "@delegate/sdk/contract";
+import {
+  createDbStudioStore,
+  runs,
+  studioProjects,
+  studioVersions,
+  withTenant,
+} from "@delegate/db";
+import { createEmbedFileCollector } from "@delegate/runtime";
+import { fillCounts, ProjectSpecSchema } from "@delegate/studio";
+import { createFakeCompiler, createFakeEmbedScanner, sampleSpec } from "@delegate/studio/testing";
 import { parseSse } from "@delegate/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import type { MissionRunArgs, MissionRunner } from "../mission-runner";
 import { createSecretBox } from "../secrets";
+import { studioMissionDeps } from "../studio/deps";
+import { embedApprovalDesk, embedStore } from "../studio/embed-store";
+import { studioPublicOrigin } from "../studio/public-origin";
 import { handleCreateRun } from "../api";
 import { revokeApiToken } from "../api-tokens";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
@@ -67,7 +87,7 @@ function deps(overrides: Parameters<typeof testV1Deps>[2] = {}): V1Deps {
 }
 
 function send(
-  method: "GET" | "POST" | "PUT" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   options: SendOptions = {},
   using: V1Deps = deps(),
@@ -120,7 +140,7 @@ describe("v1 authentication", () => {
   it("rejects malformed, unknown and revoked tokens on every operation", async () => {
     const { session, token, tokenId } = await workspaceWithToken(app);
     const run = await createRun(token, XRAY);
-    const calls: ["GET" | "POST" | "PUT" | "DELETE", string, unknown?][] = [
+    const calls: ["GET" | "POST" | "PUT" | "PATCH" | "DELETE", string, unknown?][] = [
       ["POST", "/runs", XRAY],
       ["GET", "/runs"],
       ["GET", `/runs/${run.id}`],
@@ -137,6 +157,16 @@ describe("v1 authentication", () => {
       ["POST", `/model-credentials/${run.id}/test`],
       ["DELETE", `/model-credentials/${run.id}`],
       ["PUT", "/model-credentials/settings", {}],
+      ["POST", "/studio/projects", { prompt: "A landing page" }],
+      ["GET", `/studio/projects/${run.id}`],
+      ["POST", `/studio/projects/${run.id}/changes`, { prompt: "Bigger" }],
+      ["GET", `/studio/projects/${run.id}/versions`],
+      ["GET", `/studio/projects/${run.id}/files`],
+      ["POST", `/studio/projects/${run.id}/embeds`, { origins: ["https://a.example"] }],
+      ["GET", `/studio/projects/${run.id}/embeds`],
+      ["GET", `/embeds/${run.id}`],
+      ["PATCH", `/embeds/${run.id}`, { origins: ["https://a.example"] }],
+      ["DELETE", `/embeds/${run.id}`],
     ];
     expect(calls).toHaveLength(Object.keys(OPERATIONS).length - 1);
     for (const bad of ["nope", `${token.slice(0, -2)}xx`, ""]) {
@@ -996,5 +1026,356 @@ describe("v1 model credentials", () => {
       modelDeps({ NODE_ENV: "production" }, { byok: false }),
     );
     expect(response.status).toBe(404);
+  });
+});
+
+describe("v1 Studio and embeds", { timeout: 40_000 }, () => {
+  const STUDIO_ENV = {
+    NODE_ENV: "development",
+    DELEGATE_STUDIO: "1",
+    STUDIO_PUBLIC_ORIGIN: "http://127.0.0.1:3100",
+  };
+  const STUDIO_OFF = { NODE_ENV: "production", DELEGATE_STUDIO: "0" };
+  const SITE = "https://shop.example.com";
+  const PROMPT = "A landing page for Paws on the Aire, my dog-walking business in Leeds";
+
+  const held: (() => void)[] = [];
+
+  function release(): void {
+    for (const finish of held.splice(0)) finish();
+  }
+
+  afterEach(release);
+
+  function recording(): { runner: MissionRunner; calls: MissionRunArgs[] } {
+    const calls: MissionRunArgs[] = [];
+    return {
+      calls,
+      runner: (args) => {
+        calls.push(args);
+        return new Promise((resolve) => {
+          held.push(() => {
+            resolve({ status: "completed" });
+          });
+        });
+      },
+    };
+  }
+
+  function studioDeps(
+    env: Record<string, string | undefined> = STUDIO_ENV,
+    dns: Record<string, string[]> = { "app.example.com": ["93.184.216.34"] },
+  ): V1Deps & { calls: MissionRunArgs[] } {
+    const { runner, calls } = recording();
+    const compiler = createFakeCompiler();
+    return {
+      ...deps({
+        api: {
+          runner: () => ({ execution: "live", run: runner }),
+          studio: (target, ctx) => studioMissionDeps(target, ctx, env),
+          studioEmbed: (target, ctx) => {
+            const session = { userId: ctx.userId, workspaceId: ctx.workspaceId };
+            return Promise.resolve({
+              origin: studioPublicOrigin(TEST_ORIGIN, env),
+              embeds: embedStore(target, session),
+              scanner: createFakeEmbedScanner(),
+              files: createEmbedFileCollector({
+                studio: createDbStudioStore(target.db, session),
+                compiler,
+              }),
+              approvals: embedApprovalDesk(target, ctx),
+            });
+          },
+        },
+      }),
+      studio: { env, resolveDns: (host) => Promise.resolve(dns[host] ?? []) },
+      calls,
+    };
+  }
+
+  async function build(token: string, using: V1Deps, headers: Record<string, string> = {}) {
+    const response = await send(
+      "POST",
+      "/studio/projects",
+      { token, body: { prompt: PROMPT }, headers },
+      using,
+    );
+    expect(response.status, await response.clone().text()).toBe(202);
+    return StudioStartedSchema.parse(await response.json());
+  }
+
+  it("answers 401 without a token and 404 not_found while Studio is off", async () => {
+    const anonymous = await send("POST", "/studio/projects", { body: { prompt: PROMPT } });
+    expect(anonymous.status).toBe(401);
+    expect((await errorOf(anonymous)).code).toBe("unauthorized");
+    const { token } = await workspaceWithToken(app);
+    const off = await send(
+      "POST",
+      "/studio/projects",
+      { token, body: { prompt: PROMPT } },
+      studioDeps(STUDIO_OFF),
+    );
+    expect(off.status).toBe(404);
+    expect((await errorOf(off)).code).toBe("not_found");
+  });
+
+  it("starts a kit build with 202 and replays it for a repeated Idempotency-Key", async () => {
+    const { token, session } = await workspaceWithToken(app);
+    const using = studioDeps();
+    const headers = { [IDEMPOTENCY_KEY_HEADER]: `studio-${crypto.randomUUID()}` };
+    const first = await send(
+      "POST",
+      "/studio/projects",
+      { token, body: { prompt: PROMPT }, headers },
+      using,
+    );
+    expect(first.status).toBe(202);
+    const body = await first.text();
+    const started = StudioStartedSchema.parse(JSON.parse(body));
+    expect(started).toMatchObject({
+      tier: "kit",
+      studioUrl: `${TEST_ORIGIN}/studio/${started.projectId}`,
+      runUrl: `${TEST_ORIGIN}/runs/${started.runId}`,
+    });
+    const again = await send(
+      "POST",
+      "/studio/projects",
+      { token, body: { prompt: PROMPT }, headers },
+      using,
+    );
+    expect(again.status).toBe(202);
+    expect(again.headers.get(IDEMPOTENCY_REPLAYED_HEADER)).toBe("true");
+    expect(await again.text()).toBe(body);
+    await expect.poll(() => using.calls.length).toBe(1);
+    expect(using.calls[0]).toMatchObject({
+      missionId: "studio",
+      runId: started.runId,
+      scope: { workspaceId: session.workspaceId },
+    });
+  });
+
+  it("validates the build request against the contract", async () => {
+    const { token } = await workspaceWithToken(app);
+    const using = studioDeps();
+    for (const body of [{ prompt: "x" }, { prompt: PROMPT, templateId: "vite-react" }, {}]) {
+      const response = await send("POST", "/studio/projects", { token, body }, using);
+      expect(response.status, JSON.stringify(body)).toBe(400);
+      expect((await errorOf(response)).code).toBe("invalid_request");
+    }
+  });
+
+  it("reads the project, its versions and the files of its head version", async () => {
+    const { token } = await workspaceWithToken(app);
+    const using = studioDeps();
+    const started = await build(token, using);
+    const project = await send("GET", `/studio/projects/${started.projectId}`, { token }, using);
+    expect(project.status).toBe(200);
+    const view = StudioProjectSchema.parse(await project.json());
+    expect(view).toMatchObject({ id: started.projectId, tier: "kit", templateId: null });
+    expect(view.head?.id).toBe(view.headVersionId);
+    const versions = StudioVersionListSchema.parse(
+      await (
+        await send("GET", `/studio/projects/${started.projectId}/versions`, { token }, using)
+      ).json(),
+    );
+    expect(versions.data.map((version) => version.id)).toContain(view.headVersionId);
+    const files = await send(
+      "GET",
+      `/studio/projects/${started.projectId}/files`,
+      { token },
+      using,
+    );
+    expect(files.status).toBe(200);
+    const listed = StudioFilesSchema.parse(await files.json());
+    expect(listed.versionId).toBe(view.headVersionId);
+    expect(listed.files.some((file) => file.path === "index.html")).toBe(true);
+    const stranger = await workspaceWithToken(app);
+    for (const path of ["", "/versions", "/files", "/embeds"]) {
+      const hidden = await send(
+        "GET",
+        `/studio/projects/${started.projectId}${path}`,
+        { token: stranger.token },
+        using,
+      );
+      expect(hidden.status, path).toBe(404);
+    }
+  });
+
+  it("starts a change from the head version and refuses one while a build runs", async () => {
+    const { token } = await workspaceWithToken(app);
+    const using = studioDeps();
+    const started = await build(token, using);
+    const busy = await send(
+      "POST",
+      `/studio/projects/${started.projectId}/changes`,
+      { token, body: { prompt: "Make the headline bigger" } },
+      using,
+    );
+    expect(busy.status).toBe(409);
+    expect((await errorOf(busy)).code).toBe("conflict");
+    await expect.poll(() => held.length).toBe(1);
+    release();
+    await waitFor(token, started.runId, (run) => run.terminal);
+    const changed = await send(
+      "POST",
+      `/studio/projects/${started.projectId}/changes`,
+      { token, body: { prompt: "Make the headline bigger" } },
+      using,
+    );
+    expect(changed.status, await changed.clone().text()).toBe(202);
+    expect(StudioStartedSchema.parse(await changed.json()).projectId).toBe(started.projectId);
+  });
+
+  async function seedCheckedVersion(session: { userId: string; workspaceId: string }) {
+    const projectId = crypto.randomUUID();
+    await withTenant(app.db, session.userId, (tx) =>
+      tx.insert(studioProjects).values({
+        id: projectId,
+        workspaceId: session.workspaceId,
+        name: "Paws of Leeds",
+        archetype: "landing",
+      }),
+    );
+    const spec = ProjectSpecSchema.parse(JSON.parse(JSON.stringify(sampleSpec(projectId))));
+    const compiled = createFakeCompiler().compile(spec, "preview");
+    if (!compiled.ok) throw new Error("fixture does not compile");
+    const versionId = await withTenant(app.db, session.userId, async (tx) => {
+      const [run] = await tx
+        .insert(runs)
+        .values({ workspaceId: session.workspaceId, mission: "studio", input: {} })
+        .returning({ id: runs.id });
+      const [version] = await tx
+        .insert(studioVersions)
+        .values({
+          projectId,
+          workspaceId: session.workspaceId,
+          number: 0,
+          runId: run?.id ?? "",
+          label: "First version",
+          spec,
+          specHash: compiled.manifest.specHash,
+          outputHash: compiled.manifest.outputHash,
+          kitVersion: compiled.manifest.kitVersion,
+          mode: "fallback",
+          status: "checked",
+          blocks: fillCounts(spec),
+        })
+        .returning({ id: studioVersions.id });
+      return version?.id ?? "";
+    });
+    return { projectId, versionId };
+  }
+
+  it("refuses to embed a project whose head is still the scaffold", async () => {
+    const { token } = await workspaceWithToken(app);
+    const using = studioDeps();
+    const started = await build(token, using);
+    const refused = await send(
+      "POST",
+      `/studio/projects/${started.projectId}/embeds`,
+      { token, body: { origins: [SITE] } },
+      using,
+    );
+    expect(refused.status).toBe(409);
+    expect((await errorOf(refused)).code).toBe("conflict");
+  });
+
+  it("creates, lists, re-lists and revokes an embed of a checked version", async () => {
+    const { token, session } = await workspaceWithToken(app);
+    const using = studioDeps();
+    const seeded = await seedCheckedVersion(session);
+    const started = { projectId: seeded.projectId };
+    const created = await send(
+      "POST",
+      `/studio/projects/${started.projectId}/embeds`,
+      { token, body: { versionId: seeded.versionId, origins: [`${SITE.toUpperCase()}/`] } },
+      using,
+    );
+    expect(created.status, await created.clone().text()).toBe(201);
+    const embed = EmbedResourceSchema.parse(await created.json());
+    expect(embed).toMatchObject({
+      projectId: started.projectId,
+      kind: "static",
+      status: "pending",
+      origins: [SITE],
+      url: null,
+      snippet: `<script src="${STUDIO_ENV.STUDIO_PUBLIC_ORIGIN}/embed.js" data-embed="${embed.id}" async></script>`,
+    });
+    expect(embed.runId).toBeDefined();
+    await expect
+      .poll(() => using.calls.some((call) => call.missionId === "studio-embed"))
+      .toBe(true);
+    const listed = EmbedListSchema.parse(
+      await (
+        await send("GET", `/studio/projects/${started.projectId}/embeds`, { token }, using)
+      ).json(),
+    );
+    expect(listed.data.map((entry) => entry.id)).toEqual([embed.id]);
+    const tooMany = await send(
+      "PATCH",
+      `/embeds/${embed.id}`,
+      {
+        token,
+        body: { origins: Array.from({ length: 11 }, (_, i) => `https://s${String(i)}.example`) },
+      },
+      using,
+    );
+    expect(tooMany.status).toBe(400);
+    expect((await errorOf(tooMany)).issues?.some((issue) => issue.startsWith("origins"))).toBe(
+      true,
+    );
+    const moved = await send(
+      "PATCH",
+      `/embeds/${embed.id}`,
+      { token, body: { origins: ["https://other.example.com"] } },
+      using,
+    );
+    expect(EmbedResourceSchema.parse(await moved.json()).origins).toEqual([
+      "https://other.example.com",
+    ]);
+    const stranger = await workspaceWithToken(app);
+    const foreign = await send("DELETE", `/embeds/${embed.id}`, { token: stranger.token }, using);
+    expect(foreign.status).toBe(404);
+    expect((await errorOf(foreign)).code).toBe("not_found");
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const revoked = await send("DELETE", `/embeds/${embed.id}`, { token }, using);
+      expect(revoked.status).toBe(200);
+      expect(EmbedResourceSchema.parse(await revoked.json()).status).toBe("revoked");
+    }
+    const after = await send(
+      "PATCH",
+      `/embeds/${embed.id}`,
+      { token, body: { origins: [SITE] } },
+      using,
+    );
+    expect(after.status).toBe(409);
+    expect((await errorOf(after)).code).toBe("embed_revoked");
+  });
+
+  it("maps deployment refusals to their own codes", async () => {
+    const { token } = await workspaceWithToken(app);
+    const using = studioDeps(STUDIO_ENV, { "internal.example.com": ["10.0.0.1"] });
+    const started = await build(token, using);
+    const unconfirmed = await send(
+      "POST",
+      `/studio/projects/${started.projectId}/embeds`,
+      { token, body: { deploymentUrl: "https://internal.example.com", origins: [SITE] } },
+      using,
+    );
+    expect(unconfirmed.status).toBe(400);
+    expect((await errorOf(unconfirmed)).issues?.some((issue) => issue.startsWith("confirm"))).toBe(
+      true,
+    );
+    const privateUrl = await send(
+      "POST",
+      `/studio/projects/${started.projectId}/embeds`,
+      {
+        token,
+        body: { deploymentUrl: "https://internal.example.com", origins: [SITE], confirm: true },
+      },
+      using,
+    );
+    expect(privateUrl.status).toBe(422);
+    expect((await errorOf(privateUrl)).code).toBe("deployment_url_private");
   });
 });

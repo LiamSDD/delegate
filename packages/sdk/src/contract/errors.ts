@@ -10,13 +10,21 @@ export const API_ERROR_STATUS = {
   not_found: 404,
   run_finished: 409,
   no_pending_plan: 409,
+  conflict: 409,
+  limit_reached: 409,
+  embed_revoked: 409,
   idempotency_in_progress: 409,
   payload_too_large: 413,
   unsupported_media_type: 415,
   idempotency_key_reused: 422,
+  static_only: 422,
+  deployment_url_invalid: 422,
+  deployment_url_private: 422,
+  deployment_url_not_https: 422,
   rate_limited: 429,
   internal: 500,
   unavailable: 503,
+  storage_full: 507,
 } as const;
 
 export type ApiErrorCode = keyof typeof API_ERROR_STATUS;
@@ -33,13 +41,23 @@ export const API_ERROR_MEANINGS: Record<ApiErrorCode, string> = {
   not_found: "Nothing with that id is visible to this token's workspace.",
   run_finished: "The run already reached a terminal state.",
   no_pending_plan: "The run has no plan waiting for a decision.",
+  conflict:
+    "The project is busy or moved on: a build is running, nothing changed, or the parent version is no longer the head.",
+  limit_reached: "A workspace or project limit is reached (projects, versions or embeds).",
+  embed_revoked: "The embed was removed; create a new one instead.",
   idempotency_in_progress: "A request with this Idempotency-Key is still being processed.",
   payload_too_large: "The request body is larger than this operation accepts.",
   unsupported_media_type: "The request body must be application/json.",
   idempotency_key_reused: "This Idempotency-Key was already used with a different request.",
+  static_only:
+    "Only static builds (kit pages and Vite apps) are served as embeds; embed a server build from your own deployment.",
+  deployment_url_invalid: "The deployment address is not a valid https URL with a host name.",
+  deployment_url_private: "The deployment address points at a private, local or metadata address.",
+  deployment_url_not_https: "The deployment address does not use https.",
   rate_limited: "A request or run quota is used up; Retry-After says when to try again.",
   internal: "The server failed; quote the requestId when reporting it.",
   unavailable: "A dependency (model capacity, the knowledge store) is unavailable right now.",
+  storage_full: "The workspace or Studio has no storage left.",
 };
 
 export const ApiErrorCodeSchema = z.enum(API_ERROR_CODES);

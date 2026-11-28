@@ -52,6 +52,7 @@ import {
 import { fromLegacyResponse, V1Error, zodIssues } from "./errors";
 import type { RequestLimiter } from "./rate-limit";
 import { listRunsPage } from "./run-list";
+import { STUDIO_HANDLERS, type V1StudioDeps } from "./studio";
 
 export interface V1Deps {
   api: ApiDeps;
@@ -61,6 +62,7 @@ export interface V1Deps {
     store: (app: AppDatabase) => StoreDeps;
   };
   limiter: RequestLimiter;
+  studio?: V1StudioDeps;
   chat: {
     limiter: RateLimiter;
     answer: ChatDeps["answer"];
@@ -467,4 +469,5 @@ export const HANDLERS: { [Id in AuthenticatedOperationId]: Handler<Id> } = {
   testModelCredential,
   deleteModelCredential,
   setModelSettings,
+  ...STUDIO_HANDLERS,
 };
