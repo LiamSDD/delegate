@@ -143,6 +143,25 @@ describe("byok budgets", () => {
     });
   });
 
+  it("a run that mixes priced and unpriced models keeps the visitor's unpriced token cap", () => {
+    const mixed: RunByok = {
+      ...BYOK_OPUS,
+      roles: {
+        ...BYOK_OPUS.roles,
+        fast: BYOK_OPUS.roles.worker.map((entry) => ({ ...entry, price: null })),
+      },
+      caps: { ...BYOK_OPUS.caps, unpricedTokens: 120_000 },
+    };
+    expect(runBudgetFor("public-demo", mixed)).toEqual({
+      maxTokens: 120_000,
+      maxMicroUsd: 2_000_000,
+    });
+    expect(runBudgetFor("public-demo", BYOK_OPUS)).toEqual({
+      maxTokens: 600_000,
+      maxMicroUsd: 2_000_000,
+    });
+  });
+
   function byokContext(byok: RunByok, maxMicroUsd: number, events: RunEventDraft[]) {
     const provider = scriptedProvider("anthropic", () =>
       textTurn("done", {

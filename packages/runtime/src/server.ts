@@ -76,7 +76,7 @@ import { type ToolApprovalGate } from "./tools/approvals";
 import { type RegisteredTool } from "./tools/registry";
 import { hasByokEntries, type RunByok } from "./byok";
 import { guardByokEmit } from "./byok-redact";
-import { byokRunBudget, createByokProvider, everyByokEntryUnpriced } from "./byok-provider";
+import { byokRunBudget, createByokProvider, anyByokEntryUnpriced } from "./byok-provider";
 import { type CredentialValues } from "./credentials/validate";
 
 export * from "./index";
@@ -313,7 +313,7 @@ export function byokCredentialFor(
 
 export function runBudgetFor(audience: Audience, byok: RunByok | undefined): RunBudgetLimits {
   return hasByokEntries(byok)
-    ? byokRunBudget(byok.caps, everyByokEntryUnpriced(byok))
+    ? byokRunBudget(byok.caps, anyByokEntryUnpriced(byok))
     : RUN_BUDGETS[audience];
 }
 
@@ -717,7 +717,7 @@ export function answerQuestion(options: AnswerQuestionOptions): AsyncGenerator<A
           emitter: createRunEmitter(reportOwnKeyUsage(options.onOwnKeyUsage)),
           budget: new Budget({
             run: hasByokEntries(options.byok)
-              ? byokRunBudget(options.byok.caps, everyByokEntryUnpriced(options.byok))
+              ? byokRunBudget(options.byok.caps, anyByokEntryUnpriced(options.byok))
               : CHAT_BUDGETS[options.audience],
           }),
           policies: [options.audience === "public-demo" ? defaultPolicy : ownerDefaultPolicy],
