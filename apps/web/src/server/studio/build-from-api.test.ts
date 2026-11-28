@@ -202,7 +202,11 @@ describe("POST /api/runs/:id/build", () => {
       templateId: string;
       reused: boolean;
     };
-    const expected = pickTemplate(briefFromOpportunity(runId, chosen), ["vite-react", "next-app"]);
+    const expected = pickTemplate(briefFromOpportunity(runId, chosen), [
+      "vite-react",
+      "next-app",
+      "next-fullstack",
+    ]);
     expect(body).toMatchObject({ templateId: expected.templateId, reused: false });
     expect(wired.deps.tasks).toHaveLength(1);
     await Promise.all(wired.deps.tasks.map((task) => task()));

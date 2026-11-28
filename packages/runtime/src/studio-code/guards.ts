@@ -2,6 +2,7 @@ import {
   ASSETS_DIRECTORY,
   CODE_LIMITS,
   FILE_PATH_PATTERN,
+  SECRET_LITERAL_PATTERNS,
   isWritableCodePath,
   type BuildFile,
   type CodeLimits,
@@ -101,6 +102,8 @@ export function checkCodeSource(
   }
   for (const call of dynamic) issues.push(`loads a module by a computed name (${call})`);
   for (const rule of FORBIDDEN_SOURCE) if (rule.pattern.test(content)) issues.push(rule.issue);
+  for (const { id, pattern } of SECRET_LITERAL_PATTERNS)
+    if (pattern.test(content)) issues.push(`contains what looks like a ${id}`);
   return issues;
 }
 

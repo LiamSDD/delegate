@@ -14,7 +14,7 @@ import {
 } from "@delegate/studio";
 import { z } from "zod";
 
-import { codeTierGuestFlags, isCodeTierOpenTo } from "@/flags";
+import { codeTierGuestFlags, isCodeTierOpenTo, isStudioEnabled } from "@/flags";
 
 import type { ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
@@ -32,7 +32,7 @@ const PROJECT_ID = z.uuid();
 
 export const CreateCodeProjectRequestSchema = z.strictObject({
   brief: z.string().trim().min(3).max(CODE_LIMITS.briefChars),
-  templateId: CodeTemplateIdSchema.exclude(["next-fullstack"]).default("vite-react"),
+  templateId: CodeTemplateIdSchema.default("vite-react"),
   name: z.string().trim().min(1).max(80).optional(),
 });
 
@@ -266,7 +266,10 @@ export async function startCodeBuild(
       "closed",
       fallbackResponse(403, "sandbox_quota", STUDIO_CODE_COPY.guestsSignIn, studio.headers),
     );
-  const template = code.templates.get(request.templateId);
+  const template =
+    request.templateId === "next-fullstack" && !isStudioEnabled(env, "fullStack")
+      ? null
+      : code.templates.get(request.templateId);
   if (template === null)
     return refuse(
       "template",

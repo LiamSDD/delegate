@@ -67,7 +67,7 @@ describe("code templates", () => {
         .list()
         .map((manifest) => manifest.id)
         .sort(),
-    ).toEqual(["next-app", "vite-react"]);
+    ).toEqual(["next-app", "next-fullstack", "vite-react"]);
   });
 
   it("pin the committed lockfile by hash and every dependency exactly, on the allow-list", () => {
@@ -234,6 +234,13 @@ describe("code source guard", () => {
     expect(checkCodeSource(manifest, "package.json", "{}")).toContain(
       "package.json is not a writable source path of this template",
     );
+  });
+
+  it("refuses a file that carries a literal key", () => {
+    const literal = ["sk", "live", "abcdefghijklmnop"].join("_");
+    expect(
+      checkCodeSource(manifest, "src/App.tsx", `export const key = "${literal}";\n`),
+    ).toContain("contains what looks like a stripe-key");
   });
 });
 
