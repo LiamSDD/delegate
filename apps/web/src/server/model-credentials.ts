@@ -10,12 +10,16 @@ import {
   CREDENTIAL_FIELD_NAMES,
   endpointFromFields,
   DEFAULT_BYOK_CONTEXT_WINDOW,
+  EFFORT_LABELS,
   keyTail,
   loadProviderCatalog,
   MODEL_ROLES,
+  modelDisplayName,
+  modelEffort,
   normaliseSecretInput,
   type CatalogProvider,
   type CredentialFieldName,
+  type EffortLevel,
   type ModelRole,
   type RunByok,
   type RunByokEntry,
@@ -336,8 +340,9 @@ export type RoleModelChoice = Readonly<
     readonly {
       credentialId: string;
       model: string;
-      contextWindow?: number | undefined;
+      contextWindow?: number | null | undefined;
       supportsTools?: boolean | undefined;
+      effort?: EffortLevel | null | undefined;
     }[]
   >
 >;
@@ -347,7 +352,10 @@ export async function assignRoleModels(
   scope: StoreScope,
   choice: RoleModelChoice,
 ): Promise<void> {
-  const owned = new Set((await listCredentials(deps, scope)).map((row) => row.id));
+  const owned = new Map(
+    (await listCredentials(deps, scope)).map((row) => [row.id, row.providerId] as const),
+  );
+  const catalog = loadProviderCatalog();
   for (const role of MODEL_ROLES) {
     const entries = choice[role];
     if (entries.length > MAX_ENTRIES_PER_ROLE)
@@ -355,9 +363,20 @@ export async function assignRoleModels(
         "limit",
         `A role can use at most ${String(MAX_ENTRIES_PER_ROLE)} models.`,
       );
-    for (const entry of entries)
-      if (!owned.has(entry.credentialId))
+    for (const entry of entries) {
+      const providerId = owned.get(entry.credentialId);
+      if (providerId === undefined)
         throw new ModelCredentialError("not_found", "That key does not exist.");
+      const effort = entry.effort ?? undefined;
+      if (effort === undefined) continue;
+      const provider = catalogProvider(catalog, providerId);
+      const model = entry.model.trim();
+      if (modelEffort(provider, model, effort) === undefined)
+        throw new ModelCredentialError(
+          "invalid_field",
+          `${modelDisplayName(provider, model)} does not take the ${EFFORT_LABELS[effort]} effort level.`,
+        );
+    }
   }
   await withTenant(deps.app.db, scope.userId, async (tx) => {
     await tx
@@ -372,6 +391,7 @@ export async function assignRoleModels(
         model: entry.model.trim(),
         contextWindow: entry.contextWindow ?? null,
         supportsTools: entry.supportsTools ?? true,
+        effort: entry.effort ?? null,
       })),
     );
     if (rows.length > 0) await tx.insert(modelRoleAssignments).values(rows);
@@ -456,6 +476,7 @@ export async function loadRunCredentials(
         assignment.contextWindow ?? known?.contextWindow ?? DEFAULT_BYOK_CONTEXT_WINDOW,
       supportsTools: assignment.supportsTools,
       price: known?.price ?? null,
+      ...(assignment.effort === null ? {} : { effort: assignment.effort }),
     });
   }
   const filled = (["worker", "planner", "fast"] as const)
@@ -491,9 +512,17 @@ export interface ModelSettingsView {
   monthSpentUsd: number;
 }
 
+export interface RoleAssignmentView {
+  credentialId: string;
+  model: string;
+  effort: EffortLevel | null;
+  contextWindow: number | null;
+  supportsTools: boolean;
+}
+
 export interface ModelsOverview {
   credentials: CredentialSummary[];
-  roles: Record<ModelRole, { credentialId: string; model: string }[]>;
+  roles: Record<ModelRole, RoleAssignmentView[]>;
   settings: ModelSettingsView;
 }
 
@@ -522,13 +551,15 @@ export async function modelsOverview(
         and(eq(modelSpend.workspaceId, scope.workspaceId), eq(modelSpend.month, monthStart(now))),
       ),
   }));
-  const roles: Record<ModelRole, { credentialId: string; model: string }[]> = {
-    planner: [],
-    worker: [],
-    fast: [],
-  };
+  const roles: Record<ModelRole, RoleAssignmentView[]> = { planner: [], worker: [], fast: [] };
   for (const row of loaded.assignments)
-    roles[row.role].push({ credentialId: row.credentialId, model: row.model });
+    roles[row.role].push({
+      credentialId: row.credentialId,
+      model: row.model,
+      effort: row.effort ?? null,
+      contextWindow: row.contextWindow ?? null,
+      supportsTools: row.supportsTools,
+    });
   const settings = loaded.settings[0];
   return {
     credentials,

@@ -90,7 +90,7 @@ Another workspace's run is `not_found`, not `forbidden`: the API does not reveal
 | `POST /api/v1/model-credentials` | Save a model key for any provider and check it |
 | `POST /api/v1/model-credentials/{credentialId}/test` | Check a saved model key again |
 | `DELETE /api/v1/model-credentials/{credentialId}` | Delete a saved model key |
-| `PUT /api/v1/model-credentials/settings` | Choose the model for each role, the free-models switches and the spend caps |
+| `PUT /api/v1/model-credentials/settings` | Choose the model and its effort for each role, the free-models switches and the spend caps |
 | `GET /api/v1/openapi.json` | This API as OpenAPI 3.1 |
 
 Approving side effects (a connector tool call, opening a pull request) is deliberately **not** in the API. Those decisions are made by a person in the web app, where the full arguments or the diff are shown. A run that waits for one lists it in `pendingApprovals` and links to the page in `webUrl`.

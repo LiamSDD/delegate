@@ -192,4 +192,28 @@ describe("Budget", () => {
     expect(budget.remaining("s1")).toEqual({ tokens: 60_000, microUsd: 6000 });
     expect(budget.remaining("s2")).toEqual({ tokens: 25_000, microUsd: 2500 });
   });
+
+  it("holds back what calls in flight may still spend until they release it", () => {
+    const budget = new Budget({
+      run: { maxTokens: 10_000, maxMicroUsd: 50_000 },
+      steps: { s1: { maxTokens: 4000, maxMicroUsd: 20_000 } },
+    });
+    const releaseRun = budget.reserve({ tokens: 1000, microUsd: 10_000 });
+    const releaseStep = budget.reserve({ tokens: 3000, microUsd: 5000 }, "s1");
+    expect(budget.spendable()).toEqual({ tokens: 6000, microUsd: 35_000 });
+    expect(budget.spendable("s1")).toEqual({ tokens: 1000, microUsd: 15_000 });
+    expect(budget.spendable("s2")).toEqual({ tokens: 6000, microUsd: 35_000 });
+    expect(budget.remaining()).toEqual({ tokens: 10_000, microUsd: 50_000 });
+    releaseStep();
+    releaseStep();
+    expect(budget.spendable("s1")).toEqual({ tokens: 4000, microUsd: 20_000 });
+    releaseRun();
+    expect(budget.spendable()).toEqual({ tokens: 10_000, microUsd: 50_000 });
+  });
+
+  it("never reports less than nothing left to spend", () => {
+    const budget = new Budget({ run: { maxTokens: 100, maxMicroUsd: 100 } });
+    budget.reserve({ tokens: 500, microUsd: 500 });
+    expect(budget.spendable()).toEqual({ tokens: 0, microUsd: 0 });
+  });
 });

@@ -987,6 +987,54 @@ describe("v1 model credentials", () => {
     ).toBe(404);
   });
 
+  it("keeps an effort per role and refuses a level the model does not take", async () => {
+    const { token } = await workspaceWithToken(app);
+    const using = modelDeps();
+    const created = await send(
+      "POST",
+      "/model-credentials",
+      { token, body: { providerId: "openai", label: "Work", values: { apiKey: KEY } } },
+      using,
+    );
+    const { summary } = (await created.json()) as { summary: { id: string } };
+    const body = (effort: string) => ({
+      roles: {
+        planner: [{ credentialId: summary.id, model: "gpt-6.2-astra", effort }],
+        worker: [{ credentialId: summary.id, model: "gpt-6.2-astra", effort }],
+        fast: [{ credentialId: summary.id, model: "gpt-6.2-astra", effort }],
+      },
+      fallbackToFree: false,
+      useFreeModels: false,
+      runCapUsd: 2,
+      monthCapUsd: 20,
+      unpricedTokenCap: 300000,
+    });
+    const set = await send(
+      "PUT",
+      "/model-credentials/settings",
+      { token, body: body("low") },
+      using,
+    );
+    expect(set.status).toBe(200);
+    expect(await set.json()).toMatchObject({
+      roles: { fast: [{ credentialId: summary.id, model: "gpt-6.2-astra", effort: "low" }] },
+    });
+    const refused = await send(
+      "PUT",
+      "/model-credentials/settings",
+      { token, body: body("max") },
+      using,
+    );
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      error: { message: "GPT-6.2 Astra does not take the Max effort level." },
+    });
+    expect(
+      (await send("PUT", "/model-credentials/settings", { token, body: body("turbo") }, using))
+        .status,
+    ).toBe(400);
+  });
+
   it("answers 404 while the flag is off", async () => {
     const { token } = await workspaceWithToken(app);
     const response = await send(

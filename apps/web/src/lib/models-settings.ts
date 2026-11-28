@@ -5,6 +5,7 @@ import {
   normaliseSecretInput,
   type CatalogField,
   type CatalogProvider,
+  type EffortLevel,
   type KeyHint,
 } from "@delegate/runtime";
 
@@ -73,6 +74,14 @@ export interface CheckLike {
   models: string[];
 }
 
+export const CREDENTIAL_STATUS_TEXT: Readonly<Record<CheckLike["status"], string>> = {
+  valid: "works",
+  invalid: "rejected",
+  no_credit: "no credit",
+  needs_field: "missing a field",
+  unreachable: "not reached",
+};
+
 export function checkMessage(check: CheckLike): { tone: "ok" | "warn" | "error"; text: string } {
   if (check.status === "valid") {
     const count = check.models.length;
@@ -91,10 +100,19 @@ export function modelSuggestions(provider: CatalogProvider, live: readonly strin
   return [...new Set([...provider.defaultModels.map((model) => model.id), ...live])];
 }
 
-export type RoleEntries = Record<
-  "planner" | "worker" | "fast",
-  { credentialId: string; model: string }[]
->;
+export interface RoleEntry {
+  credentialId: string;
+  model: string;
+  effort?: EffortLevel | null;
+  contextWindow?: number | null | undefined;
+  supportsTools?: boolean | undefined;
+}
+
+export type RoleEntries = Record<"planner" | "worker" | "fast", RoleEntry[]>;
+
+export function withModel(entry: RoleEntry, model: string): RoleEntry {
+  return { credentialId: entry.credentialId, model, effort: null };
+}
 
 export interface SettingsFields {
   fallbackToFree: boolean;
@@ -104,11 +122,30 @@ export interface SettingsFields {
   unpricedTokenCap: number;
 }
 
+export const DEFAULT_MODEL_SETTINGS: Readonly<SettingsFields & { monthSpentUsd: number }> = {
+  fallbackToFree: false,
+  useFreeModels: false,
+  runCapUsd: 2,
+  monthCapUsd: 20,
+  unpricedTokenCap: 300_000,
+  monthSpentUsd: 0,
+};
+
 export function settingsRequest(roles: RoleEntries, caps: SettingsFields) {
   const clean = (entries: RoleEntries["planner"]) =>
     entries.flatMap((entry) => {
       const model = entry.model.trim();
-      return model === "" ? [] : [{ credentialId: entry.credentialId, model }];
+      if (model === "") return [];
+      const effort = entry.effort ?? null;
+      return [
+        {
+          credentialId: entry.credentialId,
+          model,
+          ...(effort === null ? {} : { effort }),
+          ...(entry.contextWindow === undefined ? {} : { contextWindow: entry.contextWindow }),
+          ...(entry.supportsTools === undefined ? {} : { supportsTools: entry.supportsTools }),
+        },
+      ];
     });
   return {
     roles: { planner: clean(roles.planner), worker: clean(roles.worker), fast: clean(roles.fast) },

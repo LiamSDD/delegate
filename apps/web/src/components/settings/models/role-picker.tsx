@@ -7,12 +7,12 @@ import {
   type ModelRole,
 } from "@delegate/runtime";
 
-import { MODELS_COPY, modelSuggestions } from "@/lib/models-settings";
+import { MODELS_COPY, modelSuggestions, withModel, type RoleEntry } from "@/lib/models-settings";
 
 import { type CredentialRow } from "./credential-list";
 import { inputClass } from "./shared";
 
-export type RoleChoice = Record<ModelRole, { credentialId: string; model: string }[]>;
+export type RoleChoice = Record<ModelRole, RoleEntry[]>;
 
 const ROLE_TEXT: Record<ModelRole, { label: string; help: string }> = {
   planner: { label: "Planner", help: "Plans the work and writes the final deliverable." },
@@ -59,7 +59,10 @@ export function RolePicker({
                   const id = event.target.value;
                   onChange({
                     ...roles,
-                    [role]: id === "" ? [] : [{ credentialId: id, model: choice?.model ?? "" }],
+                    [role]:
+                      id === ""
+                        ? []
+                        : [{ credentialId: id, model: choice?.model ?? "", effort: null }],
                   });
                 }}
               >
@@ -79,7 +82,10 @@ export function RolePicker({
                 value={choice?.model ?? ""}
                 onChange={(event) => {
                   if (choice === undefined) return;
-                  onChange({ ...roles, [role]: [{ ...choice, model: event.target.value }] });
+                  onChange({
+                    ...roles,
+                    [role]: [withModel(choice, event.target.value)],
+                  });
                 }}
               />
               <datalist id={listId}>

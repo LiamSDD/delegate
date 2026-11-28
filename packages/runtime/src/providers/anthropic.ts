@@ -120,6 +120,7 @@ function toAnthropicMessages(messages: readonly ChatMessage[]): MessageParam[] {
 }
 
 export function toAnthropicParams(request: ModelRequest): MessageCreateParamsStreaming {
+  const effort = request.reasoningEffort;
   const params: MessageCreateParamsStreaming = {
     model: request.model,
     max_tokens: request.maxTokens,
@@ -136,9 +137,17 @@ export function toAnthropicParams(request: ModelRequest): MessageCreateParamsStr
     }));
     params.tool_choice = { type: "auto" };
   }
-  if (request.responseFormat?.type === "json_schema") {
+  if (request.responseFormat?.type === "json_schema" || effort !== undefined) {
     params.output_config = {
-      format: { type: "json_schema", schema: toJsonSchema(request.responseFormat.schema) },
+      ...(effort === undefined ? {} : { effort }),
+      ...(request.responseFormat?.type === "json_schema"
+        ? {
+            format: {
+              type: "json_schema" as const,
+              schema: toJsonSchema(request.responseFormat.schema),
+            },
+          }
+        : {}),
     };
   }
   return params;

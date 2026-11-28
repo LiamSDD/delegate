@@ -28,6 +28,7 @@ export function CredentialForm({
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
+    event.stopPropagation();
     setBusy(true);
     setError(null);
     try {

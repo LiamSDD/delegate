@@ -1,6 +1,21 @@
 import { randomBytes } from "node:crypto";
 
+import { MODEL_EFFORT_LEVELS } from "@delegate/db";
+import { EFFORT_LEVELS, loadProviderCatalog } from "@delegate/runtime";
+import {
+  MODEL_EFFORT_LEVELS as SDK_EFFORT_LEVELS,
+  ModelSettingsRequestSchema,
+  ModelsOverviewSchema,
+} from "@delegate/sdk/contract";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import {
+  chooseModelBody,
+  currentChoice,
+  effortBody,
+  freeModelsBody,
+  PickerOverviewSchema,
+} from "@/lib/model-picker";
 
 import { type AppDatabase, createPgliteAppDatabase } from "./db";
 import {
@@ -207,5 +222,155 @@ describe("model settings API", () => {
       deps(),
     );
     expect(unknown.status).toBe(400);
+  });
+});
+
+describe("effort in the model settings route", () => {
+  const save = async (cookie: string) =>
+    (
+      (await (
+        await handleSaveCredential(
+          request("/api/settings/models", "POST", cookie, {
+            providerId: "openai",
+            label: "Work",
+            values: { apiKey: KEY },
+          }),
+          deps(),
+        )
+      ).json()) as { summary: { id: string } }
+    ).summary.id;
+
+  const everyRole = (credentialId: string, effort?: string | null) => {
+    const entry = {
+      credentialId,
+      model: "gpt-6.2-astra",
+      ...(effort === undefined ? {} : { effort }),
+    };
+    return { ...roles(credentialId), roles: { planner: [entry], worker: [entry], fast: [entry] } };
+  };
+
+  it("one PUT sets the model and its effort for every role, and returns them", async () => {
+    const { cookie } = await cookieFor();
+    const id = await save(cookie);
+    const set = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", cookie, everyRole(id, "high")),
+      deps(),
+    );
+    expect(set.status).toBe(200);
+    const entry = { credentialId: id, model: "gpt-6.2-astra", effort: "high" };
+    expect(await set.json()).toMatchObject({
+      roles: { planner: [entry], worker: [entry], fast: [entry] },
+      settings: { useFreeModels: false },
+    });
+    const cleared = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", cookie, everyRole(id)),
+      deps(),
+    );
+    expect(await cleared.json()).toMatchObject({
+      roles: { worker: [{ credentialId: id, model: "gpt-6.2-astra", effort: null }] },
+    });
+  });
+
+  it("refuses an effort the model does not take and a level that does not exist", async () => {
+    const { cookie } = await cookieFor();
+    const id = await save(cookie);
+    const max = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", cookie, everyRole(id, "max")),
+      deps(),
+    );
+    expect(max.status).toBe(400);
+    expect(await max.json()).toMatchObject({
+      error: { message: "GPT-6.2 Astra does not take the Max effort level." },
+    });
+    const turbo = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", cookie, everyRole(id, "turbo")),
+      deps(),
+    );
+    expect(turbo.status).toBe(400);
+    expect(JSON.stringify(await turbo.json())).toContain("effort");
+  });
+
+  it("a free-models PUT built from the overview keeps each model's context window and tools switch", async () => {
+    const { cookie } = await cookieFor();
+    const id = await save(cookie);
+    const tuned = {
+      credentialId: id,
+      model: "my-tuned-model",
+      contextWindow: 32_000,
+      supportsTools: false,
+    };
+    const put = async (body: unknown) => {
+      const res = await handleSetRoles(
+        request("/api/settings/models/roles", "PUT", cookie, body),
+        deps(),
+      );
+      expect(res.status).toBe(200);
+      return PickerOverviewSchema.parse(await res.json());
+    };
+    const saved = await put({
+      ...roles(id),
+      roles: { planner: [], worker: [tuned], fast: [] },
+    });
+    expect(saved.roles.worker).toEqual([{ ...tuned, effort: null }]);
+
+    const free = await put(freeModelsBody(saved));
+    expect(free.settings?.useFreeModels).toBe(true);
+    expect(free.roles.worker).toEqual([{ ...tuned, effort: null }]);
+
+    const catalog = loadProviderCatalog();
+    const back = await put(
+      chooseModelBody(free, catalog, { credentialId: id, model: tuned.model }),
+    );
+    for (const role of ["planner", "worker", "fast"] as const)
+      expect(back.roles[role]).toEqual([{ ...tuned, effort: null }]);
+
+    const low = await put(effortBody(back, currentChoice(back, catalog), "low"));
+    expect(low.roles.fast).toEqual([{ ...tuned, effort: "low" }]);
+
+    const other = await put(
+      chooseModelBody(low, catalog, { credentialId: id, model: "gpt-6.2-astra" }),
+    );
+    expect(other.roles.worker).toEqual([
+      {
+        credentialId: id,
+        model: "gpt-6.2-astra",
+        effort: "low",
+        contextWindow: null,
+        supportsTools: true,
+      },
+    ]);
+  });
+
+  it("an SDK client can send the overview's roles straight back without losing either field", async () => {
+    const { cookie } = await cookieFor();
+    const id = await save(cookie);
+    const tuned = { credentialId: id, model: "m", contextWindow: 32_000, supportsTools: false };
+    const plain = { credentialId: id, model: "gpt-6.2-astra" };
+    const first = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", cookie, {
+        ...roles(id),
+        roles: { planner: [plain], worker: [tuned], fast: [] },
+      }),
+      deps(),
+    );
+    const overview = ModelsOverviewSchema.parse(await first.json());
+    const body = ModelSettingsRequestSchema.parse({
+      ...roles(id),
+      roles: overview.roles,
+      useFreeModels: true,
+    });
+    const again = ModelsOverviewSchema.parse(
+      await (
+        await handleSetRoles(request("/api/settings/models/roles", "PUT", cookie, body), deps())
+      ).json(),
+    );
+    expect(again.roles).toEqual(overview.roles);
+    expect(again.roles.worker[0]).toMatchObject({ contextWindow: 32_000, supportsTools: false });
+    expect(again.roles.planner[0]).toMatchObject({ contextWindow: null, supportsTools: true });
+  });
+
+  it("the runtime, the database and the SDK list the same effort levels", () => {
+    expect([...MODEL_EFFORT_LEVELS]).toEqual([...EFFORT_LEVELS]);
+    expect([...SDK_EFFORT_LEVELS]).toEqual([...EFFORT_LEVELS]);
   });
 });

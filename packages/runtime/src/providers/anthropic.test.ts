@@ -366,4 +366,56 @@ describe("Anthropic 2026-10-21 API", () => {
     expect("top_k" in params).toBe(false);
     expect(params.tool_choice).toEqual({ type: "auto" });
   });
+
+  it("sends the chosen effort in output_config, beside a JSON schema format", async () => {
+    const bodies: unknown[] = [];
+    const provider = createAnthropicProvider({
+      apiKey: "sk-ant-api03-x",
+      fetch: (_input, init) => {
+        bodies.push(JSON.parse(typeof init?.body === "string" ? init.body : "{}") as unknown);
+        return Promise.resolve(
+          new Response('{"type":"error","error":{"type":"api_error","message":"x"}}', {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      },
+    });
+    await expect(
+      collect(
+        provider.stream({
+          ...request,
+          reasoningEffort: "xhigh",
+          responseFormat: {
+            type: "json_schema",
+            name: "plan",
+            schema: z.object({ a: z.string() }),
+          },
+        }),
+      ),
+    ).rejects.toBeInstanceOf(ProviderHttpError);
+    expect(bodies[0]).toMatchObject({
+      output_config: { effort: "xhigh", format: { type: "json_schema" } },
+    });
+    expect(bodies[0]).not.toHaveProperty("temperature");
+    expect(bodies[0]).not.toHaveProperty("thinking");
+  });
+
+  it("omits effort when none was chosen, so the model's own default applies", () => {
+    expect(toAnthropicParams(request).output_config).toBeUndefined();
+    expect(toAnthropicParams({ ...request, reasoningEffort: "low" }).output_config).toEqual({
+      effort: "low",
+    });
+  });
+
+  it("sends max_tokens exactly as the caller sized it at every effort, so spend stays under the caller's budget", () => {
+    const at = (reasoningEffort: ModelRequest["reasoningEffort"], maxTokens: number) =>
+      toAnthropicParams({ ...request, maxTokens, ...(reasoningEffort ? { reasoningEffort } : {}) })
+        .max_tokens;
+    expect(at("xhigh", 4000)).toBe(4000);
+    expect(at("max", 4000)).toBe(4000);
+    expect(at("max", 64_000)).toBe(64_000);
+    expect(at("high", 4000)).toBe(4000);
+    expect(at(undefined, 4000)).toBe(4000);
+  });
 });

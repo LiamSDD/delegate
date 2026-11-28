@@ -53,6 +53,13 @@
             "outputUsdPerMTok": 40,
             "cacheReadUsdPerMTok": 0.2,
             "cacheWriteUsdPerMTok": 10
+          },
+          "parameters": {
+            "effort": {
+              "levels": ["low", "medium", "high", "xhigh", "max"],
+              "default": "high"
+            },
+            "maxOutputTokens": 128000
           }
         },
         {
@@ -67,7 +74,14 @@
             "cacheReadUsdPerMTok": 0.4,
             "cacheWriteUsdPerMTok": 5
           },
-          "unverified": true
+          "unverified": true,
+          "parameters": {
+            "effort": {
+              "levels": ["low", "medium", "high", "xhigh", "max"],
+              "default": "medium"
+            },
+            "maxOutputTokens": 128000
+          }
         },
         {
           "id": "claude-sonnet-5-5",
@@ -80,6 +94,13 @@
             "outputUsdPerMTok": 10,
             "cacheReadUsdPerMTok": 0.1,
             "cacheWriteUsdPerMTok": 2.5
+          },
+          "parameters": {
+            "effort": {
+              "levels": ["low", "medium", "high", "xhigh", "max"],
+              "default": "high"
+            },
+            "maxOutputTokens": 128000
           }
         },
         {
@@ -93,6 +114,13 @@
             "outputUsdPerMTok": 0.5,
             "cacheReadUsdPerMTok": 0.01,
             "cacheWriteUsdPerMTok": 0.125
+          },
+          "parameters": {
+            "effort": {
+              "levels": ["low", "medium", "high", "xhigh", "max"],
+              "default": "medium"
+            },
+            "maxOutputTokens": 128000
           }
         }
       ],
@@ -101,6 +129,13 @@
       },
       "fieldHeaders": {
         "workspaceId": "anthropic-workspace-id"
+      },
+      "modelDefaults": {
+        "effort": {
+          "levels": ["low", "medium", "high", "xhigh", "max"],
+          "default": "high",
+          "unverified": true
+        }
       }
     },
     {
@@ -159,7 +194,14 @@
           "contextWindow": 400000,
           "supportsTools": true,
           "roles": ["planner", "worker"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {
+            "effort": {
+              "levels": ["low", "medium", "high"],
+              "default": "medium",
+              "unverified": true
+            }
+          }
         },
         {
           "id": "gpt-6.2-sol",
@@ -167,7 +209,14 @@
           "contextWindow": 400000,
           "supportsTools": true,
           "roles": ["worker"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {
+            "effort": {
+              "levels": ["low", "medium", "high"],
+              "default": "medium",
+              "unverified": true
+            }
+          }
         },
         {
           "id": "gpt-6.1-terra",
@@ -175,7 +224,14 @@
           "contextWindow": 400000,
           "supportsTools": true,
           "roles": ["worker", "fast"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {
+            "effort": {
+              "levels": ["low", "medium", "high"],
+              "default": "medium",
+              "unverified": true
+            }
+          }
         },
         {
           "id": "gpt-6-luna",
@@ -183,12 +239,26 @@
           "contextWindow": 400000,
           "supportsTools": true,
           "roles": ["fast"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {
+            "effort": {
+              "levels": ["low", "medium", "high"],
+              "default": "medium",
+              "unverified": true
+            }
+          }
         }
       ],
       "fieldHeaders": {
         "organization": "OpenAI-Organization",
         "project": "OpenAI-Project"
+      },
+      "modelDefaults": {
+        "effort": {
+          "levels": ["low", "medium", "high"],
+          "default": "medium",
+          "unverified": true
+        }
       }
     },
     {
@@ -225,7 +295,8 @@
           "contextWindow": 1000000,
           "supportsTools": true,
           "roles": ["planner"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         },
         {
           "id": "gemini-4-neon",
@@ -233,7 +304,8 @@
           "contextWindow": 1000000,
           "supportsTools": true,
           "roles": ["worker"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         },
         {
           "id": "gemini-4-hydrogen",
@@ -241,7 +313,8 @@
           "contextWindow": 1000000,
           "supportsTools": true,
           "roles": ["worker"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         },
         {
           "id": "gemini-3.8-flash",
@@ -249,7 +322,8 @@
           "contextWindow": 1000000,
           "supportsTools": true,
           "roles": ["fast"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         },
         {
           "id": "gemini-3.5-flash-lite",
@@ -257,7 +331,8 @@
           "contextWindow": 1000000,
           "supportsTools": true,
           "roles": ["fast"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         }
       ],
       "freeTier": {
@@ -315,7 +390,8 @@
           "contextWindow": 1000000,
           "supportsTools": true,
           "roles": ["planner", "worker"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         },
         {
           "id": "google/gemini-3.8-flash",
@@ -323,7 +399,8 @@
           "contextWindow": 1000000,
           "supportsTools": true,
           "roles": ["fast"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         }
       ]
     },
@@ -430,7 +507,8 @@
           "contextWindow": 1000000,
           "supportsTools": true,
           "roles": ["planner", "worker"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         },
         {
           "id": "anthropic.claude-haiku-5-5",
@@ -438,7 +516,8 @@
           "contextWindow": 1000000,
           "supportsTools": true,
           "roles": ["fast"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         }
       ]
     },
@@ -469,7 +548,8 @@
           "contextWindow": 128000,
           "supportsTools": true,
           "roles": ["planner", "worker"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         },
         {
           "id": "mistral-small-latest",
@@ -477,7 +557,8 @@
           "contextWindow": 128000,
           "supportsTools": true,
           "roles": ["fast"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         }
       ]
     },
@@ -515,7 +596,14 @@
           "contextWindow": 131072,
           "supportsTools": true,
           "roles": ["worker"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {
+            "effort": {
+              "levels": ["low", "medium", "high"],
+              "default": "medium",
+              "unverified": true
+            }
+          }
         },
         {
           "id": "llama-3.3-70b-versatile",
@@ -523,7 +611,8 @@
           "contextWindow": 131072,
           "supportsTools": true,
           "roles": ["fast"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         }
       ],
       "freeTier": {
@@ -601,7 +690,8 @@
           "contextWindow": 128000,
           "supportsTools": true,
           "roles": ["planner", "worker"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         },
         {
           "id": "deepseek-flash",
@@ -609,7 +699,8 @@
           "contextWindow": 128000,
           "supportsTools": true,
           "roles": ["fast"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         }
       ]
     },
@@ -647,7 +738,8 @@
           "contextWindow": 256000,
           "supportsTools": true,
           "roles": ["planner", "worker"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         },
         {
           "id": "grok-4.3",
@@ -655,7 +747,8 @@
           "contextWindow": 256000,
           "supportsTools": true,
           "roles": ["fast"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         }
       ]
     },
@@ -718,7 +811,8 @@
           "contextWindow": 256000,
           "supportsTools": true,
           "roles": ["worker"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {}
         }
       ],
       "freeTier": {
@@ -789,7 +883,14 @@
           "contextWindow": 131072,
           "supportsTools": true,
           "roles": ["worker", "fast"],
-          "unverified": true
+          "unverified": true,
+          "parameters": {
+            "effort": {
+              "levels": ["low", "medium", "high"],
+              "default": "medium",
+              "unverified": true
+            }
+          }
         }
       ],
       "freeTier": {

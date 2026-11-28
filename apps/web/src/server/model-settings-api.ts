@@ -1,4 +1,9 @@
-import { CREDENTIAL_FIELD_NAMES, MODEL_ROLES, type ModelRole } from "@delegate/runtime";
+import {
+  CREDENTIAL_FIELD_NAMES,
+  EffortLevelSchema,
+  MODEL_ROLES,
+  type ModelRole,
+} from "@delegate/runtime";
 import { z } from "zod";
 
 import { isByokEnabled, type ModelsFeature } from "@/flags";
@@ -49,8 +54,9 @@ const roleEntries = z
     z.strictObject({
       credentialId: z.uuid(),
       model: z.string().trim().min(1).max(200),
-      contextWindow: z.number().int().positive().max(100_000_000).optional(),
+      contextWindow: z.number().int().positive().max(100_000_000).nullable().optional(),
       supportsTools: z.boolean().optional(),
+      effort: EffortLevelSchema.nullable().optional(),
     }),
   )
   .max(3);
