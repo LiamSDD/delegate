@@ -5,7 +5,7 @@ interface AgentRouteContext {
   params: Promise<{ id: string }>;
 }
 
-export const maxDuration = 30;
+export const maxDuration = 300;
 
 export async function GET(request: Request, context: AgentRouteContext) {
   const { id } = await context.params;

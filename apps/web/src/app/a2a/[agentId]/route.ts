@@ -1,7 +1,7 @@
 import { handleA2aRequest } from "@/server/a2a/backend";
 import { a2aDeps } from "@/server/a2a/deps";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 interface AgentRouteContext {
   params: Promise<{ agentId: string }>;

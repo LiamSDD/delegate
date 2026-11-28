@@ -1,7 +1,7 @@
 import { agentHookLimiter, handleAgentHook } from "@/server/agents/hooks";
 import { agentsDeps } from "@/server/deps";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 interface HookRouteContext {
   params: Promise<{ agentId: string }>;
