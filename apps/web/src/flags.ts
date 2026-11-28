@@ -34,6 +34,7 @@ export const STUDIO: Readonly<Record<StudioFeature, boolean>> = {
   codeTier: true,
   fullStack: false,
   publicLinks: false,
+  embeds: false,
 };
 
 export type StudioFeature =
@@ -44,7 +45,8 @@ export type StudioFeature =
   | "queueContinuation"
   | "codeTier"
   | "fullStack"
-  | "publicLinks";
+  | "publicLinks"
+  | "embeds";
 
 export interface StudioEnv {
   NODE_ENV?: string | undefined;

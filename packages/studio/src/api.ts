@@ -50,6 +50,12 @@ export const STUDIO_API_ERROR_CODES = [
   "sandbox_unavailable",
   "public_origin_unset",
   "scan_blocked",
+  "embed_limit",
+  "embed_revoked",
+  "static_only",
+  "deployment_url_invalid",
+  "deployment_url_private",
+  "deployment_url_not_https",
 ] as const;
 export const StudioApiErrorCodeSchema = z.enum(STUDIO_API_ERROR_CODES);
 export type StudioApiErrorCode = z.infer<typeof StudioApiErrorCodeSchema>;

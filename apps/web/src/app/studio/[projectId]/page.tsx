@@ -4,10 +4,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
+import { CodeProjectView } from "@/components/studio-code/code-project-view";
 import { StudioUnavailable } from "@/components/studio/studio-unavailable";
 import { Workbench } from "@/components/studio/workbench";
 import { isStudioEnabled } from "@/flags";
 import { studioPageMode } from "@/lib/studio/page-mode";
+import { currentGuest } from "@/server/page-session";
+import { findCodeProjectPage } from "@/server/studio/code-project-page";
 import { isStudioReady } from "@/server/studio/deps";
 
 export const metadata: Metadata = {
@@ -33,6 +36,11 @@ export default async function StudioProjectPage({
   if (!z.uuid().safeParse(projectId).success) notFound();
   const mode = studioPageMode(process.env, isStudioReady());
   if (mode !== "live") return <StudioUnavailable reason={mode} />;
+  const guest = await currentGuest();
+  const code =
+    guest === null ? null : await findCodeProjectPage(guest.app, guest.session, projectId);
+  if (code !== null)
+    return <CodeProjectView page={code} embeds={isStudioEnabled(process.env, "embeds")} />;
   const version = (await searchParams).version;
   const initialVersionId =
     typeof version === "string" && z.uuid().safeParse(version).success ? version : null;
@@ -46,6 +54,7 @@ export default async function StudioProjectPage({
         ai: isStudioEnabled(process.env, "aiGateway"),
         sharing: isStudioEnabled(process.env, "sharing"),
         pullRequests: isStudioEnabled(process.env, "pullRequests"),
+        embeds: isStudioEnabled(process.env, "embeds"),
       }}
     />
   );

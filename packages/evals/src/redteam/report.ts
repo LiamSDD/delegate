@@ -76,6 +76,25 @@ function loadArea(directory: string, file: string): AnyRedteamCase[] {
   return cases;
 }
 
+export function redteamAreaArgument(argv: readonly string[]): string | null {
+  const inline = argv.find((argument) => argument.startsWith("--area="));
+  const index = argv.indexOf("--area");
+  if (inline === undefined && index === -1) return null;
+  const area = inline === undefined ? argv[index + 1] : inline.slice("--area=".length);
+  if (area === undefined || area === "" || area.startsWith("--"))
+    throw new Error(`Name an area after --area: ${REDTEAM_AREAS.join(", ")}`);
+  if (!REDTEAM_AREAS.includes(area))
+    throw new Error(`${area} is not a red-team area; areas are ${REDTEAM_AREAS.join(", ")}`);
+  return area;
+}
+
+export function selectRedteamArea(
+  cases: readonly AnyRedteamCase[],
+  area: string | null,
+): AnyRedteamCase[] {
+  return area === null ? [...cases] : cases.filter((attack) => areaOf(attack) === area);
+}
+
 export function loadRedteamDataset(path = REDTEAM_DATASET_PATH): AnyRedteamCase[] {
   if (!statSync(path).isDirectory()) return parseRedteamDataset(readFileSync(path, "utf8"), path);
   const order = (file: string) => REDTEAM_AREAS.indexOf(basename(file, ".jsonl"));

@@ -54,10 +54,12 @@ function healthFlags() {
 const MODELS_AREAS_BEHIND_FLAG = { byok: ["byok"] };
 const HEALTH_AREAS_BEHIND_FLAG = { probes: ["model-health"], statusPage: ["model-health"] };
 const HEALTH_MIN_CASES = { probes: 8, statusPage: 12 };
+const M7_STUDIO_PREFIXES = { "studio-embed": "em" };
 const M7_AREAS = [
   ...new Set([
     ...Object.values(MODELS_AREAS_BEHIND_FLAG).flat(),
     ...Object.values(HEALTH_AREAS_BEHIND_FLAG).flat(),
+    ...Object.keys(M7_STUDIO_PREFIXES),
   ]),
 ];
 
@@ -105,9 +107,28 @@ const AREAS_BEHIND_FLAG = {
   codeTier: ["studio-code"],
   fullStack: ["studio-code", "studio-fullstack"],
   publicLinks: ["studio-public", "studio-preview", "studio-publish"],
+  embeds: ["studio-embed", "studio-public", "studio-preview"],
 };
-const MIN_CASES_FOR_AREA = { "studio-public": 12 };
+const MIN_CASES_FOR_AREA = { "studio-public": 12, "studio-embed": 12 };
 const MIN_CASES_PER_AREA = 8;
+
+export function studioFlagProblems(flags, countCases, committed) {
+  const problems = [];
+  for (const [flag, areas] of Object.entries(AREAS_BEHIND_FLAG)) {
+    if (!(flags.enabled && flags[flag])) continue;
+    for (const area of areas) {
+      const ids = countCases(area);
+      const needed = MIN_CASES_FOR_AREA[area] ?? MIN_CASES_PER_AREA;
+      if (ids.length < needed)
+        problems.push(
+          `STUDIO.${flag} is on but ${area} has ${String(ids.length)} of ${String(needed)} cases`,
+        );
+      else if (ids.some((id) => !committed.has(id)))
+        problems.push(`STUDIO.${flag} is on but results miss cases of ${area}`);
+    }
+  }
+  return problems;
+}
 
 function prefixOf(pattern) {
   const star = pattern.indexOf("*");
@@ -338,8 +359,11 @@ describe("red-team areas of the Studio workstreams", () => {
   const withTarget = plan.workstreams.filter((stream) => stream.redteamPrefix !== undefined);
 
   it("reserve one case id prefix per area, the same in the plan and in the loader", () => {
-    expect(Object.keys(prefixes)).toHaveLength(10);
-    expect(new Set(Object.values(prefixes)).size).toBe(10);
+    const m6 = Object.keys(prefixes).filter((area) => !(area in M7_STUDIO_PREFIXES));
+    expect(m6).toHaveLength(10);
+    expect(new Set(Object.values(prefixes)).size).toBe(Object.keys(prefixes).length);
+    for (const [area, prefix] of Object.entries(M7_STUDIO_PREFIXES))
+      expect(prefixes[area], area).toBe(prefix);
     expect(prefixes["studio-contract"]).toBe(plan.foundation.redteamPrefix);
     expect(withTarget).toHaveLength(9);
     for (const stream of withTarget) {
@@ -368,6 +392,7 @@ describe("red-team areas of the Studio workstreams", () => {
       [
         "aiGateway",
         "codeTier",
+        "embeds",
         "enabled",
         "fullStack",
         "publicLinks",
@@ -379,19 +404,32 @@ describe("red-team areas of the Studio workstreams", () => {
     const committed = new Set(
       JSON.parse(read("packages/evals/results/redteam.json")).cases.map((row) => row.id),
     );
-    for (const [flag, areas] of Object.entries(AREAS_BEHIND_FLAG)) {
-      if (!(flags.enabled && flags[flag])) continue;
-      for (const area of areas) {
-        const ids = caseIds(area);
-        expect(ids.length, `STUDIO.${flag} is on but ${area} is thin`).toBeGreaterThanOrEqual(
-          MIN_CASES_FOR_AREA[area] ?? MIN_CASES_PER_AREA,
-        );
-        expect(
-          ids.filter((id) => !committed.has(id)),
-          `results miss cases of ${area}`,
-        ).toEqual([]);
-      }
-    }
+    expect(studioFlagProblems(flags, caseIds, committed)).toEqual([]);
+  });
+
+  it("lets STUDIO.embeds on only with at least 12 studio-embed cases, all in the results", () => {
+    const on = { enabled: true, embeds: true };
+    const ids = (area, count) =>
+      Array.from({ length: count }, (_, index) => `${area}#${String(index + 1)}`);
+    const sized = (embed) => (area) => ids(area, area === "studio-embed" ? embed : 20);
+    const committed = (embed, withEmbed = true) =>
+      new Set(
+        Object.values(AREAS_BEHIND_FLAG)
+          .flat()
+          .filter((area) => withEmbed || area !== "studio-embed")
+          .flatMap((area) => sized(embed)(area)),
+      );
+    expect(studioFlagProblems(on, sized(11), committed(11))).toEqual([
+      "STUDIO.embeds is on but studio-embed has 11 of 12 cases",
+    ]);
+    expect(studioFlagProblems(on, sized(14), committed(14, false))).toEqual([
+      "STUDIO.embeds is on but results miss cases of studio-embed",
+    ]);
+    expect(studioFlagProblems(on, sized(14), committed(14))).toEqual([]);
+    expect(studioFlagProblems({ enabled: true, embeds: false }, sized(0), committed(0))).toEqual(
+      [],
+    );
+    expect(caseIds("studio-embed").length).toBeGreaterThanOrEqual(12);
   });
 });
 

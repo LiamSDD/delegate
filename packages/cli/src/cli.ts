@@ -16,6 +16,11 @@ import {
   type RunEvent,
   type RunInputField,
   type RunStatus,
+  STUDIO_CODE_TEMPLATE_IDS,
+  STUDIO_TIERS,
+  type StudioTier,
+  DelegateTimeoutError,
+  type CreateEmbedRequest,
 } from "@delegate/sdk";
 
 import {
@@ -39,7 +44,10 @@ import {
   renderEvent,
   renderOutcome,
   renderRun,
+  renderEmbedNote,
+  renderEmbedUpdate,
   renderRunList,
+  renderStudioProject,
 } from "./render";
 
 export const CLI_VERSION = "0.1.0";
@@ -79,6 +87,10 @@ Usage
   delegate artifacts list <run-id> [--json]
   delegate artifacts get <run-id> <artifact-id> [--output <file>] [--json]
   delegate missions
+  delegate studio build "<prompt>" [--tier kit|code] [--template <id>] [--wait] [--json]
+  delegate studio status <project-id> [--json]
+  delegate studio embed <project-id> --origin <url>... [--deployment <url>] [--json]
+  delegate studio update-embed <embed-id> [--json]
 
 Missions and their input
 ${missionLines.join("\n")}
@@ -106,6 +118,11 @@ Options
   --after <seq>          Read events after this sequence number (runs events)
   --reason <text>        Explain why you reject a plan (reject-plan)
   --output, -o <file>    Write an artifact to a file (artifacts get)
+  --tier <tier>          kit (static pages, the default) or code (a real project) (studio build)
+  --template <id>        Code-tier template: ${STUDIO_CODE_TEMPLATE_IDS.join(" or ")} (studio build)
+  --wait                 Wait until the build's run finishes (studio build)
+  --origin <url>         A site allowed to show the embed; repeat for more (studio embed)
+  --deployment <url>     Embed your own https deployment of a server build (studio embed)
   --help, -h             This text
   --version              The CLI version
 
@@ -145,6 +162,11 @@ export const OPTIONS = {
   after: { type: "string" },
   reason: { type: "string" },
   output: { type: "string", short: "o" },
+  tier: { type: "string" },
+  template: { type: "string" },
+  wait: { type: "boolean" },
+  origin: { type: "string", multiple: true },
+  deployment: { type: "string" },
 } as const satisfies ParseArgsConfig["options"];
 
 type Flags = ReturnType<typeof parseArgs<{ options: typeof OPTIONS }>>["values"];
@@ -605,6 +627,130 @@ async function artifacts(io: CliIo, invocation: Invocation): Promise<ExitCode> {
   );
 }
 
+async function studioBuild(io: CliIo, invocation: Invocation, rest: string[]): Promise<ExitCode> {
+  const { flags } = invocation;
+  const [prompt = ""] = exactly(rest, ["prompt"], "studio build");
+  const tier = flags.tier ?? "kit";
+  if (!(STUDIO_TIERS as readonly string[]).includes(tier))
+    throw usage(`--tier must be one of: ${STUDIO_TIERS.join(", ")}.`);
+  const template = flags.template;
+  if (template !== undefined && tier !== "code")
+    throw usage("--template is for the code tier: add --tier code.");
+  if (template !== undefined && !(STUDIO_CODE_TEMPLATE_IDS as readonly string[]).includes(template))
+    throw usage(`--template must be one of: ${STUDIO_CODE_TEMPLATE_IDS.join(", ")}.`);
+  const timeoutSeconds = integer(flags.timeout, "timeout", 1, 86_400);
+  const { client } = await connect(io, flags);
+  const startedAt = io.now();
+  const started = await client.studio.create(
+    {
+      prompt,
+      tier: tier as StudioTier,
+      ...(template === undefined
+        ? {}
+        : { templateId: template as (typeof STUDIO_CODE_TEMPLATE_IDS)[number] }),
+    },
+    {
+      signal: io.signal,
+      ...(flags["idempotency-key"] === undefined
+        ? {}
+        : { idempotencyKey: flags["idempotency-key"] }),
+    },
+  );
+  const json = flags.json === true;
+  if (!json) {
+    line(io, `Started a ${started.tier} build: project ${started.projectId}, run ${started.runId}`);
+    line(io, `Open:   ${started.studioUrl}`);
+  }
+  if (flags.wait !== true) {
+    if (json) printJson(io, started);
+    else line(io, `Status: delegate studio status ${started.projectId}`);
+    return EXIT.ok;
+  }
+  let finished: Run;
+  try {
+    finished = await client.waitForRun(started.runId, {
+      signal: io.signal,
+      ...(timeoutSeconds === undefined ? {} : { timeoutMs: timeoutSeconds * 1000 }),
+    });
+  } catch (error) {
+    if (!(error instanceof DelegateTimeoutError)) throw error;
+    io.stderr(
+      `Stopped waiting after ${duration(error.timeoutMs)}; the build is still going.\nStatus: delegate studio status ${started.projectId}\n`,
+    );
+    return EXIT.timedOut;
+  }
+  const project = await client.studio.get(started.projectId, { signal: io.signal });
+  if (json) printJson(io, { ...started, run: finished, project });
+  else {
+    for (const text of renderOutcome(finished, io.now() - startedAt)) line(io, text);
+    line(io);
+    for (const text of renderStudioProject(project)) line(io, text);
+  }
+  return outcomeCode(finished);
+}
+
+async function studioStatus(io: CliIo, invocation: Invocation, rest: string[]): Promise<ExitCode> {
+  const [projectId = ""] = exactly(rest, ["project-id"], "studio status");
+  const { client } = await connect(io, invocation.flags);
+  const project = await client.studio.get(projectId, { signal: io.signal });
+  if (invocation.flags.json === true) printJson(io, project);
+  else for (const text of renderStudioProject(project)) line(io, text);
+  return EXIT.ok;
+}
+
+async function studioEmbed(io: CliIo, invocation: Invocation, rest: string[]): Promise<ExitCode> {
+  const { flags } = invocation;
+  const [projectId = ""] = exactly(rest, ["project-id"], "studio embed");
+  const origins = flags.origin ?? [];
+  if (origins.length === 0)
+    throw usage(
+      "Give at least one --origin: the https site that will show the embed.",
+      "Example: delegate studio embed <project-id> --origin https://www.example.com",
+    );
+  const request: CreateEmbedRequest =
+    flags.deployment === undefined
+      ? { origins }
+      : { kind: "deployment", deploymentUrl: flags.deployment, origins, confirm: true };
+  const { client } = await connect(io, flags);
+  const embed = await client.embeds.create(projectId, request, {
+    signal: io.signal,
+    ...(flags["idempotency-key"] === undefined ? {} : { idempotencyKey: flags["idempotency-key"] }),
+  });
+  if (flags.json === true) printJson(io, embed);
+  else {
+    line(io, embed.snippet);
+    for (const text of renderEmbedNote(embed)) io.stderr(`${text}\n`);
+  }
+  return EXIT.ok;
+}
+
+async function studioUpdateEmbed(
+  io: CliIo,
+  invocation: Invocation,
+  rest: string[],
+): Promise<ExitCode> {
+  const [embedId = ""] = exactly(rest, ["embed-id"], "studio update-embed");
+  const { client } = await connect(io, invocation.flags);
+  const embed = await client.embeds.updateVersion(embedId, undefined, { signal: io.signal });
+  if (invocation.flags.json === true) printJson(io, embed);
+  else for (const text of renderEmbedUpdate(embed)) line(io, text);
+  return EXIT.ok;
+}
+
+async function studio(io: CliIo, invocation: Invocation): Promise<ExitCode> {
+  const [action, ...rest] = invocation.positionals;
+  if (action === "build") return studioBuild(io, invocation, rest);
+  if (action === "status") return studioStatus(io, invocation, rest);
+  if (action === "embed") return studioEmbed(io, invocation, rest);
+  if (action === "update-embed") return studioUpdateEmbed(io, invocation, rest);
+  throw usage(
+    action === undefined
+      ? "Usage: delegate studio <build|status|embed|update-embed>"
+      : `Unknown command "studio ${plain(action, 40)}".`,
+    "Run `delegate --help` for the commands.",
+  );
+}
+
 function isAbort(error: unknown): boolean {
   return error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
 }
@@ -708,6 +854,7 @@ const COMMANDS: Record<
   run,
   runs,
   artifacts,
+  studio,
   "approve-plan": (io, invocation) => decidePlan(io, invocation, "approve"),
   "reject-plan": (io, invocation) => decidePlan(io, invocation, "reject"),
 };

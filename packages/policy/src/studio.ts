@@ -8,6 +8,7 @@ import { PolicySchema, type Policy } from "./types";
 
 export const STUDIO_PUBLISH_TOOL = "studio.publish";
 export const STUDIO_PUBLIC_PUBLISH_TOOL = "studio.publish_public";
+export const STUDIO_EMBED_ACTIVATE_TOOL = "studio.activate_embed";
 
 const zeroSpend = {
   id: "zero-spend",
@@ -258,6 +259,28 @@ export const studioPublicOwnerPolicy: Policy = PolicySchema.parse({
   rules: [...publicRules, ownerSpend, noConfidentialData],
 });
 
+export const studioEmbedPolicy: Policy = PolicySchema.parse({
+  id: "studio-embed",
+  name: "Embeds of static builds on the separate public origin",
+  description:
+    "A visitor may serve a scanned static build inside frames on the sites they list, only after a person approves the exact bytes; nothing else is published, no other capability is used and nothing is spent.",
+  rules: [
+    {
+      id: "embed-capabilities",
+      kind: "capability_allowlist",
+      capabilities: [CAPABILITIES.artifactWrite, CAPABILITIES.sitePublish],
+    },
+    { id: "embed-approval", kind: "require_approval", tools: [STUDIO_EMBED_ACTIVATE_TOOL] },
+    {
+      id: "no-other-side-effects",
+      kind: "deny_tools",
+      tools: [STUDIO_PUBLISH_TOOL, STUDIO_PUBLIC_PUBLISH_TOOL, GITHUB_OPEN_PR_TOOL],
+    },
+    zeroSpend,
+    noConfidentialData,
+  ],
+});
+
 export type StudioAudience = "public-demo" | "owner";
 
 export function studioBuildPolicies(audience: StudioAudience): Policy[] {
@@ -280,4 +303,8 @@ export function studioCodeShipPolicies(audience: StudioAudience, connected: bool
 
 export function studioPublicPolicies(audience: StudioAudience): Policy[] {
   return [audience === "owner" ? studioPublicOwnerPolicy : studioPublicPolicy];
+}
+
+export function studioEmbedPolicies(_audience: StudioAudience): Policy[] {
+  return [studioEmbedPolicy];
 }

@@ -1,9 +1,13 @@
 import {
   ASSETS_DIRECTORY,
+  EmbedScanResultSchema,
   parseStudioLink,
   PUBLIC_SCAN_BLOCKING,
   PublicScanResultSchema,
   publicScanVerdict,
+  type BuildFile,
+  type EmbedScanner,
+  type EmbedScanResult,
   type ProjectFile,
   type ProjectManifest,
   type ProjectSpec,
@@ -14,7 +18,7 @@ import {
   type PublishVerdict,
 } from "@delegate/studio";
 
-import { sha256Hex } from "@delegate/studio/node";
+import { embedOutputHash, sha256Hex } from "@delegate/studio/node";
 
 import { foldHost, foldLeet, foldText, INVISIBLE_CHARACTERS } from "./fold";
 import { attribute, tokenizeHtml, type HtmlToken } from "./html";
@@ -283,7 +287,9 @@ interface PageContext {
   executable: ReadonlyMap<string, string>;
 }
 
-function scanHtml(file: ProjectFile, context: PageContext, out: Collector, pageText: string[]) {
+type TextFile = Pick<ProjectFile, "path" | "content">;
+
+function scanHtml(file: TextFile, context: PageContext, out: Collector, pageText: string[]) {
   const tokens: HtmlToken[] = tokenizeHtml(file.content);
   const stack: { tag: string; blockId: string | null; hides: boolean }[] = [];
   let label: { text: string; where: Where } | null = null;
@@ -466,7 +472,7 @@ function scanHtml(file: ProjectFile, context: PageContext, out: Collector, pageT
   }
 }
 
-function scanCss(file: ProjectFile, pinned: ReadonlySet<string>, out: Collector) {
+function scanCss(file: TextFile, pinned: ReadonlySet<string>, out: Collector) {
   const css = file.content.replace(/\/\*[\s\S]*?\*\//g, "");
   if (/@import\b/i.test(css))
     out.add("remote-script", file.path, "a style sheet that imports another");
@@ -613,4 +619,66 @@ export function scanPublicPage(input: {
 
 export function createPublicPageScanner(): PublicPageScanner {
   return { scannerVersion: PUBLIC_SCANNER_VERSION, scan: scanPublicPage };
+}
+
+const EMBED_MEDIA_TYPES: ReadonlySet<string> = new Set([
+  "text/html; charset=utf-8",
+  "text/css; charset=utf-8",
+  "text/javascript; charset=utf-8",
+  "application/json; charset=utf-8",
+  "text/plain; charset=utf-8",
+  "text/csv; charset=utf-8",
+  "image/svg+xml",
+]);
+
+export function scanEmbedFiles(files: readonly BuildFile[]): EmbedScanResult {
+  const out = collector();
+  const decoder = new TextDecoder();
+  if (!files.some((entry) => entry.path === "index.html"))
+    out.add("not-kit-output", "index.html", "a build without an index.html");
+  const pinned = new Set(
+    files.filter((entry) => entry.path.startsWith(ASSETS_DIRECTORY)).map((entry) => entry.path),
+  );
+  const executable = new Map(
+    files
+      .filter(
+        (entry) =>
+          entry.mediaType.startsWith("text/javascript") && entry.path.startsWith(ASSETS_DIRECTORY),
+      )
+      .map((entry) => [entry.path, entry.sha256]),
+  );
+  for (const entry of files) {
+    if (sha256Hex(entry.bytes) !== entry.sha256)
+      out.add("not-kit-output", entry.path, "a file whose content does not match its digest");
+    if (!EMBED_MEDIA_TYPES.has(entry.mediaType))
+      out.add("not-kit-output", entry.path, `a file of type ${cut(entry.mediaType, 60)}`);
+    if (entry.mediaType.startsWith("text/javascript") && !entry.path.startsWith(ASSETS_DIRECTORY))
+      out.add("not-kit-output", entry.path, "a script outside the build's assets");
+    const text = { path: entry.path, content: decoder.decode(entry.bytes) };
+    if (entry.mediaType.startsWith("text/html")) {
+      const pageText: string[] = [];
+      scanHtml(
+        text,
+        { path: entry.path, pageId: null, blockIds: new Set(), pinned, executable },
+        out,
+        pageText,
+      );
+      for (const hit of brandLures(pageText.join(" \n ")))
+        out.add("brand-impersonation", entry.path, `the name ${hit.brand} beside "${hit.lure}"`);
+    } else if (entry.mediaType.startsWith("text/css")) scanCss(text, pinned, out);
+  }
+  const findings = out.list();
+  return EmbedScanResultSchema.parse({
+    scannerVersion: PUBLIC_SCANNER_VERSION,
+    outputHash: embedOutputHash(files),
+    verdict: publicScanVerdict(findings),
+    findings,
+  });
+}
+
+export function createEmbedScanner(): EmbedScanner {
+  return {
+    scannerVersion: PUBLIC_SCANNER_VERSION,
+    scan: ({ files }) => Promise.resolve(scanEmbedFiles(files)),
+  };
 }

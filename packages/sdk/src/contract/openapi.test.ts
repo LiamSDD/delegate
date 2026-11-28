@@ -45,6 +45,42 @@ describe("OpenAPI document", () => {
     expect(ids.sort()).toEqual([...OPERATION_IDS].sort());
   });
 
+  it("lists the Studio and embed operations at their paths", () => {
+    const expected = {
+      createStudioProject: "POST /studio/projects",
+      getStudioProject: "GET /studio/projects/{projectId}",
+      changeStudioProject: "POST /studio/projects/{projectId}/changes",
+      listStudioVersions: "GET /studio/projects/{projectId}/versions",
+      listStudioFiles: "GET /studio/projects/{projectId}/files",
+      createEmbed: "POST /studio/projects/{projectId}/embeds",
+      listEmbeds: "GET /studio/projects/{projectId}/embeds",
+      getEmbed: "GET /embeds/{embedId}",
+      updateEmbedOrigins: "PATCH /embeds/{embedId}",
+      revokeEmbed: "DELETE /embeds/{embedId}",
+      activateEmbed: "POST /embeds/{embedId}/activation",
+    } as const;
+    for (const [id, route] of Object.entries(expected)) {
+      const [method = "", path = ""] = route.split(" ");
+      expect(document.paths[path]?.[method.toLowerCase()]?.operationId, route).toBe(id);
+    }
+    expect(document.paths["/studio/projects"]?.post?.responses).toHaveProperty("202");
+    expect(document.paths["/embeds/{embedId}"]?.patch?.requestBody).toEqual({
+      required: true,
+      content: {
+        "application/json": { schema: { $ref: "#/components/schemas/UpdateEmbedOriginsRequest" } },
+      },
+    });
+    const files = document.paths["/studio/projects/{projectId}/files"]?.get?.parameters as {
+      name?: string;
+      in?: string;
+      required?: boolean;
+    }[];
+    expect(files.find((parameter) => parameter.name === "versionId")).toMatchObject({
+      in: "query",
+      required: false,
+    });
+  });
+
   it("resolves every $ref and carries no JSON Schema dialect keys", () => {
     let refs = 0;
     walk(document, (node) => {

@@ -122,6 +122,13 @@
       "breakpoints": true
     },
     {
+      "idx": 22,
+      "version": "7",
+      "when": 1795696844155,
+      "tag": "0022_studio_embeds",
+      "breakpoints": true
+    },
+    {
       "idx": 25,
       "version": "7",
       "when": 1795696844158,

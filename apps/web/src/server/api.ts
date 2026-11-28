@@ -7,6 +7,7 @@ import {
 } from "@delegate/runtime";
 import type {
   StudioCodeMissionDeps,
+  StudioEmbedMissionDeps,
   StudioMissionDeps,
   StudioPublicMissionDeps,
 } from "@delegate/studio";
@@ -90,6 +91,7 @@ export interface ApiDeps {
     app: AppDatabase,
     ctx: RunContext,
   ) => Promise<StudioPublicMissionDeps | undefined>;
+  studioEmbed?: (app: AppDatabase, ctx: RunContext) => Promise<StudioEmbedMissionDeps | undefined>;
 }
 
 export type ApiErrorCode =

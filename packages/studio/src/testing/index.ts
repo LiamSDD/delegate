@@ -14,6 +14,7 @@ import { createMemoryStudio, type MemoryStudioOptions } from "./stores";
 export * from "./kit";
 export * from "./code";
 export * from "./public";
+export * from "./embed";
 export * from "./parts";
 export * from "./stores";
 

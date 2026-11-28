@@ -1,5 +1,19 @@
-import { BackendError, type StudioBackend, type StudioFilesView } from "@delegate/mcp-server";
-import { ArchetypeSchema, quotaAddress, studioPath } from "@delegate/studio";
+import {
+  BackendError,
+  type StudioBackend,
+  type StudioEmbedCreated,
+  type StudioEmbedRequest,
+  type StudioFilesView,
+} from "@delegate/mcp-server";
+import {
+  ArchetypeSchema,
+  EMBED_COPY,
+  EmbedSchema,
+  quotaAddress,
+  studioPath,
+} from "@delegate/studio";
+import type { ResolveDns } from "@delegate/runtime/security";
+import { z } from "zod";
 
 import { isStudioEnabled } from "@/flags";
 
@@ -7,7 +21,9 @@ import type { ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
 import type { GuestSession } from "../session";
 import { createStudioProject, type StudioFailure } from "./create-project";
+import { findCodeProjectPage } from "./code-project-page";
 import { isStudioReady } from "./deps";
+import { createEmbedForSession } from "./embeds";
 import { compileVersion, startStudioChange, studioParts } from "./projects-api";
 
 type Env = Record<string, string | undefined>;
@@ -19,6 +35,7 @@ export interface StudioMcpContext {
   origin: string;
   ip: string;
   env?: Env;
+  resolveDns?: ResolveDns;
 }
 
 function refused(failure: StudioFailure): never {
@@ -30,6 +47,11 @@ function refused(failure: StudioFailure): never {
 }
 
 const NOT_VISIBLE = "No Studio project with that id is visible to this token.";
+const NOTHING_TO_EMBED =
+  "This project has no finished version to embed yet. Wait for its build to finish, then try again.";
+
+const EmbedAnswerSchema = z.object({ embed: EmbedSchema, snippet: z.string() });
+const EmbedRefusalSchema = z.object({ error: z.object({ message: z.string() }) });
 
 export function studioMcpBackend(context: StudioMcpContext): StudioBackend | undefined {
   const env = context.env ?? process.env;
@@ -48,7 +70,65 @@ export function studioMcpBackend(context: StudioMcpContext): StudioBackend | und
     if (found === undefined) throw new BackendError("Studio is not ready on this deployment.");
     return found;
   };
+  async function staticHead(projectId: string): Promise<string> {
+    const studio = await parts();
+    const project = await studio.store.getProject(projectId);
+    if (project?.status === "active") {
+      const head =
+        project.headVersionId === null
+          ? null
+          : await studio.store.getVersion(project.id, project.headVersionId);
+      if (head === null || head.status === "scaffold") throw new BackendError(NOTHING_TO_EMBED);
+      return head.id;
+    }
+    const code = await findCodeProjectPage(app, session, projectId, env);
+    if (code === null) throw new BackendError(NOT_VISIBLE);
+    if (code.embed.kind !== "static") throw new BackendError(EMBED_COPY.staticOnly);
+    if (code.embed.versionId === null) throw new BackendError(NOTHING_TO_EMBED);
+    return code.embed.versionId;
+  }
+  async function embed(request: StudioEmbedRequest): Promise<StudioEmbedCreated> {
+    let body: Record<string, unknown>;
+    if (request.deploymentUrl === undefined) {
+      body = {
+        kind: "static",
+        versionId: await staticHead(request.projectId),
+        origins: request.origins,
+      };
+    } else {
+      body = {
+        kind: "deployment",
+        deploymentUrl: request.deploymentUrl,
+        origins: request.origins,
+        confirm: true,
+      };
+    }
+    const response = await createEmbedForSession(
+      { app, session, via: "token", headers: {} },
+      request.projectId,
+      body,
+      deps,
+      env,
+      context.resolveDns === undefined ? {} : { resolveDns: context.resolveDns },
+      { appOrigin: origin, address },
+    );
+    const answer: unknown = await response.json();
+    if (!response.ok)
+      throw new BackendError(
+        EmbedRefusalSchema.safeParse(answer).data?.error.message ?? "The embed was not created.",
+      );
+    const created = EmbedAnswerSchema.parse(answer);
+    return {
+      embedId: created.embed.id,
+      kind: created.embed.kind,
+      status: created.embed.status,
+      snippet: created.snippet,
+      origins: created.embed.origins,
+      studioUrl: `${origin}${studioPath(created.embed.projectId)}`,
+    };
+  }
   return {
+    ...(isStudioEnabled(env, "embeds") ? { embed } : {}),
     async build(request) {
       const archetype =
         request.archetype === undefined ? undefined : ArchetypeSchema.safeParse(request.archetype);

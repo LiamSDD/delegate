@@ -38,6 +38,52 @@ describe("the public reader", () => {
     ]);
   });
 
+  it("reads an embed and one of its files through the two embed functions only", async () => {
+    const embedId = "33333333-3333-4333-8333-333333333333";
+    const body = new TextEncoder().encode("<p>hi</p>");
+    const statements: { text: string; params: readonly unknown[] }[] = [];
+    const reader = createSqlReader((text, params) => {
+      statements.push({ text, params });
+      if (text.includes("has_table_privilege")) return Promise.resolve([{ wide: false }]);
+      if (text.includes("resolve_studio_embed"))
+        return Promise.resolve([
+          {
+            embed_id: embedId,
+            project_id: "11111111-1111-4111-8111-111111111111",
+            kind: "static",
+            version_id: "44444444-4444-4444-8444-444444444444",
+            deployment_url: null,
+            origins: ["https://shop.example.com"],
+            output_hash: "b".repeat(64),
+          },
+        ]);
+      return Promise.resolve([
+        {
+          media_type: "text/html; charset=utf-8",
+          sha256: "c".repeat(64),
+          body: `\\x${Buffer.from(body).toString("hex")}`,
+        },
+      ]);
+    });
+    expect(await reader.resolveEmbed(embedId)).toEqual({
+      embedId,
+      projectId: "11111111-1111-4111-8111-111111111111",
+      kind: "static",
+      origins: ["https://shop.example.com"],
+      outputHash: "b".repeat(64),
+      deploymentUrl: null,
+    });
+    const file = await reader.readEmbedFile(embedId, "index.html");
+    expect(file && new TextDecoder().decode(file.bytes)).toBe("<p>hi</p>");
+    expect(await reader.resolveEmbed("not-a-uuid")).toBeNull();
+    const calls = statements.filter((entry) => !entry.text.includes("has_table_privilege"));
+    expect(calls).toEqual([
+      { text: "select * from resolve_studio_embed($1)", params: [embedId] },
+      { text: "select * from read_studio_embed_file($1, $2)", params: [embedId, "index.html"] },
+    ]);
+    expect(statements[0]?.text).toContain("studio_embeds");
+  });
+
   it("refuses to serve with a connection that can read tables", async () => {
     const reader = createSqlReader(() => Promise.resolve([{ wide: true }]));
     await expect(reader.resolve(SLUG)).rejects.toBeInstanceOf(ReaderMisconfiguredError);

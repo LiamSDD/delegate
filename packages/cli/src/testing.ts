@@ -1,17 +1,24 @@
 import {
   type Artifact,
+  CreateEmbedRequestSchema,
   CreateRunRequestSchema,
+  CreateStudioProjectRequestSchema,
+  type EmbedResource,
+  EmbedResourceSchema,
   IDEMPOTENCY_KEY_HEADER,
   REQUEST_ID_HEADER,
   type Run,
   type RunEvent,
   RunSchema,
+  type StudioProject,
+  StudioProjectSchema,
 } from "@delegate/sdk";
 
 import type { CliFiles, CliIo } from "./io";
 
 export const FAKE_ORIGIN = "https://delegate.example";
 export const FAKE_TOKEN = `dlg_${"t".repeat(43)}`;
+export const FAKE_EMBED_ORIGIN = "https://embed.delegate.example";
 
 export interface RecordedRequest {
   method: string;
@@ -36,6 +43,11 @@ export interface FakeApi {
   failNext: { status: number; code: string; message: string; headers?: Record<string, string> }[];
   offline: boolean;
   onStream: ((runId: string, stream: EventStream) => void) | null;
+  onRunPoll: ((run: Run) => void) | null;
+  projects: Map<string, StudioProject>;
+  embeds: Map<string, EmbedResource>;
+  addProject(overrides?: Partial<StudioProject>): StudioProject;
+  setProject(projectId: string, changes: Partial<StudioProject>): StudioProject;
   addRun(overrides?: Partial<Run>): Run;
   setRun(runId: string, changes: Partial<Run>): Run;
   emit(runId: string, type: string, payload: Record<string, unknown>, stepId?: string): RunEvent;
@@ -78,6 +90,35 @@ export function createFakeApi(): FakeApi {
     failNext: [],
     offline: false,
     onStream: null,
+    onRunPoll: null,
+    projects: new Map(),
+    embeds: new Map(),
+    addProject(overrides = {}) {
+      const id = overrides.id ?? nextId();
+      const project = StudioProjectSchema.parse({
+        id,
+        tier: "kit",
+        name: "Paws of Leeds",
+        templateId: null,
+        archetype: "landing",
+        headVersionId: null,
+        activeRunId: null,
+        head: null,
+        createdAt: "2026-11-25T12:00:00.000Z",
+        expiresAt: null,
+        studioUrl: `${FAKE_ORIGIN}/studio/${id}`,
+        ...overrides,
+      });
+      api.projects.set(id, project);
+      return project;
+    },
+    setProject(projectId, changes) {
+      const current = api.projects.get(projectId);
+      if (current === undefined) throw new Error(`no project ${projectId}`);
+      const next = StudioProjectSchema.parse({ ...current, ...changes });
+      api.projects.set(projectId, next);
+      return next;
+    },
     addRun(overrides = {}) {
       const id = overrides.id ?? nextId();
       const run = RunSchema.parse({
@@ -194,12 +235,100 @@ export function createFakeApi(): FakeApi {
           nextCursor: start + limit < all.length ? String(start + limit) : null,
         });
       }
+      if (route === "POST /studio/projects") {
+        const parsed = CreateStudioProjectRequestSchema.safeParse(body);
+        if (!parsed.success)
+          return envelope(400, "invalid_request", "The body does not match the v1 contract.");
+        const projectId = nextId();
+        const run = api.addRun({ mission: "studio", target: projectId, status: "running" });
+        const project = api.addProject({
+          id: projectId,
+          tier: parsed.data.tier,
+          name: parsed.data.prompt.slice(0, 60),
+          templateId: parsed.data.tier === "code" ? (parsed.data.templateId ?? "vite-react") : null,
+          archetype: parsed.data.tier === "code" ? null : "landing",
+          activeRunId: run.id,
+        });
+        return Response.json(
+          {
+            projectId: project.id,
+            runId: run.id,
+            tier: project.tier,
+            studioUrl: project.studioUrl,
+            runUrl: run.webUrl,
+          },
+          { status: 202 },
+        );
+      }
+      const activation = /^\/embeds\/([^/]+)\/activation$/.exec(path);
+      if (activation !== null && method === "POST") {
+        const embed = api.embeds.get(activation[1] ?? "");
+        if (embed === undefined)
+          return envelope(404, "not_found", "No embed with that id is visible to this token.");
+        const runId = nextId();
+        const updated = EmbedResourceSchema.parse({
+          ...embed,
+          activation: {
+            runId,
+            versionId: embed.versionId ?? nextId(),
+            state: "scanning",
+            error: null,
+            approval: null,
+          },
+          runId,
+        });
+        api.embeds.set(embed.id, updated);
+        return Response.json(updated, { status: 202 });
+      }
+      const studio = /^\/studio\/projects\/([^/]+)(\/.*)?$/.exec(path);
+      if (studio !== null) {
+        const project = api.projects.get(studio[1] ?? "");
+        if (project === undefined)
+          return envelope(
+            404,
+            "not_found",
+            "No Studio project with that id is visible to this token.",
+          );
+        const rest = studio[2] ?? "";
+        if (method === "GET" && rest === "") return Response.json(project);
+        if (method === "POST" && rest === "/embeds") {
+          const parsed = CreateEmbedRequestSchema.safeParse(body);
+          if (!parsed.success)
+            return envelope(400, "invalid_request", "The body does not match the v1 contract.");
+          const id = nextId();
+          const deployment = parsed.data.deploymentUrl !== undefined;
+          const embed = EmbedResourceSchema.parse({
+            id,
+            projectId: project.id,
+            kind: deployment ? "deployment" : "static",
+            versionId: deployment
+              ? null
+              : (parsed.data.versionId ?? project.headVersionId ?? nextId()),
+            deploymentUrl: parsed.data.deploymentUrl ?? null,
+            origins: parsed.data.origins,
+            status: deployment ? "active" : "pending",
+            outputHash: null,
+            createdAt: "2026-11-25T12:00:00.000Z",
+            updatedAt: "2026-11-25T12:00:00.000Z",
+            snippet: `<script src="${FAKE_EMBED_ORIGIN}/embed.js" data-embed="${id}" async></script>`,
+            url: deployment ? (parsed.data.deploymentUrl ?? null) : null,
+            activation: null,
+            studioUrl: project.studioUrl,
+          });
+          api.embeds.set(id, embed);
+          return Response.json(embed, { status: 201 });
+        }
+        return envelope(404, "not_found", "No v1 operation answers this request.");
+      }
       const match = /^\/runs\/([^/]+)(\/.*)?$/.exec(path);
       const run = match === null ? undefined : api.runs.get(match[1] ?? "");
       if (match === null || run === undefined)
         return envelope(404, "not_found", "No run with that id is visible to this token.");
       const rest = match[2] ?? "";
-      if (method === "GET" && rest === "") return Response.json(run);
+      if (method === "GET" && rest === "") {
+        api.onRunPoll?.(run);
+        return Response.json(api.runs.get(run.id) ?? run);
+      }
       if (method === "POST" && rest === "/cancel") {
         if (run.terminal) return envelope(409, "run_finished", "This run has already finished.");
         return Response.json(

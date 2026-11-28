@@ -39,7 +39,7 @@ export interface SiteDeps {
 const UNAVAILABLE =
   "This public page service is not configured yet. Nothing is served here until it is.";
 
-function originOf(request: Request): string {
+export function originOf(request: Request): string {
   const host = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
   const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
   if (host !== undefined && host !== "") return `${proto === "http" ? "http" : "https"}://${host}`;
@@ -51,7 +51,7 @@ export function clientAddress(request: Request): string {
   return quotaAddress(forwarded ?? request.headers.get("x-real-ip"));
 }
 
-async function guarded(work: () => Promise<Response>): Promise<Response> {
+export async function guarded(work: () => Promise<Response>): Promise<Response> {
   try {
     return await work();
   } catch (error: unknown) {

@@ -11,6 +11,7 @@ import {
   type CodeUnitResult,
   type SandboxJobReport,
 } from "./code";
+import { EmbedScanResultSchema } from "./embed";
 import { PublicScanResultSchema, type PublicScanResult } from "./public";
 import { UnitResultSchema } from "./mission";
 import { PublicationSlugSchema, ShipTargetSchema, StudioShipResultSchema } from "./ship";
@@ -156,6 +157,27 @@ export const StudioPublicPublishedPayloadSchema = z.strictObject({
 });
 export type StudioPublicPublishedPayload = z.infer<typeof StudioPublicPublishedPayloadSchema>;
 
+export const StudioEmbedScannedPayloadSchema = z.strictObject({
+  embedId: z.uuid(),
+  versionId: z.uuid(),
+  ...EmbedScanResultSchema.shape,
+});
+export type StudioEmbedScannedPayload = z.infer<typeof StudioEmbedScannedPayloadSchema>;
+
+export const StudioEmbedActivatedPayloadSchema = z.strictObject({
+  embedId: z.uuid(),
+  versionId: z.uuid(),
+  outputHash: Sha256Schema,
+  files: z.number().int().positive().max(64),
+  bytes: z.number().int().positive().max(2_097_152),
+});
+export type StudioEmbedActivatedPayload = z.infer<typeof StudioEmbedActivatedPayloadSchema>;
+
+export const StudioEmbedRevokedPayloadSchema = z.strictObject({
+  embedId: z.uuid(),
+});
+export type StudioEmbedRevokedPayload = z.infer<typeof StudioEmbedRevokedPayloadSchema>;
+
 export const STUDIO_EVENT_PAYLOADS = {
   "studio.unit.settled": StudioUnitSettledPayloadSchema,
   "studio.version.committed": StudioVersionCommittedPayloadSchema,
@@ -168,6 +190,9 @@ export const STUDIO_EVENT_PAYLOADS = {
   "studio.sandbox.reported": StudioSandboxReportedPayloadSchema,
   "studio.public.scanned": StudioPublicScannedPayloadSchema,
   "studio.public.published": StudioPublicPublishedPayloadSchema,
+  "studio.embed.scanned": StudioEmbedScannedPayloadSchema,
+  "studio.embed.activated": StudioEmbedActivatedPayloadSchema,
+  "studio.embed.revoked": StudioEmbedRevokedPayloadSchema,
 } as const satisfies Record<StudioEventType, z.ZodType>;
 
 export type StudioEventLike =
@@ -185,7 +210,10 @@ export type StudioEventLike =
     }
   | { type: "studio.sandbox.reported"; seq: number; payload: StudioSandboxReportedPayload }
   | { type: "studio.public.scanned"; seq: number; payload: StudioPublicScannedPayload }
-  | { type: "studio.public.published"; seq: number; payload: StudioPublicPublishedPayload };
+  | { type: "studio.public.published"; seq: number; payload: StudioPublicPublishedPayload }
+  | { type: "studio.embed.scanned"; seq: number; payload: StudioEmbedScannedPayload }
+  | { type: "studio.embed.activated"; seq: number; payload: StudioEmbedActivatedPayload }
+  | { type: "studio.embed.revoked"; seq: number; payload: StudioEmbedRevokedPayload };
 
 export interface StudioShipState extends StudioShipRequestedPayload {
   seq: number;
@@ -209,6 +237,7 @@ export interface StudioRunState {
   ship?: StudioShipState;
   code?: StudioCodeState;
   public?: StudioPublicState;
+  embed?: StudioEmbedState;
 }
 
 export interface StudioCodeState {
@@ -229,6 +258,12 @@ export interface StudioCodeState {
 export interface StudioPublicState {
   scan?: StudioPublicScannedPayload & { seq: number };
   published?: StudioPublicPublishedPayload & { seq: number };
+}
+
+export interface StudioEmbedState {
+  scan?: StudioEmbedScannedPayload & { seq: number };
+  activated?: StudioEmbedActivatedPayload & { seq: number };
+  revoked: boolean;
 }
 
 function emptyCodeState(): StudioCodeState {
@@ -379,6 +414,35 @@ export function foldStudioEvent(
         public: { ...state.public, published: { ...event.payload, seq: event.seq } },
       };
     }
+    case "studio.embed.scanned": {
+      const embed = state.embed ?? { revoked: false };
+      if (embed.activated !== undefined || embed.revoked)
+        throw new StudioEventOrderError(
+          `studio.embed.scanned at seq ${String(event.seq)} after the embed was activated or revoked`,
+        );
+      return { ...state, embed: { ...embed, scan: { ...event.payload, seq: event.seq } } };
+    }
+    case "studio.embed.activated": {
+      const embed = state.embed ?? { revoked: false };
+      const scan = embed.scan;
+      if (scan?.verdict !== "publish")
+        throw new StudioEventOrderError(
+          `studio.embed.activated at seq ${String(event.seq)} without a passing safety scan`,
+        );
+      if (
+        embed.activated !== undefined ||
+        embed.revoked ||
+        scan.embedId !== event.payload.embedId ||
+        scan.versionId !== event.payload.versionId ||
+        scan.outputHash !== event.payload.outputHash
+      )
+        throw new StudioEventOrderError(
+          `studio.embed.activated at seq ${String(event.seq)} does not match the scanned bytes, repeats an activation or follows a revocation`,
+        );
+      return { ...state, embed: { ...embed, activated: { ...event.payload, seq: event.seq } } };
+    }
+    case "studio.embed.revoked":
+      return { ...state, embed: { ...(state.embed ?? {}), revoked: true } };
   }
 }
 

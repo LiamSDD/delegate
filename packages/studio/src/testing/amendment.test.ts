@@ -111,6 +111,10 @@ describe("memory code store", () => {
     expect(memory.builds()).toBe(1);
     expect(await memory.store.readBuildFile(PROJECT, a.value.id, "index.html")).toBeNull();
     expect(await memory.store.readBuildFile(PROJECT, b.value.id, "index.html")).not.toBeNull();
+    expect(await memory.store.readBuild(PROJECT, a.value.id)).toBeNull();
+    expect((await memory.store.readBuild(PROJECT, b.value.id))?.map((entry) => entry.path)).toEqual(
+      ["index.html"],
+    );
     const big = { ...file, bytes: new Uint8Array(CODE_LIMITS.staticBuildBytes + 1) };
     expect(
       await memory.store.putBuild({

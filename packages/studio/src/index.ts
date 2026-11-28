@@ -23,5 +23,6 @@ export * from "./copy";
 export * from "./fullstack";
 export * from "./code";
 export * from "./public";
+export * from "./embed";
 export * from "./ports";
 export * from "./api";

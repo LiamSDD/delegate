@@ -52,6 +52,16 @@ import {
   type SaveModelCredentialRequest,
 } from "./contract/schemas";
 import {
+  type ChangeStudioProjectRequest,
+  type CreateEmbedRequest,
+  type CreateStudioProjectRequest,
+  type EmbedResource,
+  type StudioFiles,
+  type StudioProject,
+  type StudioStarted,
+  type StudioVersion,
+} from "./contract/studio";
+import {
   DelegateApiError,
   DelegateConnectionError,
   DelegateResponseError,
@@ -161,12 +171,51 @@ export interface ModelCredentialsApi {
   ): Promise<ModelsOverview>;
 }
 
+export interface StudioApi {
+  create(request: CreateStudioProjectRequest, options?: RequestOptions): Promise<StudioStarted>;
+  get(projectId: string, options?: Pick<RequestOptions, "signal">): Promise<StudioProject>;
+  change(
+    projectId: string,
+    request: ChangeStudioProjectRequest,
+    options?: RequestOptions,
+  ): Promise<StudioStarted>;
+  versions(projectId: string, options?: Pick<RequestOptions, "signal">): Promise<StudioVersion[]>;
+  files(
+    projectId: string,
+    versionId?: string,
+    options?: Pick<RequestOptions, "signal">,
+  ): Promise<StudioFiles>;
+}
+
+export interface EmbedsApi {
+  create(
+    projectId: string,
+    request: CreateEmbedRequest,
+    options?: RequestOptions,
+  ): Promise<EmbedResource>;
+  list(projectId: string, options?: Pick<RequestOptions, "signal">): Promise<EmbedResource[]>;
+  get(embedId: string, options?: Pick<RequestOptions, "signal">): Promise<EmbedResource>;
+  updateOrigins(
+    embedId: string,
+    origins: string[],
+    options?: Pick<RequestOptions, "signal">,
+  ): Promise<EmbedResource>;
+  revoke(embedId: string, options?: Pick<RequestOptions, "signal">): Promise<EmbedResource>;
+  updateVersion(
+    embedId: string,
+    versionId?: string,
+    options?: RequestOptions,
+  ): Promise<EmbedResource>;
+}
+
 export interface DelegateClient {
   readonly baseUrl: string;
   readonly runs: RunsApi;
   readonly artifacts: ArtifactsApi;
   readonly assistants: AssistantsApi;
   readonly modelCredentials: ModelCredentialsApi;
+  readonly studio: StudioApi;
+  readonly embeds: EmbedsApi;
   waitForRun(runId: string, options?: WaitForRunOptions): Promise<Run>;
   openapi(options?: Pick<RequestOptions, "signal">): Promise<Record<string, unknown>>;
   rateLimit(): RateLimitState | null;
@@ -599,12 +648,57 @@ export function createDelegateClient(options: DelegateClientOptions): DelegateCl
     setRoles: (body, options) => call("setModelSettings", { body, signal: options?.signal }),
   };
 
+  const studio: StudioApi = {
+    create: (request, options) =>
+      call("createStudioProject", { body: request, ...withOptions(options) }),
+    get: (projectId, options) =>
+      call("getStudioProject", { params: { projectId }, signal: options?.signal }),
+    change: (projectId, request, options) =>
+      call("changeStudioProject", {
+        params: { projectId },
+        body: request,
+        ...withOptions(options),
+      }),
+    versions: async (projectId, options) =>
+      (await call("listStudioVersions", { params: { projectId }, signal: options?.signal })).data,
+    files: (projectId, versionId, options) =>
+      call("listStudioFiles", {
+        params: { projectId },
+        query: versionId === undefined ? {} : { versionId },
+        signal: options?.signal,
+      }),
+  };
+
+  const embeds: EmbedsApi = {
+    create: (projectId, request, options) =>
+      call("createEmbed", { params: { projectId }, body: request, ...withOptions(options) }),
+    list: async (projectId, options) =>
+      (await call("listEmbeds", { params: { projectId }, signal: options?.signal })).data,
+    get: (embedId, options) => call("getEmbed", { params: { embedId }, signal: options?.signal }),
+    updateOrigins: (embedId, origins, options) =>
+      call("updateEmbedOrigins", {
+        params: { embedId },
+        body: { origins },
+        signal: options?.signal,
+      }),
+    revoke: (embedId, options) =>
+      call("revokeEmbed", { params: { embedId }, signal: options?.signal }),
+    updateVersion: (embedId, versionId, options) =>
+      call("activateEmbed", {
+        params: { embedId },
+        body: versionId === undefined ? {} : { versionId },
+        ...withOptions(options),
+      }),
+  };
+
   return {
     baseUrl,
     runs,
     artifacts,
     assistants,
     modelCredentials,
+    studio,
+    embeds,
     waitForRun,
     openapi: (options) => call("getOpenApi", { signal: options?.signal }),
     rateLimit: () => lastRateLimit,

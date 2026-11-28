@@ -22,6 +22,7 @@ import { secretBoxFromEnv } from "./secrets";
 import { guestRunLimiter, networkRunLimiter, sessionSecret } from "./session";
 import { studioCodeMissionDeps } from "./studio/code-deps";
 import { studioMissionDeps } from "./studio/deps";
+import { studioEmbedMissionDeps } from "./studio/embed-deps";
 import { studioPublicMissionDeps } from "./studio/public-deps";
 import { loadRunCredentials } from "./model-credentials";
 import type { ModelSettingsDeps } from "./model-settings-api";
@@ -107,6 +108,7 @@ export function apiDeps(): ApiDeps {
     studio: (app, ctx) => studioMissionDeps(app, ctx),
     studioCode: (app, ctx) => studioCodeMissionDeps(app, ctx),
     studioPublic: (app, ctx) => studioPublicMissionDeps(app, ctx),
+    studioEmbed: (app, ctx) => studioEmbedMissionDeps(app, ctx),
     connections: (app, ctx) =>
       loadMissionConnections(app, ctx, {
         ...connectorDeps(process.env),

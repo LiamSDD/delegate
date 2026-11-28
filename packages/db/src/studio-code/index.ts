@@ -298,6 +298,28 @@ export function createDbCodeProjectStore(db: Database, tenant: CodeTenant): Code
       };
       return file;
     },
+    async readBuild(projectId, versionId) {
+      const [row] = await as((tx) =>
+        rows(
+          z.object({
+            files: z.record(
+              z.string(),
+              z.object({ mediaType: z.string(), sha256: z.string(), base64: z.string() }),
+            ),
+          }),
+          tx,
+          sql`select files from studio_code_builds
+              where project_id = ${projectId} and version_id = ${versionId}`,
+        ),
+      );
+      if (row === undefined) return null;
+      return Object.entries(row.files).map(([path, entry]): BuildFile => ({
+        path,
+        mediaType: entry.mediaType,
+        sha256: entry.sha256,
+        bytes: new Uint8Array(Buffer.from(entry.base64, "base64")),
+      }));
+    },
   };
 }
 

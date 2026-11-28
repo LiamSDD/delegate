@@ -111,6 +111,7 @@ function deliverables(args: MissionRunArgs, track: Track) {
     case "studio-code":
     case "studio-code-ship":
     case "studio-public":
+    case "studio-embed":
       return [];
   }
 }

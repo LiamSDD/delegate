@@ -53,6 +53,8 @@ function reader(
       reports.push(input);
       return Promise.resolve(outcome);
     },
+    resolveEmbed: () => Promise.resolve(null),
+    readEmbedFile: () => Promise.resolve(null),
   };
 }
 

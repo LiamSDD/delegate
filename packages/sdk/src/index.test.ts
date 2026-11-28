@@ -828,3 +828,124 @@ describe("modelCredentials", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("studio and embeds", () => {
+  const PROJECT_ID = "3f2c1b0a-9e8d-4c7b-8a6f-5e4d3c2b1a09";
+  const VERSION_ID = "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d";
+  const EMBED_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  const started = {
+    projectId: PROJECT_ID,
+    runId: RUN_ID,
+    tier: "kit",
+    studioUrl: `${BASE}/studio/${PROJECT_ID}`,
+    runUrl: `${BASE}/runs/${RUN_ID}`,
+  };
+  const embed = {
+    id: EMBED_ID,
+    projectId: PROJECT_ID,
+    kind: "static",
+    versionId: VERSION_ID,
+    deploymentUrl: null,
+    origins: ["https://a.com"],
+    status: "pending",
+    outputHash: null,
+    createdAt: "2026-11-28T10:00:00.000Z",
+    updatedAt: "2026-11-28T10:00:00.000Z",
+    snippet: `<script src="https://embed.example/embed.js" data-embed="${EMBED_ID}" async></script>`,
+    url: null,
+    activation: null,
+    studioUrl: `${BASE}/studio/${PROJECT_ID}`,
+    runId: OTHER_RUN_ID,
+  };
+
+  it("embeds.create posts to the project's embeds with an Idempotency-Key and parses the embed", async () => {
+    const { client, calls } = clientFor(() => Response.json(embed, { status: 201 }));
+    const created = await client.embeds.create(PROJECT_ID, {
+      kind: "static",
+      versionId: VERSION_ID,
+      origins: ["https://a.com"],
+    });
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url.pathname).toBe(`/api/v1/studio/projects/${PROJECT_ID}/embeds`);
+    expect(calls[0]?.headers.get("idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
+    expect(calls[0]?.body).toEqual({
+      kind: "static",
+      versionId: VERSION_ID,
+      origins: ["https://a.com"],
+    });
+    expect(created.snippet).toBe(embed.snippet);
+    expect(created.status).toBe("pending");
+  });
+
+  it("refuses a deployment embed without its address before sending anything", async () => {
+    const { client, calls } = clientFor(() => Response.json(embed, { status: 201 }));
+    const error = await failure(
+      client.embeds.create(PROJECT_ID, { kind: "deployment", origins: ["https://a.com"] }),
+    );
+    expect(error).toBeInstanceOf(DelegateApiError);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("reaches every Studio and embed operation on its documented path", async () => {
+    const project = {
+      id: PROJECT_ID,
+      tier: "kit",
+      name: "Paws",
+      templateId: null,
+      archetype: "landing",
+      headVersionId: null,
+      activeRunId: RUN_ID,
+      head: null,
+      createdAt: "2026-11-28T10:00:00.000Z",
+      expiresAt: null,
+      studioUrl: started.studioUrl,
+    };
+    const files = {
+      projectId: PROJECT_ID,
+      versionId: VERSION_ID,
+      tier: "kit",
+      outputHash: null,
+      files: [],
+    };
+    const { client, calls } = clientFor((call) => {
+      const path = call.url.pathname;
+      if (path.endsWith("/versions")) return Response.json({ data: [] });
+      if (path.endsWith("/files")) return Response.json(files);
+      if (path.endsWith("/embeds") && call.method === "GET")
+        return Response.json({ data: [embed] });
+      if (path.startsWith("/api/v1/embeds/")) return Response.json(embed);
+      if (call.method === "POST") return Response.json(started, { status: 202 });
+      return Response.json(project);
+    });
+    expect((await client.studio.create({ prompt: "A landing page" })).runId).toBe(RUN_ID);
+    expect((await client.studio.get(PROJECT_ID)).activeRunId).toBe(RUN_ID);
+    await client.studio.change(PROJECT_ID, { prompt: "Bigger" });
+    expect(await client.studio.versions(PROJECT_ID)).toEqual([]);
+    expect((await client.studio.files(PROJECT_ID, VERSION_ID)).versionId).toBe(VERSION_ID);
+    expect(await client.embeds.list(PROJECT_ID)).toHaveLength(1);
+    await client.embeds.get(EMBED_ID);
+    await client.embeds.updateOrigins(EMBED_ID, ["https://b.com"]);
+    await client.embeds.revoke(EMBED_ID);
+    await client.embeds.updateVersion(EMBED_ID, VERSION_ID);
+    await client.embeds.updateVersion(EMBED_ID);
+    expect(calls.map((call) => `${call.method} ${call.url.pathname}${call.url.search}`)).toEqual([
+      "POST /api/v1/studio/projects",
+      `GET /api/v1/studio/projects/${PROJECT_ID}`,
+      `POST /api/v1/studio/projects/${PROJECT_ID}/changes`,
+      `GET /api/v1/studio/projects/${PROJECT_ID}/versions`,
+      `GET /api/v1/studio/projects/${PROJECT_ID}/files?versionId=${VERSION_ID}`,
+      `GET /api/v1/studio/projects/${PROJECT_ID}/embeds`,
+      `GET /api/v1/embeds/${EMBED_ID}`,
+      `PATCH /api/v1/embeds/${EMBED_ID}`,
+      `DELETE /api/v1/embeds/${EMBED_ID}`,
+      `POST /api/v1/embeds/${EMBED_ID}/activation`,
+      `POST /api/v1/embeds/${EMBED_ID}/activation`,
+    ]);
+    expect(calls[9]?.body).toEqual({ versionId: VERSION_ID });
+    expect(calls[10]?.body).toEqual({});
+    expect(calls[10]?.headers.get("idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
+    expect(calls[0]?.body).toEqual({ prompt: "A landing page", tier: "kit" });
+    expect(calls[7]?.body).toEqual({ origins: ["https://b.com"] });
+    expect(calls[7]?.headers.get("idempotency-key")).toBeNull();
+  });
+});

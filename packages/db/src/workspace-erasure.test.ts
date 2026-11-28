@@ -33,6 +33,7 @@ import {
   runs,
   studioAiKeys,
   studioBlobs,
+  studioEmbeds,
   studioProjects,
   studioPublications,
   studioReports,
@@ -67,6 +68,8 @@ const ERASED_DIRECTLY = [
   "workspace_settings",
   "studio_projects",
   "studio_code_projects",
+  "studio_embeds",
+  "studio_embed_snapshots",
   "model_credentials",
   "model_settings",
   "model_spend",
@@ -99,6 +102,7 @@ const studioCodeBuildsTable = workspaceOnly("studio_code_builds");
 const studioPublicLinksTable = workspaceOnly("studio_public_links");
 const studioPublicReportsTable = workspaceOnly("studio_public_reports");
 const studioSandboxCpuTable = workspaceOnly("studio_sandbox_cpu");
+const studioEmbedSnapshotsTable = workspaceOnly("studio_embed_snapshots");
 
 const receiptSchema = z.object({
   receipt: z.number().int().positive(),
@@ -137,6 +141,8 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["studio_public_links", studioPublicLinksTable, studioPublicLinksTable.workspaceId],
   ["studio_public_reports", studioPublicReportsTable, studioPublicReportsTable.workspaceId],
   ["studio_sandbox_cpu", studioSandboxCpuTable, studioSandboxCpuTable.workspaceId],
+  ["studio_embeds", studioEmbeds, studioEmbeds.workspaceId],
+  ["studio_embed_snapshots", studioEmbedSnapshotsTable, studioEmbedSnapshotsTable.workspaceId],
   ["model_credentials", modelCredentials, modelCredentials.workspaceId],
   ["model_role_assignments", modelRoleAssignments, modelRoleAssignments.workspaceId],
   ["model_settings", modelSettings, modelSettings.workspaceId],
@@ -482,6 +488,8 @@ describe("delete_workspace_data", () => {
       studioCodeProjects: 0,
       studioCodeVersions: 0,
       studioCodeBuilds: 0,
+      studioEmbeds: 0,
+      studioEmbedSnapshots: 0,
       modelCredentials: 1,
       modelRoleAssignments: 1,
       modelSettings: 1,

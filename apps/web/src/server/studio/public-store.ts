@@ -113,12 +113,12 @@ const ActionSchema = z.object({
 });
 export type PublicApprovalAction = z.infer<typeof ActionSchema>;
 
-const DecisionDetailsSchema = z.object({
+export const DecisionDetailsSchema = z.object({
   decision: z.enum(["approved", "rejected"]),
   actor: z.object({ type: z.enum(["member", "guest", "agent", "system"]), id: z.string() }),
   reason: z.string().max(500).optional(),
 });
-type DecisionDetails = z.infer<typeof DecisionDetailsSchema>;
+export type DecisionDetails = z.infer<typeof DecisionDetailsSchema>;
 
 export interface PendingPublicApproval {
   rowId: string;
@@ -173,13 +173,14 @@ export async function recordPublicDecision(
   ctx: RunContext,
   rowId: string,
   details: DecisionDetails,
+  action: string = PUBLIC_DECISION_ACTION,
 ): Promise<void> {
   try {
     await withTenant(app.db, ctx.userId, async (tx) => {
       await resolveApproval(tx, rowId, details.decision);
       await recordAudit(tx, {
         workspaceId: ctx.workspaceId,
-        action: PUBLIC_DECISION_ACTION,
+        action,
         target: `run:${ctx.runId}`,
         decision: "n/a",
         approvalId: rowId,

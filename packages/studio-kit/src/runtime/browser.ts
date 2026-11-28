@@ -11,6 +11,7 @@ import {
 import { evaluateExpression, type ExprValue } from "../expr/expression";
 import { formatNumber } from "../render/numbers";
 import { KIT_COPY } from "./copy";
+import { watchEmbedHeight } from "./embed-resize";
 
 type KitMode = "pending" | "preview" | "hosted" | "export";
 type Json = Record<string, unknown>;
@@ -66,6 +67,7 @@ export function boot(): void {
   const doc = document;
   const root = doc.documentElement;
   root.classList.add("k-js");
+  watchEmbedHeight(window);
   const started = performance.now();
   const pageId = root.getAttribute("data-page-id") ?? "";
   const pagePath = root.getAttribute("data-page-path") ?? "/";

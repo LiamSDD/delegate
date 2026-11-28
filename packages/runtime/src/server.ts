@@ -11,6 +11,7 @@ import {
 import {
   type StudioCodeMissionDeps,
   type StudioMissionDeps,
+  type StudioEmbedMissionDeps,
   type StudioPublicMissionDeps,
 } from "@delegate/studio";
 
@@ -148,6 +149,7 @@ export interface RunMissionOptions {
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
   studioPublic?: StudioPublicMissionDeps;
+  studioEmbed?: StudioEmbedMissionDeps;
 }
 
 export interface MissionConnections {
@@ -820,7 +822,7 @@ export {
   parseDiagnostics,
 } from "./studio-code";
 export { createDeployHandoff, isFullStackReady, smokeHarnessSource } from "./studio-fullstack";
-export { createPublicPageScanner, isPublicScannerReady } from "./studio-public";
+export { createEmbedScanner, createPublicPageScanner, isPublicScannerReady } from "./studio-public";
 export {
   STUDIO_CODE_NOT_AVAILABLE,
   type StudioCodeRunDependencies,
@@ -833,6 +835,11 @@ export {
   STUDIO_PUBLIC_NOT_AVAILABLE,
   type StudioPublicRunDependencies,
 } from "./missions/studio-public/run";
+export {
+  STUDIO_EMBED_FAILURES,
+  STUDIO_EMBED_NOT_AVAILABLE,
+  type StudioEmbedRunDependencies,
+} from "./missions/studio-embed/run";
 export {
   answerFromProject,
   createProjectKnowledge,

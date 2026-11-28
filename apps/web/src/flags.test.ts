@@ -25,6 +25,7 @@ describe("isStudioEnabled", () => {
     codeTier: true,
     fullStack: true,
     publicLinks: true,
+    embeds: true,
   };
 
   it("is off in production until the code constant is turned on, whatever the environment says", () => {
@@ -152,6 +153,7 @@ describe("what Studio ships", () => {
       codeTier: true,
       fullStack: false,
       publicLinks: false,
+      embeds: false,
     });
   });
 });

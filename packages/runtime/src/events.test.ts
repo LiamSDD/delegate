@@ -471,6 +471,33 @@ const samples: Record<RunEvent["type"], unknown> = {
       expiresAt: "2026-12-05T10:00:00.000Z",
     },
   },
+  "studio.embed.scanned": {
+    type: "studio.embed.scanned",
+    stepId: "s1",
+    payload: {
+      embedId: "00000000-0000-4000-8000-000000000020",
+      versionId: STUDIO_VERSION,
+      outputHash: "b".repeat(64),
+      scannerVersion: "1.0.0",
+      verdict: "publish",
+      findings: [],
+    },
+  },
+  "studio.embed.activated": {
+    type: "studio.embed.activated",
+    stepId: "s1",
+    payload: {
+      embedId: "00000000-0000-4000-8000-000000000020",
+      versionId: STUDIO_VERSION,
+      outputHash: "b".repeat(64),
+      files: 3,
+      bytes: 40_000,
+    },
+  },
+  "studio.embed.revoked": {
+    type: "studio.embed.revoked",
+    payload: { embedId: "00000000-0000-4000-8000-000000000020" },
+  },
 };
 
 function envelope(seq: number, body: unknown): unknown {
@@ -483,8 +510,8 @@ function build(bodies: unknown[]): RunEvent[] {
 
 describe("RunEvent", () => {
   it("lists exactly the thirty-nine event types", () => {
-    expect(RUN_EVENT_TYPES).toHaveLength(39);
-    expect(new Set(RUN_EVENT_TYPES).size).toBe(39);
+    expect(RUN_EVENT_TYPES).toHaveLength(42);
+    expect(new Set(RUN_EVENT_TYPES).size).toBe(42);
     expect(Object.keys(samples).sort()).toEqual([...RUN_EVENT_TYPES].sort());
   });
 
@@ -602,6 +629,18 @@ describe("studio events", () => {
     expect(() => foldRun(build([...studioRun, samples["studio.public.published"]]))).toThrow(
       EventOrderError,
     );
+  });
+
+  it("folds an embed activation only after a passing scan of the same bytes", () => {
+    const active = foldRun(
+      build([...studioRun, samples["studio.embed.scanned"], samples["studio.embed.activated"]]),
+    );
+    expect(active.studio?.embed?.activated?.outputHash).toBe("b".repeat(64));
+    expect(() => foldRun(build([...studioRun, samples["studio.embed.activated"]]))).toThrow(
+      EventOrderError,
+    );
+    const revoked = foldRun(build([...studioRun, samples["studio.embed.revoked"]]));
+    expect(revoked.studio?.embed?.revoked).toBe(true);
   });
 
   it("refuses to ship without an approval, as an event order error", () => {

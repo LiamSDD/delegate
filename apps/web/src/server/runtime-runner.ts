@@ -141,6 +141,7 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
     awaitStudioShipApproval,
     studioCode,
     studioPublic,
+    studioEmbed,
   }) => {
     prompts ??= loadPrompts();
     const loaded =
@@ -221,6 +222,7 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       ...(awaitStudioShipApproval === undefined ? {} : { awaitStudioShipApproval }),
       ...(studioCode === undefined ? {} : { studioCode }),
       ...(studioPublic === undefined ? {} : { studioPublic }),
+      ...(studioEmbed === undefined ? {} : { studioEmbed }),
       ...learning,
     };
     try {

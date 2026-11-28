@@ -326,6 +326,8 @@ describe("studio tables mirror the contracts", () => {
       "studio_code_projects",
       "studio_code_versions",
       "studio_denied_identities",
+      "studio_embed_snapshots",
+      "studio_embeds",
       "studio_projects",
       "studio_public_links",
       "studio_public_reports",

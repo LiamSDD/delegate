@@ -6,6 +6,7 @@ import {
   CODE_DEPENDENCY_ALLOWLIST,
   CODE_PROTECTED_FILES,
   ExactVersionSchema,
+  isWritableCodePath,
   SANDBOX_INSTALL_COMMAND,
   type BuildFile,
   type CodeSandboxJob,
@@ -128,6 +129,38 @@ describe("code templates", () => {
     expect(config).toContain('format: "iife"');
     expect(config).toContain('hashCharacters: "hex"');
     expect(config).toContain("modulePreload: false");
+  });
+
+  it("reports the vite build's height when embedded, from template-owned files only", () => {
+    const dir = join(defaultTemplatesRoot(), "vite-react");
+    const kitSource = readFileSync(
+      join(
+        defaultTemplatesRoot(),
+        "..",
+        "..",
+        "packages",
+        "studio-kit",
+        "src",
+        "runtime",
+        "embed-resize.ts",
+      ),
+      "utf8",
+    );
+    expect(
+      readFileSync(join(dir, "embed-resize.ts"), "utf8"),
+      "copy packages/studio-kit/src/runtime/embed-resize.ts and append watchEmbedHeight(window);",
+    ).toBe(`${kitSource}\nwatchEmbedHeight(window);\n`);
+    const html = readFileSync(join(dir, "index.html"), "utf8");
+    const scripts = [...html.matchAll(/<script type="module" src="([^"]+)"><\/script>/g)].map(
+      (match) => match[1],
+    );
+    expect(scripts).toEqual(["/embed-resize.ts", "/src/main.tsx"]);
+    if (vite === null) throw new Error("vite-react template missing");
+    for (const path of ["embed-resize.ts", "index.html"]) {
+      expect(isWritableCodePath(vite, path), path).toBe(false);
+      expect(templates.archive("vite-react").map((file) => file.path)).toContain(path);
+      expect(templates.files("vite-react").map((file) => file.path)).not.toContain(path);
+    }
   });
 });
 

@@ -8,12 +8,29 @@ import StudioPage from "@/app/studio/page";
 import { MissionInput } from "@/components/mission-input";
 import { nextActionsFor, studioBuildAction } from "@/components/run/next-actions";
 import { isStudioEnabled, STUDIO } from "@/flags";
+import type { CodeProjectPage } from "@/server/studio/code-project-page";
 
 import { COMMANDS, commandsFor } from "../commands";
 import { detectMission } from "../detect-mission";
 import { catalogueMissions, MISSIONS } from "../missions";
 import { navItems } from "../nav";
 import { studioPageMode } from "./page-mode";
+
+interface PageFixtures {
+  guest: { app: unknown; session: { userId: string; workspaceId: string } } | null;
+  code: CodeProjectPage | null;
+}
+
+const pages = vi.hoisted((): PageFixtures => ({ guest: null, code: null }));
+
+vi.mock("@/server/page-session", () => ({
+  currentGuest: () => Promise.resolve(pages.guest),
+}));
+
+vi.mock("@/server/studio/code-project-page", () => ({
+  findCodeProjectPage: (_app: unknown, _session: unknown, projectId: string) =>
+    Promise.resolve(pages.code?.project.id === projectId ? pages.code : null),
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => undefined }),
@@ -24,6 +41,8 @@ vi.mock("next/navigation", () => ({
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  pages.guest = null;
+  pages.code = null;
 });
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
@@ -37,10 +56,11 @@ const FLAGS_OFF = {
   queueContinuation: false,
   fullStack: false,
   publicLinks: false,
+  embeds: false,
 } as const;
 
 describe("the shipped flags", () => {
-  it("ships the four Studio features on and the other four off", () => {
+  it("ships the four Studio features on and the other five off", () => {
     expect(STUDIO).toEqual({
       enabled: true,
       sharing: true,
@@ -50,6 +70,7 @@ describe("the shipped flags", () => {
       queueContinuation: false,
       fullStack: false,
       publicLinks: false,
+      embeds: false,
     });
   });
 
@@ -195,5 +216,38 @@ describe("with Studio on", () => {
       }),
     );
     expect(workbench).toContain("Loading the project");
+  });
+
+  it("renders a code project of the visitor's workspace, with its embed panel, at the same address", async () => {
+    vi.stubEnv("DELEGATE_STUDIO", "1");
+    vi.stubEnv("DELEGATE_FAKE_RUNNER", "1");
+    pages.guest = {
+      app: {},
+      session: { userId: PROJECT, workspaceId: "77777777-7777-4777-8777-777777777777" },
+    };
+    pages.code = {
+      project: {
+        id: PROJECT,
+        workspaceId: "77777777-7777-4777-8777-777777777777",
+        name: "Todos",
+        templateId: "vite-react",
+        headVersionId: null,
+        activeRunId: null,
+        expiresAt: null,
+        createdAt: "2026-11-28T10:00:00.000Z",
+      },
+      head: null,
+      embed: { kind: "static", versionId: null },
+    };
+    const code = renderToString(
+      await StudioProjectPage({
+        params: Promise.resolve({ projectId: PROJECT }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    expect(code).toContain("Code project");
+    expect(code).toContain("Todos");
+    expect(code).toContain("Embed on your site");
+    expect(code).not.toContain("Loading the project");
   });
 });

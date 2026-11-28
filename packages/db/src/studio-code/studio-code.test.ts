@@ -282,6 +282,12 @@ describe("0016 studio code tables", () => {
       store(visitor).readBuildFile(id, version.value.id, "assets/app-0a1b.js"),
     );
     expect(Buffer.from(read?.bytes ?? new Uint8Array()).toString("utf8")).toBe("(function(){})();");
+    const whole = await inApp(() => store(visitor).readBuild(id, version.value.id));
+    expect(whole?.map((entry) => entry.path).sort()).toEqual(
+      files.map((entry) => entry.path).sort(),
+    );
+    expect(whole && codeSourceHash(whole)).toBe(buildHash);
+    expect(await inApp(() => store(visitor).readBuild(id, crypto.randomUUID()))).toBeNull();
     expect(
       await inApp(() => store(visitor).readBuildFile(id, version.value.id, "../secrets")),
     ).toBeNull();

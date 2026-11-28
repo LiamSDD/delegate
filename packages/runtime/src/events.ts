@@ -47,6 +47,9 @@ export const RUN_EVENT_TYPES = [
   "studio.sandbox.reported",
   "studio.public.scanned",
   "studio.public.published",
+  "studio.embed.scanned",
+  "studio.embed.activated",
+  "studio.embed.revoked",
 ] as const;
 
 export const RUN_EVENT_TYPE_PATTERN = /^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,3}$/;
@@ -670,6 +673,9 @@ export const RunEventSchema = z.discriminatedUnion("type", [
   event("studio.sandbox.reported", STUDIO_EVENT_PAYLOADS["studio.sandbox.reported"]),
   event("studio.public.scanned", STUDIO_EVENT_PAYLOADS["studio.public.scanned"]),
   event("studio.public.published", STUDIO_EVENT_PAYLOADS["studio.public.published"]),
+  event("studio.embed.scanned", STUDIO_EVENT_PAYLOADS["studio.embed.scanned"]),
+  event("studio.embed.activated", STUDIO_EVENT_PAYLOADS["studio.embed.activated"]),
+  event("studio.embed.revoked", STUDIO_EVENT_PAYLOADS["studio.embed.revoked"]),
 ]);
 
 export type RunEvent = z.infer<typeof RunEventSchema>;
@@ -1086,7 +1092,10 @@ export function foldRun(events: readonly RunEvent[]): RunState {
       case "studio.code.version.committed":
       case "studio.sandbox.reported":
       case "studio.public.scanned":
-      case "studio.public.published": {
+      case "studio.public.published":
+      case "studio.embed.scanned":
+      case "studio.embed.activated":
+      case "studio.embed.revoked": {
         try {
           state.studio = foldStudioEvent(state.studio, event);
         } catch (error) {

@@ -3,55 +3,55 @@
 exports[`scaffold > builds a complete, valid, compiling business from the visitor's words 1`] = `
 {
   "archetype": "business",
-  "outputHash": "90b8658c3abce071f21e7df3af150aeb12cc745031a72bb1506a277c87cdde10",
+  "outputHash": "4f916b699b25838aecc6a868c5966a5e4de96d0236ef0b468eda8dc7401e2648",
 }
 `;
 
 exports[`scaffold > builds a complete, valid, compiling dashboard from the visitor's words 1`] = `
 {
   "archetype": "dashboard",
-  "outputHash": "8282a354e8e600cf3e9f42829b3d12476cfe68517f6213c6ad6aed768f755bbe",
+  "outputHash": "8d77e74ecfd033c714d8e196346ccc10586cabcc747c36bc49b30f33823e94ec",
 }
 `;
 
 exports[`scaffold > builds a complete, valid, compiling directory from the visitor's words 1`] = `
 {
   "archetype": "directory",
-  "outputHash": "885c59c8da5bb4292162bc71c90c66d0dfe608b3989ed4c67df6fa8d03903f60",
+  "outputHash": "43100aac98b34e7586e0db71e1ece8906a65f9b1e9691ab2f3c1a745c086a2ca",
 }
 `;
 
 exports[`scaffold > builds a complete, valid, compiling docs from the visitor's words 1`] = `
 {
   "archetype": "docs",
-  "outputHash": "63656f1a414754cdc6a6c067462beb72c5ed49d75ccf3a9d18f239b0df6bbc83",
+  "outputHash": "9bef7c92854391e1e55843ffdf4083c9356ed5b2deff1acf0f0ef582ad213e5b",
 }
 `;
 
 exports[`scaffold > builds a complete, valid, compiling intake from the visitor's words 1`] = `
 {
   "archetype": "intake",
-  "outputHash": "1e24d8bf14646732dbe8ae633345633ec96080cee11f2d221e4fafd14fc89e86",
+  "outputHash": "58e8542c5d3ac837deaa30c23be95e41fad9cd88f73e03a230c3ab58df8d0a44",
 }
 `;
 
 exports[`scaffold > builds a complete, valid, compiling landing from the visitor's words 1`] = `
 {
   "archetype": "landing",
-  "outputHash": "d6ff7035a93b5e1c41de8d0c8f7bb051940a638672b2622ce3fe75d9ba40a107",
+  "outputHash": "94d42b06939f4672a5ae166a112979a5d015cec2598926aae38da76fbb77b954",
 }
 `;
 
 exports[`scaffold > builds a complete, valid, compiling portfolio from the visitor's words 1`] = `
 {
   "archetype": "portfolio",
-  "outputHash": "ed53d02593cbbb71e1506febc315fa5908a2681c78cc00009bb5929ee2fc91cd",
+  "outputHash": "56124f8fcf3091e50209136ab54ce28edec63a0a431e13516c5bf85e5cd2254c",
 }
 `;
 
 exports[`scaffold > builds a complete, valid, compiling tracker from the visitor's words 1`] = `
 {
   "archetype": "tracker",
-  "outputHash": "c7208f0fc922c0e73e3e1d92c9581c3d9bc95d3c28d7d9b55986f19e51ac6401",
+  "outputHash": "7877672946e0a0d06df2df8b6eee3f1d6cf87536d570b80d82a9985dec7788e8",
 }
 `;

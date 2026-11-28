@@ -260,6 +260,10 @@ export function createMemoryCodeStore(options: MemoryCodeStoreOptions = {}): Mem
     readBuildFile(projectId, versionId, path) {
       return Promise.resolve(builds.get(`${projectId}/${versionId}`)?.get(path) ?? null);
     },
+    readBuild(projectId, versionId) {
+      const build = builds.get(`${projectId}/${versionId}`);
+      return Promise.resolve(build === undefined ? null : [...build.values()]);
+    },
   };
 
   return {
