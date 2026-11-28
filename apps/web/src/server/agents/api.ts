@@ -251,6 +251,7 @@ async function scheduleRun(
   session: GuestSession,
   run: ScheduledRun,
   deps: ApiDeps,
+  onCreated?: (ctx: RunContext) => Promise<void>,
 ): Promise<string> {
   const runner = deps.runner();
   const { runId } = await createRunRecord(app, session, {
@@ -259,6 +260,7 @@ async function scheduleRun(
     execution: runner.execution,
   });
   const ctx: RunContext = { runId, workspaceId: session.workspaceId, userId: session.userId };
+  if (onCreated !== undefined) await onCreated(ctx);
   const connections =
     runner.execution === "live" && deps.connections !== undefined
       ? await deps.connections(app, ctx).catch((error: unknown) => {
@@ -294,7 +296,10 @@ export async function startAgentRun(
   request: RunAgentRequest,
   deps: ApiDeps,
   headers: Record<string, string> = {},
-  options: { quota: "session" | "trigger" } = { quota: "session" },
+  options: {
+    quota: "session" | "trigger";
+    onCreated?: (ctx: RunContext) => Promise<void>;
+  } = { quota: "session" },
 ): Promise<StartRunResult> {
   if ((await readRunsPaused(app, session)) !== null)
     return { ok: false, response: runsPausedResponse(headers) };
@@ -308,6 +313,7 @@ export async function startAgentRun(
     session,
     { missionId: AGENT_MISSION_ID, input, autoApprovePlan: false },
     deps,
+    options.onCreated,
   );
   return { ok: true, runId };
 }

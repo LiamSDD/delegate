@@ -19,6 +19,7 @@ import { z } from "zod";
 import type { AppDatabase } from "./db";
 import type { GuestSession } from "./session";
 import { pushTaskUpdates } from "./a2a/push";
+import { resumeIntegrations } from "./integrations/ghl-resume";
 import { deliverRunWebhooks, enqueueRunEventWebhooks } from "./webhooks/outbox";
 import { runTarget } from "@/lib/runs/target";
 
@@ -262,6 +263,7 @@ export async function appendEvent(
   });
   if (webhooks.enqueued) deliverRunWebhooks(app, ctx);
   pushTaskUpdates(app, ctx, appended);
+  resumeIntegrations(app, ctx, appended);
   return appended;
 }
 

@@ -47,6 +47,8 @@ export const RUN_EVENT_TYPES = [
   "studio.sandbox.reported",
   "studio.public.scanned",
   "studio.public.published",
+  "integration.resume.requested",
+  "integration.resume.refused",
 ] as const;
 
 export const RUN_EVENT_TYPE_PATTERN = /^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,3}$/;
@@ -205,6 +207,33 @@ const envelope = {
   stepId: id.optional(),
   agentId: id.optional(),
 };
+
+export const INTEGRATION_PROVIDERS = ["gohighlevel"] as const;
+export const IntegrationProviderSchema = z.enum(INTEGRATION_PROVIDERS);
+export type IntegrationProvider = z.infer<typeof IntegrationProviderSchema>;
+
+export const IntegrationExtrasSchema = z
+  .record(
+    z.string().min(1).max(64),
+    z.union([z.string().max(512), z.number(), z.boolean(), z.null()]),
+  )
+  .refine((extras) => Object.keys(extras).length <= 20, "At most 20 extras.");
+
+export const IntegrationResumeRequestedPayloadSchema = z.object({
+  provider: IntegrationProviderSchema,
+  url: z.url({ protocol: /^https$/ }).max(2048),
+  origin: z
+    .string()
+    .regex(/^https?:\/\/[^/]+$/)
+    .max(300),
+  extras: IntegrationExtrasSchema,
+});
+
+export const IntegrationResumeRefusedPayloadSchema = z.object({
+  provider: IntegrationProviderSchema,
+  host: z.string().max(253).nullable(),
+  reason: z.string().min(1).max(300),
+});
 
 function event<T extends RunEventType, P extends z.ZodType>(type: T, payload: P) {
   return z.object({ ...envelope, type: z.literal(type), payload });
@@ -670,6 +699,8 @@ export const RunEventSchema = z.discriminatedUnion("type", [
   event("studio.sandbox.reported", STUDIO_EVENT_PAYLOADS["studio.sandbox.reported"]),
   event("studio.public.scanned", STUDIO_EVENT_PAYLOADS["studio.public.scanned"]),
   event("studio.public.published", STUDIO_EVENT_PAYLOADS["studio.public.published"]),
+  event("integration.resume.requested", IntegrationResumeRequestedPayloadSchema),
+  event("integration.resume.refused", IntegrationResumeRefusedPayloadSchema),
 ]);
 
 export type RunEvent = z.infer<typeof RunEventSchema>;
