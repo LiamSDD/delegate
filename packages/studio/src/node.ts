@@ -35,6 +35,10 @@ export function exportHash(files: readonly HashedFile[]): string {
   return hashOfFiles(files);
 }
 
+export function embedOutputHash(files: readonly HashedFile[]): string {
+  return hashOfFiles(files);
+}
+
 export function codeSourceHash(files: readonly HashedFile[]): string {
   return hashOfFiles(files);
 }

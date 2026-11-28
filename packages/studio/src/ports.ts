@@ -16,6 +16,13 @@ import {
   type SandboxUsage,
 } from "./code";
 import { type DatasetTables } from "./datasets";
+import {
+  type Embed,
+  type EmbedKind,
+  type EmbedScanResult,
+  type EmbedStatus,
+  type ResolvedEmbed,
+} from "./embed";
 import { type SmokePlan } from "./fullstack";
 import { type PublicLink, type PublicOriginConfig, type PublicScanResult } from "./public";
 import { type Archetype } from "./ids";
@@ -481,4 +488,54 @@ export interface StudioPublicMissionDeps {
   address: string;
   newId(): string;
   newSlug(): string;
+}
+
+export type EmbedStoreRefusal =
+  | "not_found"
+  | "project_limit"
+  | "workspace_limit"
+  | "revoked"
+  | "kind_mismatch"
+  | "hash_mismatch"
+  | "too_large"
+  | "not_scanned"
+  | "storage_full";
+
+export type EmbedStoreResult<T> =
+  { ok: true; value: T } | { ok: false; refusal: EmbedStoreRefusal };
+
+export interface NewEmbed {
+  projectId: string;
+  kind: EmbedKind;
+  versionId: string | null;
+  deploymentUrl: string | null;
+  origins: readonly string[];
+  createdBy: string;
+}
+
+export interface EmbedActivation {
+  embedId: string;
+  versionId: string;
+  outputHash: string;
+  files: readonly BuildFile[];
+  runId: string;
+}
+
+export interface EmbedStore {
+  create(embed: NewEmbed): Promise<EmbedStoreResult<Embed>>;
+  get(embedId: string): Promise<Embed | null>;
+  listForProject(projectId: string): Promise<Embed[]>;
+  updateOrigins(embedId: string, origins: readonly string[]): Promise<EmbedStoreResult<Embed>>;
+  setStatus(
+    embedId: string,
+    status: Exclude<EmbedStatus, "active">,
+  ): Promise<EmbedStoreResult<Embed>>;
+  activate(activation: EmbedActivation): Promise<EmbedStoreResult<Embed>>;
+  resolvePublic(embedId: string): Promise<ResolvedEmbed | null>;
+  readPublicFile(embedId: string, path: string): Promise<BuildFile | null>;
+}
+
+export interface EmbedScanner {
+  readonly scannerVersion: string;
+  scan(input: { files: readonly BuildFile[] }): Promise<EmbedScanResult>;
 }

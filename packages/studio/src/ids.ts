@@ -54,6 +54,7 @@ export const STUDIO_ARTIFACT_KINDS = {
   codeVersion: "studio-code-version",
   deployHandoff: "studio-deploy-handoff",
   publicLink: "studio-public-link",
+  embedResult: "studio-embed-result",
 } as const;
 export type StudioArtifactKind = (typeof STUDIO_ARTIFACT_KINDS)[keyof typeof STUDIO_ARTIFACT_KINDS];
 
@@ -69,6 +70,9 @@ export const STUDIO_EVENT_TYPES = [
   "studio.sandbox.reported",
   "studio.public.scanned",
   "studio.public.published",
+  "studio.embed.scanned",
+  "studio.embed.activated",
+  "studio.embed.revoked",
 ] as const;
 export type StudioEventType = (typeof STUDIO_EVENT_TYPES)[number];
 

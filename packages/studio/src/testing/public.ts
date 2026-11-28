@@ -144,7 +144,7 @@ export function createMemoryPublicLinks(options: MemoryPublicLinksOptions = {}):
   };
 }
 
-const FAKE_SCAN_RULES: readonly { rule: PublicScanFinding["rule"]; pattern: RegExp }[] = [
+export const FAKE_SCAN_RULES: readonly { rule: PublicScanFinding["rule"]; pattern: RegExp }[] = [
   { rule: "credential-input", pattern: /type=["']?password|\bpassword\b|one-time code/i },
   { rule: "payment-input", pattern: /card number|\bcvv\b|\biban\b/i },
   { rule: "external-form-action", pattern: /<form[^>]+action=["']?https?:/i },
