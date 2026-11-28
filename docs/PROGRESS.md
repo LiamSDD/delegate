@@ -119,3 +119,16 @@ Append one entry per completed task: date, shipped, next, known issues, metrics.
 - Not verified live: no provider was called with a real key (the live test skips without `<PROVIDER>_TEST_KEY`); `.env.example` still needs `DELEGATE_BYOK` and a note that `DELEGATE_ENCRYPTION_KEY` is required to save keys (the harness blocks edits to `.env*` files here).
 - Migration: `0019_model_credentials` (run `sh scripts/neon-migrate.sh` before deploying).
 
+## 2026-11-28 · M7 Plan 3: Build, Build all, build anything (ADR 0025, ADR 0028)
+
+- **Build buttons** (`BUILD.fromSuggestions`, on): every audit opportunity and buildable plan step has **Build**; **Build all** sits beside Approve all and Approve plan. A brief is derived from the suggestion as data (clipped under 2,000 characters, integrations become variable names only when they look like a service), a template is picked by rules from the visitor's allow-list, and a second click returns the first run.
+- **`build-batch`**: one queued `studio-code` child per item (at most 8), two at a time, durable positions; a quota refusal waits with "Waiting for a build slot (position N)" instead of failing (migration 0021).
+- **Templates**: `next-fullstack` (Auth.js, Drizzle, PGlite/Neon, Stripe test mode, smoke harness, deploy hand-off), `node-api` (Hono), `node-cli` (no runtime dependency) and `browser-extension` (Manifest V3, permissions limited to storage, activeTab and scripting). The sandbox runner passes preview-only values, runs each template's smoke plan with a harness that starts and stops the server itself, and copies package and extension output out under the 2 MB cap. `STUDIO.fullStack` is on.
+- **Larger budgets on the visitor's own model**: 120 model calls, 80 files of 48 KB.
+- **Own Vercel Sandbox** (`STUDIO.ownSandbox`, on): Settings → Models → Build sandbox stores a token, team and project in the encrypted credential table; builds run there unmetered, and a refused token falls back to Delegate's share with a message; the token is redacted from every error.
+- **Go live**: `studio-code-ship` asks for approval of the exact file hashes, re-checks the environment and opens a pull request with a Deploy to Vercel hand-off.
+- **Red team**: new area `build-batch` (12), `studio-code` 30, `studio-fullstack` 13; full suite 452 attacks, 0 succeeded. One real finding fixed: an integration name carrying a key became a variable name (bb-008).
+- **Evals**: `gradeCodeBuild` and 12 template briefs; `pnpm eval:smoke` runs one scripted sandbox build per template.
+- Not verified live: no template has run in a real sandbox (`DELEGATE_SANDBOX=local pnpm --filter @delegate/runtime exec vitest run --config vitest.live.config.ts src/live/studio-templates.live.test.ts`), no real Vercel token or GitHub pull request was used, and the Build all end-to-end test (`build-from-suggestions.spec.ts`) has not run in a browser.
+- Migration: `0021_build_batches` (run `sh scripts/neon-migrate.sh` before deploying).
+
