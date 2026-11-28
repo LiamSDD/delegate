@@ -34,7 +34,7 @@ export const STUDIO: Readonly<Record<StudioFeature, boolean>> = {
   codeTier: true,
   fullStack: true,
   publicLinks: false,
-  ownSandbox: false,
+  ownSandbox: true,
 };
 
 export type StudioFeature =
