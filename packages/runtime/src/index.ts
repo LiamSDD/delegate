@@ -38,3 +38,4 @@ export {
 } from "./durable/fork";
 export * from "./learning";
 export * from "./routing/learned";
+export * from "./providers/catalog";

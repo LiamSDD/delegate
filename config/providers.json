@@ -1,0 +1,943 @@
+{
+  "version": 1,
+  "checkedOn": "2026-11-28",
+  "providers": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "adapter": "anthropic",
+      "auth": "bearer",
+      "baseUrl": "https://api.anthropic.com/v1",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true,
+          "help": "Starts with sk-ant-api03-. Create one in the Claude Console under API keys."
+        },
+        {
+          "name": "workspaceId",
+          "label": "Workspace id",
+          "secret": false,
+          "required": false,
+          "help": "Needed for keys that are not scoped to a workspace (wrkspc_\u2026)."
+        }
+      ],
+      "keyHints": [
+        {
+          "pattern": "^sk-ant-api03-[A-Za-z0-9_-]{80,}AA$",
+          "meaning": "Looks like an Anthropic API key",
+          "severity": "info"
+        },
+        {
+          "pattern": "^sk-ant-admin01-",
+          "meaning": "This is an Admin key; normal requests reject it",
+          "severity": "warn"
+        }
+      ],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://platform.claude.com/docs/en/api/overview",
+      "defaultModels": [
+        {
+          "id": "claude-fable-5-2",
+          "displayName": "Claude Fable 5.2",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["planner"],
+          "price": {
+            "inputUsdPerMTok": 8,
+            "outputUsdPerMTok": 40,
+            "cacheReadUsdPerMTok": 0.2,
+            "cacheWriteUsdPerMTok": 10
+          }
+        },
+        {
+          "id": "claude-opus-5-5",
+          "displayName": "Claude Opus 5.5",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["planner", "worker"],
+          "price": {
+            "inputUsdPerMTok": 4,
+            "outputUsdPerMTok": 20,
+            "cacheReadUsdPerMTok": 0.4,
+            "cacheWriteUsdPerMTok": 5
+          },
+          "unverified": true
+        },
+        {
+          "id": "claude-sonnet-5-5",
+          "displayName": "Claude Sonnet 5.5",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["worker"],
+          "price": {
+            "inputUsdPerMTok": 2,
+            "outputUsdPerMTok": 10,
+            "cacheReadUsdPerMTok": 0.1,
+            "cacheWriteUsdPerMTok": 2.5
+          }
+        },
+        {
+          "id": "claude-haiku-5-5",
+          "displayName": "Claude Haiku 5.5",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["fast"],
+          "price": {
+            "inputUsdPerMTok": 0.1,
+            "outputUsdPerMTok": 0.5,
+            "cacheReadUsdPerMTok": 0.01,
+            "cacheWriteUsdPerMTok": 0.125
+          }
+        }
+      ],
+      "extraHeaders": {
+        "anthropic-version": "2026-10-21"
+      },
+      "fieldHeaders": {
+        "workspaceId": "anthropic-workspace-id"
+      }
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "adapter": "openai-responses",
+      "auth": "bearer",
+      "baseUrl": "https://api.openai.com/v1",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true,
+          "help": "Starts with sk-proj- or sk-svcacct-."
+        },
+        {
+          "name": "organization",
+          "label": "Organization id",
+          "secret": false,
+          "required": false
+        },
+        {
+          "name": "project",
+          "label": "Project id",
+          "secret": false,
+          "required": false
+        }
+      ],
+      "keyHints": [
+        {
+          "pattern": "^sk-(proj|svcacct)-",
+          "meaning": "Looks like an OpenAI project or service-account key",
+          "severity": "info"
+        },
+        {
+          "pattern": "^sk-admin-",
+          "meaning": "This is an Admin key; normal requests reject it",
+          "severity": "warn"
+        },
+        {
+          "pattern": "^sk-[A-Za-z0-9]{20,}$",
+          "meaning": "Looks like a legacy OpenAI key",
+          "severity": "info"
+        }
+      ],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://developers.openai.com/api/docs/models",
+      "defaultModels": [
+        {
+          "id": "gpt-6.2-astra",
+          "displayName": "GPT-6.2 Astra",
+          "contextWindow": 400000,
+          "supportsTools": true,
+          "roles": ["planner", "worker"],
+          "unverified": true
+        },
+        {
+          "id": "gpt-6.2-sol",
+          "displayName": "GPT-6.2 Sol",
+          "contextWindow": 400000,
+          "supportsTools": true,
+          "roles": ["worker"],
+          "unverified": true
+        },
+        {
+          "id": "gpt-6.1-terra",
+          "displayName": "GPT-6.1 Terra",
+          "contextWindow": 400000,
+          "supportsTools": true,
+          "roles": ["worker", "fast"],
+          "unverified": true
+        },
+        {
+          "id": "gpt-6-luna",
+          "displayName": "GPT-6 Luna",
+          "contextWindow": 400000,
+          "supportsTools": true,
+          "roles": ["fast"],
+          "unverified": true
+        }
+      ],
+      "fieldHeaders": {
+        "organization": "OpenAI-Organization",
+        "project": "OpenAI-Project"
+      }
+    },
+    {
+      "id": "gemini",
+      "name": "Google Gemini (AI Studio)",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true,
+          "help": "Create one in Google AI Studio."
+        }
+      ],
+      "keyHints": [
+        {
+          "pattern": "^AIza[0-9A-Za-z_-]{35}$",
+          "meaning": "Looks like a Google API key",
+          "severity": "info"
+        }
+      ],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://aistudio.google.com/docs/openai",
+      "defaultModels": [
+        {
+          "id": "gemini-4-carbon",
+          "displayName": "Gemini 4 Carbon",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["planner"],
+          "unverified": true
+        },
+        {
+          "id": "gemini-4-neon",
+          "displayName": "Gemini 4 Neon",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["worker"],
+          "unverified": true
+        },
+        {
+          "id": "gemini-4-hydrogen",
+          "displayName": "Gemini 4 Hydrogen",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["worker"],
+          "unverified": true
+        },
+        {
+          "id": "gemini-3.8-flash",
+          "displayName": "Gemini 3.8 Flash",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["fast"],
+          "unverified": true
+        },
+        {
+          "id": "gemini-3.5-flash-lite",
+          "displayName": "Gemini 3.5 Flash-Lite",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["fast"],
+          "unverified": true
+        }
+      ],
+      "freeTier": {
+        "summary": "Flash, Flash-Lite and Hydrogen have a free tier.",
+        "dataUse": "On the free tier Google may use prompts and responses to improve its products."
+      }
+    },
+    {
+      "id": "vertex",
+      "name": "Google Vertex AI",
+      "adapter": "openai-compatible",
+      "auth": "vertex-oauth",
+      "baseUrl": "https://aiplatform.googleapis.com/v1/projects/{projectId}/locations/{location}/endpoints/openapi",
+      "fields": [
+        {
+          "name": "projectId",
+          "label": "Project id",
+          "secret": false,
+          "required": true
+        },
+        {
+          "name": "location",
+          "label": "Location",
+          "secret": false,
+          "required": true,
+          "help": "Use global unless your organisation requires a region."
+        },
+        {
+          "name": "serviceAccountJson",
+          "label": "Service account JSON",
+          "secret": true,
+          "required": false,
+          "alternativeTo": ["accessToken"],
+          "help": "A key file for a service account with the Vertex AI User role."
+        },
+        {
+          "name": "accessToken",
+          "label": "Access token",
+          "secret": true,
+          "required": false,
+          "alternativeTo": ["serviceAccountJson"],
+          "help": "An OAuth access token; it expires after one hour."
+        }
+      ],
+      "keyHints": [],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://docs.cloud.google.com/vertex-ai/generative-ai/docs/start/openai",
+      "defaultModels": [
+        {
+          "id": "google/gemini-4-carbon",
+          "displayName": "Gemini 4 Carbon on Vertex",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["planner", "worker"],
+          "unverified": true
+        },
+        {
+          "id": "google/gemini-3.8-flash",
+          "displayName": "Gemini 3.8 Flash on Vertex",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["fast"],
+          "unverified": true
+        }
+      ]
+    },
+    {
+      "id": "azure-openai",
+      "name": "Azure OpenAI / Foundry",
+      "adapter": "openai-compatible",
+      "auth": "api-key",
+      "baseUrl": "{endpoint}/openai/v1",
+      "fields": [
+        {
+          "name": "endpoint",
+          "label": "Endpoint",
+          "secret": false,
+          "required": true,
+          "help": "https://<resource>.openai.azure.com"
+        },
+        {
+          "name": "deployment",
+          "label": "Deployment name",
+          "secret": false,
+          "required": true,
+          "help": "Sent as the model name."
+        },
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true
+        }
+      ],
+      "keyHints": [],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://learn.microsoft.com/azure/foundry/openai/api-version-lifecycle",
+      "defaultModels": []
+    },
+    {
+      "id": "bedrock",
+      "name": "AWS Bedrock",
+      "adapter": "openai-compatible",
+      "auth": "bedrock-sigv4",
+      "baseUrl": "https://bedrock-runtime.{region}.amazonaws.com/openai/v1",
+      "fields": [
+        {
+          "name": "region",
+          "label": "Region",
+          "secret": false,
+          "required": true,
+          "help": "For example us-east-1."
+        },
+        {
+          "name": "apiKey",
+          "label": "Bedrock API key",
+          "secret": true,
+          "required": false,
+          "alternativeTo": ["accessKeyId", "secretAccessKey"],
+          "help": "A Bedrock API key; or use an access key pair below."
+        },
+        {
+          "name": "accessKeyId",
+          "label": "Access key id",
+          "secret": false,
+          "required": false,
+          "alternativeTo": ["apiKey"]
+        },
+        {
+          "name": "secretAccessKey",
+          "label": "Secret access key",
+          "secret": true,
+          "required": false,
+          "alternativeTo": ["apiKey"]
+        },
+        {
+          "name": "sessionToken",
+          "label": "Session token",
+          "secret": true,
+          "required": false
+        }
+      ],
+      "keyHints": [
+        {
+          "pattern": "^(AKIA|ASIA)[A-Z0-9]{16}$",
+          "meaning": "Looks like an AWS access key id; put it in Access key id",
+          "severity": "warn"
+        }
+      ],
+      "validation": {
+        "kind": "none",
+        "path": ""
+      },
+      "docsUrl": "https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-mantle.html",
+      "defaultModels": [
+        {
+          "id": "anthropic.claude-opus-5-5",
+          "displayName": "Claude Opus 5.5 on Bedrock",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["planner", "worker"],
+          "unverified": true
+        },
+        {
+          "id": "anthropic.claude-haiku-5-5",
+          "displayName": "Claude Haiku 5.5 on Bedrock",
+          "contextWindow": 1000000,
+          "supportsTools": true,
+          "roles": ["fast"],
+          "unverified": true
+        }
+      ]
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://api.mistral.ai/v1",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true
+        }
+      ],
+      "keyHints": [],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://docs.mistral.ai",
+      "defaultModels": [
+        {
+          "id": "mistral-large-latest",
+          "displayName": "Mistral Large",
+          "contextWindow": 128000,
+          "supportsTools": true,
+          "roles": ["planner", "worker"],
+          "unverified": true
+        },
+        {
+          "id": "mistral-small-latest",
+          "displayName": "Mistral Small",
+          "contextWindow": 128000,
+          "supportsTools": true,
+          "roles": ["fast"],
+          "unverified": true
+        }
+      ]
+    },
+    {
+      "id": "groq",
+      "name": "Groq",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://api.groq.com/openai/v1",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true,
+          "help": "Starts with gsk_."
+        }
+      ],
+      "keyHints": [
+        {
+          "pattern": "^gsk_",
+          "meaning": "Looks like a Groq key",
+          "severity": "info"
+        }
+      ],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://console.groq.com/docs/openai",
+      "defaultModels": [
+        {
+          "id": "openai/gpt-oss-120b",
+          "displayName": "GPT-OSS 120B on Groq",
+          "contextWindow": 131072,
+          "supportsTools": true,
+          "roles": ["worker"],
+          "unverified": true
+        },
+        {
+          "id": "llama-3.3-70b-versatile",
+          "displayName": "Llama 3.3 70B on Groq",
+          "contextWindow": 131072,
+          "supportsTools": true,
+          "roles": ["fast"],
+          "unverified": true
+        }
+      ],
+      "freeTier": {
+        "summary": "A free plan exists with lower rate limits."
+      }
+    },
+    {
+      "id": "together",
+      "name": "Together AI",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://api.together.ai/v1",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true
+        }
+      ],
+      "keyHints": [],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://docs.together.ai",
+      "defaultModels": []
+    },
+    {
+      "id": "fireworks",
+      "name": "Fireworks AI",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://api.fireworks.ai/inference/v1",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true
+        }
+      ],
+      "keyHints": [],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://docs.fireworks.ai",
+      "defaultModels": []
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://api.deepseek.com",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true
+        }
+      ],
+      "keyHints": [],
+      "validation": {
+        "kind": "deepseek-balance",
+        "path": "/user/balance"
+      },
+      "docsUrl": "https://api-docs.deepseek.com",
+      "defaultModels": [
+        {
+          "id": "deepseek-v4-pro",
+          "displayName": "DeepSeek V4 Pro",
+          "contextWindow": 128000,
+          "supportsTools": true,
+          "roles": ["planner", "worker"],
+          "unverified": true
+        },
+        {
+          "id": "deepseek-flash",
+          "displayName": "DeepSeek Flash",
+          "contextWindow": 128000,
+          "supportsTools": true,
+          "roles": ["fast"],
+          "unverified": true
+        }
+      ]
+    },
+    {
+      "id": "xai",
+      "name": "xAI",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://api.x.ai/v1",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true,
+          "help": "Starts with xai-."
+        }
+      ],
+      "keyHints": [
+        {
+          "pattern": "^xai-",
+          "meaning": "Looks like an xAI key",
+          "severity": "info"
+        }
+      ],
+      "validation": {
+        "kind": "xai-api-key",
+        "path": "/v1/api-key"
+      },
+      "docsUrl": "https://docs.x.ai",
+      "defaultModels": [
+        {
+          "id": "grok-4.7",
+          "displayName": "Grok 4.7",
+          "contextWindow": 256000,
+          "supportsTools": true,
+          "roles": ["planner", "worker"],
+          "unverified": true
+        },
+        {
+          "id": "grok-4.3",
+          "displayName": "Grok 4.3",
+          "contextWindow": 256000,
+          "supportsTools": true,
+          "roles": ["fast"],
+          "unverified": true
+        }
+      ]
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true,
+          "help": "Starts with sk-or-v1-."
+        }
+      ],
+      "keyHints": [
+        {
+          "pattern": "^sk-or-v1-[0-9a-f]{64}$",
+          "meaning": "Looks like an OpenRouter key",
+          "severity": "info"
+        }
+      ],
+      "validation": {
+        "kind": "openrouter-key",
+        "path": "/api/v1/key"
+      },
+      "docsUrl": "https://openrouter.ai/docs/api/reference/authentication",
+      "defaultModels": [],
+      "freeTier": {
+        "summary": ":free models allow 20 requests a minute and 50 a day (1,000 a day after buying 10 credits)."
+      }
+    },
+    {
+      "id": "cohere",
+      "name": "Cohere",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://api.cohere.ai/compatibility/v1",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true
+        }
+      ],
+      "keyHints": [],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://docs.cohere.com/docs/compatibility-api",
+      "defaultModels": [
+        {
+          "id": "command-a-plus-05-2026",
+          "displayName": "Command A Plus",
+          "contextWindow": 256000,
+          "supportsTools": true,
+          "roles": ["worker"],
+          "unverified": true
+        }
+      ],
+      "freeTier": {
+        "summary": "Trial keys allow 20 requests a minute and 1,000 calls a month."
+      }
+    },
+    {
+      "id": "perplexity",
+      "name": "Perplexity",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://api.perplexity.ai",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true,
+          "help": "Starts with pplx-."
+        }
+      ],
+      "keyHints": [
+        {
+          "pattern": "^pplx-",
+          "meaning": "Looks like a Perplexity key",
+          "severity": "info"
+        }
+      ],
+      "validation": {
+        "kind": "none",
+        "path": ""
+      },
+      "docsUrl": "https://docs.perplexity.ai",
+      "defaultModels": [],
+      "chatPath": "/orchestrator/v1/chat/completions"
+    },
+    {
+      "id": "cerebras",
+      "name": "Cerebras",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://api.cerebras.ai/v1",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true,
+          "help": "Starts with csk-."
+        }
+      ],
+      "keyHints": [
+        {
+          "pattern": "^csk-",
+          "meaning": "Looks like a Cerebras key",
+          "severity": "info"
+        }
+      ],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://inference-docs.cerebras.ai",
+      "defaultModels": [
+        {
+          "id": "gpt-oss-120b",
+          "displayName": "GPT-OSS 120B on Cerebras",
+          "contextWindow": 131072,
+          "supportsTools": true,
+          "roles": ["worker", "fast"],
+          "unverified": true
+        }
+      ],
+      "freeTier": {
+        "summary": "A 5 USD trial credit."
+      }
+    },
+    {
+      "id": "nvidia",
+      "name": "NVIDIA",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://integrate.api.nvidia.com/v1",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true,
+          "help": "Starts with nvapi-."
+        }
+      ],
+      "keyHints": [
+        {
+          "pattern": "^nvapi-",
+          "meaning": "Looks like an NVIDIA key",
+          "severity": "info"
+        }
+      ],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://docs.api.nvidia.com",
+      "defaultModels": [],
+      "freeTier": {
+        "summary": "The Developer Program allows about 40 requests a minute per model."
+      }
+    },
+    {
+      "id": "huggingface",
+      "name": "Hugging Face",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "https://router.huggingface.co/v1",
+      "fields": [
+        {
+          "name": "apiKey",
+          "label": "Access token",
+          "secret": true,
+          "required": true,
+          "help": "Starts with hf_."
+        },
+        {
+          "name": "billTo",
+          "label": "Bill to organisation",
+          "secret": false,
+          "required": false
+        }
+      ],
+      "keyHints": [
+        {
+          "pattern": "^hf_[A-Za-z0-9]{30,}$",
+          "meaning": "Looks like a Hugging Face token",
+          "severity": "info"
+        }
+      ],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://huggingface.co/docs/inference-providers",
+      "defaultModels": [],
+      "fieldHeaders": {
+        "billTo": "X-HF-Bill-To"
+      }
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "adapter": "openai-compatible",
+      "auth": "none",
+      "baseUrl": "http://localhost:11434/v1",
+      "fields": [
+        {
+          "name": "baseUrl",
+          "label": "Base URL",
+          "secret": false,
+          "required": true,
+          "help": "http://localhost:11434/v1"
+        }
+      ],
+      "keyHints": [],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://docs.ollama.com/api/openai-compatibility",
+      "defaultModels": [],
+      "custom": true
+    },
+    {
+      "id": "lm-studio",
+      "name": "LM Studio",
+      "adapter": "openai-compatible",
+      "auth": "none",
+      "baseUrl": "http://localhost:1234/v1",
+      "fields": [
+        {
+          "name": "baseUrl",
+          "label": "Base URL",
+          "secret": false,
+          "required": true,
+          "help": "http://localhost:1234/v1"
+        }
+      ],
+      "keyHints": [],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://lmstudio.ai/docs",
+      "defaultModels": [],
+      "custom": true
+    },
+    {
+      "id": "custom-openai-compatible",
+      "name": "Any OpenAI-compatible server",
+      "adapter": "openai-compatible",
+      "auth": "bearer",
+      "baseUrl": "{baseUrl}",
+      "fields": [
+        {
+          "name": "baseUrl",
+          "label": "Base URL",
+          "secret": false,
+          "required": true,
+          "help": "The URL that ends before /chat/completions."
+        },
+        {
+          "name": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": false
+        }
+      ],
+      "keyHints": [],
+      "validation": {
+        "kind": "models",
+        "path": "/models"
+      },
+      "docsUrl": "https://platform.openai.com/docs/api-reference/chat",
+      "defaultModels": [],
+      "custom": true
+    }
+  ]
+}
