@@ -323,6 +323,8 @@ describe("Ship-a-PR mission", { timeout: 60_000 }, () => {
     });
     expect(github.calls).toEqual([]);
     expect(run.requests[0]?.mode).toBe("patch");
+    expect(run.requests[0]?.reason).toContain("Policy ship-patch-only denies pull requests here");
+    expect(run.requests[0]?.reason).not.toMatch(/\bguests?\b|\bdemo\b/i);
     expect(run.result?.status).toBe("patch_ready");
     expect(run.result?.testReport).toContain("| Tests | `npm run test` | failed");
     const patch = run.result?.patch;

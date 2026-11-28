@@ -49,7 +49,7 @@ Policies are defined in `packages/policy`. There is no policy editor in the app 
 
 ### The hosted policy
 
-Every run on the hosted site is evaluated against `guest-demo` (the id predates the open-access decision and is kept so recorded runs and audit entries still resolve; its display name is "Hosted research runs"):
+Every run on the hosted site is evaluated against `hosted-research`, "Hosted research runs" (API exports and audit rows carry an older stored id, kept so recorded runs still resolve; the security page lists the mapping):
 
 - capabilities limited to `web.fetch`, `artifact.write` and `scratchpad.write`;
 - outbound requests only through fetch tools, to public hostnames;
@@ -57,7 +57,7 @@ Every run on the hosted site is evaluated against `guest-demo` (the id predates 
 - only providers whose terms allow serving the public, local providers, or your own key (evaluation-only free tiers stay off the hosted site because their terms require it);
 - confidential and restricted data may not be sent to any tool.
 
-Ship-a-PR adds its own policies. Without a connected GitHub installation, `ship-demo` denies opening a pull request, because that needs repository access, so the result is a patch. With one, `ship-connected` requires approval and keeps spend at zero.
+Ship-a-PR adds its own policies. Without a connected GitHub installation, `ship-patch-only` denies opening a pull request, because that needs repository access, so the result is a patch. With one, `ship-connected` requires approval and keeps spend at zero.
 
 ## Approvals
 

@@ -34,10 +34,6 @@ function text(html: string): string {
     .replace(/\s+/g, " ");
 }
 
-function prose(page: string): string {
-  return page.replace(/\b[a-z0-9]+(?:-[a-z0-9]+)+\b/g, "");
-}
-
 const LONG_HOST = "tickets.a-very-long-subdomain-name.internal-tools.example-corporation.com";
 
 const workspace: WorkspaceOverview = {
@@ -151,7 +147,10 @@ describe("settings policies", () => {
     const page = text(html);
     expect(html).toContain('data-policy="guest-demo"');
     expect(page).toContain("Hosted research runs");
-    expect(prose(page)).not.toMatch(/\bguests?\b|\bdemo\b/i);
+    expect(page).not.toMatch(/\bguests?\b|\bdemo\b/i);
+    expect(page).toContain("hosted-research");
+    expect(page).toContain("hosted-providers");
+    expect(page).toContain("public-ok");
     expect(page).toContain("read-only");
     expect(page).toContain("read-only-capabilities");
     expect(page).toContain("A tool call is denied unless its capability is one of:");

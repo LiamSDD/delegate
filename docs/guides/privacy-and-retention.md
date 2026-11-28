@@ -59,7 +59,7 @@ So a deliverable can contain personal data that a company published about itself
 
 ## Where prompts go
 
-Model calls leave the server for a hosted provider. `config/models.json` lists the providers, and each entry records the provider's terms and the highest data classification it may receive. The hosted policy (`guest-demo`) allows only providers whose terms permit serving the public, local providers, or your own key, and it forbids sending confidential or restricted data to any tool. Providers whose free tier is for evaluation only stay off the hosted site because their terms require it; with your own key and model set, your provider serves instead.
+Model calls leave the server for a hosted provider. `config/models.json` lists the providers, and each entry records the provider's terms and the highest data classification it may receive. The hosted policy (`hosted-research`) allows only providers whose terms permit serving the public, local providers, or your own key, and it forbids sending confidential or restricted data to any tool. Providers whose free tier is for evaluation only stay off the hosted site because their terms require it; with your own key and model set, your provider serves instead.
 
 On the hosted site, what is sent to a model is content fetched from public sources plus the goal or URL you typed. If you add connectors, the facts extracted from their output are sent too. Do not put secrets in a goal.
 

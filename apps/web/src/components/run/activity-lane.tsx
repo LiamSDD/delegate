@@ -11,6 +11,7 @@ import {
   TriangleAlert,
   Wrench,
 } from "lucide-react";
+import { policyLabel } from "@delegate/policy/display";
 import type { ReactNode } from "react";
 
 import { type ActivityItem, formatDuration } from "@/lib/runs/run-view";
@@ -127,7 +128,8 @@ function PolicyCard({
           <span className="font-mono text-xs text-text-muted">{item.tool}</span>
         </p>
         <p className="text-xs break-words text-text-muted">
-          {item.reason} <span className="font-mono text-text-subtle">· {item.policyId}</span>
+          {policyLabel(item.reason)}{" "}
+          <span className="font-mono text-text-subtle">· {policyLabel(item.policyId)}</span>
         </p>
       </Card>
     );
@@ -145,8 +147,10 @@ function PolicyCard({
         </span>{" "}
         <span className="font-mono text-xs text-text-muted">{item.tool}</span>
       </p>
-      <p className="text-xs break-words text-text">{item.reason}</p>
-      <p className="font-mono text-2xs break-all text-text-subtle">rule {item.policyId}</p>
+      <p className="text-xs break-words text-text">{policyLabel(item.reason)}</p>
+      <p className="font-mono text-2xs break-all text-text-subtle">
+        rule {policyLabel(item.policyId)}
+      </p>
     </Card>
   );
 }
@@ -245,7 +249,8 @@ function ApprovalCard({
       <p className="text-sm font-medium text-warning">Approval requested</p>
       <p className="text-sm break-words text-text">{item.summary}</p>
       <p className="text-xs break-words text-text-muted">
-        {item.reason} <span className="font-mono text-text-subtle">· {item.policyId}</span>
+        {policyLabel(item.reason)}{" "}
+        <span className="font-mono text-text-subtle">· {policyLabel(item.policyId)}</span>
       </p>
     </Card>
   );

@@ -1,4 +1,5 @@
 import type { Rule } from "@delegate/policy";
+import { policyLabel } from "@delegate/policy/display";
 import type { ReactNode } from "react";
 
 import { Chip } from "@/components/run/primitives";
@@ -35,7 +36,7 @@ function Values({ values, none }: { values: readonly string[]; none: string }) {
           key={value}
           className="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-xs break-all text-text"
         >
-          {value === "*" ? "* (any)" : value}
+          {value === "*" ? "* (any)" : policyLabel(value)}
         </code>
       ))}
     </span>
@@ -164,7 +165,7 @@ export function PolicySets({
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <h3 className="text-base font-medium text-text">{entry.policy.name}</h3>
                 <code className="font-mono text-2xs break-all text-text-subtle">
-                  {entry.policy.id}
+                  {policyLabel(entry.policy.id)}
                 </code>
                 <Chip>read-only</Chip>
               </div>
@@ -184,7 +185,7 @@ export function PolicySets({
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <span className="text-sm font-medium text-text">{RULE_KIND[rule.kind]}</span>
                     <code className="font-mono text-2xs break-all text-text-subtle">
-                      {rule.id ?? rule.kind}
+                      {policyLabel(rule.id ?? rule.kind)}
                     </code>
                   </div>
                   <div className="flex min-w-0 flex-col gap-2 text-sm text-text">

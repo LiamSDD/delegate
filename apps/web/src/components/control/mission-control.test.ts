@@ -209,7 +209,7 @@ describe("Mission Control with work in progress", () => {
 
   it("lists recent policy decisions with their totals and the audit link", () => {
     expect(page).toContain("Needs approval");
-    expect(page).toContain("policy guest-demo+connectors · Custom goal");
+    expect(page).toContain("policy hosted-research+connectors · Custom goal");
     expect(page).toContain(
       "The newest 2 of 220 decisions: 212 allowed, 3 denied, 5 sent for approval.",
     );
@@ -239,5 +239,27 @@ describe("Mission Control at phone width", () => {
     ["loading", () => createElement(ControlLoading)],
   ])("the %s page has nothing that forces horizontal scrolling", (_name, element) => {
     expect(phoneWidthProblems(renderToString(element()))).toEqual([]);
+  });
+});
+
+describe("Mission Control wording", () => {
+  it("shows policy ids and reasons without a guest or demo token", () => {
+    const busy = text(
+      renderToString(createElement(MissionControlView, { control: busyMissionControl() })),
+    );
+    const inbox = text(
+      renderToString(
+        createElement(ApprovalsInbox, {
+          items: inboxItems,
+          truncated: false,
+          limit: 100,
+          renderedAt: FIXTURE_NOW.getTime(),
+        }),
+      ),
+    );
+    expect(busy).toContain("hosted-research+connectors");
+    expect(busy).not.toMatch(/\bguests?\b|\bdemo\b/i);
+    expect(inbox).toContain("policy hosted-research+connectors");
+    expect(inbox).not.toMatch(/\bguests?\b|\bdemo\b/i);
   });
 });

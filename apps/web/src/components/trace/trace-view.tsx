@@ -1,5 +1,6 @@
 "use client";
 
+import { policyLabel } from "@delegate/policy/display";
 import { ArrowLeft, GitFork, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -92,7 +93,10 @@ function SpanDrawer({ span, onClose }: { span: TraceSpan; onClose: () => void })
           <Detail label="Role" value={attrs.role} />
           <Detail label="Model role" value={attrs.modelRole} />
           <Detail label="Tool" value={attrs.tool} />
-          <Detail label="Policy" value={attrs.policyId} />
+          <Detail
+            label="Policy"
+            value={attrs.policyId === undefined ? undefined : policyLabel(attrs.policyId)}
+          />
           <Detail label="Decision" value={attrs.decision} />
           <Detail label="Severity" value={attrs.severity} />
           <Detail label="Category" value={attrs.category} />

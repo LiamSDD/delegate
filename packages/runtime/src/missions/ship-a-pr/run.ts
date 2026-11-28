@@ -1,4 +1,10 @@
-import { CAPABILITIES, GITHUB_API_HOST, GITHUB_OPEN_PR_TOOL, evaluate } from "@delegate/policy";
+import {
+  CAPABILITIES,
+  GITHUB_API_HOST,
+  GITHUB_OPEN_PR_TOOL,
+  evaluate,
+  policyLabel,
+} from "@delegate/policy";
 
 import { z } from "zod";
 
@@ -680,7 +686,7 @@ export function createShipAPrMission(deps: ShipAPrDependencies): PlannedMission 
           ? {
               mode: "patch" as const,
               session: null,
-              reason: `${ctx.audience === "owner" ? "" : "Runs without a connected GitHub installation never push. "}Policy ${policy.policyId} denies pull requests here: ${cut(policy.reason, 200)}`,
+              reason: `${ctx.audience === "owner" ? "" : "Runs without a connected GitHub installation never push. "}Policy ${policyLabel(policy.policyId)} denies pull requests here: ${cut(policy.reason, 200)}`,
             }
           : await decideMode(after);
       const base =

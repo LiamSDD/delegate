@@ -1,5 +1,6 @@
 "use client";
 
+import { policyLabel } from "@delegate/policy/display";
 import type { TestRunSummary } from "@delegate/runtime";
 import { ArrowRight, Check, GitPullRequest, ListChecks, Plug, X } from "lucide-react";
 import Link from "next/link";
@@ -102,7 +103,7 @@ function ShipDetails({ item }: { item: ShipInboxItem }) {
     <div className="flex flex-col gap-3">
       {item.title === null ? null : <p className="text-sm break-words text-text">{item.title}</p>}
       {item.reason === null ? null : (
-        <p className="text-sm break-words text-text-muted">{item.reason}</p>
+        <p className="text-sm break-words text-text-muted">{policyLabel(item.reason)}</p>
       )}
       <dl className="grid grid-cols-1 gap-x-8 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <Fact label="Repository">{item.repo}</Fact>
@@ -135,7 +136,11 @@ function ToolDetails({ item }: { item: ToolInboxItem }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <Chip tone="warning">side effects</Chip>
         {item.capability === null ? null : <Chip tone="accent">{item.capability}</Chip>}
-        {item.policyId === null ? null : <Chip>policy {item.policyId}</Chip>}
+        {item.policyId === null ? null : (
+          <Chip className="h-auto whitespace-normal break-all">
+            policy {policyLabel(item.policyId)}
+          </Chip>
+        )}
         <Chip>full arguments, exactly as they will be sent</Chip>
       </div>
       <p className="font-mono text-2xs break-all text-text-subtle">{item.tool}</p>
