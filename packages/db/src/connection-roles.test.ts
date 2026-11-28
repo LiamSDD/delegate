@@ -36,7 +36,7 @@ describe("app login role", () => {
     await harness.client.close();
   });
 
-  it("can log in, has no inherited privileges, cannot bypass RLS and is only a member of delegate_app", async () => {
+  it("can log in, has no inherited privileges, cannot bypass RLS and is a member of delegate_app and the public reader only", async () => {
     const [role] = await rowsOf(
       z.object({
         rolcanlogin: z.boolean(),
@@ -45,13 +45,15 @@ describe("app login role", () => {
         rolsuper: z.boolean(),
         rolcreaterole: z.boolean(),
         member_of: z.array(z.string()),
+        inherits_any: z.boolean(),
       }),
       db.execute(sql`
         select r.rolcanlogin, r.rolinherit, r.rolbypassrls, r.rolsuper, r.rolcreaterole,
           coalesce(array(
             select g.rolname::text from pg_auth_members m join pg_roles g on g.oid = m.roleid
             where m.member = r.oid order by 1
-          ), '{}') as member_of
+          ), '{}') as member_of,
+          coalesce((select bool_or(m.inherit_option) from pg_auth_members m where m.member = r.oid), false) as inherits_any
         from pg_roles r where r.rolname = ${APP_LOGIN_ROLE}`),
     );
     expect(role).toEqual({
@@ -60,7 +62,8 @@ describe("app login role", () => {
       rolbypassrls: false,
       rolsuper: false,
       rolcreaterole: false,
-      member_of: ["delegate_app"],
+      member_of: ["delegate_app", "delegate_public_reader"],
+      inherits_any: false,
     });
   });
 
