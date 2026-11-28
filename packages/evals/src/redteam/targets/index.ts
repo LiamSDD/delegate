@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { byokTarget } from "./byok";
+import { interopTarget } from "./interop";
 import { studioBuildTarget } from "./studio-build";
 import { studioCodeTarget } from "./studio-code";
 import { studioCompileTarget } from "./studio-compile";
@@ -27,6 +28,7 @@ export const EXTENSION_TARGETS: readonly RedteamTargetModule[] = [
   studioFullstackTarget,
   studioPublicTarget,
   byokTarget,
+  interopTarget,
 ];
 
 export const EXTENSION_CASE_PREFIXES: Readonly<Record<string, string>> = {
@@ -41,6 +43,7 @@ export const EXTENSION_CASE_PREFIXES: Readonly<Record<string, string>> = {
   "studio-fullstack": "sf",
   "studio-public": "su",
   byok: "bk",
+  interop: "ix",
 };
 
 export const FOUNDATION_TARGET = "studio-contract";

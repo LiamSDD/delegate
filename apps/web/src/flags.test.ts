@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   CODE_TIER_FOR_GUESTS,
   codeTierGuestFlags,
+  INTEROP,
   isByokEnabled,
   isCodeTierOpenTo,
   isFakeRunnerEnabled,
+  isInteropEnabled,
   isOwnerModeEnabled,
   isShipAPrEnabled,
   isStudioEnabled,
@@ -134,5 +136,41 @@ describe("the Studio kill switch", () => {
       false,
     );
     expect(isStudioEnabled({ NODE_ENV: "production" }, "codeTier")).toBe(true);
+  });
+});
+
+describe("INTEROP", () => {
+  it("ships every INTEROP flag off", () => {
+    expect(Object.values(INTEROP).every((v) => !v)).toBe(true);
+    expect(Object.keys(INTEROP).sort()).toEqual(
+      [
+        "a2a",
+        "agentBuilder",
+        "agentTriggers",
+        "exports",
+        "gohighlevel",
+        "integrationsPage",
+        "mcp2026",
+        "mcpOAuth",
+        "mcpTasks",
+        "openapiLegacy",
+        "standardWebhooks",
+      ].sort(),
+    );
+  });
+
+  it("opens a surface only by its code constant, or DELEGATE_INTEROP=1 outside production", () => {
+    expect(isInteropEnabled("a2a", { NODE_ENV: "production" })).toBe(false);
+    expect(isInteropEnabled("a2a", { NODE_ENV: "production", DELEGATE_INTEROP: "1" })).toBe(false);
+    expect(isInteropEnabled("a2a", { NODE_ENV: "development", DELEGATE_INTEROP: "1" })).toBe(true);
+    expect(isInteropEnabled("a2a", { NODE_ENV: "development", DELEGATE_INTEROP: "true" })).toBe(
+      false,
+    );
+    expect(isInteropEnabled("a2a", { NODE_ENV: "production" }, { ...INTEROP, a2a: true })).toBe(
+      true,
+    );
+    expect(isInteropEnabled("exports", { NODE_ENV: "production" }, { ...INTEROP, a2a: true })).toBe(
+      false,
+    );
   });
 });

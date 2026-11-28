@@ -1,0 +1,69 @@
+# ADR 0030: Agents and interoperability
+
+- Status: Accepted
+- Date: 2026-11-28
+- Builds on: ADR 0001 (hand-written runtime), ADR 0002 (quarantined reader), ADR 0014 (connections), ADR 0018 (platform interfaces), ADR 0027 (bring your own model keys)
+
+## Context
+
+Visitors asked for two things that meet in one place. First, to build their own agents inside Delegate: instructions, a model, tools from their connectors and MCP servers, knowledge, triggers and evals. Second, to use every Delegate mission and every saved agent from the agent builders they already run: OpenClaw, Hermes, n8n, GoHighLevel, Zapier, Make, Dify, the OpenAI and Claude agent SDKs, Copilot Studio, LangGraph and the rest. Spec: `docs/superpowers/specs/2026-11-28-m7-any-model-any-build-design.md`, decision D9. The survey of 35 builders, with each fact labelled confirmed, snippet-only or unconfirmed, is `docs/superpowers/specs/2026-11-28-agent-interop-survey.md`. It found that four standards reach almost all of them: remote MCP over Streamable HTTP, A2A 1.0, OpenAPI, and signed webhooks. The rest import a file.
+
+Owner decisions of 2026-11-28 bind this ADR: Delegate has no login and no guest or demo distinction in anything a visitor sees, every feature is free, abuse limits stay server-side with neutral copy, and no-login workspace data is kept 90 days.
+
+## Decision
+
+Every surface below ships behind a code constant in `INTEROP` (`apps/web/src/flags.ts`), all off. A surface opens only in this plan's flip task, after the red-team area `interop` holds at least 12 cases and 0 succeed; `scripts/m6-plan.test.mjs` refuses the flip otherwise. Outside production, `DELEGATE_INTEROP=1` opens them for building.
+
+**1. `AgentSpec`.** A versioned, zod-checked document: name, slug, description, instructions (8,000 characters at most), a model role, tools (24 at most), knowledge (6), triggers (4), evals (20) and an approval mode for side effects. A tool is a connector id with tool names, a mission id, or web fetch. External MCP servers are added as connectors (ADR 0014), so a spec never holds a URL or a secret. `agentCapabilities` derives the capability set from the tools; `agentSpecHash` is the SHA-256 of the canonical JSON.
+
+**2. `custom_agents` table (migration `0023`).** One row per saved agent, unique slug per workspace, FORCE row-level security, optimistic versioning, a hashed webhook trigger token with prefix `dlgtr_` (the raw token is never stored), and a place in `delete_workspace_data()`.
+
+**3. The `custom-agent` mission.** A saved agent runs as an ordinary mission on the existing agent loop (ADR 0001, no framework), with the event log, evals and approvals every run has. The spec snapshot and its hash ride in the run input, so replay and fork rebuild the run from the log. A connector that was deleted after the agent was saved fails the run at plan time with "Tool source '<name>' no longer exists. Edit the agent to remove it." Connector output goes through the quarantined reader (ADR 0002).
+
+**4. Its policy.** `customAgentPolicy` allows exactly the spec's capabilities. Side effects (`connector.write`, child runs) ask for approval or are denied, as the spec says. The spend rules of ADR 0027 are unchanged.
+
+**5. Templates.** `site-assistant`, `support-triage`, `research-analyst`, `crm-follow-up` and `blank`. The existing `build-agent` mission (a cited assistant from a site) becomes the first run of `site-assistant`. No template grants a connector write without approval.
+
+**6. Agents API.** Session routes, REST v1 operations (`listAgents`, `createAgent`, `getAgent`, `updateAgent`, `archiveAgent`, `runAgent`), SDK and CLI. `runAgent` always builds the run input from the stored spec; a spec in the request body is ignored.
+
+**7. Agent builder UI.** `/agents/new` and `/agents/[id]/edit`: template picker, tool picker over the workspace's connectors, knowledge, triggers, a test chat and evals, with a field-level error from the same schema.
+
+**8. Triggers.** A webhook trigger (`POST /api/hooks/agents/{agentId}` with the agent's own `dlgtr_` token, never an API token) and a daily schedule. The schedule runs from the existing daily cron, so it fires at most once a day on Vercel Hobby, and the UI says so.
+
+**9. MCP 2026-07-28 beside the SDK path.** `/api/mcp` answers the stateless 2026-07-28 revision (`server/discover`, protocol version in the `MCP-Protocol-Version` header or in `_meta`), written by hand because `@modelcontextprotocol/sdk` 1.32.2 stops at 2025-11-25. Legacy clients keep the SDK transport. Both revisions read one tool registry, so they list the same tools. Saved agents appear as `agent_<slug>` tools for their own workspace only.
+
+**10. MCP Tasks.** Long missions run as MCP tasks: the task id is the run id, and run states map to task states (running to `working`, waiting for approval to `input_required`, then `completed`, `failed`, `cancelled`).
+
+**11. MCP OAuth 2.1 (migration `0024`).** Delegate becomes the authorization server for its own MCP resource: Protected Resource Metadata (RFC 9728), Client ID Metadata Documents first, Dynamic Client Registration as the fallback, PKCE S256 only, single-use codes with a 10-minute expiry, access tokens bound to the `resource` parameter (RFC 8707) with a 1-hour life and no refresh token. Static `dlg_` bearer tokens keep working for clients that only send a header.
+
+**12. A2A 1.0 server.** A platform Agent Card at `/.well-known/agent-card.json` with one skill per runnable mission, one card per saved agent, the JSON-RPC binding with SSE streaming, and push notifications signed like webhooks. The A2A 0.3 method names (`message/send` and the rest) are accepted as aliases. Task id is the run id; `contextId` is the thread.
+
+**13. OpenAPI 3.0 and Swagger 2.0 beside 3.1.** Both are generated from the 3.1 document and keep every `operationId`, frozen in `STABLE_OPERATION_IDS`, for Copilot Studio, Power Automate and older importers.
+
+**14. Standard Webhooks and REST Hooks.** Deliveries carry `webhook-id`, `webhook-timestamp` and `webhook-signature` beside the existing `delegate-*` headers. REST Hook subscribe and unsubscribe serve Zapier, Make and Activepieces; a private `target_url` is refused.
+
+**15. Exporters and GoHighLevel.** Pure functions in `packages/interop` emit the file each builder imports: an Agent Skills folder with OpenClaw and Hermes metadata, `AGENTS.md`, MCP config snippets per client, an n8n workflow, a Dify DSL file and an Oracle Agent Spec document, each with a golden-file test. A GoHighLevel custom workflow action starts an agent run, answers "pending", and posts the reply to the workflow's resume URL only when that URL is on a HighLevel host. An integrations page lists every surveyed builder with its method, and marks every unconfirmed one "Not yet confirmed".
+
+## Alternatives rejected
+
+| Alternative | Why not |
+|---|---|
+| An agent framework (LangGraph, CrewAI, the OpenAI Agents SDK) to run saved agents | ADR 0001: the hand-written loop is where policy, approvals, budgets and the event log live. A framework would sit beside them, not under them. |
+| Proxying third-party builders (running their workflows inside Delegate) | Delegate would hold their credentials and run code it cannot type-check or bound. Standards let each builder call Delegate instead. |
+| Storing third-party credentials in exports, so an import works with no setup | An export is a file that is copied, committed and shared. It carries `<DELEGATE_TOKEN>` only, and each builder's own credential store holds the real token. |
+
+## Consequences
+
+- Every Delegate mission and saved agent is reachable from outside through four standards and a set of files, so most builders need no Delegate-specific code.
+- `/api/mcp` serves two protocol revisions from one tool registry; a tool added once appears in both.
+- Delegate becomes an OAuth authorization server for one resource. That is new attack surface, so it is the last flag to flip.
+- Several external formats are unconfirmed in the survey (n8n node `typeVersion`s, Dify DSL field names, GoHighLevel resume authentication). Each has a "verify against the official docs" step before its test, and stays labelled until checked.
+
+## Threats
+
+| Threat | Control | Residual risk |
+|---|---|---|
+| T21: external MCP tool poisoning (an injected tool description or result) | Remote tools screened before they are offered; their output read only through the quarantined reader; side effects still need approval | low |
+| T22: tokens in exported files | Exporters take no token; every export carries the placeholder `<DELEGATE_TOKEN>`; a test feeds a real-looking token and asserts it never appears | low |
+| T23: SSRF through an A2A push URL or a GoHighLevel resume URL | `assertPublicHost` on every callback, plus a host allowlist for GoHighLevel resumes | low |
+| T24: OAuth redirect abuse | Exact `redirect_uri` match against the client's metadata document, PKCE S256 only, single-use codes, audience-bound tokens | medium until the live checks run |

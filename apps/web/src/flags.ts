@@ -105,3 +105,44 @@ export function isCodeTierOpenTo(
 ): boolean {
   return tier !== "guest" || flags.guests;
 }
+
+export type InteropFeature =
+  | "agentBuilder"
+  | "agentTriggers"
+  | "mcp2026"
+  | "mcpTasks"
+  | "mcpOAuth"
+  | "a2a"
+  | "openapiLegacy"
+  | "standardWebhooks"
+  | "exports"
+  | "gohighlevel"
+  | "integrationsPage";
+
+export const INTEROP: Readonly<Record<InteropFeature, boolean>> = {
+  agentBuilder: false,
+  agentTriggers: false,
+  mcp2026: false,
+  mcpTasks: false,
+  mcpOAuth: false,
+  a2a: false,
+  openapiLegacy: false,
+  standardWebhooks: false,
+  exports: false,
+  gohighlevel: false,
+  integrationsPage: false,
+};
+
+export interface InteropEnv {
+  NODE_ENV?: string | undefined;
+  DELEGATE_INTEROP?: string | undefined;
+}
+
+export function isInteropEnabled(
+  feature: InteropFeature,
+  env: InteropEnv,
+  flags: Readonly<Record<InteropFeature, boolean>> = INTEROP,
+): boolean {
+  if (env.DELEGATE_INTEROP === "1" && env.NODE_ENV !== "production") return true;
+  return flags[feature];
+}
