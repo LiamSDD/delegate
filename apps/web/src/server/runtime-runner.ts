@@ -18,6 +18,7 @@ import {
   RUNTIME_PROMPT_FILES,
   type RuntimePrompts,
   byokSecretValues,
+  hasByokEntries,
   type RunByok,
   type RunEventDraft,
 } from "@delegate/runtime/server";
@@ -77,6 +78,9 @@ export interface RuntimeRunnerOptions {
     spend: { runId: string; microUsd: number; tokens: number },
   ) => Promise<unknown>;
 }
+
+export const MONTH_LIMIT_REACHED_MESSAGE =
+  "This month's spend limit for your own models is reached. Raise it in Settings → Models or switch to the free models.";
 
 function byokSecrets(byok: RunByok | null): string[] {
   return byok === null ? [] : byokSecretValues(byok);
@@ -149,6 +153,13 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       return { status: "failed" };
     }
     const byok = loaded;
+    if (byok !== null && hasByokEntries(byok) && byok.caps.monthRemainingMicroUsd <= 0) {
+      await emit({
+        type: "run.failed",
+        payload: { error: { code: "spend_limit_reached", message: MONTH_LIMIT_REACHED_MESSAGE } },
+      });
+      return { status: "failed" };
+    }
     const seen: { type: string; payload?: unknown; seq?: number }[] = [...(resumeFrom ?? [])];
     const adapted = adaptRuntimeEmit(runId, emit, byokSecrets(byok));
     const record = (draft: RunEventDraft) => {
@@ -158,7 +169,7 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
     const extra = { microUsd: 0, tokens: 0 };
     const settle = async (status: string) => {
       if (byok === null || scope === undefined || options.settleSpend === undefined) return;
-      if (status !== "completed" && status !== "failed") return;
+      if (status === "yielded") return;
       const logged = usageTotals(seen);
       const totals = {
         microUsd: logged.microUsd + extra.microUsd,
@@ -208,15 +219,20 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       ...(studioPublic === undefined ? {} : { studioPublic }),
       ...learning,
     };
-    if (resumeFrom !== undefined) {
-      const result = await resumeMission({ ...shared, events: resumeFrom });
-      const status =
-        result.status === "completed" || result.status === "yielded" ? result.status : "failed";
-      await settle(status);
-      return { status };
+    let outcome = "failed";
+    try {
+      if (resumeFrom !== undefined) {
+        const result = await resumeMission({ ...shared, events: resumeFrom });
+        const status =
+          result.status === "completed" || result.status === "yielded" ? result.status : "failed";
+        outcome = status;
+        return { status };
+      }
+      const result = await runMission({ ...shared, missionId, input });
+      outcome = result.status;
+      return result;
+    } finally {
+      await settle(outcome);
     }
-    const result = await runMission({ ...shared, missionId, input });
-    await settle(result.status);
-    return result;
   };
 }
