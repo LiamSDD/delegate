@@ -193,15 +193,6 @@ export async function runPlannedMission(
           payload: { text: note },
         });
       }
-      const ignored = ctx.quality?.ignoredReason;
-      if (first !== undefined && ignored !== undefined)
-        await emit({
-          runId,
-          type: "agent.message",
-          stepId: first.id,
-          agentId: "planner",
-          payload: { text: ignored },
-        });
     } else {
       version = resume.version;
       steps = resume.steps;

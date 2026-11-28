@@ -147,7 +147,7 @@ With no key in the env, the public chain is still keyless-only, and the test for
 - Fallback: if the head misses the deadline or errors, the router emits `model.fallback` with reason `timeout` (or the error class) and continues down the normal chain, which keeps the provider's normal timeouts.
 - Visibility: the step posts one `agent.message`, "Waiting for Kimi K3.1 Pro (max quality, can take several minutes)". `usage.updated` names the model that actually served, and the step summary ends with "Max quality: Kimi K3.1 Pro" only when Kimi served.
 - Everything else stays on the fast chain: reader, analysts, critic, rerank, eval generation and grading, chat. So does the repair attempt of a quality-critical structured call.
-- Public demo: `public-demo` ignores `max`. The run records why as a planner `agent.message` on the first step. Model IDs live only in config; the label comes from the entry's `displayName`.
+- Every audience: superseded on 2026-11-28 (M7 open access, owner decision). `public-demo` used to ignore `max` and record why; now `resolveQuality()` honours `max` for every visitor. Provider terms still decide which entries the router may try, so an `evaluation-only` provider never serves the hosted site even in `max`. Model IDs live only in config; the label comes from the entry's `displayName`.
 
 **Live check (2026-11-25, owner, `https://umami.is`, robots allows `/` and `ai-input=yes`).** Run 1 completed in 404 s:
 
