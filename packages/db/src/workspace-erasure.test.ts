@@ -21,6 +21,10 @@ import {
   mcpConnectors,
   members,
   memories,
+  modelCredentials,
+  modelRoleAssignments,
+  modelSettings,
+  modelSpend,
   orgs,
   playbooks,
   policies,
@@ -62,6 +66,9 @@ const ERASED_DIRECTLY = [
   "workspace_settings",
   "studio_projects",
   "studio_code_projects",
+  "model_credentials",
+  "model_settings",
+  "model_spend",
 ] as const;
 
 const ERASED_BY_CASCADE = [
@@ -78,6 +85,7 @@ const ERASED_BY_CASCADE = [
   "studio_code_builds",
   "studio_public_links",
   "studio_public_reports",
+  "model_role_assignments",
 ] as const;
 
 const KEPT = ["members", "studio_sandbox_cpu"] as const;
@@ -127,6 +135,10 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["studio_public_links", studioPublicLinksTable, studioPublicLinksTable.workspaceId],
   ["studio_public_reports", studioPublicReportsTable, studioPublicReportsTable.workspaceId],
   ["studio_sandbox_cpu", studioSandboxCpuTable, studioSandboxCpuTable.workspaceId],
+  ["model_credentials", modelCredentials, modelCredentials.workspaceId],
+  ["model_role_assignments", modelRoleAssignments, modelRoleAssignments.workspaceId],
+  ["model_settings", modelSettings, modelSettings.workspaceId],
+  ["model_spend", modelSpend, modelSpend.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {
@@ -419,6 +431,27 @@ describe("delete_workspace_data", () => {
       members: 4,
     });
 
+    const [credential] = await db
+      .insert(modelCredentials)
+      .values({
+        workspaceId: a.workspace.id,
+        providerId: "anthropic",
+        label: "Main",
+        ciphertext: "sealed",
+        fieldNames: ["apiKey"],
+        keyTail: "AbCd",
+      })
+      .returning();
+    await db.insert(modelRoleAssignments).values({
+      workspaceId: a.workspace.id,
+      role: "planner",
+      position: 0,
+      credentialId: credential?.id ?? "",
+      model: "m",
+    });
+    await db.insert(modelSettings).values({ workspaceId: a.workspace.id });
+    await db.insert(modelSpend).values({ workspaceId: a.workspace.id, month: "2026-11-01" });
+
     const result = await erase(ids.ownerA, a.workspace.id);
     expect(result.counts).toEqual({
       runs: 2,
@@ -446,6 +479,10 @@ describe("delete_workspace_data", () => {
       studioCodeProjects: 0,
       studioCodeVersions: 0,
       studioCodeBuilds: 0,
+      modelCredentials: 1,
+      modelRoleAssignments: 1,
+      modelSettings: 1,
+      modelSpend: 1,
       auditEntries: 1,
     });
 

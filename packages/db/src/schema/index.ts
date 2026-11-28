@@ -8,3 +8,4 @@ export * from "./connections";
 export * from "./learning";
 export * from "./platform";
 export * from "./studio";
+export * from "./models";

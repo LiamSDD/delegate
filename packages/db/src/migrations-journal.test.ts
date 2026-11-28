@@ -19,11 +19,14 @@ function readJournal(): { entries: JournalEntry[] } {
 describe("migration journal", () => {
   it("journal lists 0016 and 0017 after 0013 with increasing when", () => {
     const entries = readJournal().entries;
-    expect(entries.map((e) => e.tag).slice(-3)).toEqual([
+    const tags = entries.map((e) => e.tag);
+    const studio = tags.indexOf("0013_studio");
+    expect(tags.slice(studio, studio + 3)).toEqual([
       "0013_studio",
       "0016_studio_code",
       "0017_studio_public",
     ]);
+    expect(tags.slice(studio + 3)).toEqual(["0019_model_credentials"]);
     const whens = entries.map((e) => e.when);
     expect([...whens].sort((a, b) => a - b)).toEqual(whens);
     expect(new Set(whens).size).toBe(whens.length);

@@ -106,6 +106,13 @@
       "when": 1795696844150,
       "tag": "0017_studio_public",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795696844152,
+      "tag": "0019_model_credentials",
+      "breakpoints": true
     }
   ]
 }
