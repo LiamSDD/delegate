@@ -21,7 +21,11 @@ Run the new migrations before you deploy the code. From this repository, run `sh
 | `0025_model_effort` | An optional effort level (`low`, `medium`, `high`, `xhigh`, `max`) for each model in a role assignment, checked by a constraint |
 | `0027_model_spend_run_owner` | `record_model_spend` refuses a run id that belongs to another workspace, and settles a run's total so far at every slice end, charging only what is new, so a run that waits for plan approval or hands off is charged for everything it spent |
 
-Migrations from other parts of this release are listed after these when they are merged.
+| `0028_build_batches` | Build all: one batch of builds per approved plan, queued and settled per suggestion |
+| `0029_studio_embeds` | Embeds pinned to one version and up to 10 sites, with `resolve_studio_embed` and `read_studio_embed_file` for the public reader |
+| `0030_custom_agents` | Saved agents per workspace, with webhook and daily schedule triggers |
+| `0031_oauth` | OAuth 2.1 clients, codes and audience-bound tokens for MCP and A2A |
+| `0032_public_reader_login` | Lets the app login switch to `delegate_public_reader` (no inheritance), so the public host needs no second connection string |
 
 Run `neon-migrate.sh` only from the fully merged release. The migrator applies a migration only when it is newer than the last one the database has, so applying `0027` from a partial merge would make it skip any lower-numbered migration merged later.
 
@@ -35,6 +39,15 @@ New environment variables (Vercel → *Project → Settings → Environment Vari
 | `DELEGATE_STUDIO_CODE_GUESTS` | Development override: `1` opens the Studio code tier to every visitor outside production. Production ignores it and follows the `CODE_TIER` flag in `apps/web/src/flags.ts`. |
 
 **Owner step:** add `DELEGATE_ENCRYPTION_KEY` (required to save model keys), `DELEGATE_BYOK`, `DELEGATE_STUDIO` and `DELEGATE_STUDIO_CODE_GUESTS` to `.env.example` with the descriptions above. People who self-host or contribute start from a copy of that file; without `DELEGATE_ENCRYPTION_KEY` in it, their copy cannot save model keys.
+
+## Public pages and embeds: the same project, a second address
+
+Public links and embeds are served by this project on a second `*.vercel.app` domain, never on Delegate's own (ADR 0026, amendment of 2026-11-29). `vercel.app` is a public suffix, so the two addresses are different sites and share no cookies.
+
+1. Vercel → *Project → Settings → Domains* → **Add** a free name such as `delegate-pages.vercel.app` (or `vercel domains add delegate-pages.vercel.app delegate`). It follows every production deployment.
+2. Add the Production variable `STUDIO_PUBLIC_ORIGIN` = `https://delegate-pages.vercel.app` and redeploy. On that host the proxy serves only `/`, `/embed.js`, `/shell.css`, `/robots.txt`, `/p/…`, `/r/…`, `/e/…` and `/api/studio/content/…`; everything else answers 404.
+
+No new secret: the public routes query as `delegate_public_reader` over the app's own `DATABASE_URL` (migration `0032_public_reader_login`). A dedicated `PUBLIC_READER_DATABASE_URL`, when set, takes precedence.
 
 ## Ship-a-PR: Vercel Sandbox and the GitHub App
 

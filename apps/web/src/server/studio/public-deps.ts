@@ -6,6 +6,7 @@ import { createPublishGate, createSpecChecker } from "@delegate/studio-checks";
 import { createKitCompiler } from "@delegate/studio-kit";
 
 import { isStudioEnabled } from "@/flags";
+import { deploymentOrigin } from "@/lib/public-host";
 
 import type { AppDatabase } from "../db";
 import type { RunContext } from "../runs";
@@ -19,10 +20,7 @@ import {
 } from "./public-store";
 import { studioQuotas, studioStore } from "./store";
 
-export function deploymentOrigin(env: Record<string, string | undefined>): string {
-  const host = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  return host === undefined || host === "" ? "http://localhost:3000" : `https://${host}`;
-}
+export { deploymentOrigin };
 
 export interface PublicDepsOptions {
   env?: Record<string, string | undefined>;
