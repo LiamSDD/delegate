@@ -9,7 +9,7 @@ import { MISSIONS } from "@delegate/runtime";
 
 import { isInteropEnabled } from "@/flags";
 
-import { RUNNABLE_MISSION_IDS } from "@/lib/m2-contract";
+import { AGENT_MISSION_ID, RUNNABLE_MISSION_IDS } from "@/lib/m2-contract";
 
 import {
   type ApiDeps,
@@ -193,7 +193,7 @@ const MISSION_SCOPE = "missions:run";
 const AGENT_SCOPE = "agents:run";
 const MISSION_TOOLS = ["start_mission", "start_autopilot", "approve_plan", "reject_plan"] as const;
 
-function hasScope(session: TokenSession, scope: string): boolean {
+export function hasScope(session: TokenSession, scope: string): boolean {
   return session.scopes === null || session.scopes === undefined || session.scopes.includes(scope);
 }
 
@@ -203,17 +203,32 @@ export function scopedBackend(backend: DelegateBackend, session: TokenSession): 
   if (missions && agents) return backend;
   const refuse = () =>
     Promise.reject(new BackendError(`This token was not granted ${MISSION_SCOPE}.`));
+  const agentRun = async (runId: string) => {
+    const view = await backend.getRun(runId);
+    return view?.mission === AGENT_MISSION_ID ? view : null;
+  };
   const scoped: DelegateBackend = {
     runUrl: (runId) => backend.runUrl(runId),
     startMission: missions ? (request) => backend.startMission(request) : refuse,
     startAutopilot: missions ? (request) => backend.startAutopilot(request) : refuse,
     decidePlan: missions ? (runId, decision) => backend.decidePlan(runId, decision) : refuse,
-    getRun: (runId) => backend.getRun(runId),
-    listRuns: (limit) => backend.listRuns(limit),
-    getArtifact: (runId, artifactId) => backend.getArtifact(runId, artifactId),
+    getRun: missions ? (runId) => backend.getRun(runId) : agentRun,
+    listRuns: missions
+      ? (limit) => backend.listRuns(limit)
+      : async (limit) =>
+          (await backend.listRuns(50))
+            .filter((run) => run.mission === AGENT_MISSION_ID)
+            .slice(0, limit),
+    getArtifact: missions
+      ? (runId, artifactId) => backend.getArtifact(runId, artifactId)
+      : async (runId, artifactId) =>
+          (await agentRun(runId)) === null ? null : backend.getArtifact(runId, artifactId),
   };
   const cancel = backend.cancelRun?.bind(backend);
-  if (cancel !== undefined) scoped.cancelRun = cancel;
+  if (cancel !== undefined)
+    scoped.cancelRun = missions
+      ? cancel
+      : async (runId) => ((await agentRun(runId)) === null ? null : cancel(runId));
   if (missions && backend.studio !== undefined) scoped.studio = backend.studio;
   const list = backend.listAgents?.bind(backend);
   const run = backend.runAgent?.bind(backend);

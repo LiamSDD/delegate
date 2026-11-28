@@ -7,13 +7,15 @@ import nextConfig, { WELL_KNOWN_REWRITES } from "../../../next.config";
 
 import { INTEROP } from "@/flags";
 
+import { handleA2aRequest } from "../a2a/backend";
 import type { InteropSwitch } from "../agents/api";
-import type { ApiDeps } from "../api";
+import { type ApiDeps, startRunForSession } from "../api";
 import { createApiToken, listApiTokens, MAX_ACTIVE_TOKENS } from "../api-tokens";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import { createFakeRunner } from "../fake-runner";
 import { handleMcp } from "../mcp-endpoint";
 import { createRunRegistry } from "../run-registry";
+import { getRunRecord } from "../runs";
 import {
   createRateLimiter,
   type GuestSession,
@@ -228,6 +230,65 @@ function mcpList(token: string | null, interop: InteropSwitch = ON) {
 const ToolListSchema = z.object({
   result: z.object({ tools: z.array(z.object({ name: z.string() })) }),
 });
+
+const ToolCallSchema = z.object({
+  result: z.object({
+    content: z.array(z.object({ type: z.literal("text"), text: z.string() })),
+    isError: z.boolean().optional(),
+  }),
+});
+
+async function mcpTool(token: string, name: string, args: Record<string, unknown>) {
+  const response = await handleMcp(
+    new Request(`${ORIGIN}/api/mcp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-06-18",
+        authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name, arguments: args },
+      }),
+    }),
+    apiDeps(),
+    createRateLimiter({ limit: 100, windowMs: 60_000 }),
+    ON,
+  );
+  expect(response.status).toBe(200);
+  const body = ToolCallSchema.parse(await response.json());
+  return { isError: body.result.isError === true, text: body.result.content[0]?.text ?? "" };
+}
+
+async function grantedToken(session: GuestSession, overrides: Record<string, string>) {
+  const { code, verifier } = await codeFor(session, overrides);
+  const response = await exchange({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: REDIRECT,
+    client_id: CLIENT_ID,
+    code_verifier: verifier,
+    ...(overrides.resource === undefined ? {} : { resource: overrides.resource }),
+  });
+  expect(response.status).toBe(200);
+  return TokenSchema.parse(await response.json()).access_token;
+}
+
+async function waitingXray(session: GuestSession): Promise<string> {
+  const started = await startRunForSession(
+    app,
+    session,
+    { missionId: "company-xray", input: { url: "https://acme.example" } },
+    apiDeps(),
+    { autoApprovePlan: false },
+  );
+  if (!started.ok) throw new Error(`the run did not start (${String(started.response.status)})`);
+  return started.runId;
+}
 
 describe("OAuth metadata", () => {
   it("PRM lists the MCP resource and this origin as the authorization server", async () => {
@@ -495,6 +556,59 @@ describe("token endpoint", () => {
     expect(names).toContain("get_run");
     for (const missionTool of ["start_mission", "start_autopilot", "approve_plan", "reject_plan"])
       expect(names).not.toContain(missionTool);
+  });
+});
+
+describe("agents:run tokens and mission runs", () => {
+  it("an agents:run token cannot read, list or cancel a mission run over MCP", async () => {
+    const session = await visitor();
+    const runId = await waitingXray(session);
+    const token = await grantedToken(session, { scope: "agents:run" });
+    const read = await mcpTool(token, "get_run", { runId });
+    expect(read).toEqual({ isError: true, text: "No run with that id is visible to this token." });
+    expect((await mcpTool(token, "list_runs", {})).text).not.toContain(runId);
+    expect((await mcpTool(token, "get_artifact", { runId, artifactId: "brief" })).isError).toBe(
+      true,
+    );
+    const cancelled = await mcpTool(token, "cancel_run", { runId });
+    expect(cancelled).toEqual({
+      isError: true,
+      text: "No run with that id is visible to this token.",
+    });
+    const record = await getRunRecord(app, session.userId, runId);
+    expect(record?.lastEventType).not.toBe("run.cancelled");
+    const both = await grantedToken(session, { scope: "missions:run agents:run" });
+    expect((await mcpTool(both, "get_run", { runId })).isError).toBe(false);
+    expect((await mcpTool(both, "list_runs", {})).text).toContain(runId);
+  });
+
+  it("an agents:run token cannot read or cancel a mission task over A2A", async () => {
+    const session = await visitor();
+    const runId = await waitingXray(session);
+    const token = await grantedToken(session, { scope: "agents:run", resource: `${ORIGIN}/a2a` });
+    const a2aDeps = {
+      api: apiDeps(),
+      interop: { env: {}, flags: { ...INTEROP, a2a: true, agentBuilder: true } },
+      limiter: createRateLimiter({ limit: 100, windowMs: 60_000 }),
+    };
+    for (const method of ["GetTask", "CancelTask", "ListTasks"]) {
+      const response = await handleA2aRequest(
+        new Request(`${ORIGIN}/a2a/missions/company-xray`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Bearer ${token}`,
+            "a2a-version": "1.0",
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 7, method, params: { id: runId } }),
+        }),
+        { kind: "mission", missionId: "company-xray" },
+        a2aDeps,
+      );
+      expect(JSON.stringify(await response.json()), method).not.toContain(runId);
+    }
+    const record = await getRunRecord(app, session.userId, runId);
+    expect(record?.lastEventType).not.toBe("run.cancelled");
   });
 });
 

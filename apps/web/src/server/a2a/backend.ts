@@ -48,7 +48,7 @@ import { AgentApiError, agentsEnabled, type InteropSwitch, readAgent } from "../
 import { type ApiDeps, clientIp, CreateRunRequestSchema, startRunForSession } from "../api";
 import { authenticateBearer, type TokenSession } from "../api-tokens";
 import type { AppDatabase } from "../db";
-import { inProcessBackend, mcpRequestLimiter, scopedBackend } from "../mcp-endpoint";
+import { hasScope, inProcessBackend, mcpRequestLimiter, scopedBackend } from "../mcp-endpoint";
 import { A2A_RESOURCE_PATH } from "../oauth/metadata";
 import { siteOrigin } from "../origin";
 import { getRunRecord } from "../runs";
@@ -293,6 +293,7 @@ function taskOf(ctx: Ctx, view: RunView, contextId: string): A2aTask {
 
 async function ownedRun(ctx: Ctx, runId: string): Promise<{ contextId: string } | null> {
   if (!z.uuid().safeParse(runId).success) return null;
+  if (ctx.target.kind === "mission" && !hasScope(ctx.session, "missions:run")) return null;
   const record = await getRunRecord(ctx.app, ctx.session.userId, runId);
   if (record?.workspaceId !== ctx.session.workspaceId) return null;
   const owned =
@@ -366,9 +367,7 @@ async function startRun(
   }
   const input = missionInput(ctx.target.missionId, content);
   if (typeof input === "string") return input;
-  const scopes = ctx.session.scopes;
-  if (scopes !== null && scopes !== undefined && !scopes.includes("missions:run"))
-    return "This token was not granted missions:run.";
+  if (!hasScope(ctx.session, "missions:run")) return "This token was not granted missions:run.";
   const request = CreateRunRequestSchema.safeParse({ missionId: ctx.target.missionId, input });
   if (!request.success)
     return `The mission input is not valid: ${request.error.issues

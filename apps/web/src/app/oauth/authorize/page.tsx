@@ -4,16 +4,12 @@ import { notFound } from "next/navigation";
 
 import { ConsentForm } from "@/components/oauth/consent-form";
 import { checkAuthorizationRequest } from "@/server/oauth/authorize";
+import { scopeLines } from "@/server/oauth/consent";
 import { oauthDeps } from "@/server/oauth/deps";
 import { oauthEnabled } from "@/server/oauth/metadata";
 import { siteOrigin } from "@/server/origin";
 
 export const metadata: Metadata = { title: "Connect an app", robots: { index: false } };
-
-const SCOPE_COPY: Record<string, string> = {
-  "missions:run": "Start Delegate missions and Autopilot runs, follow them and decide their plans.",
-  "agents:run": "Send messages to the agents saved in this workspace.",
-};
 
 interface AuthorizePageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -66,8 +62,8 @@ export default async function AuthorizePage({ searchParams }: AuthorizePageProps
               <dt className="text-text-subtle">It may</dt>
               <dd>
                 <ul className="flex list-disc flex-col gap-1 pl-5">
-                  {check.request.scopes.map((scope) => (
-                    <li key={scope}>{SCOPE_COPY[scope] ?? scope}</li>
+                  {scopeLines(check.request.scopes).map((line) => (
+                    <li key={line}>{line}</li>
                   ))}
                 </ul>
               </dd>
