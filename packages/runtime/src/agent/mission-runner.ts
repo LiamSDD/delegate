@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "@delegate/policy";
 
+import { loadProviderCatalog } from "../providers/catalog";
 import { BudgetExceededError } from "../budget";
 import {
   diffPlans,
@@ -77,11 +78,22 @@ export function classifyFailure(error: unknown): MissionFailureInfo {
     return { code: "cancelled", message: "The run was cancelled" };
   if (error instanceof BudgetExceededError)
     return { code: "budget_exceeded", message: redact(error.message) };
-  if (error instanceof NoModelAvailableError)
+  if (error instanceof NoModelAvailableError) {
+    const lastNoCredit = error.attempts.at(-1)?.reason === "no_credit";
+    if (lastNoCredit) {
+      const provider = error.attempts.at(-1)?.provider ?? "";
+      const name =
+        loadProviderCatalog().providers.find((entry) => entry.id === provider)?.name ?? provider;
+      return {
+        code: "no_credit",
+        message: `Your ${name} account has no credit. Add credit, or turn on "Fall back to free models" in Settings → Models.`,
+      };
+    }
     return {
       code: "no_model_available",
       message: redact(`Free model capacity is used up or unavailable right now. ${error.message}`),
     };
+  }
   if (error instanceof StructuredOutputError)
     return { code: "synthesis_invalid", message: redact(`${error.message}: ${error.issues}`) };
   return {

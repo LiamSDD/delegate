@@ -280,3 +280,27 @@ describe("byok secret values", () => {
       expect(secrets, plain).not.toContain(plain);
   });
 });
+
+describe("failure copy with the visitor's own key", () => {
+  it("names the provider when a key has no credit instead of blaming free capacity", async () => {
+    const { classifyFailure } = await import("./agent/mission-runner");
+    const { NoModelAvailableError } = await import("./router");
+    const failure = classifyFailure(
+      new NoModelAvailableError("worker", [
+        { provider: "anthropic", model: "m", reason: "no_credit" },
+      ]),
+    );
+    expect(failure).toEqual({
+      code: "no_credit",
+      message:
+        'Your Anthropic account has no credit. Add credit, or turn on "Fall back to free models" in Settings → Models.',
+    });
+    expect(
+      classifyFailure(
+        new NoModelAvailableError("worker", [
+          { provider: "nvidia", model: "m", reason: "timeout" },
+        ]),
+      ).message,
+    ).toMatch(/^Free model capacity/);
+  });
+});
