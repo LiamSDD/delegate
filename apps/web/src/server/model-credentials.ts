@@ -1,0 +1,409 @@
+import {
+  modelCredentials,
+  modelRoleAssignments,
+  modelSettings,
+  modelSpend,
+  withTenant,
+} from "@delegate/db";
+import {
+  catalogProvider,
+  CREDENTIAL_FIELD_NAMES,
+  DEFAULT_BYOK_CONTEXT_WINDOW,
+  keyTail,
+  loadProviderCatalog,
+  MODEL_ROLES,
+  normaliseSecretInput,
+  type CatalogProvider,
+  type CredentialFieldName,
+  type ModelRole,
+  type RunByok,
+  type RunByokEntry,
+} from "@delegate/runtime";
+import {
+  missingFields,
+  validateCredential,
+  type CredentialCheck,
+  type CredentialValues,
+} from "@delegate/runtime/server";
+import { and, eq } from "drizzle-orm";
+
+import { type AppDatabase } from "./db";
+import { MODEL_KEYS_ENCRYPTION_MISSING_MESSAGE, type SecretBox } from "./secrets";
+
+export interface StoreDeps {
+  app: AppDatabase;
+  box: SecretBox | null;
+  fetchImpl?: typeof fetch;
+  now?: () => Date;
+  guardUrl?: (url: string) => Promise<void>;
+}
+
+export interface StoreScope {
+  userId: string;
+  workspaceId: string;
+}
+
+export interface CredentialSummary {
+  id: string;
+  providerId: string;
+  label: string;
+  keyTail: string;
+  fieldNames: CredentialFieldName[];
+  createdAt: string;
+  expiresAt: string | null;
+  lastStatus: CredentialCheck["status"] | null;
+}
+
+export type ModelCredentialErrorCode =
+  "encryption_key_missing" | "needs_field" | "invalid_field" | "not_found" | "limit";
+
+export class ModelCredentialError extends Error {
+  override readonly name = "ModelCredentialError";
+  constructor(
+    readonly code: ModelCredentialErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export const MAX_CREDENTIALS = 20;
+export const MAX_ENTRIES_PER_ROLE = 3;
+
+const FIELD_NAMES = new Set<string>(CREDENTIAL_FIELD_NAMES);
+
+function requireBox(deps: StoreDeps): SecretBox {
+  if (deps.box === null)
+    throw new ModelCredentialError("encryption_key_missing", MODEL_KEYS_ENCRYPTION_MISSING_MESSAGE);
+  return deps.box;
+}
+
+function cleanValues(
+  provider: CatalogProvider,
+  raw: Readonly<Record<string, string>>,
+): CredentialValues {
+  const allowed = new Set(provider.fields.map((field) => field.name));
+  const values: Partial<Record<CredentialFieldName, string>> = {};
+  for (const [name, value] of Object.entries(raw)) {
+    if (!FIELD_NAMES.has(name) || !allowed.has(name as CredentialFieldName))
+      throw new ModelCredentialError(
+        "invalid_field",
+        `${provider.name} has no field called ${name}.`,
+      );
+    const field = provider.fields.find((candidate) => candidate.name === name);
+    const cleaned =
+      field?.secret === true && name !== "serviceAccountJson"
+        ? normaliseSecretInput(value)
+        : value.trim();
+    if (cleaned !== "") values[name as CredentialFieldName] = cleaned;
+  }
+  return values;
+}
+
+function tailOf(provider: CatalogProvider, values: CredentialValues): string {
+  const secretValue = provider.fields
+    .filter((field) => field.secret)
+    .map((field) => values[field.name] ?? "")
+    .find((value) => value !== "");
+  return secretValue === undefined ? "" : keyTail(secretValue.trim());
+}
+
+type CredentialRow = typeof modelCredentials.$inferSelect;
+
+function summaryOf(row: CredentialRow): CredentialSummary {
+  return {
+    id: row.id,
+    providerId: row.providerId,
+    label: row.label,
+    keyTail: row.keyTail,
+    fieldNames: row.fieldNames.filter((name): name is CredentialFieldName => FIELD_NAMES.has(name)),
+    createdAt: row.createdAt.toISOString(),
+    expiresAt: row.expiresAt?.toISOString() ?? null,
+    lastStatus: row.lastStatus ?? null,
+  };
+}
+
+function validateDeps(deps: StoreDeps) {
+  return {
+    ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+    ...(deps.now === undefined ? {} : { now: deps.now }),
+    ...(deps.guardUrl === undefined ? {} : { guardUrl: deps.guardUrl }),
+  };
+}
+
+export async function saveCredential(
+  deps: StoreDeps,
+  input: {
+    workspaceId: string;
+    actorId: string;
+    providerId: string;
+    label: string;
+    values: Readonly<Record<string, string>>;
+  },
+): Promise<{ summary: CredentialSummary; check: CredentialCheck }> {
+  const box = requireBox(deps);
+  const provider = catalogProvider(loadProviderCatalog(), input.providerId);
+  const values = cleanValues(provider, input.values);
+  const missing = missingFields(provider, values);
+  if (missing.length > 0) {
+    const labels = provider.fields.filter((f) => missing.includes(f.name)).map((f) => f.label);
+    throw new ModelCredentialError("needs_field", `${provider.name} needs: ${labels.join(", ")}.`);
+  }
+  const existing = await listCredentials(deps, {
+    userId: input.actorId,
+    workspaceId: input.workspaceId,
+  });
+  if (existing.length >= MAX_CREDENTIALS)
+    throw new ModelCredentialError(
+      "limit",
+      `A workspace can save at most ${String(MAX_CREDENTIALS)} model keys.`,
+    );
+  const check = await validateCredential(provider, values, validateDeps(deps));
+  const id = crypto.randomUUID();
+  const label = input.label.trim().slice(0, 80) || provider.name;
+  const [row] = await withTenant(deps.app.db, input.actorId, (tx) =>
+    tx
+      .insert(modelCredentials)
+      .values({
+        id,
+        workspaceId: input.workspaceId,
+        providerId: provider.id,
+        label,
+        ciphertext: box.seal(JSON.stringify(values), id),
+        fieldNames: Object.keys(values),
+        keyTail: tailOf(provider, values),
+        lastCheckedAt: deps.now?.() ?? new Date(),
+        lastStatus: check.status,
+      })
+      .returning(),
+  );
+  if (row === undefined) throw new ModelCredentialError("not_found", "The key was not saved.");
+  return { summary: summaryOf(row), check };
+}
+
+export async function listCredentials(
+  deps: StoreDeps,
+  scope: StoreScope,
+): Promise<CredentialSummary[]> {
+  const rows = await withTenant(deps.app.db, scope.userId, (tx) =>
+    tx
+      .select()
+      .from(modelCredentials)
+      .where(eq(modelCredentials.workspaceId, scope.workspaceId))
+      .orderBy(modelCredentials.createdAt),
+  );
+  return rows.map(summaryOf);
+}
+
+export async function deleteCredential(
+  deps: StoreDeps,
+  scope: StoreScope,
+  credentialId: string,
+): Promise<boolean> {
+  const deleted = await withTenant(deps.app.db, scope.userId, (tx) =>
+    tx
+      .delete(modelCredentials)
+      .where(
+        and(
+          eq(modelCredentials.id, credentialId),
+          eq(modelCredentials.workspaceId, scope.workspaceId),
+        ),
+      )
+      .returning({ id: modelCredentials.id }),
+  );
+  return deleted.length > 0;
+}
+
+function openValues(box: SecretBox, row: CredentialRow): CredentialValues | null {
+  try {
+    const parsed = JSON.parse(box.open(row.ciphertext, row.id)) as unknown;
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const values: Partial<Record<CredentialFieldName, string>> = {};
+    for (const [name, value] of Object.entries(parsed))
+      if (FIELD_NAMES.has(name) && typeof value === "string")
+        values[name as CredentialFieldName] = value;
+    return values;
+  } catch {
+    return null;
+  }
+}
+
+async function credentialRow(
+  deps: StoreDeps,
+  scope: StoreScope,
+  credentialId: string,
+): Promise<CredentialRow> {
+  const [row] = await withTenant(deps.app.db, scope.userId, (tx) =>
+    tx
+      .select()
+      .from(modelCredentials)
+      .where(
+        and(
+          eq(modelCredentials.id, credentialId),
+          eq(modelCredentials.workspaceId, scope.workspaceId),
+        ),
+      ),
+  );
+  if (row === undefined) throw new ModelCredentialError("not_found", "That key does not exist.");
+  return row;
+}
+
+export async function testCredential(
+  deps: StoreDeps,
+  scope: StoreScope,
+  credentialId: string,
+): Promise<CredentialCheck> {
+  const box = requireBox(deps);
+  const row = await credentialRow(deps, scope, credentialId);
+  const values = openValues(box, row);
+  const check: CredentialCheck =
+    values === null
+      ? {
+          status: "invalid",
+          message: "This key can no longer be read. Delete it and add it again.",
+          models: [],
+          warnings: [],
+        }
+      : await validateCredential(
+          catalogProvider(loadProviderCatalog(), row.providerId),
+          values,
+          validateDeps(deps),
+        );
+  await withTenant(deps.app.db, scope.userId, (tx) =>
+    tx
+      .update(modelCredentials)
+      .set({
+        lastStatus: check.status,
+        lastCheckedAt: deps.now?.() ?? new Date(),
+      })
+      .where(eq(modelCredentials.id, row.id)),
+  );
+  return check;
+}
+
+export type RoleModelChoice = Readonly<
+  Record<
+    ModelRole,
+    readonly {
+      credentialId: string;
+      model: string;
+      contextWindow?: number;
+      supportsTools?: boolean;
+    }[]
+  >
+>;
+
+export async function assignRoleModels(
+  deps: StoreDeps,
+  scope: StoreScope,
+  choice: RoleModelChoice,
+): Promise<void> {
+  const owned = new Set((await listCredentials(deps, scope)).map((row) => row.id));
+  for (const role of MODEL_ROLES) {
+    const entries = choice[role];
+    if (entries.length > MAX_ENTRIES_PER_ROLE)
+      throw new ModelCredentialError(
+        "limit",
+        `A role can use at most ${String(MAX_ENTRIES_PER_ROLE)} models.`,
+      );
+    for (const entry of entries)
+      if (!owned.has(entry.credentialId))
+        throw new ModelCredentialError("not_found", "That key does not exist.");
+  }
+  await withTenant(deps.app.db, scope.userId, async (tx) => {
+    await tx
+      .delete(modelRoleAssignments)
+      .where(eq(modelRoleAssignments.workspaceId, scope.workspaceId));
+    const rows = MODEL_ROLES.flatMap((role) =>
+      choice[role].map((entry, position) => ({
+        workspaceId: scope.workspaceId,
+        role,
+        position,
+        credentialId: entry.credentialId,
+        model: entry.model.trim(),
+        contextWindow: entry.contextWindow ?? null,
+        supportsTools: entry.supportsTools ?? true,
+      })),
+    );
+    if (rows.length > 0) await tx.insert(modelRoleAssignments).values(rows);
+  });
+}
+
+const monthStart = (now: Date): string =>
+  `${String(now.getUTCFullYear())}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
+
+export async function loadRunCredentials(
+  deps: StoreDeps,
+  scope: StoreScope,
+  now: Date,
+): Promise<RunByok | null> {
+  if (deps.box === null) return null;
+  const box = deps.box;
+  const loaded = await withTenant(deps.app.db, scope.userId, async (tx) => ({
+    assignments: await tx
+      .select()
+      .from(modelRoleAssignments)
+      .where(eq(modelRoleAssignments.workspaceId, scope.workspaceId))
+      .orderBy(modelRoleAssignments.role, modelRoleAssignments.position),
+    credentials: await tx
+      .select()
+      .from(modelCredentials)
+      .where(eq(modelCredentials.workspaceId, scope.workspaceId)),
+    settings: await tx
+      .select()
+      .from(modelSettings)
+      .where(eq(modelSettings.workspaceId, scope.workspaceId)),
+    spend: await tx
+      .select()
+      .from(modelSpend)
+      .where(
+        and(eq(modelSpend.workspaceId, scope.workspaceId), eq(modelSpend.month, monthStart(now))),
+      ),
+  }));
+  if (loaded.assignments.length === 0) return null;
+  const catalog = loadProviderCatalog();
+  const opened = new Map<string, { providerId: string; values: CredentialValues }>();
+  for (const row of loaded.credentials) {
+    if (row.expiresAt !== null && row.expiresAt.getTime() <= now.getTime()) continue;
+    const values = openValues(box, row);
+    if (values !== null) opened.set(row.id, { providerId: row.providerId, values });
+  }
+  const roles: Record<ModelRole, RunByokEntry[]> = { planner: [], worker: [], fast: [] };
+  for (const assignment of loaded.assignments) {
+    const credential = opened.get(assignment.credentialId);
+    if (credential === undefined) continue;
+    const known = catalog.providers
+      .find((provider) => provider.id === credential.providerId)
+      ?.defaultModels.find((model) => model.id === assignment.model);
+    roles[assignment.role].push({
+      credentialId: assignment.credentialId,
+      model: assignment.model,
+      contextWindow:
+        assignment.contextWindow ?? known?.contextWindow ?? DEFAULT_BYOK_CONTEXT_WINDOW,
+      supportsTools: assignment.supportsTools,
+      price: known?.price ?? null,
+    });
+  }
+  const used = new Set(MODEL_ROLES.flatMap((role) => roles[role].map((e) => e.credentialId)));
+  if (used.size === 0) return null;
+  const settings = loaded.settings[0];
+  const monthCap = settings?.monthCapMicroUsd ?? 20_000_000;
+  const spent = loaded.spend[0]?.microUsd ?? 0;
+  return {
+    credentials: [...used].map((credentialId) => {
+      const credential = opened.get(credentialId);
+      return {
+        credentialId,
+        providerId: credential?.providerId ?? "",
+        values: credential?.values ?? {},
+      };
+    }),
+    roles,
+    fallbackToFree: settings?.fallbackToFree ?? true,
+    caps: {
+      runMicroUsd: settings?.runCapMicroUsd ?? 2_000_000,
+      monthRemainingMicroUsd: Math.max(0, monthCap - spent),
+      unpricedTokens: settings?.unpricedTokenCap ?? 300_000,
+    },
+  };
+}

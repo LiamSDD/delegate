@@ -10,6 +10,9 @@ const TAG_BYTES = 16;
 export const ENCRYPTION_KEY_MISSING_MESSAGE =
   "Connector secrets cannot be stored because DELEGATE_ENCRYPTION_KEY is not set (generate one with `openssl rand -hex 32`). Connectors without a secret still work.";
 
+export const MODEL_KEYS_ENCRYPTION_MISSING_MESSAGE =
+  "Model keys cannot be saved because DELEGATE_ENCRYPTION_KEY is not set (generate one with `openssl rand -hex 32`). The free models still work.";
+
 export class SecretStoreError extends Error {
   override readonly name = "SecretStoreError";
 }

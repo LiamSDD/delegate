@@ -41,3 +41,4 @@ export * from "./routing/learned";
 export * from "./providers/catalog";
 export * from "./credentials/input";
 export * from "./redact";
+export * from "./byok";
