@@ -6,6 +6,7 @@ import {
   BuildItemKeySchema,
   BuildItemOutcomeSchema,
   EventOrderError,
+  type RunEventDraft,
   type RunEventOf,
   type RunEventType,
 } from "../../events";
@@ -13,7 +14,8 @@ import {
 export const BUILD_BATCH_MISSION_ID = "build-batch" as const;
 export const BUILD_BATCH_REPORT_KIND = "build-batch-report" as const;
 export const BUILD_QUEUE_TTL_MS = 24 * 3_600_000;
-export const BUILD_BATCH_POLL_MS = 30_000;
+export const BUILD_BATCH_POLICY_ID = "build-batch" as const;
+export const BUILD_WAIT_TOOL = "build.wait" as const;
 
 export const BuildBatchItemSchema = z.strictObject({
   key: BuildItemKeySchema,
@@ -122,4 +124,35 @@ export function foldBuildBatch(events: readonly FoldableEvent[]): {
 
 export function isOpenBuildItem(item: Pick<BuildBatchItemView, "status">): boolean {
   return item.status === "queued" || item.status === "started";
+}
+
+type MarkerEvent = FoldableEvent;
+
+export function buildWaitMarkerDraft(
+  runId: string,
+  progress: { settled: number; remaining: number },
+): RunEventDraft {
+  return {
+    runId,
+    type: "policy.decided",
+    payload: {
+      tool: BUILD_WAIT_TOOL,
+      decision: "allow",
+      policyId: BUILD_BATCH_POLICY_ID,
+      reason: `Waiting for build slots and running builds: ${String(progress.settled)} settled, ${String(progress.remaining)} still open. The batch continues when a build finishes or the page is opened again.`,
+    },
+  };
+}
+
+export function isBuildWaitMarker(event: MarkerEvent): boolean {
+  return (
+    event.type === "policy.decided" &&
+    event.payload.policyId === BUILD_BATCH_POLICY_ID &&
+    event.payload.tool === BUILD_WAIT_TOOL
+  );
+}
+
+export function endedWithBuildWait(events: readonly MarkerEvent[]): boolean {
+  const last = events.at(-1);
+  return last !== undefined && isBuildWaitMarker(last);
 }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 
+import { isYieldMarker } from "../../durable/yield";
 import { parseRunEvent, type RunEvent, type RunEventDraft } from "../../events";
 import { resumeMission, runMission } from "../../server";
 import { createMemoryBuildQueue } from "./memory";
@@ -13,6 +14,9 @@ import {
 import {
   BUILD_BATCH_REPORT_KIND,
   BUILD_QUEUE_TTL_MS,
+  BUILD_WAIT_TOOL,
+  endedWithBuildWait,
+  isBuildWaitMarker,
   BuildBatchInputSchema,
   foldBuildBatch,
   type BuildBatchInput,
@@ -62,7 +66,7 @@ function harness(options: {
       attempts.set(item.key, attempt);
       const outcome = options.start?.(item.key, attempt, clock) ?? null;
       if (outcome !== null) {
-        if (!("refused" in outcome)) {
+        if (!("refused" in outcome) && !("failed" in outcome)) {
           started.push(item.key);
           children.set(outcome.childRunId, item.key);
         }
@@ -252,6 +256,27 @@ describe("build-batch mission", () => {
     await runBatch(h, items(3));
     expect(fold(h).items.map((item) => item.status)).toEqual(["verified", "partial", "failed"]);
     expect(h.log.at(-1)?.type).toBe("run.completed");
+  });
+
+  test("a wait is marked as a build wait, not as a time-limit hand-off", async () => {
+    const h = harness({ status: () => "running" });
+    expect((await runBatch(h, items(1))).status).toBe("yielded");
+    const last = h.log.at(-1);
+    expect(last !== undefined && isBuildWaitMarker(last)).toBe(true);
+    expect(endedWithBuildWait(h.log)).toBe(true);
+    expect(last !== undefined && isYieldMarker(last)).toBe(false);
+    expect(last?.payload).toMatchObject({ tool: BUILD_WAIT_TOOL, policyId: "build-batch" });
+  });
+
+  test("an item that can no longer be built settles failed without blocking the rest", async () => {
+    const h = harness({
+      start: (key) =>
+        key === "opportunity-o1"
+          ? { failed: { code: "source_gone", message: "This suggestion is no longer in the run." } }
+          : null,
+    });
+    expect((await runBatch(h, items(2))).status).toBe("completed");
+    expect(fold(h).items.map((item) => item.status)).toEqual(["failed", "verified"]);
   });
 
   test("rejects 9 items", async () => {

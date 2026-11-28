@@ -5,7 +5,7 @@ import { type RunContext } from "../../agent/context";
 import { runPlannedMission, type PlannedRunOptions } from "../../agent/mission-runner";
 import { missionClock } from "../../agent/pacing";
 import { FatalStepError, type StepExecutor, type SubAgentResult } from "../../agent/subagent";
-import { gatedEmitter, yieldMarkerDraft } from "../../durable/yield";
+import { gatedEmitter } from "../../durable/yield";
 import { type BuildItemOutcome, type RunEvent, type RunEventDraft } from "../../events";
 import { type PromptFile } from "../../prompts";
 import {
@@ -19,6 +19,7 @@ import {
   BUILD_BATCH_REPORT_KIND,
   BUILD_QUEUE_TTL_MS,
   BuildBatchReportSchema,
+  buildWaitMarkerDraft,
   foldBuildBatch,
   isOpenBuildItem,
   type BuildBatchInput,
@@ -70,8 +71,15 @@ export interface BuildRefusal {
   retryAt: string;
 }
 
+export interface BuildStartFailure {
+  code: string;
+  message: string;
+}
+
 export type BuildStartResult =
-  { childRunId: string; projectId: string; templateId: CodeTemplateId } | { refused: BuildRefusal };
+  | { childRunId: string; projectId: string; templateId: CodeTemplateId }
+  | { refused: BuildRefusal }
+  | { failed: BuildStartFailure };
 
 export type BuildChildStatus = "running" | "verified" | "partial" | "failed";
 
@@ -245,6 +253,18 @@ export function createBuildBatchMission(
         continue;
       }
       const started = await deps.startBuild(item, view.position);
+      if ("failed" in started) {
+        await emit({
+          runId,
+          type: "agent.message",
+          stepId: "dispatch",
+          agentId: "dispatcher",
+          payload: { text: started.failed.message.slice(0, 500) },
+        });
+        await settle(item.key, "failed", undefined, "dispatch");
+        changed = true;
+        continue;
+      }
       if ("refused" in started) {
         const floor = now() + BUILD_BATCH_RETRY_FLOOR_MS;
         const asked = Date.parse(started.refused.retryAt);
@@ -409,16 +429,13 @@ export async function runBuildBatch(
   const emitter = gatedEmitter(options.ctx.emitter);
   const ctx: RunContext = { ...options.ctx, emitter };
   const state = { yielded: false };
-  const startedAt = ctx.now().getTime();
   const mission = createBuildBatchMission({
     ctx,
     input: options.input,
     deps,
     ...(options.priorEvents === undefined ? {} : { priorEvents: options.priorEvents }),
     yieldNow: async (progress) => {
-      await emitter.emit(
-        yieldMarkerDraft(ctx.runId, { ...progress, elapsedMs: ctx.now().getTime() - startedAt }),
-      );
+      await emitter.emit(buildWaitMarkerDraft(ctx.runId, progress));
       await emitter.flush();
       state.yielded = true;
       emitter.close();
