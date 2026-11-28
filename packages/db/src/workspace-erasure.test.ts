@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
+
 import { count, eq, isNull, sql } from "drizzle-orm";
-import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
+import { pgTable, uuid, type AnyPgColumn, type PgTable } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -59,6 +61,7 @@ const ERASED_DIRECTLY = [
   "idempotency_keys",
   "workspace_settings",
   "studio_projects",
+  "studio_code_projects",
 ] as const;
 
 const ERASED_BY_CASCADE = [
@@ -71,9 +74,21 @@ const ERASED_BY_CASCADE = [
   "studio_ai_keys",
   "studio_publications",
   "studio_reports",
+  "studio_code_versions",
+  "studio_code_builds",
+  "studio_public_links",
+  "studio_public_reports",
 ] as const;
 
-const KEPT = ["members"] as const;
+const KEPT = ["members", "studio_sandbox_cpu"] as const;
+
+const workspaceOnly = (name: string) => pgTable(name, { workspaceId: uuid("workspace_id") });
+const studioCodeProjectsTable = workspaceOnly("studio_code_projects");
+const studioCodeVersionsTable = workspaceOnly("studio_code_versions");
+const studioCodeBuildsTable = workspaceOnly("studio_code_builds");
+const studioPublicLinksTable = workspaceOnly("studio_public_links");
+const studioPublicReportsTable = workspaceOnly("studio_public_reports");
+const studioSandboxCpuTable = workspaceOnly("studio_sandbox_cpu");
 
 const receiptSchema = z.object({
   receipt: z.number().int().positive(),
@@ -106,6 +121,12 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["studio_ai_keys", studioAiKeys, studioAiKeys.workspaceId],
   ["studio_publications", studioPublications, studioPublications.workspaceId],
   ["studio_reports", studioReports, studioReports.workspaceId],
+  ["studio_code_projects", studioCodeProjectsTable, studioCodeProjectsTable.workspaceId],
+  ["studio_code_versions", studioCodeVersionsTable, studioCodeVersionsTable.workspaceId],
+  ["studio_code_builds", studioCodeBuildsTable, studioCodeBuildsTable.workspaceId],
+  ["studio_public_links", studioPublicLinksTable, studioPublicLinksTable.workspaceId],
+  ["studio_public_reports", studioPublicReportsTable, studioPublicReportsTable.workspaceId],
+  ["studio_sandbox_cpu", studioSandboxCpuTable, studioSandboxCpuTable.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {
@@ -422,6 +443,9 @@ describe("delete_workspace_data", () => {
       studioPublications: 0,
       studioReports: 0,
       studioAiKeys: 0,
+      studioCodeProjects: 0,
+      studioCodeVersions: 0,
+      studioCodeBuilds: 0,
       auditEntries: 1,
     });
 
@@ -459,6 +483,98 @@ describe("delete_workspace_data", () => {
       .from(playbooks)
       .where(isNull(playbooks.workspaceId));
     expect(house).toHaveLength(1);
+  });
+
+  it("erases a workspace that built code and published a page", async () => {
+    const owner = (await seedUser(db, "ownerC")).id;
+    const other = (await seedUser(db, "ownerD")).id;
+    const c = await seedWorkspaceContent(db, "c", owner);
+    const d = await seedWorkspaceContent(db, "d", other);
+    await seedMember(db, c.workspace.id, owner, "owner");
+    await seedMember(db, d.workspace.id, other, "owner");
+
+    async function seedBuilt(workspaceId: string, userId: string) {
+      const run = async (mission: string) => {
+        const [row] = await db
+          .insert(runs)
+          .values({ workspaceId, mission, input: {}, createdBy: userId })
+          .returning({ id: runs.id });
+        if (!row) throw new Error("run not created");
+        return row.id;
+      };
+      const hash = "e".repeat(64);
+      const content = "export const n = 1;\n";
+      const fileHash = createHash("sha256").update(content).digest("hex");
+      const sources = JSON.stringify([
+        { path: "src/App.tsx", content, sha256: fileHash, bytes: content.length, source: "model" },
+      ]);
+      const sourceHash = createHash("sha256").update(`${fileHash}  src/App.tsx`).digest("hex");
+      const codeProjectId = crypto.randomUUID();
+      const codeVersionId = crypto.randomUUID();
+      const projectId = crypto.randomUUID();
+      const versionId = crypto.randomUUID();
+      const linkId = crypto.randomUUID();
+      const codeRun = await run("studio-code");
+      const versionRun = await run("studio");
+      const shipRun = await run("studio-ship");
+      await db.execute(
+        sql`insert into studio_code_projects (id, workspace_id, created_by, name, template_id)
+            values (${codeProjectId}::uuid, ${workspaceId}::uuid, ${userId}::uuid, 'Todos', 'vite-react')`,
+      );
+      await db.execute(
+        sql`insert into studio_code_versions
+              (id, project_id, workspace_id, number, run_id, template_id, template_version, source_hash, status, sources, created_by)
+            values (${codeVersionId}::uuid, ${codeProjectId}::uuid, ${workspaceId}::uuid, 0, ${codeRun}::uuid,
+              'vite-react', '1.0.0', ${sourceHash}, 'verified', ${sources}::jsonb, ${userId}::uuid)`,
+      );
+      await db.execute(
+        sql`insert into studio_code_builds (project_id, workspace_id, version_id, build_hash, files, bytes)
+            values (${codeProjectId}::uuid, ${workspaceId}::uuid, ${codeVersionId}::uuid, ${hash}, '{}'::jsonb, 10)`,
+      );
+      await db.execute(
+        sql`insert into studio_sandbox_cpu (workspace_id, subject, tier, reserved_ms)
+            values (${workspaceId}::uuid, ${userId}::uuid, 'owner', 1000)`,
+      );
+      await db.execute(
+        sql`insert into studio_projects (id, workspace_id, created_by, name, archetype)
+            values (${projectId}::uuid, ${workspaceId}::uuid, ${userId}::uuid, 'Landing', 'landing')`,
+      );
+      await db.execute(
+        sql`insert into studio_versions
+              (id, project_id, workspace_id, number, run_id, label, spec, spec_hash, output_hash, kit_version, mode, status, blocks)
+            values (${versionId}::uuid, ${projectId}::uuid, ${workspaceId}::uuid, 0, ${versionRun}::uuid, 'First',
+              jsonb_build_object('projectId', ${projectId}::text), ${hash}, ${hash}, '0.0.1', 'fallback', 'checked', '{}'::jsonb)`,
+      );
+      await db.execute(
+        sql`insert into studio_public_links
+              (id, project_id, workspace_id, version_id, slug, spec_hash, output_hash, kit_version, run_id,
+               scanner_version, guest_subject, address_hash, expires_at)
+            values (${linkId}::uuid, ${projectId}::uuid, ${workspaceId}::uuid, ${versionId}::uuid,
+              ${linkId.replaceAll("-", "").slice(0, 22)}, ${hash}, ${hash}, '0.0.1', ${shipRun}::uuid,
+              '1.0.0', ${userId}::uuid, ${hash}, now() + interval '24 hours')`,
+      );
+      await db.execute(
+        sql`insert into studio_public_reports (link_id, workspace_id, reporter_hash, reason)
+            values (${linkId}::uuid, ${workspaceId}::uuid, ${hash}, 'other')`,
+      );
+    }
+
+    await seedBuilt(c.workspace.id, owner);
+    await seedBuilt(d.workspace.id, other);
+    const codeAndPublic = WORKSPACE_TABLES.filter(([name]) =>
+      /^studio_(code|public|sandbox)_/.test(name),
+    );
+    const kept = new Set<string>(KEPT);
+    const otherBefore = await tally(d.workspace.id);
+    const before = await tally(c.workspace.id);
+    for (const [name] of codeAndPublic) expect(before[name], name).toBeGreaterThan(0);
+
+    await erase(owner, c.workspace.id);
+
+    const after = await tally(c.workspace.id);
+    for (const [name] of codeAndPublic)
+      expect(after[name], name).toBe(kept.has(name) ? before[name] : 0);
+    expect(await tally(d.workspace.id)).toEqual(otherBefore);
   });
 
   it("keeps each deletion's receipt when it runs again on an empty workspace", async () => {
