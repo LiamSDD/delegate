@@ -3,6 +3,7 @@ import { z } from "zod";
 import { type AnswerEvent, type ChatTurn, ChatTurnSchema } from "@/lib/m3-contract";
 
 import { apiError, clientIp, isSameOrigin } from "./api";
+import { loggableError } from "./log-error";
 import type { RateLimiter } from "./session";
 import { SSE_HEADERS } from "./sse";
 
@@ -74,7 +75,8 @@ export function answerStream(
         }
         stream.enqueue(encoder.encode(formatAnswerFrame(next.value)));
       } catch (error: unknown) {
-        if (!controller.signal.aborted) console.error("assistant chat failed", error);
+        if (!controller.signal.aborted)
+          console.error("assistant chat failed", loggableError(error));
         stream.enqueue(
           encoder.encode(
             `event: error\ndata: ${JSON.stringify({ type: "error", message: "The answer stream failed." })}\n\n`,

@@ -1,6 +1,7 @@
 import type { RunEvent } from "@delegate/runtime";
 
 import { isTerminalEventType, REPLAY_PAGE_SIZE } from "./runs";
+import { loggableError } from "./log-error";
 
 export const POLL_INTERVAL_MS = 250;
 export const HEARTBEAT_INTERVAL_MS = 15_000;
@@ -137,7 +138,7 @@ export function createRunEventStream(options: RunStreamOptions): ReadableStream<
           write(
             controlFrame("stream.error", { message: "The event stream failed on the server." }),
           );
-          console.error("run event stream failed", error);
+          console.error("run event stream failed", loggableError(error));
         }
       } finally {
         if (!lifecycle.cancelled) controller.close();

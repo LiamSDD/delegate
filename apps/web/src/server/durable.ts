@@ -34,6 +34,7 @@ import { executeRun } from "./execute-run";
 import type { MissionConnections } from "./mission-runner";
 import { hasRoomForWork } from "./invocation";
 import { createDbLease } from "./leases";
+import { loggableError } from "./log-error";
 import {
   latestPlanApproval,
   PLAN_TIMEOUT_MS,
@@ -318,7 +319,7 @@ async function decideAndResume(
     try {
       await resumeRun(app, userId, record, deps, decision);
     } catch (error: unknown) {
-      console.error("resume failed", record.id, error);
+      console.error("resume failed", record.id, loggableError(error));
     }
     return getRunRecord(app, userId, record.id);
   }

@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { inspect } from "node:util";
+
+import { ProviderHttpError } from "@delegate/runtime";
+import { describe, expect, it, vi } from "vitest";
 
 import type { AnswerEvent } from "@/lib/m3-contract";
 
-import { type ChatDeps, handleAssistantChat, PUBLIC_QUESTION_MAX } from "./chat";
+import { answerStream, type ChatDeps, handleAssistantChat, PUBLIC_QUESTION_MAX } from "./chat";
 import { createRateLimiter } from "./session";
 
 const ORIGIN = "http://localhost:3000";
@@ -93,5 +96,20 @@ describe("public assistant chat", () => {
     const limited = await handleAssistantChat(request({ question: "q" }), assistantId, "public", d);
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+  });
+
+  it("logs a failed answer without the provider body that may echo the key", async () => {
+    const leaked = ["sk-", "proj-abcdefghijklmnop"].join("");
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    async function* failing(): AsyncGenerator<AnswerEvent> {
+      await Promise.resolve();
+      yield* [];
+      throw new ProviderHttpError("openai", 401, `Incorrect API key provided: ${leaked}`);
+    }
+    const body = await new Response(answerStream(failing(), new AbortController())).text();
+    expect(body).toContain("The answer stream failed.");
+    expect(errors).toHaveBeenCalled();
+    expect(inspect(errors.mock.calls, { depth: 5 })).not.toContain(leaked);
+    errors.mockRestore();
   });
 });
