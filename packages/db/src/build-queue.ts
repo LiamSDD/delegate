@@ -73,6 +73,29 @@ export function createDbBuildQueue(
   };
 }
 
+export async function listBuildQueue(
+  db: Database,
+  userId: string,
+  batchRunId: string,
+): Promise<BuildQueueEntry[]> {
+  const rows = await withTenant(db, userId, (tx) =>
+    tx
+      .select({
+        key: buildBatchItems.itemKey,
+        position: buildBatchItems.position,
+        status: buildBatchItems.status,
+        childRunId: buildBatchItems.childRunId,
+        attempts: buildBatchItems.attempts,
+        nextAttemptAt: buildBatchItems.nextAttemptAt,
+        createdAt: buildBatchItems.createdAt,
+      })
+      .from(buildBatchItems)
+      .where(eq(buildBatchItems.batchRunId, batchRunId))
+      .orderBy(buildBatchItems.position),
+  );
+  return rows.map((row) => ({ ...row, status: z.enum(BUILD_QUEUE_STATUSES).parse(row.status) }));
+}
+
 export interface BuildSourceRecord {
   sourceKey: string;
   runId: string;

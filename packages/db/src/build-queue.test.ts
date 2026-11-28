@@ -6,12 +6,13 @@ import { z } from "zod";
 import {
   claimBuildSource,
   createDbBuildQueue,
+  listBuildQueue,
   listBuildSources,
   releaseBuildSource,
   replaceBuildSource,
   restoreBuildSource,
 } from "./build-queue";
-import { withTenant, type TenantTx } from "./client";
+import { appendRunEvent, withTenant, type TenantTx } from "./client";
 import { buildBatchItems, runs } from "./schema";
 import { seedMember, seedUser, seedWorkspaceContent } from "./testing/fixtures";
 import {
@@ -133,6 +134,87 @@ describe("build batch queue", () => {
       ),
       /permission denied/,
     );
+  });
+});
+
+describe("reading a batch queue", () => {
+  it("lists a batch's items in position order for its workspace only", async () => {
+    const batch = await newRun(ids.ownerA, ids.wsA);
+    const queue = asAppQueue(ids.ownerA, batch);
+    await queue.enqueue(["opportunity-b2", "opportunity-b1"]);
+    await queue.claimNext();
+    const listed = await asApp(() => listBuildQueue(db, ids.ownerA, batch));
+    expect(listed.map((entry) => [entry.key, entry.position, entry.status])).toEqual([
+      ["opportunity-b2", 1, "claimed"],
+      ["opportunity-b1", 2, "queued"],
+    ]);
+    expect(listed[0]?.nextAttemptAt).toBeInstanceOf(Date);
+    expect(await asApp(() => listBuildQueue(db, ids.ownerB, batch))).toEqual([]);
+  });
+});
+
+describe("the daily sweep", () => {
+  const WAIT = {
+    type: "policy.decided",
+    payload: {
+      tool: "build.wait",
+      decision: "allow",
+      policyId: "build-batch",
+      reason: "Waiting for build slots and running builds: 0 settled, 1 still open.",
+    },
+  } as const;
+
+  async function batch(key: string, options: { waiting: boolean; next?: Date; started?: boolean }) {
+    const [row] = await db
+      .insert(runs)
+      .values({
+        workspaceId: ids.wsA,
+        mission: "build-batch",
+        input: {},
+        createdBy: ids.ownerA,
+        createdAt: new Date(Date.now() - 10 * 60_000),
+      })
+      .returning({ id: runs.id });
+    if (row === undefined) throw new Error("run not created");
+    const queue = asAppQueue(ids.ownerA, row.id);
+    await queue.enqueue([key]);
+    if (options.next !== undefined) await queue.requeue(key, options.next);
+    if (options.started === true) await queue.markStarted(key, row.id);
+    await as(ids.ownerA, (tx) =>
+      appendRunEvent(tx, {
+        runId: row.id,
+        workspaceId: ids.wsA,
+        ...(options.waiting
+          ? WAIT
+          : { ...WAIT, payload: { ...WAIT.payload, tool: "build.start_child" } }),
+      }),
+    );
+    return row.id;
+  }
+
+  it("wakes a waiting batch only when one of its items is due, and every batch that is not waiting", async () => {
+    const later = new Date(Date.now() + 3_600_000);
+    const due = await batch("opportunity-d1", { waiting: true });
+    const notYet = await batch("opportunity-n1", { waiting: true, next: later });
+    const running = await batch("opportunity-r1", { waiting: true, next: later, started: true });
+    const lost = await batch("opportunity-x1", { waiting: false, next: later });
+    const listed = await asApp(() =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`set local role delegate_app`);
+        return rowsOf(
+          z.object({ run_id: z.uuid(), user_id: z.uuid(), mission: z.string() }),
+          tx.execute(sql`select * from list_stalled_studio_runs(20)`),
+        );
+      }),
+    );
+    const ids_ = listed.map((row) => row.run_id);
+    expect(ids_).toEqual(expect.arrayContaining([due, running, lost]));
+    expect(ids_).not.toContain(notYet);
+    expect(listed.find((row) => row.run_id === due)).toEqual({
+      run_id: due,
+      user_id: ids.ownerA,
+      mission: "build-batch",
+    });
   });
 });
 

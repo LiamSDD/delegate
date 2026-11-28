@@ -58,6 +58,32 @@ export interface BuildQueueEntry {
   createdAt: Date;
 }
 
+const OPEN_QUEUE_STATUSES: ReadonlySet<BuildQueueStatus> = new Set([
+  "queued",
+  "claimed",
+  "started",
+]);
+
+export function buildBatchDue(
+  entries: readonly BuildQueueEntry[],
+  now: Date,
+  settledChildren: ReadonlySet<string>,
+  concurrency: number = BUILD_BATCH_CONCURRENCY,
+): boolean {
+  const open = entries.filter((entry) => OPEN_QUEUE_STATUSES.has(entry.status));
+  if (open.length === 0) return true;
+  const running = open.filter((entry) => entry.status === "started");
+  if (running.some((entry) => entry.childRunId === null || settledChildren.has(entry.childRunId)))
+    return true;
+  const waiting = open.filter((entry) => entry.status !== "started");
+  const at = now.getTime();
+  if (waiting.some((entry) => at - entry.createdAt.getTime() >= BUILD_QUEUE_TTL_MS)) return true;
+  return (
+    running.length < Math.max(1, concurrency) &&
+    waiting.some((entry) => entry.nextAttemptAt.getTime() <= at)
+  );
+}
+
 export interface BuildQueueStore {
   enqueue(keys: readonly string[]): Promise<number>;
   claimNext(): Promise<BuildQueueEntry | null>;
@@ -268,10 +294,11 @@ export function createBuildBatchMission(
       if ("refused" in started) {
         const floor = now() + BUILD_BATCH_RETRY_FLOOR_MS;
         const asked = Date.parse(started.refused.retryAt);
-        await deps.queue.requeue(
-          item.key,
-          new Date(Number.isFinite(asked) ? Math.max(asked, floor) : floor),
-        );
+        const retryAt = new Date(Number.isFinite(asked) ? Math.max(asked, floor) : floor);
+        await deps.queue.requeue(item.key, retryAt);
+        for (const waiting of fold())
+          if (waiting.status === "queued" && waiting.key !== item.key)
+            await deps.queue.requeue(waiting.key, retryAt);
         await emit({
           runId,
           type: "agent.message",

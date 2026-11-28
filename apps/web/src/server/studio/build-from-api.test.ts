@@ -773,6 +773,69 @@ describe("building with the flags this deployment ships", () => {
   });
 });
 
+describe("a batch that waits for a build slot", () => {
+  const AFTER_RESET = Math.max(Date.parse("2026-11-29T00:00:00.000Z"), Date.now()) + 3_600_000;
+  const statusAt = (wired: Wired, runId: string, cookie: string, at: number) =>
+    handleBuildStatus(
+      studioTestRequest(`/api/runs/${runId}/build`, { method: "GET", headers: { cookie } }),
+      runId,
+      { ...wired.deps, now: () => new Date(at) },
+      ENV,
+    );
+
+  it("is not run again by status polls while nothing in it is due", async () => {
+    const wired = wire({ quotaSpent: true });
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const started = (await (
+      await handleBuildAll(post(`/api/runs/${runId}/build-all`, {}, cookie), runId, wired.deps, ENV)
+    ).json()) as { batchRunId: string };
+    expect((await runBatchOnce(wired, session, started.batchRunId, ENV)).status).toBe("yielded");
+    const scheduled = wired.deps.tasks.length;
+    const logged = (await readAllEvents(app, session.userId, started.batchRunId)).length;
+    const now = Date.now();
+    for (const at of [now, now + 10_000]) {
+      const body = BuildStatusResponseSchema.parse(
+        await (await statusAt(wired, runId, cookie, at)).json(),
+      );
+      expect(body.builds.every((row) => row.state === "queued")).toBe(true);
+    }
+    expect(wired.deps.tasks).toHaveLength(scheduled);
+    expect(await readAllEvents(app, session.userId, started.batchRunId)).toHaveLength(logged);
+    await statusAt(wired, runId, cookie, AFTER_RESET);
+    expect(wired.deps.tasks).toHaveLength(scheduled + 1);
+  });
+
+  it("lists and continues every open batch of a run, not only the latest", async () => {
+    const wired = wire({ quotaSpent: true });
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const single = (await (
+      await build(wired, runId, { kind: "opportunity", opportunityId: opportunity(0).id }, cookie)
+    ).json()) as { batchRunId: string };
+    const keys = [1, 2].map((index) => `opportunity-${opportunity(index).id}`);
+    const all = (await (
+      await handleBuildAll(
+        post(`/api/runs/${runId}/build-all`, { keys }, cookie),
+        runId,
+        wired.deps,
+        ENV,
+      )
+    ).json()) as { batchRunId: string };
+    for (const batchRunId of [single.batchRunId, all.batchRunId])
+      expect((await runBatchOnce(wired, session, batchRunId, ENV)).status).toBe("yielded");
+    const body = BuildStatusResponseSchema.parse(
+      await (await statusAt(wired, runId, cookie, Date.now())).json(),
+    );
+    expect(body.builds.map((row) => [row.key, row.state]).sort()).toEqual(
+      [`opportunity-${opportunity(0).id}`, ...keys].map((key) => [key, "queued"]).sort(),
+    );
+    const scheduled = wired.deps.tasks.length;
+    await statusAt(wired, runId, cookie, AFTER_RESET);
+    expect(wired.deps.tasks).toHaveLength(scheduled + 2);
+  });
+});
+
 describe("POST /api/runs/:id/build-all", () => {
   it("build-all starts one build-batch run with every opportunity", async () => {
     const wired = wire();

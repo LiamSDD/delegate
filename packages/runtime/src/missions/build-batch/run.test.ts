@@ -7,7 +7,9 @@ import { createMemoryBuildQueue } from "./memory";
 import {
   BUILD_BATCH_COPY,
   BUILD_BATCH_NOT_AVAILABLE,
+  buildBatchDue,
   type BuildBatchMissionDeps,
+  type BuildQueueEntry,
   type BuildChildStatus,
   type BuildStartResult,
 } from "./run";
@@ -226,6 +228,26 @@ describe("build-batch mission", () => {
     expect(ofType(h, "build.item.queued")).toHaveLength(3);
   });
 
+  test("a refusal holds every waiting item until its retry time, so nothing is due before it", async () => {
+    const retry = START + 3_600_000;
+    let refusing = true;
+    const h = harness({
+      start: () =>
+        refusing ? { refused: { code: "quota", retryAt: new Date(retry).toISOString() } } : null,
+    });
+    expect((await runBatch(h, items(4))).status).toBe("yielded");
+    expect(h.queue.entries().map((entry) => entry.nextAttemptAt.getTime())).toEqual(
+      Array.from({ length: 4 }, () => retry),
+    );
+    for (const at of [START + 10_000, retry - 1])
+      expect(buildBatchDue(h.queue.entries(), new Date(at), new Set())).toBe(false);
+    expect(buildBatchDue(h.queue.entries(), new Date(retry), new Set())).toBe(true);
+    refusing = false;
+    h.clock.now = retry;
+    await resumeBatch(h);
+    expect(h.started.slice(0, 2)).toEqual(["opportunity-o1", "opportunity-o2"]);
+  });
+
   test("settles expired after 24 hours queued", async () => {
     const h = harness({
       start: (_key, _attempt, clock) => ({
@@ -331,5 +353,55 @@ describe("foldBuildBatch", () => {
     };
     expect(foldBuildBatch([queued, started, settled]).items[0]?.status).toBe("verified");
     expect(() => foldBuildBatch([queued, started, settled, settled])).toThrow(/not open/);
+  });
+});
+
+describe("buildBatchDue", () => {
+  const now = new Date("2026-11-28T12:00:00.000Z");
+  const entry = (overrides: Partial<BuildQueueEntry>): BuildQueueEntry => ({
+    key: "opportunity-o1",
+    position: 1,
+    status: "queued",
+    childRunId: null,
+    attempts: 1,
+    nextAttemptAt: new Date(now.getTime() + 3_600_000),
+    createdAt: new Date(now.getTime() - 60_000),
+    ...overrides,
+  });
+  const none: ReadonlySet<string> = new Set();
+
+  test("nothing is due while every item waits for a later slot", () => {
+    expect(
+      buildBatchDue([entry({}), entry({ key: "opportunity-o2", position: 2 })], now, none),
+    ).toBe(false);
+  });
+
+  test("a waiting item is due at its next attempt, unless both build slots are taken", () => {
+    const ready = entry({ nextAttemptAt: now });
+    expect(buildBatchDue([ready], now, none)).toBe(true);
+    const running = [1, 2].map((index) =>
+      entry({
+        key: `opportunity-r${String(index)}`,
+        status: "started",
+        childRunId: `c${String(index)}`,
+      }),
+    );
+    expect(buildBatchDue([...running, ready], now, none)).toBe(false);
+    expect(buildBatchDue([...running, ready], now, new Set(["c1"]))).toBe(true);
+  });
+
+  test("an item queued for a day is due so it can expire", () => {
+    expect(
+      buildBatchDue(
+        [entry({ createdAt: new Date(now.getTime() - BUILD_QUEUE_TTL_MS) })],
+        now,
+        none,
+      ),
+    ).toBe(true);
+  });
+
+  test("an empty or fully settled queue is due so the batch can finish", () => {
+    expect(buildBatchDue([], now, none)).toBe(true);
+    expect(buildBatchDue([entry({ status: "verified" })], now, none)).toBe(true);
   });
 });

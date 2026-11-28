@@ -339,6 +339,53 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+CREATE OR REPLACE FUNCTION list_stalled_studio_runs(p_limit integer)
+RETURNS TABLE (run_id uuid, workspace_id uuid, user_id uuid, mission text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT r.id, r.workspace_id, r.created_by, r.mission
+  FROM public.runs r
+  WHERE r.mission IN ('studio', 'studio-ship', 'build-batch')
+    AND r.created_by IS NOT NULL
+    AND r.status NOT IN ('completed', 'failed')
+    AND (r.lease_expires_at IS NULL OR r.lease_expires_at < now())
+    AND r.created_at < now() - interval '1 minute'
+    AND (
+      r.mission <> 'build-batch'
+      OR NOT EXISTS (
+        SELECT 1 FROM public.run_events e
+        WHERE e.run_id = r.id
+          AND e.seq = (SELECT max(m.seq) FROM public.run_events m WHERE m.run_id = r.id)
+          AND e.type = 'policy.decided'
+          AND e.payload->>'policyId' = 'build-batch'
+          AND e.payload->>'tool' = 'build.wait'
+      )
+      OR NOT EXISTS (
+        SELECT 1 FROM public.build_batch_items i
+        WHERE i.batch_run_id = r.id AND i.status IN ('queued', 'claimed', 'started')
+      )
+      OR EXISTS (
+        SELECT 1 FROM public.build_batch_items i
+        WHERE i.batch_run_id = r.id
+          AND (
+            i.status = 'started'
+            OR (
+              i.status IN ('queued', 'claimed')
+              AND (i.next_attempt_at <= now() OR i.created_at <= now() - interval '24 hours')
+            )
+          )
+      )
+    )
+  ORDER BY r.created_at
+  LIMIT least(greatest(coalesce(p_limit, 1), 1), 20);
+END
+$$;
+--> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION enqueue_build_items(uuid, text[]) OWNER TO delegate_definer;
@@ -348,6 +395,8 @@ ALTER FUNCTION claim_next_build_item(uuid) OWNER TO delegate_definer;
 ALTER FUNCTION delete_workspace_data(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION studio_code_version_guard() OWNER TO delegate_definer;
+--> statement-breakpoint
+ALTER FUNCTION list_stalled_studio_runs(integer) OWNER TO delegate_definer;
 --> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM delegate_definer;
 --> statement-breakpoint

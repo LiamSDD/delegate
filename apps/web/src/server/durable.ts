@@ -32,6 +32,7 @@ import {
 } from "@/lib/runs/resume";
 
 import { advanceAutopilot, autopilotLinkOf } from "./autopilot";
+import { isBuildBatchDue } from "./build-batch-due";
 import type { AppDatabase } from "./db";
 import { executeRun } from "./execute-run";
 import type { MissionConnections } from "./mission-runner";
@@ -291,6 +292,11 @@ export async function reviveOrSweep(
   const activeHere =
     deps.registry.has(record.id) || resuming().has(record.id) || continuing().has(record.id);
   if (terminal || activeHere || leaseHeld(record, now)) return record;
+  if (
+    record.mission === BUILD_BATCH_MISSION_ID &&
+    !(await isBuildBatchDue(app, userId, record.id, now))
+  )
+    return record;
   resuming().add(record.id);
   try {
     return await decideAndResume(app, userId, record, deps, now);

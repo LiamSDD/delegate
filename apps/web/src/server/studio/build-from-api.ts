@@ -550,14 +550,16 @@ export async function handleBuildAll(
   );
 }
 
-async function latestBatchRunId(
+const BATCHES_READ = 20;
+
+async function batchRunsOf(
   app: AppDatabase,
   userId: string,
   sourceRunId: string,
-): Promise<string | null> {
-  const [row] = await withTenant(app.db, userId, (tx) =>
+): Promise<{ id: string; open: boolean }[]> {
+  const rows = await withTenant(app.db, userId, (tx) =>
     tx
-      .select({ id: runsTable.id })
+      .select({ id: runsTable.id, status: runsTable.status })
       .from(runsTable)
       .where(
         and(
@@ -566,9 +568,12 @@ async function latestBatchRunId(
         ),
       )
       .orderBy(desc(runsTable.createdAt))
-      .limit(1),
+      .limit(BATCHES_READ),
   );
-  return row?.id ?? null;
+  return rows.map((row) => ({
+    id: row.id,
+    open: row.status !== "completed" && row.status !== "failed",
+  }));
 }
 
 const CHILD_STATE: Record<BuildChildStatus, BuildRowStatus["state"]> = {
@@ -585,12 +590,15 @@ export async function buildStatus(
   deps: ApiDeps,
 ): Promise<BuildStatusResponse> {
   const rows = new Map<string, BuildRowStatus>();
-  const batchRunId = await latestBatchRunId(app, session.userId, record.id);
-  if (batchRunId !== null) {
-    const batch = await getRunRecord(app, session.userId, batchRunId);
-    if (batch !== null) await reviveOrSweep(app, session.userId, batch, deps);
-    for (const entry of foldBuildBatch(await readAllEvents(app, session.userId, batchRunId))
-      .items) {
+  const batches = await batchRunsOf(app, session.userId, record.id);
+  const batchRunId = batches[0]?.id ?? null;
+  const read = batches.filter((batch, index) => index === 0 || batch.open).reverse();
+  for (const { id, open } of read) {
+    if (open) {
+      const batch = await getRunRecord(app, session.userId, id);
+      if (batch !== null) await reviveOrSweep(app, session.userId, batch, deps);
+    }
+    for (const entry of foldBuildBatch(await readAllEvents(app, session.userId, id)).items) {
       if (entry.status === "queued")
         rows.set(entry.key, { key: entry.key, state: "queued", position: entry.position });
       else if (entry.status === "expired")
