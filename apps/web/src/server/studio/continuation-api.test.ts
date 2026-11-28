@@ -746,12 +746,12 @@ describe("GET /api/internal/studio/sweep", () => {
   const sweep = (deps: ApiDeps, env: Record<string, string> = NO_ENV, headers = {}) =>
     handleSweep(studioTestRequest("/api/internal/studio/sweep", { headers }), deps, env);
 
-  it("runs retention with no environment variable set, then refuses a second run inside ten minutes", async () => {
+  it("runs retention with Studio switched off, skipping the stalled wake, then refuses a second run inside ten minutes", async () => {
     const studio = await session();
     const seeded = await seedRetention(studio);
     const deps = wiredDeps(() => Promise.resolve({ status: "completed" }));
 
-    const response = await sweep(deps);
+    const response = await sweep(deps, { DELEGATE_STUDIO: "0" });
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     const report = (await response.json()) as {
@@ -779,7 +779,7 @@ describe("GET /api/internal/studio/sweep", () => {
       expect(await app.db.select().from(runs).where(eq(runs.id, seeded.demoRun))).toEqual([]);
     });
 
-    const again = await sweep(deps);
+    const again = await sweep(deps, { DELEGATE_STUDIO: "0" });
     expect(again.status).toBe(429);
     expect(Number(again.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(Number(again.headers.get("retry-after"))).toBeLessThanOrEqual(600);

@@ -8,7 +8,7 @@ import { createRunRegistry } from "../run-registry";
 import { createRateLimiter } from "../session";
 
 export const STUDIO_TEST_ORIGIN = "http://localhost:3000";
-export const STUDIO_OFF = { NODE_ENV: "production" };
+export const STUDIO_OFF = { NODE_ENV: "production", DELEGATE_STUDIO: "0" };
 export const STUDIO_ON = {
   NODE_ENV: "development",
   DELEGATE_STUDIO: "1",

@@ -7,7 +7,7 @@ import StudioProjectPage from "@/app/studio/[projectId]/page";
 import StudioPage from "@/app/studio/page";
 import { MissionInput } from "@/components/mission-input";
 import { nextActionsFor, studioBuildAction } from "@/components/run/next-actions";
-import { STUDIO } from "@/flags";
+import { isStudioEnabled, STUDIO } from "@/flags";
 
 import { COMMANDS, commandsFor } from "../commands";
 import { detectMission } from "../detect-mission";
@@ -28,12 +28,65 @@ afterEach(() => {
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
 
-describe("with Studio off (the shipped flags)", () => {
-  it("keeps every STUDIO flag off", () => {
-    expect(Object.values(STUDIO).every((flag) => !flag)).toBe(true);
+const FLAGS_OFF = {
+  enabled: false,
+  sharing: false,
+  aiGateway: false,
+  codeTier: false,
+  pullRequests: false,
+  queueContinuation: false,
+  fullStack: false,
+  publicLinks: false,
+} as const;
+
+describe("the shipped flags", () => {
+  it("ships the four Studio features on and the other four off", () => {
+    expect(STUDIO).toEqual({
+      enabled: true,
+      sharing: true,
+      aiGateway: true,
+      codeTier: true,
+      pullRequests: false,
+      queueContinuation: false,
+      fullStack: false,
+      publicLinks: false,
+    });
+  });
+
+  it("lists Studio live in the catalogue, the nav and the palette", () => {
+    expect(MISSIONS.map((mission) => mission.id)).toContain("studio");
+    expect(navItems({ studio: true }).map((item) => item.href)).toContain("/studio");
+    expect(commandsFor(COMMANDS, "/").map((command) => command.id)).toContain("go-studio");
+  });
+
+  it("shows the Build chip on the home input and the audit action", () => {
+    expect(renderToString(createElement(MissionInput, { examples: [] }))).toContain(
+      "a site to build",
+    );
+    expect(
+      nextActionsFor("automation-audit", "https://acme.test", true, []).map((action) => action.id),
+    ).toEqual(["studio-build-from-run"]);
+  });
+
+  it("renders the Studio home on /studio", () => {
+    vi.stubEnv("DELEGATE_STUDIO", "");
+    vi.stubEnv("DELEGATE_FAKE_RUNNER", "1");
+    expect(renderToString(StudioPage())).toContain("Describe it. Get a working site.");
+  });
+});
+
+describe("with Studio off (kill switch)", () => {
+  it("turns every feature off with DELEGATE_STUDIO=0, in production too", () => {
+    for (const feature of Object.keys(STUDIO) as (keyof typeof STUDIO)[]) {
+      expect(isStudioEnabled({ NODE_ENV: "production", DELEGATE_STUDIO: "0" }, feature)).toBe(
+        false,
+      );
+    }
+    expect(isStudioEnabled({ NODE_ENV: "production" }, "enabled", FLAGS_OFF)).toBe(false);
   });
 
   it("renders the not-available page on /studio and on a workbench link", async () => {
+    vi.stubEnv("DELEGATE_STUDIO", "0");
     const list = renderToString(StudioPage());
     expect(list).toContain(STUDIO_COPY.notAvailable.title);
     expect(list).not.toContain("Describe it. Get a working site.");
@@ -48,20 +101,26 @@ describe("with Studio off (the shipped flags)", () => {
 
   it("has no Studio item in the nav, the palette or the catalogue", () => {
     expect(navItems({ studio: false }).map((item) => item.href)).not.toContain("/studio");
-    expect(commandsFor(COMMANDS, "/").map((command) => command.id)).not.toContain("go-studio");
-    expect(commandsFor(COMMANDS, "/").map((command) => command.id)).not.toContain("new-project");
-    expect(MISSIONS.map((mission) => mission.id)).not.toContain("studio");
+    expect(
+      commandsFor(COMMANDS, "/", { studio: false }).map((command) => command.id),
+    ).not.toContain("go-studio");
+    expect(
+      commandsFor(COMMANDS, "/", { studio: false }).map((command) => command.id),
+    ).not.toContain("new-project");
+    expect(catalogueMissions(false).map((mission) => mission.id)).not.toContain("studio");
   });
 
   it("never shows the Build chip on the home input", () => {
-    expect(detectMission("Build a landing page for my bakery")?.kind).toBe("goal");
-    const html = renderToString(createElement(MissionInput, { examples: [] }));
+    expect(detectMission("Build a landing page for my bakery", { studio: false })?.kind).toBe(
+      "goal",
+    );
+    const html = renderToString(createElement(MissionInput, { examples: [], studio: false }));
     expect(html).not.toContain("a site to build");
     expect(html).not.toContain("Build in Studio");
   });
 
   it("offers no 'Build a site from this' action on a completed audit", () => {
-    expect(nextActionsFor("automation-audit", "https://acme.test", true, [])).toEqual([]);
+    expect(nextActionsFor("automation-audit", "https://acme.test", true, [], false)).toEqual([]);
   });
 });
 
@@ -73,7 +132,7 @@ describe("with Studio on", () => {
     const at = missions.findIndex((mission) => mission.id === "studio");
     expect(missions[at - 1]?.group).toBe("public-signal");
     expect(missions[at + 1]?.group).not.toBe("public-signal");
-    expect(missions).toHaveLength(MISSIONS.length + 1);
+    expect(missions).toHaveLength(catalogueMissions(false).length + 1);
   });
 
   it("offers Go to Studio and New project in the palette", () => {
@@ -97,7 +156,8 @@ describe("with Studio on", () => {
   });
 
   it("chooses the page from the flag, the readiness of the parts and the fake runner", () => {
-    expect(studioPageMode({ NODE_ENV: "production" }, true)).toBe("off");
+    expect(studioPageMode({ NODE_ENV: "production" }, true)).toBe("live");
+    expect(studioPageMode({ NODE_ENV: "production", DELEGATE_STUDIO: "0" }, true)).toBe("off");
     expect(studioPageMode({ NODE_ENV: "development", DELEGATE_STUDIO: "1" }, false)).toBe(
       "building",
     );
@@ -113,7 +173,13 @@ describe("with Studio on", () => {
         { NODE_ENV: "production", DELEGATE_STUDIO: "1", DELEGATE_FAKE_RUNNER: "1" },
         false,
       ),
-    ).toBe("off");
+    ).toBe("building");
+  });
+
+  it("never lets the fake runner stand in for the parts in production", () => {
+    expect(studioPageMode({ NODE_ENV: "production", DELEGATE_FAKE_RUNNER: "1" }, false)).toBe(
+      "building",
+    );
   });
 
   it("renders the Studio home and the workbench shell when the parts are ready", async () => {

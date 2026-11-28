@@ -111,3 +111,28 @@ describe("isCodeTierOpenTo", () => {
     ).toBe(false);
   });
 });
+
+describe("what Studio ships", () => {
+  it("ships the kit, sharing, AI gateway and code tier, and nothing unfinished", () => {
+    expect(STUDIO).toEqual({
+      enabled: true,
+      sharing: true,
+      pullRequests: false,
+      aiGateway: true,
+      queueContinuation: false,
+      codeTier: true,
+      fullStack: false,
+      publicLinks: false,
+    });
+  });
+});
+
+describe("the Studio kill switch", () => {
+  it("DELEGATE_STUDIO=0 turns every Studio surface off, production included", () => {
+    expect(isStudioEnabled({ NODE_ENV: "production", DELEGATE_STUDIO: "0" })).toBe(false);
+    expect(isStudioEnabled({ NODE_ENV: "production", DELEGATE_STUDIO: "0" }, "codeTier")).toBe(
+      false,
+    );
+    expect(isStudioEnabled({ NODE_ENV: "production" }, "codeTier")).toBe(true);
+  });
+});

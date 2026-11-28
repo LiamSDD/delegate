@@ -10,6 +10,7 @@ describe("mission catalogue", () => {
       "automation-audit",
       "build-it",
       "competitive-intel",
+      "studio",
       "repo-xray",
       "ship-a-pr",
       "ops-pulse",
@@ -54,13 +55,14 @@ describe("mission catalogue", () => {
   });
 
   it("marks the shipped engineering missions live and later milestones not yet", () => {
+    expect(isMissionLive(missionById("studio"))).toBe(true);
     expect(isMissionLive(missionById("repo-xray"))).toBe(true);
     expect(isMissionLive(missionById("ship-a-pr"))).toBe(true);
     expect(isMissionLive(missionById("ops-pulse"))).toBe(false);
     expect(isMissionLive(missionById("doc-intelligence"))).toBe(false);
     expect(
       MISSIONS.filter((mission) => mission.live === true).map((mission) => mission.id),
-    ).toEqual(["repo-xray"]);
+    ).toEqual(["studio", "repo-xray"]);
   });
 
   it("looks missions up by id", () => {

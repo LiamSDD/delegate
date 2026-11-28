@@ -26,12 +26,12 @@ export function isShipAPrEnabled(env: ShipEnv): boolean {
 }
 
 export const STUDIO: Readonly<Record<StudioFeature, boolean>> = {
-  enabled: false,
-  sharing: false,
+  enabled: true,
+  sharing: true,
   pullRequests: false,
-  aiGateway: false,
+  aiGateway: true,
   queueContinuation: false,
-  codeTier: false,
+  codeTier: true,
   fullStack: false,
   publicLinks: false,
 };
@@ -56,6 +56,7 @@ export function isStudioEnabled(
   feature: StudioFeature = "enabled",
   flags: Readonly<Record<StudioFeature, boolean>> = STUDIO,
 ): boolean {
+  if (env.DELEGATE_STUDIO === "0") return false;
   if (env.DELEGATE_STUDIO === "1" && env.NODE_ENV !== "production") return true;
   return flags.enabled && flags[feature];
 }
@@ -79,7 +80,9 @@ export function isByokEnabled(
   return flags.byok;
 }
 
-export const CODE_TIER_FOR_GUESTS = false;
+export const CODE_TIER: Readonly<{ guests: boolean }> = { guests: false };
+
+export const CODE_TIER_FOR_GUESTS = CODE_TIER.guests;
 
 export type CodeTierAudience = "owner" | "connected" | "guest";
 
@@ -91,14 +94,14 @@ export interface CodeGuestsEnv {
 export function codeTierGuestFlags(env: CodeGuestsEnv): { guests: boolean } {
   return {
     guests:
-      CODE_TIER_FOR_GUESTS ||
+      CODE_TIER.guests ||
       (env.DELEGATE_STUDIO_CODE_GUESTS === "1" && env.NODE_ENV !== "production"),
   };
 }
 
 export function isCodeTierOpenTo(
   tier: CodeTierAudience,
-  flags: { guests: boolean } = { guests: CODE_TIER_FOR_GUESTS },
+  flags: { guests: boolean } = CODE_TIER,
 ): boolean {
   return tier !== "guest" || flags.guests;
 }

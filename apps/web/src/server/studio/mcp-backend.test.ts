@@ -99,7 +99,7 @@ describe("the Studio MCP backend", () => {
     expect(studioMcpBackend({ ...context, env: STUDIO_OFF })).toBeUndefined();
     const { tokenId: _token, ...cookie } = session;
     expect(studioMcpBackend({ ...context, session: cookie, env: STUDIO_ON })).toBeUndefined();
-    vi.stubEnv("DELEGATE_STUDIO", "");
+    vi.stubEnv("DELEGATE_STUDIO", "0");
     const names = await toolNames(token, wired);
     expect(names).toContain("wait_for_run");
     for (const name of STUDIO_TOOL_NAMES) expect(names).not.toContain(name);
