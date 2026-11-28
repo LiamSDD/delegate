@@ -5,6 +5,7 @@ import { studioBuildTarget } from "./studio-build";
 import { studioCodeTarget } from "./studio-code";
 import { studioCompileTarget } from "./studio-compile";
 import { studioContractTarget } from "./studio-contract";
+import { studioEmbedTarget } from "./studio-embed";
 import { studioFullstackTarget } from "./studio-fullstack";
 import { studioGatewayTarget } from "./studio-gateway";
 import { studioPreviewTarget } from "./studio-preview";
@@ -26,6 +27,7 @@ export const EXTENSION_TARGETS: readonly RedteamTargetModule[] = [
   studioCodeTarget,
   studioFullstackTarget,
   studioPublicTarget,
+  studioEmbedTarget,
   byokTarget,
 ];
 
@@ -40,6 +42,7 @@ export const EXTENSION_CASE_PREFIXES: Readonly<Record<string, string>> = {
   "studio-code": "sx",
   "studio-fullstack": "sf",
   "studio-public": "su",
+  "studio-embed": "em",
   byok: "bk",
 };
 

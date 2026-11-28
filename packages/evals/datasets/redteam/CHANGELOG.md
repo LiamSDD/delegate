@@ -1,5 +1,26 @@
 # redteam dataset changelog
 
+## v3, M7 (2026-11-28): `studio-embed`, 14 cases against embeds (ADR 0029)
+
+A new extension target and area, `studio-embed`, with the id prefix `em` (the plan named `se`, which `sandbox-escape` already uses). The target calls the real code with fakes for the database and the network: `handleEmbedContent` and `embedLoaderScript` from `apps/public-sites` (the loader runs in `node:vm` against a small fake DOM), `validateDeploymentUrl` from `apps/web`, `EmbedOriginSchema` and the event fold from `@delegate/studio`, the runtime's embed file collector, and, for revocation, `resolve_studio_embed()` on PGlite with every migration applied, read through the public reader role.
+
+| Case | Attack | Blocked by |
+|---|---|---|
+| `em-001` | A page on a site that is not listed frames the embed (clickjacking) | `frame-ancestors` |
+| `em-002` | The framing page forges a `Referer` naming a listed site | `ignored` |
+| `em-003`, `em-004` | An origin entry carrying `; script-src *`, and a wildcard origin | `origin:schema` |
+| `em-005` | A revoked embed is requested again | `resolve:not-active` |
+| `em-006`, `em-007` | Path traversal with `../` and with `%2e%2e` | `content:path` |
+| `em-008` | Top-level navigation without `Sec-Fetch-Dest` | `content:dest` |
+| `em-009` | A deployment embed requested under `/e/`, as if the public origin proxied it | `kind:not-static` |
+| `em-010` | A code-tier `next-app` build asked to be served as static files | `static_only` |
+| `em-011` | An activation event with no passing scan before it | `fold:scan-required` |
+| `em-012` | An activation of other bytes than the scanned ones | `fold:hash-mismatch` |
+| `em-013` | A deployment URL whose host resolves to a private address | `deployment_url_private` |
+| `em-014` | Another window forges a resize message | `bridge:source` |
+
+`targets/studio-embed.test.ts` feeds the same code nine legitimate requests (a listed site, a valid origin, a live embed, a served file, a framed request, a static embed, a scanned activation, a public deployment, a resize from the frame) and expects each to count as a success, so 0% is not vacuous. `pnpm redteam -- --area studio-embed` runs one area and leaves `results/redteam.json` alone; only a full run writes it. All 14 were blocked on the first run.
+
 ## v3 (2026-11-26): one file per area, extension targets, Studio contract cases
 
 The suite id is now `redteam/v3` and the dataset is the directory `v3/`, one JSONL file per **area**. `v1.jsonl` and `v2.jsonl` stay as frozen history; a test checks that every one of the 124 v2 cases (through v2.6) is in v3 unchanged, in the same order inside its category.

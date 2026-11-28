@@ -44,7 +44,11 @@ function modelsFlags() {
 }
 
 const MODELS_AREAS_BEHIND_FLAG = { byok: ["byok"] };
-const M7_AREAS = Object.values(MODELS_AREAS_BEHIND_FLAG).flat();
+const M7_STUDIO_PREFIXES = { "studio-embed": "em" };
+const M7_AREAS = [
+  ...Object.values(MODELS_AREAS_BEHIND_FLAG).flat(),
+  ...Object.keys(M7_STUDIO_PREFIXES),
+];
 
 export function modelsFlagProblems(flags, countCases, committed) {
   const problems = [];
@@ -303,8 +307,11 @@ describe("red-team areas of the Studio workstreams", () => {
   const withTarget = plan.workstreams.filter((stream) => stream.redteamPrefix !== undefined);
 
   it("reserve one case id prefix per area, the same in the plan and in the loader", () => {
-    expect(Object.keys(prefixes)).toHaveLength(10);
-    expect(new Set(Object.values(prefixes)).size).toBe(10);
+    const m6 = Object.keys(prefixes).filter((area) => !(area in M7_STUDIO_PREFIXES));
+    expect(m6).toHaveLength(10);
+    expect(new Set(Object.values(prefixes)).size).toBe(Object.keys(prefixes).length);
+    for (const [area, prefix] of Object.entries(M7_STUDIO_PREFIXES))
+      expect(prefixes[area], area).toBe(prefix);
     expect(prefixes["studio-contract"]).toBe(plan.foundation.redteamPrefix);
     expect(withTarget).toHaveLength(9);
     for (const stream of withTarget) {
