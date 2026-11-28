@@ -25,11 +25,13 @@ import { KnowledgeEditor } from "./knowledge-editor";
 import { TestChat } from "./test-chat";
 import { type ConnectorOption, offeredTools, ToolPicker, usableConnectors } from "./tool-picker";
 import { TriggerEditor } from "./trigger-editor";
+import { WebhookToken } from "./webhook-token";
 
 export interface AgentBuilderInitial {
   spec: AgentSpec;
   agentId: string | null;
   version: number | null;
+  webhookTokenPrefix?: string | null;
 }
 
 const ROLE_LABELS: Record<AgentSpec["roles"]["main"], string> = {
@@ -244,13 +246,13 @@ export function AgentBuilder({
   initial,
   templates = AGENT_TEMPLATES,
   connectors,
-  webhook,
+  triggersEnabled = false,
   fetchImpl,
 }: {
   initial?: AgentBuilderInitial;
   templates?: readonly AgentTemplate[];
   connectors: readonly ConnectorOption[];
-  webhook?: (agentId: string) => ReactNode;
+  triggersEnabled?: boolean;
   fetchImpl?: typeof fetch;
 }) {
   const [spec, setSpec] = useState<AgentSpec>(initial?.spec ?? blankSpec());
@@ -484,7 +486,17 @@ export function AgentBuilder({
           onChange={(triggers) => {
             change({ triggers });
           }}
-          {...(agentId === null || webhook === undefined ? {} : { webhook: webhook(agentId) })}
+          {...(agentId === null || !triggersEnabled
+            ? {}
+            : {
+                webhook: (
+                  <WebhookToken
+                    agentId={agentId}
+                    tokenPrefix={initial?.webhookTokenPrefix ?? null}
+                    {...(fetchImpl === undefined ? {} : { fetchImpl })}
+                  />
+                ),
+              })}
         />
       </Section>
 

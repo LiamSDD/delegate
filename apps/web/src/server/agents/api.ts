@@ -231,7 +231,7 @@ export function agentRunInput(agent: CustomAgent, request: RunAgentRequest) {
   });
 }
 
-function busy(headers: Record<string, string>, retryAfterMs: number): StartRunResult {
+export function busy(headers: Record<string, string>, retryAfterMs: number): StartRunResult {
   return {
     ok: false,
     response: apiError(429, "rate_limited", AGENT_BUSY_MESSAGE, {
@@ -294,11 +294,14 @@ export async function startAgentRun(
   request: RunAgentRequest,
   deps: ApiDeps,
   headers: Record<string, string> = {},
+  options: { quota: "session" | "trigger" } = { quota: "session" },
 ): Promise<StartRunResult> {
   if ((await readRunsPaused(app, session)) !== null)
     return { ok: false, response: runsPausedResponse(headers) };
-  const quota = deps.guestLimiter.take(session.userId);
-  if (!quota.ok) return busy(headers, quota.retryAfterMs);
+  if (options.quota === "session") {
+    const quota = deps.guestLimiter.take(session.userId);
+    if (!quota.ok) return busy(headers, quota.retryAfterMs);
+  }
   const input = agentRunInput(agent, request);
   const runId = await scheduleRun(
     app,
@@ -562,6 +565,27 @@ export function handleArchiveAgent(
   return guarded(request, deps, "write", async ({ app, session, headers }) => {
     await archiveAgent(app, session, ref);
     return new Response(null, { status: 204, headers: { ...NO_STORE, ...headers } });
+  });
+}
+
+export function handleRotateWebhookToken(
+  request: Request,
+  ref: string,
+  deps: AgentsDeps,
+): Promise<Response> {
+  return guarded(request, deps, "write", async ({ app, session, headers }) => {
+    if (!isInteropEnabled("agentTriggers", deps.env, deps.flags)) throw agentNotFound();
+    const agent = await readAgent(app, session, ref);
+    const token = await storeCall(() => agentStore(app, session).rotateWebhookToken(agent.id));
+    return json(
+      {
+        token,
+        tokenPrefix: token.slice(0, 14),
+        hookUrl: `${siteOrigin(request)}/api/hooks/agents/${agent.id}`,
+      },
+      201,
+      headers,
+    );
   });
 }
 

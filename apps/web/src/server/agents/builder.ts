@@ -9,6 +9,10 @@ export function isAgentBuilderOn(env: Record<string, string | undefined> = proce
   return isInteropEnabled("agentBuilder", env);
 }
 
+export function isAgentTriggersOn(env: Record<string, string | undefined> = process.env): boolean {
+  return isInteropEnabled("agentTriggers", env);
+}
+
 export async function builderConnectors(
   app: AppDatabase,
   session: GuestSession,

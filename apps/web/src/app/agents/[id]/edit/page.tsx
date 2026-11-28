@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { AgentBuilder } from "@/components/agents/builder/agent-builder";
 import { AgentApiError, readAgent } from "@/server/agents/api";
-import { builderConnectors, isAgentBuilderOn } from "@/server/agents/builder";
+import { builderConnectors, isAgentBuilderOn, isAgentTriggersOn } from "@/server/agents/builder";
 import { currentGuest } from "@/server/page-session";
 
 export const metadata: Metadata = { title: "Edit agent" };
@@ -39,8 +39,14 @@ export default async function EditAgentPage({ params }: EditAgentPageProps) {
       </header>
       <AgentBuilder
         key={`${agent.id}-${String(agent.version)}`}
-        initial={{ spec: agent.spec, agentId: agent.id, version: agent.version }}
+        initial={{
+          spec: agent.spec,
+          agentId: agent.id,
+          version: agent.version,
+          webhookTokenPrefix: agent.webhookTokenPrefix,
+        }}
         connectors={connectors}
+        triggersEnabled={isAgentTriggersOn()}
       />
     </div>
   );

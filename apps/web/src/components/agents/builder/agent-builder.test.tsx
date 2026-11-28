@@ -160,6 +160,30 @@ describe("agent builder", () => {
     for (const template of AGENT_TEMPLATES) expect(blank).toContain(template.title);
   });
 
+  it("offers a trigger token on a saved agent with a webhook trigger, never before saving", () => {
+    const withHook = {
+      ...siteAssistant(),
+      triggers: [{ kind: "manual" as const }, { kind: "webhook" as const }],
+    };
+    const saved = markup(
+      createElement(AgentBuilder, {
+        connectors: [],
+        triggersEnabled: true,
+        initial: { spec: withHook, agentId: "5d6e7f80-9a1b-4c2d-8e3f-4a5b6c7d8e9f", version: 2 },
+      }),
+    );
+    expect(saved).toContain("Create trigger token");
+    expect(saved).not.toContain("dlgtr_");
+    const unsaved = markup(
+      createElement(AgentBuilder, {
+        connectors: [],
+        triggersEnabled: true,
+        initial: { spec: withHook, agentId: null, version: null },
+      }),
+    );
+    expect(unsaved).not.toContain("Create trigger token");
+  });
+
   it("names each invalid field with its own message", () => {
     const checked = checkSpec({
       ...siteAssistant(),
