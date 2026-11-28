@@ -11,16 +11,17 @@ import { pinnedFetchFor } from "./credentials/base-url";
 
 export const BYOK_MAX_TOKENS = 600_000;
 
-export function byokRunBudget(caps: RunByokCaps, everyEntryUnpriced = false): RunBudgetLimits {
+export function byokRunBudget(caps: RunByokCaps, anyEntryUnpriced = false): RunBudgetLimits {
   return {
-    maxTokens: everyEntryUnpriced ? caps.unpricedTokens : BYOK_MAX_TOKENS,
+    maxTokens: anyEntryUnpriced ? caps.unpricedTokens : BYOK_MAX_TOKENS,
     maxMicroUsd: Math.min(caps.runMicroUsd, caps.monthRemainingMicroUsd),
   };
 }
 
-export function everyByokEntryUnpriced(byok: RunByok): boolean {
-  const entries = Object.values(byok.roles).flat();
-  return entries.length > 0 && entries.every((entry) => entry.price === null);
+export function anyByokEntryUnpriced(byok: RunByok): boolean {
+  return Object.values(byok.roles)
+    .flat()
+    .some((entry) => entry.price === null);
 }
 
 export function createByokProvider(

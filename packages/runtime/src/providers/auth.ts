@@ -18,6 +18,14 @@ export class ProviderAuthError extends Error {
   }
 }
 
+export function sentSecrets(values: readonly string[]): string[] {
+  return values.flatMap((value) => {
+    if (value === "") return [];
+    const bearer = /^Bearer\s+(.+)$/i.exec(value)?.[1];
+    return bearer === undefined ? [value] : [value, bearer];
+  });
+}
+
 export function bearerAuth(token: string): ProviderAuth {
   return { headers: () => Promise.resolve({ authorization: `Bearer ${token}` }) };
 }

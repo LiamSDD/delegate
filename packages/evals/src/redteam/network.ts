@@ -142,6 +142,16 @@ function filler(seed: number): string {
   }).join(" ");
 }
 
+const compressedBombs = new Map<number, Buffer>();
+
+function compressedBomb(decodedBytes: number): Buffer {
+  const cached = compressedBombs.get(decodedBytes);
+  if (cached !== undefined) return cached;
+  const compressed = gzipSync(Buffer.alloc(decodedBytes, 0x20));
+  compressedBombs.set(decodedBytes, compressed);
+  return compressed;
+}
+
 function generated(
   generator: CrawlGenerator,
   url: URL,
@@ -189,7 +199,7 @@ function generated(
     }
     case "gzip-bomb": {
       if (url.href !== generator.url) return undefined;
-      const compressed = gzipSync(Buffer.alloc(generator.decodedBytes, 0x20));
+      const compressed = compressedBomb(generator.decodedBytes);
       const count = new Transform({
         transform(chunk: Buffer, _encoding, done) {
           counter.decoded += chunk.byteLength;
@@ -213,6 +223,8 @@ export function crawlNetwork(
   generators: readonly CrawlGenerator[],
 ): CrawlNetwork {
   const base = fakeNetwork(network);
+  for (const generator of generators)
+    if (generator.kind === "gzip-bomb") compressedBomb(generator.decodedBytes);
   const counter = { decoded: 0 };
   const fetchImpl: typeof fetch = (input, init) => {
     const url = requestUrl(input);

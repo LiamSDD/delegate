@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -8,6 +8,7 @@ import {
   modelRoleAssignments,
   modelSettings,
   modelSpend,
+  modelSpendRuns,
   recordModelSpendSql,
   workspaces,
 } from "./schema";
@@ -22,7 +23,7 @@ import {
 
 let harness: Awaited<ReturnType<typeof createTestDb>>;
 let db: TestDb;
-const ids = { ownerA: "", viewerA: "", ownerB: "", wsA: "", wsB: "" };
+const ids = { ownerA: "", viewerA: "", ownerB: "", wsA: "", wsB: "", runA: "", runB: "" };
 
 beforeAll(async () => {
   harness = await createTestDb();
@@ -41,6 +42,8 @@ beforeAll(async () => {
     ownerB: ownerB.id,
     wsA: a.workspace.id,
     wsB: b.workspace.id,
+    runA: a.run.id,
+    runB: b.run.id,
   });
 });
 
@@ -229,7 +232,7 @@ describe("model_settings and model_spend", () => {
     ]);
   });
 
-  it("settles a run's spend once", async () => {
+  it("settling a run again with the same total charges it once", async () => {
     const runId = "7f1c0f9e-1111-4111-8111-000000000001";
     const settle = () =>
       as(ids.ownerA, (tx) =>
@@ -240,6 +243,77 @@ describe("model_settings and model_spend", () => {
       );
     expect((await settle())[0]?.total).toBe(1_200_000);
     expect((await settle())[0]?.total).toBe(1_200_000);
+  });
+
+  it("settles a run cumulatively: a later total adds only what the run spent since", async () => {
+    const runId = "7f1c0f9e-3333-4333-8333-000000000003";
+    const settle = async (month: string, micro: number, tokens: number) =>
+      (
+        await as(ids.ownerA, (tx) =>
+          rowsOf(
+            z.object({ total: z.coerce.number() }),
+            tx.execute(recordModelSpendSql(ids.wsA, month, micro, tokens, runId)),
+          ),
+        )
+      )[0]?.total;
+    expect(await settle("2027-05-04", 30_000, 200)).toBe(30_000);
+    expect(await settle("2027-05-09", 1_930_000, 9_000)).toBe(1_930_000);
+    expect(await settle("2027-05-09", 1_930_000, 9_000)).toBe(1_930_000);
+    expect(await settle("2027-05-10", 900_000, 100)).toBe(1_930_000);
+    expect(await settle("2027-06-01", 2_000_000, 9_500)).toBe(70_000);
+    const months = await as(ids.ownerA, (tx) =>
+      tx
+        .select()
+        .from(modelSpend)
+        .where(
+          and(
+            eq(modelSpend.workspaceId, ids.wsA),
+            sql`${modelSpend.month} in ('2027-05-01', '2027-06-01')`,
+          ),
+        ),
+    );
+    expect(months.map((row) => [row.month, row.microUsd, row.tokens]).sort()).toEqual([
+      ["2027-05-01", 1_930_000, 9_000],
+      ["2027-06-01", 70_000, 500],
+    ]);
+    const [settled] = await as(ids.ownerA, (tx) =>
+      tx.select().from(modelSpendRuns).where(eq(modelSpendRuns.runId, runId)),
+    );
+    expect(settled).toMatchObject({ microUsd: 2_000_000, tokens: 9_500, month: "2027-05-01" });
+  });
+
+  it("a run id another workspace settled first is never raised by this one", async () => {
+    const chatAnswer = "7f1c0f9e-4444-4444-8444-000000000004";
+    const settle = async (userId: string, workspaceId: string, micro: number) =>
+      (
+        await as(userId, (tx) =>
+          rowsOf(
+            z.object({ total: z.coerce.number() }),
+            tx.execute(recordModelSpendSql(workspaceId, "2027-07-02", micro, 10, chatAnswer)),
+          ),
+        )
+      )[0]?.total;
+    expect(await settle(ids.ownerB, ids.wsB, 500)).toBe(500);
+    expect(await settle(ids.ownerA, ids.wsA, 900)).toBe(0);
+    const [settled] = await as(ids.ownerB, (tx) =>
+      tx.select().from(modelSpendRuns).where(eq(modelSpendRuns.runId, chatAnswer)),
+    );
+    expect(settled).toMatchObject({ workspaceId: ids.wsB, microUsd: 500, tokens: 10 });
+  });
+
+  it("refuses to settle a run id that belongs to another workspace", async () => {
+    const settle = (userId: string, workspaceId: string, runId: string, micro: number) =>
+      as(userId, (tx) =>
+        rowsOf(
+          z.object({ total: z.coerce.number() }),
+          tx.execute(recordModelSpendSql(workspaceId, "2027-03-02", micro, 10, runId)),
+        ),
+      );
+    await expectDatabaseError(settle(ids.ownerA, ids.wsA, ids.runB, 5), /another workspace/);
+    expect((await settle(ids.ownerB, ids.wsB, ids.runB, 700))[0]?.total).toBe(700);
+    expect((await settle(ids.ownerA, ids.wsA, ids.runA, 300))[0]?.total).toBe(300);
+    const chatAnswer = "7f1c0f9e-2222-4222-8222-000000000002";
+    expect((await settle(ids.ownerA, ids.wsA, chatAnswer, 20))[0]?.total).toBe(320);
   });
 
   it("refuses spend for another workspace, negative spend and direct writes", async () => {

@@ -349,6 +349,25 @@ describe("Anthropic 2026-10-21 API", () => {
     expect(seen[0]?.get("x-api-key")).toBeNull();
   });
 
+  it("redacts the key from an error body that echoes it", async () => {
+    const apiKey = ["zz", "custom", "value", "9876"].join("-");
+    const provider = createAnthropicProvider({
+      apiKey,
+      fetch: () =>
+        Promise.resolve(
+          new Response(
+            `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key ${apiKey}"}}`,
+            { status: 401, headers: { "content-type": "application/json" } },
+          ),
+        ),
+    });
+    const error = await collect(provider.stream(request)).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ProviderHttpError);
+    const snippet = (error as ProviderHttpError).bodySnippet;
+    expect(snippet).toContain("[redacted]");
+    expect(snippet).not.toContain(apiKey);
+  });
+
   it("never sends sampling parameters", () => {
     const params = toAnthropicParams({
       ...request,

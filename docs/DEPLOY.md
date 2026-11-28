@@ -9,6 +9,33 @@ The owner connection string is only used in step 2; the app never sees it. Promp
 
 Limits on the free tier: a function runs at most 300 s. Longer missions are checkpointed in `run_events`; when the lease expires, the next visit to the run page resumes it from the last finished step (ADR 0007).
 
+## Upgrading an existing deployment: this release
+
+Run the new migrations before you deploy the code. From this repository, run `sh scripts/neon-migrate.sh` and paste the Neon owner connection string at the hidden prompt. It applies every migration the database does not have yet and leaves the app login password and the Vercel variables alone. Deploying first would serve code that expects tables the database does not have.
+
+| Migration | What it adds |
+|---|---|
+| `0016_studio_code` | Studio code projects, their versions and builds, and the sandbox CPU ledger (`reserve_sandbox_cpu`, `settle_sandbox_cpu`) |
+| `0017_studio_public` | Studio public links and abuse reports, with publish, report, takedown, restore and the link sweep |
+| `0019_model_credentials` | Model keys sealed per row, role assignments, model settings and the monthly spend ledger (`record_model_spend`), all under FORCE row-level security; keys, roles and settings can be written only by owners and admins |
+| `0025_model_effort` | An optional effort level (`low`, `medium`, `high`, `xhigh`, `max`) for each model in a role assignment, checked by a constraint |
+| `0027_model_spend_run_owner` | `record_model_spend` refuses a run id that belongs to another workspace, and settles a run's total so far at every slice end, charging only what is new, so a run that waits for plan approval or hands off is charged for everything it spent |
+
+Migrations from other parts of this release are listed after these when they are merged.
+
+Run `neon-migrate.sh` only from the fully merged release. The migrator applies a migration only when it is newer than the last one the database has, so applying `0027` from a partial merge would make it skip any lower-numbered migration merged later.
+
+New environment variables (Vercel → *Project → Settings → Environment Variables*, Production):
+
+| Variable | Effect |
+|---|---|
+| `DELEGATE_ENCRYPTION_KEY` | Required to save model keys (Settings → Models); the same key also seals MCP connector secrets. 64 hex characters from `openssl rand -hex 32`. Without it, saving a key answers "Model keys cannot be saved because DELEGATE_ENCRYPTION_KEY is not set" and runs use the free models. Keep it stable: after a change, saved keys can no longer be opened, and runs that use them fail with "Add it again in Settings → Models". |
+| `DELEGATE_STUDIO` | `0` is the kill switch: Studio is off everywhere, production included. `1` turns Studio on outside production only. Leave it unset to follow `apps/web/src/flags.ts`. |
+| `DELEGATE_BYOK` | Development override: `1` turns on own model keys outside production. Production ignores it and follows the `MODELS.byok` flag in `apps/web/src/flags.ts`. |
+| `DELEGATE_STUDIO_CODE_GUESTS` | Development override: `1` opens the Studio code tier to every visitor outside production. Production ignores it and follows the `CODE_TIER` flag in `apps/web/src/flags.ts`. |
+
+**Owner step:** add `DELEGATE_ENCRYPTION_KEY` (required to save model keys), `DELEGATE_BYOK`, `DELEGATE_STUDIO` and `DELEGATE_STUDIO_CODE_GUESTS` to `.env.example` with the descriptions above. People who self-host or contribute start from a copy of that file; without `DELEGATE_ENCRYPTION_KEY` in it, their copy cannot save model keys.
+
 ## Ship-a-PR: Vercel Sandbox and the GitHub App
 
 Ship-a-PR (ADR 0011) runs the Engineer in a Vercel Sandbox and opens pull requests through a GitHub App you own. Both are free; neither is needed for the other missions.
@@ -50,7 +77,7 @@ These turn on `/settings/connections` features (ADR 0014). Add them in Vercel �
 
 | Variable | What it enables | How to get it |
 |---|---|---|
-| `DELEGATE_ENCRYPTION_KEY` | Storing MCP connector secrets (bearer tokens, API-key headers), AES-256-GCM at rest | `openssl rand -hex 32` (64 hex characters). Keep it stable: rotating it makes stored connector secrets unreadable, and those connectors must be re-added. |
+| `DELEGATE_ENCRYPTION_KEY` | Storing MCP connector secrets (bearer tokens, API-key headers) and model keys, AES-256-GCM at rest | `openssl rand -hex 32` (64 hex characters). Keep it stable: rotating it makes stored connector secrets and model keys unreadable, and they must be added again. |
 | `GITHUB_APP_CLIENT_ID` | "Connect GitHub" | GitHub → Settings → Developer settings → GitHub Apps → your app → *Client ID* |
 | `GITHUB_APP_CLIENT_SECRET` | "Connect GitHub" | Same page → *Generate a new client secret* |
 | `GITHUB_APP_SLUG` | The "Install on repositories" link | The last part of `https://github.com/apps/<slug>` |

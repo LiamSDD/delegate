@@ -1,12 +1,18 @@
-import { type CatalogProvider, loadProviderCatalog } from "../providers/catalog";
+import {
+  type CatalogProvider,
+  type CredentialFieldName,
+  loadProviderCatalog,
+} from "../providers/catalog";
 
 export interface KeyHint {
   severity: "info" | "warn";
   message: string;
 }
 
-const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\s*=\s*/;
+const ENV_ASSIGNMENT = /^(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=\s*/;
 const BEARER_PREFIX = /^bearer\s+/i;
+const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF]/g;
+const LINE_BREAK = /\s*[\r\n]+\s*/g;
 
 function unquote(value: string): string {
   const first = value.at(0);
@@ -16,9 +22,9 @@ function unquote(value: string): string {
 }
 
 export function normaliseSecretInput(raw: string): string {
-  let value = raw.trim().replace(ENV_ASSIGNMENT, "");
+  let value = raw.replace(ZERO_WIDTH, "").trim().replace(ENV_ASSIGNMENT, "");
   value = unquote(value.trim()).trim();
-  return value.replace(BEARER_PREFIX, "").trim();
+  return value.replace(BEARER_PREFIX, "").trim().replace(LINE_BREAK, "");
 }
 
 const sentence = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
@@ -49,4 +55,19 @@ export function keyHintsFor(provider: CatalogProvider, key: string): KeyHint[] {
 
 export function keyTail(key: string): string {
   return key.slice(-4);
+}
+
+function serviceAccountKeyId(json: string): string {
+  try {
+    const parsed = JSON.parse(json) as unknown;
+    if (typeof parsed !== "object" || parsed === null) return "";
+    const id = (parsed as Record<string, unknown>).private_key_id;
+    return typeof id === "string" ? id.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+export function secretTail(field: CredentialFieldName, value: string): string {
+  return keyTail(field === "serviceAccountJson" ? serviceAccountKeyId(value) : value.trim());
 }

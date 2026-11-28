@@ -100,6 +100,7 @@ describe("bring your own key runs", () => {
     runMission: (options: RunMissionOptions) => Promise<RunMissionResult>,
     resumeFrom?: readonly RunEvent[],
     flags = { byok: env.NODE_ENV !== "production" },
+    loadedByok: RunByok = BYOK,
   ) {
     const loads: { workspaceId: string; userId: string }[] = [];
     const settled: unknown[] = [];
@@ -115,7 +116,7 @@ describe("bring your own key runs", () => {
       loadPrompts: loadRepoPrompts,
       byok: (loaded) => {
         loads.push(loaded);
-        return Promise.resolve(BYOK);
+        return Promise.resolve(loadedByok);
       },
       settleSpend: (_scope, spend) => {
         settled.push(spend);
@@ -286,5 +287,97 @@ describe("bring your own key runs", () => {
     };
     const { settled } = await byokRun({ DELEGATE_BYOK: "1" }, reporting);
     expect(settled).toEqual([{ runId: "run-1", microUsd: 1_250_000, tokens: 1500 }]);
+  });
+
+  const usageThenThrow = async (options: RunMissionOptions): Promise<RunMissionResult> => {
+    await usageThenFail([])(options);
+    throw new Error("worker crashed");
+  };
+
+  it("settles the spend of a run whose mission throws, then rethrows", async () => {
+    const settled: unknown[] = [];
+    const runner = createRuntimeRunner({
+      env: { DELEGATE_BYOK: "1" },
+      flags: { byok: true },
+      runMission: usageThenThrow,
+      resumeMission: async (options) => {
+        await usageThenThrow({ ...options, missionId: "company-xray", input: {} });
+        return { status: "completed", resumed: true, skippedSteps: [], rerunSteps: [] };
+      },
+      loadPrompts: loadRepoPrompts,
+      byok: () => Promise.resolve(BYOK),
+      settleSpend: (_scope, spend) => {
+        settled.push(spend);
+        return Promise.resolve();
+      },
+    });
+    const start = (resumeFrom?: readonly RunEvent[]) =>
+      runner({
+        runId: "run-1",
+        missionId: "company-xray",
+        input: { url: "https://example.com/" },
+        emit: () => Promise.resolve(),
+        signal: new AbortController().signal,
+        awaitPlanApproval,
+        planApprover: { type: "guest", id: "g-1" },
+        scope,
+        ...(resumeFrom === undefined ? {} : { resumeFrom }),
+      });
+    await expect(start()).rejects.toThrow("worker crashed");
+    await expect(start([])).rejects.toThrow("worker crashed");
+    expect(settled).toEqual([
+      { runId: "run-1", microUsd: 1_200_000, tokens: 1200 },
+      { runId: "run-1", microUsd: 1_200_000, tokens: 1200 },
+    ]);
+  });
+
+  it("settles the run's total so far at every slice end, a yield included", async () => {
+    const yielding = async (options: RunMissionOptions): Promise<RunMissionResult> => {
+      await usageThenFail([])(options);
+      return { status: "yielded" };
+    };
+    const first = await byokRun({ DELEGATE_BYOK: "1" }, yielding);
+    expect(first.result).toEqual({ status: "yielded" });
+    expect(first.settled).toEqual([{ runId: "run-1", microUsd: 1_200_000, tokens: 1200 }]);
+    const logged = first.emitted.map(
+      (draft, index) =>
+        ({
+          runId: "run-1",
+          seq: index + 1,
+          at: "2026-11-28T10:00:00.000Z",
+          ...draft,
+        }) as unknown as RunEvent,
+    );
+    const second = await byokRun({ DELEGATE_BYOK: "1" }, usageThenFail([]), logged);
+    expect(second.settled).toEqual([{ runId: "run-1", microUsd: 2_400_000, tokens: 2400 }]);
+  });
+
+  it("refuses to start a run once this month's own-model spend limit is reached", async () => {
+    const calls: RunMissionOptions[] = [];
+    const spent: RunByok = { ...BYOK, caps: { ...BYOK.caps, monthRemainingMicroUsd: 0 } };
+    for (const resumeFrom of [undefined, []]) {
+      const { result, emitted, settled } = await byokRun(
+        { DELEGATE_BYOK: "1" },
+        usageThenFail(calls),
+        resumeFrom,
+        { byok: true },
+        spent,
+      );
+      expect(result).toEqual({ status: "failed" });
+      expect(settled).toEqual([]);
+      expect(emitted).toEqual([
+        {
+          type: "run.failed",
+          payload: {
+            error: {
+              code: "spend_limit_reached",
+              message:
+                "This month's spend limit for your own models is reached. Raise it in Settings → Models or switch to the free models.",
+            },
+          },
+        },
+      ]);
+    }
+    expect(calls).toEqual([]);
   });
 });

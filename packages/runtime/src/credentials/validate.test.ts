@@ -6,6 +6,7 @@ import { catalogProvider, loadProviderCatalog } from "../providers/catalog";
 import {
   authFor,
   baseUrlFor,
+  malformedFields,
   missingFields,
   validateCredential,
   type CredentialValues,
@@ -207,14 +208,60 @@ describe("missingFields, baseUrlFor and authFor", () => {
       }),
     ).toBe("https://r.openai.azure.com/openai/v1");
     expect(
-      baseUrlFor(catalogProvider(CATALOG, "vertex"), { projectId: "p 1", location: "global" }),
+      baseUrlFor(catalogProvider(CATALOG, "vertex"), {
+        projectId: "example.com:acme-prod",
+        location: "global",
+      }),
     ).toBe(
-      "https://aiplatform.googleapis.com/v1/projects/p%201/locations/global/endpoints/openapi",
+      "https://aiplatform.googleapis.com/v1/projects/example.com%3Aacme-prod/locations/global/endpoints/openapi",
     );
     expect(baseUrlFor(catalogProvider(CATALOG, "ollama"), {})).toBe("http://localhost:11434/v1");
     const azure = authFor(catalogProvider(CATALOG, "azure-openai"), { apiKey: "k" }, {});
     expect(await azure.headers({ method: "GET", url: "u", body: "" })).toEqual({ "api-key": "k" });
     const ollama = authFor(catalogProvider(CATALOG, "ollama"), {}, {});
     expect(await ollama.headers({ method: "GET", url: "u", body: "" })).toEqual({});
+  });
+});
+
+describe("field formats", () => {
+  const bedrock = catalogProvider(CATALOG, "bedrock");
+  const vertex = catalogProvider(CATALOG, "vertex");
+
+  it("accept real regions, project ids and locations", () => {
+    for (const region of ["us-east-1", "eu-central-2", "ap-southeast-4", "us-gov-west-1"])
+      expect(malformedFields(bedrock, { region })).toEqual([]);
+    for (const projectId of ["acme-prod", "my-project-123456", "example.com:acme-prod"])
+      expect(malformedFields(vertex, { projectId, location: "global" })).toEqual([]);
+    for (const location of ["global", "us-central1", "europe-west4", "northamerica-northeast1"])
+      expect(malformedFields(vertex, { projectId: "acme-prod", location })).toEqual([]);
+  });
+
+  it("refuse values that would bend the provider URL", () => {
+    for (const region of ["evil.example", "us-east-1.evil", "US-EAST-1", "us-east-1/x", "us"])
+      expect(malformedFields(bedrock, { region })).toEqual(["region"]);
+    for (const projectId of ["p 1", "acme/../x", "Acme-Prod", "ab", "acme-prod-"])
+      expect(malformedFields(vertex, { projectId, location: "global" })).toEqual(["projectId"]);
+    for (const location of ["global/../x", "us central1", "Global", "europe-west4?x"])
+      expect(malformedFields(vertex, { projectId: "acme-prod", location })).toEqual(["location"]);
+    expect(() => baseUrlFor(bedrock, { region: "evil.example" })).toThrow(
+      "Region must look like us-east-1.",
+    );
+    expect(() => baseUrlFor(vertex, { projectId: "p 1", location: "global" })).toThrow(
+      "Project id",
+    );
+  });
+
+  it("stop the check before any request", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    const check = await validateCredential(
+      bedrock,
+      { region: "us-east-1.evil", apiKey: "k" },
+      { fetchImpl },
+    );
+    expect(check).toMatchObject({
+      status: "needs_field",
+      message: "Region must look like us-east-1.",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

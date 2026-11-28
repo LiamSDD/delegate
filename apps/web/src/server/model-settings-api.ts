@@ -17,13 +17,12 @@ import {
   readBody,
 } from "./connections-api";
 import {
-  assignRoleModels,
   deleteCredential,
   ModelCredentialError,
   modelsOverview,
   saveCredential,
+  saveModelSettings,
   testCredential,
-  updateModelSettings,
   type StoreDeps,
 } from "./model-credentials";
 import { type AppDatabase } from "./db";
@@ -88,6 +87,7 @@ const off = () => apiError(404, "not_found", "Not found.");
 
 function storeError(failure: unknown): Response {
   if (failure instanceof ModelCredentialError) {
+    if (failure.code === "forbidden") return apiError(403, "forbidden", failure.message);
     const status =
       failure.code === "encryption_key_missing" ? 503 : failure.code === "not_found" ? 404 : 400;
     return apiError(
@@ -161,7 +161,11 @@ export async function handleDeleteCredential(
   if (guard !== null) return guard;
   const { app, session } = await existingSession(request, deps);
   if (session === null || !z.uuid().safeParse(credentialId).success) return off();
-  if (!(await deleteCredential(deps.store(app), session, credentialId))) return off();
+  try {
+    if (!(await deleteCredential(deps.store(app), session, credentialId))) return off();
+  } catch (failure) {
+    return storeError(failure);
+  }
   return Response.json({ deleted: true }, { headers: NO_STORE });
 }
 
@@ -200,13 +204,12 @@ export async function handleSetRoles(request: Request, deps: ModelSettingsDeps) 
   const { app, session, headers } = await ensuredSession(request, deps);
   const store = deps.store(app);
   try {
-    await assignRoleModels(store, session, parsed.data.roles);
+    await saveModelSettings(store, session, parsed.data);
   } catch (failure) {
     if (failure instanceof ModelCredentialError && failure.code === "not_found")
       return apiError(400, "invalid_request", "Unknown credential.");
     return storeError(failure);
   }
-  await updateModelSettings(store, session, parsed.data);
   return Response.json(await modelsOverview(store, session, deps.now?.() ?? new Date()), {
     headers: { ...NO_STORE, ...headers },
   });

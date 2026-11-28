@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { bearerAuth } from "./auth";
+import { bearerAuth, headerAuth } from "./auth";
 import { createOpenAIResponsesProvider, toResponsesBody } from "./openai-responses";
 import {
   CreditExhaustedError,
@@ -209,6 +209,23 @@ describe("createOpenAIResponsesProvider", () => {
     ).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ProviderHttpError);
     expect((failure as ProviderHttpError).bodySnippet).not.toContain(leaked);
+  });
+
+  it("redacts an echoed key of any shape sent through a header", async () => {
+    const apiKey = ["zz", "custom", "value", "9876"].join("-");
+    const failure = await collect(
+      providerWith(
+        () =>
+          new Response(`{"error":{"message":"Access denied for key ${apiKey}"}}`, {
+            status: 401,
+          }),
+        [],
+        { auth: headerAuth("api-key", apiKey) },
+      ).stream(TOOL_REQUEST, {}),
+    ).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ProviderHttpError);
+    expect((failure as ProviderHttpError).bodySnippet).toContain("[redacted]");
+    expect((failure as ProviderHttpError).bodySnippet).not.toContain(apiKey);
   });
 
   it("maps an incomplete response and a failed response", async () => {

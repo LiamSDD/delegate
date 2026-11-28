@@ -120,6 +120,13 @@
       "when": 1795696844158,
       "tag": "0025_model_effort",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795696844160,
+      "tag": "0027_model_spend_run_owner",
+      "breakpoints": true
     }
   ]
 }

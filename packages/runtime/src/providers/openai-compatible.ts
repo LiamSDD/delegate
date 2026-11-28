@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { ProviderAuthError, type ProviderAuth } from "./auth";
+import { redactSecrets } from "../redact";
+import { ProviderAuthError, sentSecrets, type ProviderAuth } from "./auth";
 import { SseLimitError, SseTimeoutError, parseSse, readBoundedText } from "./sse";
 import {
   classifyCredit,
@@ -183,6 +184,7 @@ export function createOpenAICompatibleProvider(options: OpenAICompatibleOptions)
     request: ModelRequest,
     streamOptions: StreamOptions | undefined,
     jsonMode: boolean,
+    sent: Set<string>,
   ): Promise<Response> {
     const headersTimeoutMs = streamOptions?.timeouts?.firstTokenMs ?? timeoutMs;
     const controller = new AbortController();
@@ -198,13 +200,20 @@ export function createOpenAICompatibleProvider(options: OpenAICompatibleOptions)
       accept: "text/event-stream",
     };
     const body = JSON.stringify(toWireBody(request, jsonMode));
+    for (const secret of sentSecrets([options.apiKey ?? ""])) sent.add(secret);
     if (options.auth !== undefined) {
       try {
-        Object.assign(headers, await options.auth.headers({ method: "POST", url, body }));
+        const signed = await options.auth.headers({ method: "POST", url, body });
+        for (const secret of sentSecrets(Object.values(signed))) sent.add(secret);
+        Object.assign(headers, signed);
       } catch (error) {
         clearTimeout(timer);
         if (error instanceof ProviderAuthError)
-          throw new ProviderHttpError(options.id, error.status, error.message);
+          throw new ProviderHttpError(
+            options.id,
+            error.status,
+            redactSecrets(error.message, [...sent]),
+          );
         throw error;
       }
     } else if (options.apiKey !== undefined && options.apiKey !== "")
@@ -238,13 +247,15 @@ export function createOpenAICompatibleProvider(options: OpenAICompatibleOptions)
     const callTotalMs = streamOptions?.timeouts?.totalMs ?? totalTimeoutMs;
     const jsonMode =
       request.responseFormat?.type === "json_object" && !withoutJsonMode.has(request.model);
-    let response = await open(request, streamOptions, jsonMode);
+    const sent = new Set<string>();
+    const redacted = (text: string) => redactSecrets(text, [...sent]);
+    let response = await open(request, streamOptions, jsonMode, sent);
     if (jsonMode && JSON_MODE_REJECTION_STATUSES.has(response.status)) {
       const reason = await snippet(response, idleTimeoutMs);
       if (!JSON_MODE_REJECTION_PATTERN.test(reason))
-        throw new ProviderHttpError(options.id, response.status, reason);
+        throw new ProviderHttpError(options.id, response.status, redacted(reason));
       withoutJsonMode.add(request.model);
-      response = await open(request, streamOptions, false);
+      response = await open(request, streamOptions, false, sent);
     }
     if (response.status === 429 || response.status === 402) {
       const retryAfterMs = parseRetryAfter(response.headers, now());
@@ -252,13 +263,13 @@ export function createOpenAICompatibleProvider(options: OpenAICompatibleOptions)
       if (classifyCredit(response.status, parseErrorBody(text)) === "no_credit")
         throw new CreditExhaustedError(options.id);
       if (response.status === 429) throw new RateLimitedError(options.id, retryAfterMs);
-      throw new ProviderHttpError(options.id, response.status, text);
+      throw new ProviderHttpError(options.id, response.status, redacted(text));
     }
     if (!response.ok) {
       throw new ProviderHttpError(
         options.id,
         response.status,
-        await snippet(response, idleTimeoutMs),
+        redacted(await snippet(response, idleTimeoutMs)),
       );
     }
     if (response.body === null)

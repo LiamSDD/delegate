@@ -59,6 +59,7 @@ import {
 } from "./session";
 import { buildRunView } from "./run-view-api";
 import { withInvocation } from "./invocation";
+import { loggableError } from "./log-error";
 import {
   createRunEventStream,
   parseResumeSeq,
@@ -481,7 +482,7 @@ export async function handleCreateRun(request: Request, deps: ApiDeps): Promise<
       { status: 201, headers: { ...NO_STORE, ...cookieHeaders } },
     );
   } catch (error: unknown) {
-    console.error("create run failed", error);
+    console.error("create run failed", loggableError(error));
     return apiError(500, "internal", "The run could not be created.");
   }
 }
@@ -780,7 +781,7 @@ export async function handlePlanDecision(
         ? apiError(403, "forbidden", "Your role cannot decide this plan.")
         : apiError(409, "no_pending_plan", "This plan was already decided.");
     }
-    console.error("plan decision failed", error);
+    console.error("plan decision failed", loggableError(error));
     return apiError(500, "internal", "The decision could not be recorded.");
   }
   deps.schedule(() => wakeRun(guest.app, guest.session.userId, runId, deps));
@@ -880,7 +881,7 @@ export async function handleForkRun(
     );
   } catch (error: unknown) {
     if (isRunsPausedError(error)) return runsPausedResponse();
-    console.error("fork run failed", runId, error);
+    console.error("fork run failed", runId, loggableError(error));
     return apiError(500, "internal", "The run could not be forked.");
   }
 }

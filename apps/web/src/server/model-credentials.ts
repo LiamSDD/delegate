@@ -1,8 +1,10 @@
 import {
+  members,
   modelCredentials,
   modelRoleAssignments,
   modelSettings,
   modelSpend,
+  type TenantTx,
   withTenant,
 } from "@delegate/db";
 import {
@@ -11,12 +13,12 @@ import {
   endpointFromFields,
   DEFAULT_BYOK_CONTEXT_WINDOW,
   EFFORT_LABELS,
-  keyTail,
   loadProviderCatalog,
   MODEL_ROLES,
   modelDisplayName,
   modelEffort,
   normaliseSecretInput,
+  secretTail,
   type CatalogProvider,
   type CredentialFieldName,
   type EffortLevel,
@@ -26,6 +28,7 @@ import {
 } from "@delegate/runtime";
 import {
   CustomBaseUrlError,
+  fieldFormatProblem,
   missingFields,
   pinnedFetchFor,
   validateCredential,
@@ -33,7 +36,7 @@ import {
   type CredentialCheck,
   type CredentialValues,
 } from "@delegate/runtime/server";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 
 import { type AppDatabase } from "./db";
 import { MODEL_KEYS_ENCRYPTION_MISSING_MESSAGE, type SecretBox } from "./secrets";
@@ -95,7 +98,7 @@ export interface CredentialSummary {
 }
 
 export type ModelCredentialErrorCode =
-  "encryption_key_missing" | "needs_field" | "invalid_field" | "not_found" | "limit";
+  "encryption_key_missing" | "needs_field" | "invalid_field" | "not_found" | "limit" | "forbidden";
 
 export class ModelCredentialError extends Error {
   override readonly name = "ModelCredentialError";
@@ -109,6 +112,9 @@ export class ModelCredentialError extends Error {
 
 export const MAX_CREDENTIALS = 20;
 export const MAX_ENTRIES_PER_ROLE = 3;
+export const MODEL_KEYS_FORBIDDEN_MESSAGE = "Your role cannot change model keys.";
+
+const WRITER_ROLES = new Set(["owner", "admin"]);
 
 const FIELD_NAMES = new Set<string>(CREDENTIAL_FIELD_NAMES);
 
@@ -141,11 +147,8 @@ function cleanValues(
 }
 
 function tailOf(provider: CatalogProvider, values: CredentialValues): string {
-  const secretValue = provider.fields
-    .filter((field) => field.secret)
-    .map((field) => values[field.name] ?? "")
-    .find((value) => value !== "");
-  return secretValue === undefined ? "" : keyTail(secretValue.trim());
+  const secret = provider.fields.find((field) => field.secret && (values[field.name] ?? "") !== "");
+  return secret === undefined ? "" : secretTail(secret.name, values[secret.name] ?? "");
 }
 
 type CredentialRow = typeof modelCredentials.$inferSelect;
@@ -162,6 +165,23 @@ function summaryOf(row: CredentialRow): CredentialSummary {
     lastStatus: row.lastStatus ?? null,
   };
 }
+
+async function requireWriter(deps: StoreDeps, scope: StoreScope): Promise<void> {
+  const [member] = await withTenant(deps.app.db, scope.userId, (tx) =>
+    tx
+      .select({ role: members.role })
+      .from(members)
+      .where(and(eq(members.workspaceId, scope.workspaceId), eq(members.userId, scope.userId))),
+  );
+  if (member === undefined || !WRITER_ROLES.has(member.role))
+    throw new ModelCredentialError("forbidden", MODEL_KEYS_FORBIDDEN_MESSAGE);
+}
+
+const limitReached = () =>
+  new ModelCredentialError(
+    "limit",
+    `A workspace can save at most ${String(MAX_CREDENTIALS)} model keys.`,
+  );
 
 function validateDeps(deps: StoreDeps, endpoint: { fetchImpl: typeof fetch } | null = null) {
   const fetchImpl = endpoint?.fetchImpl ?? deps.fetchImpl;
@@ -182,6 +202,8 @@ export async function saveCredential(
   },
 ): Promise<{ summary: CredentialSummary; check: CredentialCheck }> {
   const box = requireBox(deps);
+  const scope = { userId: input.actorId, workspaceId: input.workspaceId };
+  await requireWriter(deps, scope);
   const provider = catalogProvider(loadProviderCatalog(), input.providerId);
   const values = cleanValues(provider, input.values);
   const missing = missingFields(provider, values);
@@ -189,21 +211,23 @@ export async function saveCredential(
     const labels = provider.fields.filter((f) => missing.includes(f.name)).map((f) => f.label);
     throw new ModelCredentialError("needs_field", `${provider.name} needs: ${labels.join(", ")}.`);
   }
-  const existing = await listCredentials(deps, {
-    userId: input.actorId,
-    workspaceId: input.workspaceId,
-  });
-  if (existing.length >= MAX_CREDENTIALS)
-    throw new ModelCredentialError(
-      "limit",
-      `A workspace can save at most ${String(MAX_CREDENTIALS)} model keys.`,
-    );
+  const problem = fieldFormatProblem(provider, values);
+  if (problem !== undefined) throw new ModelCredentialError("needs_field", problem);
+  if ((await credentialCount(deps, scope)) >= MAX_CREDENTIALS) throw limitReached();
   const endpoint = await checkedEndpoint(deps, provider, values);
   const check = await validateCredential(provider, values, validateDeps(deps, endpoint));
   const id = crypto.randomUUID();
   const label = input.label.trim().slice(0, 80) || provider.name;
-  const [row] = await withTenant(deps.app.db, input.actorId, (tx) =>
-    tx
+  const [row] = await withTenant(deps.app.db, input.actorId, async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`model_credentials:${input.workspaceId}`}, 0))`,
+    );
+    const [existing] = await tx
+      .select({ total: count() })
+      .from(modelCredentials)
+      .where(eq(modelCredentials.workspaceId, input.workspaceId));
+    if ((existing?.total ?? 0) >= MAX_CREDENTIALS) throw limitReached();
+    return tx
       .insert(modelCredentials)
       .values({
         id,
@@ -216,10 +240,20 @@ export async function saveCredential(
         lastCheckedAt: deps.now?.() ?? new Date(),
         lastStatus: check.status,
       })
-      .returning(),
-  );
+      .returning();
+  });
   if (row === undefined) throw new ModelCredentialError("not_found", "The key was not saved.");
   return { summary: summaryOf(row), check };
+}
+
+async function credentialCount(deps: StoreDeps, scope: StoreScope): Promise<number> {
+  const [row] = await withTenant(deps.app.db, scope.userId, (tx) =>
+    tx
+      .select({ total: count() })
+      .from(modelCredentials)
+      .where(eq(modelCredentials.workspaceId, scope.workspaceId)),
+  );
+  return row?.total ?? 0;
 }
 
 export async function listCredentials(
@@ -241,6 +275,7 @@ export async function deleteCredential(
   scope: StoreScope,
   credentialId: string,
 ): Promise<boolean> {
+  await requireWriter(deps, scope);
   const deleted = await withTenant(deps.app.db, scope.userId, (tx) =>
     tx
       .delete(modelCredentials)
@@ -311,6 +346,7 @@ export async function testCredential(
   credentialId: string,
 ): Promise<CredentialCheck> {
   const box = requireBox(deps);
+  await requireWriter(deps, scope);
   const row = await credentialRow(deps, scope, credentialId);
   const values = openValues(box, row);
   const check: CredentialCheck =
@@ -347,7 +383,7 @@ export type RoleModelChoice = Readonly<
   >
 >;
 
-export async function assignRoleModels(
+async function checkRoleChoice(
   deps: StoreDeps,
   scope: StoreScope,
   choice: RoleModelChoice,
@@ -378,24 +414,39 @@ export async function assignRoleModels(
         );
     }
   }
-  await withTenant(deps.app.db, scope.userId, async (tx) => {
-    await tx
-      .delete(modelRoleAssignments)
-      .where(eq(modelRoleAssignments.workspaceId, scope.workspaceId));
-    const rows = MODEL_ROLES.flatMap((role) =>
-      choice[role].map((entry, position) => ({
-        workspaceId: scope.workspaceId,
-        role,
-        position,
-        credentialId: entry.credentialId,
-        model: entry.model.trim(),
-        contextWindow: entry.contextWindow ?? null,
-        supportsTools: entry.supportsTools ?? true,
-        effort: entry.effort ?? null,
-      })),
-    );
-    if (rows.length > 0) await tx.insert(modelRoleAssignments).values(rows);
-  });
+}
+
+async function writeRoleChoice(
+  tx: TenantTx,
+  scope: StoreScope,
+  choice: RoleModelChoice,
+): Promise<void> {
+  await tx
+    .delete(modelRoleAssignments)
+    .where(eq(modelRoleAssignments.workspaceId, scope.workspaceId));
+  const rows = MODEL_ROLES.flatMap((role) =>
+    choice[role].map((entry, position) => ({
+      workspaceId: scope.workspaceId,
+      role,
+      position,
+      credentialId: entry.credentialId,
+      model: entry.model.trim(),
+      contextWindow: entry.contextWindow ?? null,
+      supportsTools: entry.supportsTools ?? true,
+      effort: entry.effort ?? null,
+    })),
+  );
+  if (rows.length > 0) await tx.insert(modelRoleAssignments).values(rows);
+}
+
+export async function assignRoleModels(
+  deps: StoreDeps,
+  scope: StoreScope,
+  choice: RoleModelChoice,
+): Promise<void> {
+  await requireWriter(deps, scope);
+  await checkRoleChoice(deps, scope, choice);
+  await withTenant(deps.app.db, scope.userId, (tx) => writeRoleChoice(tx, scope, choice));
 }
 
 const monthStart = (now: Date): string =>
@@ -575,16 +626,18 @@ export async function modelsOverview(
   };
 }
 
-export async function updateModelSettings(
-  deps: StoreDeps,
+export interface ModelSettingsInput {
+  fallbackToFree: boolean;
+  useFreeModels: boolean;
+  runCapUsd: number;
+  monthCapUsd: number;
+  unpricedTokenCap: number;
+}
+
+async function writeSettings(
+  tx: TenantTx,
   scope: StoreScope,
-  input: {
-    fallbackToFree: boolean;
-    useFreeModels: boolean;
-    runCapUsd: number;
-    monthCapUsd: number;
-    unpricedTokenCap: number;
-  },
+  input: ModelSettingsInput,
 ): Promise<void> {
   const values = {
     fallbackToFree: input.fallbackToFree,
@@ -593,10 +646,21 @@ export async function updateModelSettings(
     monthCapMicroUsd: Math.round(input.monthCapUsd * 1_000_000),
     unpricedTokenCap: input.unpricedTokenCap,
   };
-  await withTenant(deps.app.db, scope.userId, (tx) =>
-    tx
-      .insert(modelSettings)
-      .values({ workspaceId: scope.workspaceId, ...values })
-      .onConflictDoUpdate({ target: modelSettings.workspaceId, set: values }),
-  );
+  await tx
+    .insert(modelSettings)
+    .values({ workspaceId: scope.workspaceId, ...values })
+    .onConflictDoUpdate({ target: modelSettings.workspaceId, set: values });
+}
+
+export async function saveModelSettings(
+  deps: StoreDeps,
+  scope: StoreScope,
+  input: ModelSettingsInput & { roles: RoleModelChoice },
+): Promise<void> {
+  await requireWriter(deps, scope);
+  await checkRoleChoice(deps, scope, input.roles);
+  await withTenant(deps.app.db, scope.userId, async (tx) => {
+    await writeRoleChoice(tx, scope, input.roles);
+    await writeSettings(tx, scope, input);
+  });
 }

@@ -15,7 +15,7 @@ import {
 
 import { type Audience, type RunContext } from "./agent/context";
 import { hasByokEntries } from "./byok";
-import { byokRunBudget, everyByokEntryUnpriced } from "./byok-provider";
+import { byokRunBudget, anyByokEntryUnpriced } from "./byok-provider";
 import { type PlannedRunOptions } from "./agent/mission-runner";
 import { type ExistingArtifact } from "./durable/checkpoints";
 import { type RunEvent } from "./events";
@@ -363,7 +363,7 @@ export function missionPolicies(
   const connected = runtime.connected?.(options) ?? options.findInstallation !== undefined;
   const policies = runtime.policies(audience, connected);
   if (!hasByokEntries(options.byok)) return policies;
-  const budget = byokRunBudget(options.byok.caps, everyByokEntryUnpriced(options.byok));
+  const budget = byokRunBudget(options.byok.caps, anyByokEntryUnpriced(options.byok));
   return withByokSpendCap(policies, budget.maxMicroUsd);
 }
 

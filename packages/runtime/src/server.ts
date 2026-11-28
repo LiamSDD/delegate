@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 
-import { defaultPolicy, ownerDefaultPolicy, withConnectorAccess } from "@delegate/policy";
+import {
+  defaultPolicy,
+  ownerDefaultPolicy,
+  type Policy,
+  withByokSpendCap,
+  withConnectorAccess,
+} from "@delegate/policy";
 import {
   type StudioCodeMissionDeps,
   type StudioMissionDeps,
@@ -76,7 +82,7 @@ import { type ToolApprovalGate } from "./tools/approvals";
 import { type RegisteredTool } from "./tools/registry";
 import { hasByokEntries, type RunByok } from "./byok";
 import { guardByokEmit } from "./byok-redact";
-import { byokRunBudget, createByokProvider, everyByokEntryUnpriced } from "./byok-provider";
+import { byokRunBudget, createByokProvider, anyByokEntryUnpriced } from "./byok-provider";
 import { type CredentialValues } from "./credentials/validate";
 
 export * from "./index";
@@ -313,8 +319,15 @@ export function byokCredentialFor(
 
 export function runBudgetFor(audience: Audience, byok: RunByok | undefined): RunBudgetLimits {
   return hasByokEntries(byok)
-    ? byokRunBudget(byok.caps, everyByokEntryUnpriced(byok))
+    ? byokRunBudget(byok.caps, anyByokEntryUnpriced(byok))
     : RUN_BUDGETS[audience];
+}
+
+export function assistantPolicies(audience: Audience, byok: RunByok | undefined): Policy[] {
+  const base = [audience === "public-demo" ? defaultPolicy : ownerDefaultPolicy];
+  return hasByokEntries(byok)
+    ? withByokSpendCap(base, runBudgetFor(audience, byok).maxMicroUsd)
+    : base;
 }
 
 export function createServerProvider(
@@ -578,7 +591,7 @@ async function learnFromRun(
           }
         : REFLECT_BUDGET,
     }),
-    policies: [audience === "public-demo" ? defaultPolicy : ownerDefaultPolicy],
+    policies: assistantPolicies(audience, options.byok),
     createProvider: (entry) =>
       createServerProvider(
         entry,
@@ -717,10 +730,10 @@ export function answerQuestion(options: AnswerQuestionOptions): AsyncGenerator<A
           emitter: createRunEmitter(reportOwnKeyUsage(options.onOwnKeyUsage)),
           budget: new Budget({
             run: hasByokEntries(options.byok)
-              ? byokRunBudget(options.byok.caps, everyByokEntryUnpriced(options.byok))
+              ? byokRunBudget(options.byok.caps, anyByokEntryUnpriced(options.byok))
               : CHAT_BUDGETS[options.audience],
           }),
-          policies: [options.audience === "public-demo" ? defaultPolicy : ownerDefaultPolicy],
+          policies: assistantPolicies(options.audience, options.byok),
           createProvider: (entry) =>
             createServerProvider(
               entry,

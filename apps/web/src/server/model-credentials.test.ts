@@ -10,14 +10,17 @@ import {
   deleteCredential,
   listCredentials,
   loadRunCredentials,
+  MAX_CREDENTIALS,
   ModelCredentialError,
   modelsOverview,
   saveCredential,
+  saveModelSettings,
   testCredential,
   type StoreDeps,
 } from "./model-credentials";
 import { createSecretBox, MODEL_KEYS_ENCRYPTION_MISSING_MESSAGE } from "./secrets";
 import { resolveGuest } from "./session";
+import { workspaceWithMember } from "./member-testing";
 
 const secret = "s".repeat(32);
 let app: AppDatabase;
@@ -51,6 +54,14 @@ function deps(overrides: Partial<StoreDeps> = {}): StoreDeps {
     ...overrides,
   };
 }
+
+const SETTINGS = {
+  fallbackToFree: false,
+  useFreeModels: false,
+  runCapUsd: 2,
+  monthCapUsd: 20,
+  unpricedTokenCap: 300_000,
+};
 
 async function storedRow(userId: string, id: string) {
   const [row] = await withTenant(app.db, userId, (tx) =>
@@ -101,6 +112,23 @@ describe("model credential store", () => {
         values: { apiKey: "k", password: "p" },
       }),
     ).rejects.toMatchObject({ code: "invalid_field" });
+    let calls = 0;
+    await expect(
+      saveCredential(
+        deps({
+          fetchImpl: () => {
+            calls += 1;
+            return modelsResponse();
+          },
+        }),
+        {
+          ...base,
+          providerId: "bedrock",
+          values: { region: "us-east-1.evil.example", apiKey: "k" },
+        },
+      ),
+    ).rejects.toMatchObject({ code: "needs_field", message: "Region must look like us-east-1." });
+    expect(calls).toBe(0);
   });
 
   it("refuses to save without DELEGATE_ENCRYPTION_KEY", async () => {
@@ -433,5 +461,156 @@ describe("model credential store", () => {
     expect(byok !== null && "roles" in byok ? byok.roles.fast[0]?.model : null).toBe(
       "gpt-6.2-astra",
     );
+  });
+
+  it("writes roles and settings together or not at all", async () => {
+    const session = await guest();
+    const store = deps();
+    const save = (label: string) =>
+      saveCredential(store, {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        providerId: "openai",
+        label,
+        values: { apiKey: `key-${label}` },
+      });
+    const first = await save("a");
+    const second = await save("b");
+    const only = (credentialId: string) => ({
+      planner: [],
+      worker: [{ credentialId, model: "gpt-6.2-astra" }],
+      fast: [],
+    });
+    await saveModelSettings(store, session, { roles: only(first.summary.id), ...SETTINGS });
+    await expect(
+      saveModelSettings(store, session, {
+        roles: only(second.summary.id),
+        ...SETTINGS,
+        runCapUsd: 50,
+        monthCapUsd: 10,
+      }),
+    ).rejects.toThrow();
+    const overview = await modelsOverview(store, session, new Date("2026-11-28T10:00:00Z"));
+    expect(overview.roles.worker).toEqual([
+      expect.objectContaining({ credentialId: first.summary.id, model: "gpt-6.2-astra" }),
+    ]);
+    expect(overview.settings).toMatchObject({ runCapUsd: 2, monthCapUsd: 20 });
+  });
+
+  it("refuses a viewer's writes before any provider call", async () => {
+    const { database, owner: session, member: viewer } = await workspaceWithMember("viewer");
+    let calls = 0;
+    const store = deps({
+      app: database,
+      fetchImpl: () => {
+        calls += 1;
+        return modelsResponse();
+      },
+    });
+    const { summary } = await saveCredential(store, {
+      workspaceId: session.workspaceId,
+      actorId: session.userId,
+      providerId: "openai",
+      label: "Owner",
+      values: { apiKey: "key-owner" },
+    });
+    calls = 0;
+    const forbidden = { code: "forbidden" };
+    await expect(
+      saveCredential(store, {
+        workspaceId: viewer.workspaceId,
+        actorId: viewer.userId,
+        providerId: "openai",
+        label: "Viewer",
+        values: { apiKey: "key-viewer" },
+      }),
+    ).rejects.toMatchObject(forbidden);
+    await expect(
+      saveModelSettings(store, viewer, {
+        roles: { planner: [], worker: [{ credentialId: summary.id, model: "m" }], fast: [] },
+        ...SETTINGS,
+      }),
+    ).rejects.toMatchObject(forbidden);
+    await expect(testCredential(store, viewer, summary.id)).rejects.toMatchObject(forbidden);
+    await expect(deleteCredential(store, viewer, summary.id)).rejects.toMatchObject(forbidden);
+    expect(calls).toBe(0);
+    expect((await listCredentials(store, session)).map((row) => row.id)).toEqual([summary.id]);
+    await database.close();
+  });
+
+  it("holds the key limit when saves race", async () => {
+    const session = await guest();
+    const store = deps();
+    const save = (index: number) =>
+      saveCredential(store, {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        providerId: "openai",
+        label: `K${String(index)}`,
+        values: { apiKey: `key-${String(index)}` },
+      });
+    for (let index = 0; index < MAX_CREDENTIALS - 1; index += 1) await save(index);
+    const raced = await Promise.allSettled([save(100), save(101), save(102)]);
+    expect(raced.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+    expect(await listCredentials(store, session)).toHaveLength(MAX_CREDENTIALS);
+  });
+
+  it("never opens a saved key no role uses", async () => {
+    const session = await guest();
+    const store = deps();
+    const save = (label: string) =>
+      saveCredential(store, {
+        workspaceId: session.workspaceId,
+        actorId: session.userId,
+        providerId: "openai",
+        label,
+        values: { apiKey: `key-${label}` },
+      });
+    const used = await save("used");
+    const unused = await save("unused");
+    await withTenant(app.db, session.userId, (tx) =>
+      tx
+        .update(modelCredentials)
+        .set({ ciphertext: "not-a-sealed-value" })
+        .where(eq(modelCredentials.id, unused.summary.id)),
+    );
+    await assignRoleModels(store, session, {
+      planner: [],
+      worker: [{ credentialId: used.summary.id, model: "gpt-6.2-astra" }],
+      fast: [],
+    });
+    const byok = opened(await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z")));
+    expect(byok?.credentials.map((credential) => credential.credentialId)).toEqual([
+      used.summary.id,
+    ]);
+  });
+
+  it("labels a Vertex key by its service account key id, not the JSON's last characters", async () => {
+    const session = await guest();
+    const store = deps({
+      fetchImpl: () => Promise.resolve(new Response("{}", { status: 401 })),
+    });
+    const account = JSON.stringify({
+      type: "service_account",
+      private_key_id: "0f3e9a7c5b21d4e8",
+      private_key: "placeholder, not a key",
+      client_email: "delegate@acme-prod.iam.gserviceaccount.com",
+    });
+    const base = {
+      workspaceId: session.workspaceId,
+      actorId: session.userId,
+      providerId: "vertex",
+      label: "Vertex",
+    };
+    const json = await saveCredential(store, {
+      ...base,
+      values: { projectId: "acme-prod", location: "global", serviceAccountJson: account },
+    });
+    expect(json.summary.keyTail).toBe("d4e8");
+    const token = await saveCredential(store, {
+      ...base,
+      values: { projectId: "acme-prod", location: "global", accessToken: "ya29.token.wxyz" },
+    });
+    expect(token.summary.keyTail).toBe("wxyz");
   });
 });
