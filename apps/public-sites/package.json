@@ -4,6 +4,13 @@
   "private": true,
   "description": "The separate public origin for guests' 72-hour Studio pages: a banner shell, an isolated content route, robots.txt and the report endpoint. No session, no cookies, no Delegate interface.",
   "type": "module",
+  "exports": {
+    "./deps": "./src/lib/deps.ts",
+    "./handlers": "./src/lib/handlers.ts",
+    "./embeds": "./src/lib/embeds.ts",
+    "./embed-loader": "./src/lib/embed-loader.ts",
+    "./site": "./src/lib/site.ts"
+  },
   "scripts": {
     "dev": "next dev --port 3100",
     "build": "next build",

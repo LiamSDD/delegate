@@ -2,6 +2,13 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { isEmbedPath } from "@/lib/agents/embed";
 import {
+  isPublicSitePath,
+  notFoundResponse,
+  publicHost,
+  publicHostResponse,
+  requestHost,
+} from "@/lib/public-host";
+import {
   buildContentSecurityPolicy,
   EMBED_REQUEST_HEADER,
   isHandOffPath,
@@ -15,7 +22,27 @@ import {
   sessionCookieOptions,
 } from "@/server/session-cookie";
 
+function isPrefetch(request: NextRequest): boolean {
+  return (
+    request.headers.has("next-router-prefetch") || request.headers.get("purpose") === "prefetch"
+  );
+}
+
 export function proxy(request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl;
+  const host = publicHost(process.env);
+  if (host !== null && requestHost(request) === host) return publicHostResponse(request);
+  if (isPublicSitePath(pathname)) return notFoundResponse();
+  if (pathname.length > 1 && pathname.endsWith("/")) {
+    const target = new URL(request.url);
+    target.pathname = pathname.slice(0, -1);
+    return NextResponse.redirect(target, 308);
+  }
+  if (pathname.startsWith("/api") || isPrefetch(request)) return NextResponse.next();
+  return pageResponse(request);
+}
+
+function pageResponse(request: NextRequest): NextResponse {
   const nonce = createNonce();
   const embed = isEmbedPath(request.nextUrl.pathname);
   const policy = buildContentSecurityPolicy({
@@ -47,13 +74,5 @@ export function proxy(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  matcher: [
-    {
-      source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
-  ],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

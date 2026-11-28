@@ -1,7 +1,13 @@
 import { sampleSpec } from "@delegate/studio/testing";
 import { describe, expect, it } from "vitest";
 
-import { createSqlReader, ReaderMisconfiguredError } from "./reader";
+import {
+  createSqlReader,
+  ReaderMisconfiguredError,
+  readerRoleQuery,
+  SET_READER_ROLE,
+  type Statement,
+} from "./reader";
 
 const SLUG = "AbCdEfGhIjKlMnOpQrStUv";
 
@@ -94,5 +100,23 @@ describe("the public reader", () => {
       Promise.resolve(text.includes("has_table_privilege") ? [{ wide: false }] : [{ slug: 1 }]),
     );
     expect(await reader.resolve(SLUG)).toBeNull();
+  });
+});
+
+describe("the reader role query", () => {
+  it("runs every reader statement after switching to the reader role in the same transaction", async () => {
+    const transactions: Statement[][] = [];
+    const query = readerRoleQuery((statements) => {
+      transactions.push([...statements]);
+      return Promise.resolve([[], [{ ok: true }]]);
+    });
+    expect(await query("select * from resolve_public_link($1)", [SLUG])).toEqual([{ ok: true }]);
+    expect(transactions).toEqual([
+      [
+        { text: "set local role delegate_public_reader", params: [] },
+        { text: "select * from resolve_public_link($1)", params: [SLUG] },
+      ],
+    ]);
+    expect(SET_READER_ROLE).toBe("set local role delegate_public_reader");
   });
 });

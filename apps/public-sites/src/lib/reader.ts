@@ -13,6 +13,9 @@ import {
 import { z } from "zod";
 
 export const READER_ENV = "PUBLIC_READER_DATABASE_URL" as const;
+export const APP_DATABASE_ENV = "DATABASE_URL" as const;
+export const READER_ROLE = "delegate_public_reader" as const;
+export const SET_READER_ROLE = `set local role ${READER_ROLE}`;
 
 export interface PublicPage {
   slug: string;
@@ -180,6 +183,35 @@ export function createSqlReader(query: Query): PublicReader {
       return rows.length === 0 ? null : parseEmbedFileRow(path, rows[0]);
     },
   };
+}
+
+export interface Statement {
+  text: string;
+  params: readonly unknown[];
+}
+
+export type Transaction = (statements: readonly Statement[]) => Promise<unknown[][]>;
+
+export function readerRoleQuery(transaction: Transaction): Query {
+  return async (text, params) => {
+    const results = await transaction([
+      { text: SET_READER_ROLE, params: [] },
+      { text, params },
+    ]);
+    return results[1] ?? [];
+  };
+}
+
+export function createNeonRoleReader(connectionString: string): PublicReader {
+  const sql = neon(z.url().parse(connectionString));
+  return createSqlReader(
+    readerRoleQuery(async (statements) => {
+      const results = await sql.transaction((txn) =>
+        statements.map((statement) => txn.query(statement.text, [...statement.params])),
+      );
+      return results as unknown[][];
+    }),
+  );
 }
 
 export function createNeonReader(connectionString: string): PublicReader {

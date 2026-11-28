@@ -432,6 +432,9 @@ importers:
       '@delegate/policy':
         specifier: workspace:*
         version: link:../../packages/policy
+      '@delegate/public-sites':
+        specifier: workspace:*
+        version: link:../public-sites
       '@delegate/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime

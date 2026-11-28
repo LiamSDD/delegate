@@ -50,18 +50,141 @@ describe("proxy framing", () => {
 });
 
 describe("proxy matcher", () => {
-  it("leaves every /api/studio/** route, the isolated content routes included, outside the page CSP", () => {
+  it("runs on every route but static files, so the public host can refuse the app", () => {
     const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
-    expect(matches("/studio/6f1c3a52-3c5e-4d3c-9d55-0d2f3c1e9b10")).toBe(true);
+    for (const url of ["/", "/studio/x", "/api/studio/projects", "/public-site/p/x", "/e/x/"])
+      expect(matches(url), url).toBe(true);
+    for (const url of ["/_next/static/chunks/app.js", "/_next/image", "/favicon.ico"])
+      expect(matches(url), url).toBe(false);
+  });
+
+  it("leaves every /api/** route, the isolated content routes included, outside the page CSP", () => {
     for (const url of [
       "/api/studio/preview/v1.abc.def/index.html",
       "/api/studio/preview/v1.abc.def/assets/kit.js",
-      "/api/studio/content/AbCdEfGhIjKlMnOpQrStUv/",
       "/api/studio/content/AbCdEfGhIjKlMnOpQrStUv/assets/kit.css",
       "/api/studio/projects",
       "/api/studio/ai/v1",
-    ])
-      expect(matches(url), url).toBe(false);
+    ]) {
+      const response = proxy(new NextRequest(`http://localhost${url}`));
+      expect(response.headers.get("Content-Security-Policy"), url).toBeNull();
+      expect(response.headers.get("set-cookie"), url).toBeNull();
+      expect(response.headers.get("x-middleware-next"), url).toBe("1");
+    }
+  });
+
+  it("skips prefetches as before", () => {
+    const response = proxy(
+      new NextRequest("http://localhost/runs", { headers: { "next-router-prefetch": "1" } }),
+    );
+    expect(response.headers.get("Content-Security-Policy")).toBeNull();
+  });
+
+  it("removes a trailing slash on Delegate's own host, as Next.js did", () => {
+    const response = proxy(new NextRequest("http://localhost/runs/?tab=all"));
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe("http://localhost/runs?tab=all");
+  });
+});
+
+describe("proxy on the public host", () => {
+  const PUBLIC = "https://delegate-pages.vercel.app";
+  const at = (url: string, init?: ConstructorParameters<typeof NextRequest>[1]) =>
+    proxy(new NextRequest(url, init));
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const onPublicHost = () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "trydelegate.app");
+    vi.stubEnv("STUDIO_PUBLIC_ORIGIN", PUBLIC);
+  };
+
+  it("serves the public site's routes there, slash kept, under the internal prefix", () => {
+    onPublicHost();
+    const cases: [string, string][] = [
+      ["/", "/public-site"],
+      ["/embed.js", "/public-site/embed.js"],
+      ["/shell.css", "/public-site/shell.css"],
+      ["/robots.txt", "/public-site/robots.txt"],
+      ["/p/AbCdEfGhIjKlMnOpQrStUv", "/public-site/p/AbCdEfGhIjKlMnOpQrStUv"],
+      ["/r/AbCdEfGhIjKlMnOpQrStUv", "/public-site/r/AbCdEfGhIjKlMnOpQrStUv"],
+      [
+        "/e/6f1c3a52-3c5e-4d3c-9d55-0d2f3c1e9b10/",
+        "/public-site/e/6f1c3a52-3c5e-4d3c-9d55-0d2f3c1e9b10/",
+      ],
+      [
+        "/api/studio/content/AbCdEfGhIjKlMnOpQrStUv/assets/kit.css",
+        "/public-site/api/studio/content/AbCdEfGhIjKlMnOpQrStUv/assets/kit.css",
+      ],
+    ];
+    for (const [path, internal] of cases) {
+      const response = at(`${PUBLIC}${path}?report=seen`);
+      expect(response.headers.get("x-middleware-rewrite"), path).toBe(
+        `${PUBLIC}${internal}?report=seen`,
+      );
+      expect(response.headers.get("X-Robots-Tag"), path).toBe(
+        "noindex, nofollow, noarchive, nosnippet",
+      );
+      expect(response.headers.get("Content-Security-Policy"), path).toBeNull();
+    }
+  });
+
+  it("answers 404 for every Delegate page and API there, and never sets a cookie", () => {
+    onPublicHost();
+    vi.stubEnv("DELEGATE_SESSION_SECRET", "p".repeat(32));
+    for (const path of [
+      "/runs",
+      "/studio/x",
+      "/settings/models",
+      "/api/studio/projects",
+      "/api/mcp",
+      "/.well-known/agent-card.json",
+      "/embed/6f1c3a52-3c5e-4d3c-9d55-0d2f3c1e9b10",
+      "/public-site/p/x",
+      "/p/a/b",
+    ]) {
+      const response = at(`${PUBLIC}${path}`, { headers: { cookie: "delegate_session=x" } });
+      expect(response.status, path).toBe(404);
+      expect(response.headers.get("set-cookie"), path).toBeNull();
+      expect(response.headers.get("x-middleware-rewrite"), path).toBeNull();
+    }
+  });
+
+  it("keeps the internal prefix unreachable on Delegate's own host", () => {
+    onPublicHost();
+    for (const path of ["/public-site", "/public-site/p/x", "/public-site/embed.js"])
+      expect(at(`https://trydelegate.app${path}`).status, path).toBe(404);
+  });
+
+  it("routes by the Host header the request arrived with", () => {
+    onPublicHost();
+    const viaHeader = proxy(
+      new NextRequest("http://localhost:3000/p/AbCdEfGhIjKlMnOpQrStUv", {
+        headers: { host: "delegate-pages.vercel.app" },
+      }),
+    );
+    expect(viaHeader.headers.get("x-middleware-rewrite")).toBe(
+      "http://localhost:3000/public-site/p/AbCdEfGhIjKlMnOpQrStUv",
+    );
+    const own = proxy(
+      new NextRequest("http://localhost:3000/runs", { headers: { host: "trydelegate.app" } }),
+    );
+    expect(own.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+  });
+
+  it("routes nothing to the public site when the origin is unset or on Delegate's own site", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "trydelegate.app");
+    expect(at(`${PUBLIC}/p/x`).headers.get("x-middleware-rewrite")).toBeNull();
+    vi.stubEnv("STUDIO_PUBLIC_ORIGIN", "https://pages.trydelegate.app");
+    expect(at("https://pages.trydelegate.app/p/x").headers.get("x-middleware-rewrite")).toBeNull();
+    vi.stubEnv("STUDIO_PUBLIC_ORIGIN", "https://trydelegate.app");
+    const own = at("https://trydelegate.app/runs");
+    expect(own.status).toBe(200);
+    expect(own.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
   });
 });
 

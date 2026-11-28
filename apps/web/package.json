@@ -18,6 +18,7 @@
     "@delegate/interop": "workspace:*",
     "@delegate/mcp-server": "workspace:*",
     "@delegate/policy": "workspace:*",
+    "@delegate/public-sites": "workspace:*",
     "@delegate/runtime": "workspace:*",
     "@delegate/sdk": "workspace:*",
     "@delegate/studio": "workspace:*",
