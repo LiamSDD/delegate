@@ -436,6 +436,7 @@ export const STUDIO_CODE_COPY = {
     "This workspace has used its code-build time for the month. The kit still builds instantly; code builds return when the month resets.",
   quotaGuests:
     "Guest code builds are used up for today. Connect GitHub for a monthly allowance, or build with the kit now.",
+  guestsSignIn: "Code builds need a connected GitHub account. The kit builds this for you now.",
   guestsPaused:
     "Code builds for guests are paused until next month so that connected workspaces keep theirs. The kit still works.",
   sandboxUnavailable:

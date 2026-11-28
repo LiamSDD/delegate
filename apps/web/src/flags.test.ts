@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  CODE_TIER_FOR_GUESTS,
+  codeTierGuestFlags,
   isByokEnabled,
+  isCodeTierOpenTo,
   isFakeRunnerEnabled,
   isOwnerModeEnabled,
   isShipAPrEnabled,
@@ -94,5 +97,17 @@ describe("isByokEnabled", () => {
   it("follows the flag when it is on", () => {
     expect(isByokEnabled({ NODE_ENV: "production" }, { byok: true })).toBe(true);
     expect(isByokEnabled({ NODE_ENV: "development" }, { byok: false })).toBe(false);
+  });
+});
+
+describe("isCodeTierOpenTo", () => {
+  it("lets owner and connected workspaces build code", () => {
+    for (const tier of ["owner", "connected"] as const) expect(isCodeTierOpenTo(tier)).toBe(true);
+    expect(isCodeTierOpenTo("guest")).toBe(false);
+    expect(isCodeTierOpenTo("guest", { guests: true })).toBe(true);
+    expect(CODE_TIER_FOR_GUESTS).toBe(false);
+    expect(
+      codeTierGuestFlags({ NODE_ENV: "production", DELEGATE_STUDIO_CODE_GUESTS: "1" }).guests,
+    ).toBe(false);
   });
 });

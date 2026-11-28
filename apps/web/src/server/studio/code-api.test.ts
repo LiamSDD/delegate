@@ -251,3 +251,24 @@ describe("code tier API", () => {
     expect(await studioCodeMissionDeps(null as never, ctx, STUDIO_OFF)).toBeUndefined();
   });
 });
+
+describe("the code tier for guests", () => {
+  it("refuses a guest before any sandbox is reserved", async () => {
+    const wired = wire();
+    const response = await handleCreateCodeProject(
+      studioTestRequest(
+        "/api/studio/code/projects",
+        json({ brief: "a habit tracker", templateId: "vite-react" }),
+      ),
+      wired.deps,
+      { NODE_ENV: "development", DELEGATE_STUDIO: "1" },
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      error: { message: STUDIO_CODE_COPY.guestsSignIn },
+      fallback: { tier: "kit" },
+    });
+    expect(wired.runs).toHaveLength(0);
+    expect(wired.deps.tasks).toHaveLength(0);
+  });
+});

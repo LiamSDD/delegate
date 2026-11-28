@@ -13,6 +13,8 @@ import {
 } from "@delegate/studio";
 import { z } from "zod";
 
+import { codeTierGuestFlags, isCodeTierOpenTo } from "@/flags";
+
 import type { ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
 import { executeRun } from "../execute-run";
@@ -221,6 +223,8 @@ export async function handleCreateCodeProject(
   const { studio, code } = started;
   const parsed = await body(request, CreateCodeProjectRequestSchema);
   if (parsed instanceof Response) return parsed;
+  if (!isCodeTierOpenTo(code.tier, codeTierGuestFlags(env)))
+    return fallbackResponse(403, "sandbox_quota", STUDIO_CODE_COPY.guestsSignIn, studio.headers);
   const template = code.templates.get(parsed.templateId);
   if (template === null)
     return studioError(400, "invalid_request", "That template is not available.", {
@@ -356,6 +360,8 @@ export async function handleCodeChange(
   if (project.activeRunId !== null) return storeError("run_active", studio.headers);
   if (project.headVersionId !== parsed.parentVersionId)
     return storeError("stale_parent", studio.headers);
+  if (!isCodeTierOpenTo(code.tier, codeTierGuestFlags(env)))
+    return fallbackResponse(403, "sandbox_quota", STUDIO_CODE_COPY.guestsSignIn, studio.headers);
   const quota = quotaMessage(await code.meter.usage(studio.session.workspaceId, code.tier));
   if (quota !== null) return fallbackResponse(429, "sandbox_quota", quota, studio.headers);
   const run = await startCodeRun(deps, started, {

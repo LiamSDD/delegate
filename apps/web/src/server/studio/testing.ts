@@ -9,7 +9,11 @@ import { createRateLimiter } from "../session";
 
 export const STUDIO_TEST_ORIGIN = "http://localhost:3000";
 export const STUDIO_OFF = { NODE_ENV: "production" };
-export const STUDIO_ON = { NODE_ENV: "development", DELEGATE_STUDIO: "1" };
+export const STUDIO_ON = {
+  NODE_ENV: "development",
+  DELEGATE_STUDIO: "1",
+  DELEGATE_STUDIO_CODE_GUESTS: "1",
+};
 export const STUDIO_TEST_SECRET = "s".repeat(32);
 
 export type StudioTestDeps = ApiDeps & { tasks: (() => Promise<void>)[] };

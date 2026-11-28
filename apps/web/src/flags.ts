@@ -78,3 +78,27 @@ export function isByokEnabled(
   if (env.DELEGATE_BYOK === "1" && env.NODE_ENV !== "production") return true;
   return flags.byok;
 }
+
+export const CODE_TIER_FOR_GUESTS = false;
+
+export type CodeTierAudience = "owner" | "connected" | "guest";
+
+export interface CodeGuestsEnv {
+  NODE_ENV?: string | undefined;
+  DELEGATE_STUDIO_CODE_GUESTS?: string | undefined;
+}
+
+export function codeTierGuestFlags(env: CodeGuestsEnv): { guests: boolean } {
+  return {
+    guests:
+      CODE_TIER_FOR_GUESTS ||
+      (env.DELEGATE_STUDIO_CODE_GUESTS === "1" && env.NODE_ENV !== "production"),
+  };
+}
+
+export function isCodeTierOpenTo(
+  tier: CodeTierAudience,
+  flags: { guests: boolean } = { guests: CODE_TIER_FOR_GUESTS },
+): boolean {
+  return tier !== "guest" || flags.guests;
+}
