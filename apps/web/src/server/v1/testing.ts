@@ -224,6 +224,7 @@ export interface TestWebhooks {
   dns: Map<string, string[]>;
   sealed: string[];
   standardHeaders: boolean;
+  taskPushes: boolean;
 }
 
 export function createTestWebhooks(
@@ -250,6 +251,7 @@ export function createTestWebhooks(
     respond: () => ({ kind: "response", status: 200, excerpt: "ok", retryAfterMs: null }),
     dns: new Map(),
     standardHeaders: false,
+    taskPushes: false,
     runtime: {
       schedule: (task) => {
         background.tasks.push(task());
@@ -262,6 +264,7 @@ export function createTestWebhooks(
       box: () => box,
       now: () => state.clock.now,
       standardHeaders: () => state.standardHeaders,
+      taskPushes: () => state.taskPushes,
     },
   };
   return state;

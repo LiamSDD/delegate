@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   index,
+  integer,
   pgPolicy,
   pgTable,
   text,
@@ -11,7 +12,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { apiTokens } from "./connections";
-import { admins, appRole, currentUserId, definerPolicies, tenantPolicies } from "./rls";
+import { admins, appRole, currentUserId, definerPolicies, operators, tenantPolicies } from "./rls";
+import { runs } from "./runs";
 import { users, workspaces } from "./tenancy";
 
 export const OAUTH_SCOPES = ["missions:run", "agents:run"] as const;
@@ -117,5 +119,49 @@ export const oauthCodes = pgTable(
       sql`${t.createdBy} = ${currentUserId}`,
     ),
     ...definerPolicies("oauth_codes", ["select", "update", "delete"]),
+  ],
+).enableRLS();
+
+export const a2aPushConfigs = pgTable(
+  "a2a_push_configs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .default(currentUserId)
+      .references(() => users.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    origin: text("origin").notNull(),
+    contextId: text("context_id").notNull(),
+    tokenCiphertext: text("token_ciphertext").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    lastStatus: integer("last_status"),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("a2a_push_configs_run_idx").on(t.runId, t.createdAt),
+    check(
+      "a2a_push_configs_url_https",
+      sql`${t.url} ~ '^https://' and char_length(${t.url}) <= 2048`,
+    ),
+    check(
+      "a2a_push_configs_origin_format",
+      sql`${t.origin} ~ '^https?://[^/]+$' and char_length(${t.origin}) <= 300`,
+    ),
+    check("a2a_push_configs_context_id_length", sql`char_length(${t.contextId}) between 1 and 64`),
+    check("a2a_push_configs_attempts_range", sql`${t.attempts} between 0 and 10`),
+    ...tenantPolicies(
+      "a2a_push_configs",
+      t.workspaceId,
+      { select: operators, insert: operators, update: operators, delete: operators },
+      sql`${t.createdBy} = ${currentUserId}`,
+    ),
   ],
 ).enableRLS();

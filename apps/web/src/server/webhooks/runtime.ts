@@ -13,6 +13,7 @@ export interface WebhookRuntime {
   box: () => SecretBox | null;
   now: () => Date;
   standardHeaders: () => boolean;
+  taskPushes: () => boolean;
 }
 
 function logFailure(error: unknown): void {
@@ -60,6 +61,7 @@ function defaultRuntime(): WebhookRuntime {
     box: boxFromEnvironment,
     now: () => new Date(),
     standardHeaders: () => isInteropEnabled("standardWebhooks", process.env),
+    taskPushes: () => isInteropEnabled("a2a", process.env),
   };
   return holder.__delegateWebhookRuntime;
 }

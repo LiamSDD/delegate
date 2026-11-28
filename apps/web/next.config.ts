@@ -21,6 +21,11 @@ export const WELL_KNOWN_REWRITES: readonly { source: string; destination: string
     source: "/.well-known/oauth-authorization-server",
     destination: "/api/oauth/authorization-server",
   },
+  { source: "/.well-known/agent-card.json", destination: "/api/a2a/card" },
+  {
+    source: "/a2a/:agentId/.well-known/agent-card.json",
+    destination: "/api/a2a/agents/:agentId/card",
+  },
 ];
 
 const nextConfig: NextConfig = {
@@ -31,6 +36,7 @@ const nextConfig: NextConfig = {
     "@delegate/runtime",
     "@delegate/db",
     "@delegate/evals",
+    "@delegate/interop",
     "@delegate/mcp-server",
     "@delegate/sdk",
     "@delegate/policy",

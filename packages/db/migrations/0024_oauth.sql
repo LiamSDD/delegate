@@ -85,6 +85,37 @@ GRANT UPDATE (token_id) ON TABLE oauth_codes TO delegate_app;--> statement-break
 GRANT SELECT, DELETE ON TABLE oauth_grants TO delegate_definer;--> statement-breakpoint
 GRANT SELECT, DELETE ON TABLE oauth_codes TO delegate_definer;--> statement-breakpoint
 GRANT UPDATE (used_at) ON TABLE oauth_codes TO delegate_definer;--> statement-breakpoint
+CREATE TABLE "a2a_push_configs" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"workspace_id" uuid NOT NULL,
+	"run_id" uuid NOT NULL,
+	"created_by" uuid DEFAULT nullif(current_setting('app.user_id', true), '')::uuid NOT NULL,
+	"url" text NOT NULL,
+	"origin" text NOT NULL,
+	"context_id" text NOT NULL,
+	"token_ciphertext" text NOT NULL,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"last_status" integer,
+	"delivered_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "a2a_push_configs_url_https" CHECK ("a2a_push_configs"."url" ~ '^https://' and char_length("a2a_push_configs"."url") <= 2048),
+	CONSTRAINT "a2a_push_configs_origin_format" CHECK ("a2a_push_configs"."origin" ~ '^https?://[^/]+$' and char_length("a2a_push_configs"."origin") <= 300),
+	CONSTRAINT "a2a_push_configs_context_id_length" CHECK (char_length("a2a_push_configs"."context_id") between 1 and 64),
+	CONSTRAINT "a2a_push_configs_attempts_range" CHECK ("a2a_push_configs"."attempts" between 0 and 10)
+);
+--> statement-breakpoint
+ALTER TABLE "a2a_push_configs" ADD CONSTRAINT "a2a_push_configs_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "a2a_push_configs" ADD CONSTRAINT "a2a_push_configs_run_id_runs_id_fk" FOREIGN KEY ("run_id") REFERENCES "public"."runs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "a2a_push_configs" ADD CONSTRAINT "a2a_push_configs_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "a2a_push_configs_run_idx" ON "a2a_push_configs" USING btree ("run_id","created_at");--> statement-breakpoint
+ALTER TABLE "a2a_push_configs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE a2a_push_configs FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE POLICY "a2a_push_configs_select" ON "a2a_push_configs" AS PERMISSIVE FOR SELECT TO "delegate_app" USING (app_workspace_role("a2a_push_configs"."workspace_id") in ('owner', 'admin', 'operator'));--> statement-breakpoint
+CREATE POLICY "a2a_push_configs_insert" ON "a2a_push_configs" AS PERMISSIVE FOR INSERT TO "delegate_app" WITH CHECK (app_workspace_role("a2a_push_configs"."workspace_id") in ('owner', 'admin', 'operator') and "a2a_push_configs"."created_by" = nullif(current_setting('app.user_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "a2a_push_configs_update" ON "a2a_push_configs" AS PERMISSIVE FOR UPDATE TO "delegate_app" USING (app_workspace_role("a2a_push_configs"."workspace_id") in ('owner', 'admin', 'operator')) WITH CHECK (app_workspace_role("a2a_push_configs"."workspace_id") in ('owner', 'admin', 'operator'));--> statement-breakpoint
+CREATE POLICY "a2a_push_configs_delete" ON "a2a_push_configs" AS PERMISSIVE FOR DELETE TO "delegate_app" USING (app_workspace_role("a2a_push_configs"."workspace_id") in ('owner', 'admin', 'operator'));--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE ON TABLE a2a_push_configs TO delegate_app;--> statement-breakpoint
+GRANT UPDATE (attempts, last_status, delivered_at) ON TABLE a2a_push_configs TO delegate_app;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION oauth_code_defaults()
 RETURNS trigger
 LANGUAGE plpgsql

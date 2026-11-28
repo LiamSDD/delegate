@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { withTenant } from "./client";
 import {
+  a2aPushConfigs,
   apiTokens,
   idempotencyKeys,
   webhookDeliveries,
@@ -94,6 +95,7 @@ const ERASED_BY_CASCADE = [
   "studio_public_links",
   "studio_public_reports",
   "model_role_assignments",
+  "a2a_push_configs",
 ] as const;
 
 const KEPT = ["members", "studio_sandbox_cpu"] as const;
@@ -151,6 +153,7 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["custom_agents", customAgents, customAgents.workspaceId],
   ["oauth_grants", oauthGrants, oauthGrants.workspaceId],
   ["oauth_codes", oauthCodes, oauthCodes.workspaceId],
+  ["a2a_push_configs", a2aPushConfigs, a2aPushConfigs.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {

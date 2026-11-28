@@ -52,6 +52,13 @@ export const DOC_MANIFEST: readonly ManifestEntry[] = [
     summary: "Call Delegate from your coding agent over MCP with a workspace token.",
   },
   {
+    source: "docs/guides/a2a.md",
+    slug: ["guides", "a2a"],
+    section: "guides",
+    label: "Call Delegate from A2A agents",
+    summary: "Agent cards, JSON-RPC tasks, streaming and signed push for every mission and agent.",
+  },
+  {
     source: "docs/guides/connect-mcp-servers.md",
     slug: ["guides", "mcp-servers"],
     section: "guides",

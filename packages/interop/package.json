@@ -1,0 +1,32 @@
+{
+  "name": "@delegate/interop",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Interoperability formats: A2A agent cards, tasks and JSON-RPC, and the files other agent builders import.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./a2a": {
+      "types": "./src/a2a/index.ts",
+      "default": "./src/a2a/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
