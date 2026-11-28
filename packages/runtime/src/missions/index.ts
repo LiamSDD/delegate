@@ -8,6 +8,8 @@ import {
   StudioCodeShipInputSchema,
   StudioInputSchema,
   StudioPublicInputSchema,
+  StudioEmbedInputSchema,
+  StudioEmbedResultSchema,
   StudioShipInputSchema,
   StudioShipResultSchema,
   StudioVersionArtifactSchema,
@@ -33,6 +35,7 @@ import { STUDIO_SHIP_CAPABILITIES } from "./studio-ship/plan";
 import { STUDIO_CODE_CAPABILITIES } from "./studio-code/plan";
 import { STUDIO_CODE_SHIP_CAPABILITIES } from "./studio-code-ship/plan";
 import { STUDIO_PUBLIC_CAPABILITIES } from "./studio-public/plan";
+import { STUDIO_EMBED_CAPABILITIES } from "./studio-embed/plan";
 
 export const MISSIONS = {
   "company-xray": {
@@ -150,6 +153,16 @@ export const MISSIONS = {
     deliverableKind: STUDIO_ARTIFACT_KINDS.publicLink,
     capabilities: [...STUDIO_PUBLIC_CAPABILITIES],
   },
+  "studio-embed": {
+    id: "studio-embed",
+    title: "Studio embed",
+    description:
+      "Serves a static build (a kit page or a Vite app) inside frames on the sites its owner lists, from the separate public origin, after an automatic safety scan of the exact files and a person's approval of those bytes. Server builds are embedded from the owner's own deployment and never served by Delegate.",
+    inputSchema: StudioEmbedInputSchema,
+    deliverableSchema: StudioEmbedResultSchema,
+    deliverableKind: STUDIO_ARTIFACT_KINDS.embedResult,
+    capabilities: [...STUDIO_EMBED_CAPABILITIES],
+  },
 } as const;
 
 export type MissionId = keyof typeof MISSIONS;
@@ -168,3 +181,4 @@ export * from "./studio-ship";
 export * from "./studio-code";
 export * from "./studio-code-ship";
 export * from "./studio-public";
+export * from "./studio-embed";

@@ -8,10 +8,13 @@ import {
 import { embedOutputHash, sha256Hex } from "../node";
 import {
   type BuildFile,
+  type EmbedApprovalDesk,
+  type EmbedApprovalRequest,
   type EmbedScanner,
   type EmbedStore,
   type EmbedStoreRefusal,
   type EmbedStoreResult,
+  type PublicApprovalDecision,
 } from "../ports";
 import { publicScanVerdict, type PublicScanFinding } from "../public";
 import { sequentialUuids } from "./code";
@@ -190,6 +193,27 @@ export function createFakeEmbedScanner(): EmbedScanner {
         findings,
       };
       return Promise.resolve(result);
+    },
+  };
+}
+
+export interface MemoryEmbedApprovalDesk extends EmbedApprovalDesk {
+  opened: EmbedApprovalRequest[];
+  decide(approvalId: string, decision: PublicApprovalDecision): void;
+}
+
+export function createMemoryEmbedApprovalDesk(): MemoryEmbedApprovalDesk {
+  const opened: EmbedApprovalRequest[] = [];
+  const decisions = new Map<string, PublicApprovalDecision>();
+  return {
+    opened,
+    open(request) {
+      if (!opened.some((entry) => entry.approvalId === request.approvalId)) opened.push(request);
+      return Promise.resolve();
+    },
+    decision: (approvalId) => Promise.resolve(decisions.get(approvalId) ?? null),
+    decide(approvalId, decision) {
+      decisions.set(approvalId, decision);
     },
   };
 }

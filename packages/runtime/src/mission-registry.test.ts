@@ -54,6 +54,7 @@ describe("mission registry", () => {
       "studio",
       "studio-code",
       "studio-code-ship",
+      "studio-embed",
       "studio-public",
       "studio-ship",
     ]);

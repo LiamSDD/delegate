@@ -5,6 +5,7 @@ import { defaultPolicy, ownerDefaultPolicy, withConnectorAccess } from "@delegat
 import {
   type StudioCodeMissionDeps,
   type StudioMissionDeps,
+  type StudioEmbedMissionDeps,
   type StudioPublicMissionDeps,
 } from "@delegate/studio";
 
@@ -140,6 +141,7 @@ export interface RunMissionOptions {
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
   studioPublic?: StudioPublicMissionDeps;
+  studioEmbed?: StudioEmbedMissionDeps;
 }
 
 export interface MissionConnections {
@@ -803,7 +805,7 @@ export {
   parseDiagnostics,
 } from "./studio-code";
 export { createDeployHandoff, isFullStackReady, smokeHarnessSource } from "./studio-fullstack";
-export { createPublicPageScanner, isPublicScannerReady } from "./studio-public";
+export { createEmbedScanner, createPublicPageScanner, isPublicScannerReady } from "./studio-public";
 export {
   STUDIO_CODE_NOT_AVAILABLE,
   type StudioCodeRunDependencies,

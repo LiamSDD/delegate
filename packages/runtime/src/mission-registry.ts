@@ -7,6 +7,7 @@ import {
   studioBuildPolicies,
   studioCodePolicies,
   studioCodeShipPolicies,
+  studioEmbedPolicies,
   studioPublicPolicies,
   studioShipPolicies,
   type Policy,
@@ -35,6 +36,7 @@ import { runStudio } from "./missions/studio/run";
 import { runStudioCode } from "./missions/studio-code/run";
 import { runStudioCodeShip } from "./missions/studio-code-ship/run";
 import { runStudioPublic } from "./missions/studio-public/run";
+import { runStudioEmbed } from "./missions/studio-embed/run";
 import { type ModelsConfig } from "./models";
 import { createSandboxProvider } from "./sandbox";
 import { SandboxUnavailableError, type SandboxProvider } from "./sandbox/types";
@@ -350,6 +352,24 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
           run,
         }),
       );
+    },
+  },
+  "studio-embed": {
+    restorable: true,
+    fetchPages: RESEARCH_FETCH_PAGES,
+    policies: (audience) => studioEmbedPolicies(audience),
+    async execute(execution) {
+      const { options, ctx, run } = execution;
+      const input = MISSIONS["studio-embed"].inputSchema.parse(execution.input);
+      const result = await runStudioEmbed({
+        ctx,
+        input,
+        deps: options.studioEmbed,
+        ...existing(execution),
+        ...(execution.priorEvents === undefined ? {} : { priorEvents: execution.priorEvents }),
+        run,
+      });
+      return done(result.outcome);
     },
   },
 };

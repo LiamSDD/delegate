@@ -34,6 +34,10 @@ export const EMBED_COPY = {
   staticOnly:
     "Only static builds (kit pages and Vite apps) can be served as embeds. Embed a server build from your own deployment's address.",
   busy: "Busy right now, try again in a minute",
+  consent:
+    "Activating puts these exact files on the public address, inside frames on the sites you listed, until you remove the embed. Your approval is your consent, not a safety review.",
+  scanBlocked:
+    "This build cannot be embedded because the safety scan found something public pages may not contain. The findings are listed; the private preview and the download still work.",
 } as const;
 
 const HOST_LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
@@ -220,6 +224,23 @@ export const ResolvedEmbedSchema = z.strictObject({
   deploymentUrl: EmbedDeploymentUrlSchema.nullable(),
 });
 export type ResolvedEmbed = z.infer<typeof ResolvedEmbedSchema>;
+
+export function embedApprovalId(outputHash: string): string {
+  return `emb_${outputHash.slice(0, 24)}`;
+}
+
+export const EmbedApprovalActionSchema = z.strictObject({
+  kind: z.literal(STUDIO_EMBED_MISSION_ID),
+  approvalId: z.string().regex(/^emb_[0-9a-f]{24}$/),
+  embedId: z.uuid(),
+  projectId: z.uuid(),
+  versionId: z.uuid(),
+  outputHash: Sha256Schema,
+  origins: EmbedOriginListSchema,
+  files: z.number().int().positive().max(EMBED_LIMITS.maxFiles),
+  bytes: z.number().int().positive().max(EMBED_LIMITS.maxBytes),
+});
+export type EmbedApprovalAction = z.infer<typeof EmbedApprovalActionSchema>;
 
 export const StudioEmbedResultSchema = z.strictObject({
   embedId: z.uuid(),

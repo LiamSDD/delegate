@@ -18,6 +18,7 @@ import {
 import { type DatasetTables } from "./datasets";
 import {
   type Embed,
+  type EmbedApprovalAction,
   type EmbedKind,
   type EmbedScanResult,
   type EmbedStatus,
@@ -354,6 +355,7 @@ export interface CodeProjectStore {
     files: readonly BuildFile[];
   }): Promise<CodeStoreResult<{ buildHash: string }>>;
   readBuildFile(projectId: string, versionId: string, path: string): Promise<BuildFile | null>;
+  readBuild(projectId: string, versionId: string): Promise<BuildFile[] | null>;
 }
 
 export interface CodeSandboxJob {
@@ -538,4 +540,28 @@ export interface EmbedStore {
 export interface EmbedScanner {
   readonly scannerVersion: string;
   scan(input: { files: readonly BuildFile[] }): Promise<EmbedScanResult>;
+}
+
+export type EmbedFilesRefusal = "static_only" | "not_found" | "not_built" | "integrity";
+
+export type EmbedFilesResult =
+  { ok: true; files: BuildFile[] } | { ok: false; refusal: EmbedFilesRefusal };
+
+export interface EmbedApprovalRequest extends EmbedApprovalAction {
+  stepId: string;
+  publicOrigin: string;
+  paths: readonly string[];
+}
+
+export interface EmbedApprovalDesk {
+  open(request: EmbedApprovalRequest): Promise<void>;
+  decision(approvalId: string): Promise<PublicApprovalDecision | null>;
+}
+
+export interface StudioEmbedMissionDeps {
+  origin: PublicOriginConfig;
+  embeds: EmbedStore;
+  scanner: EmbedScanner;
+  files(embed: Embed, versionId: string): Promise<EmbedFilesResult>;
+  approvals?: EmbedApprovalDesk;
 }
