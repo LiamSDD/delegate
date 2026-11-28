@@ -22,7 +22,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "live": "vitest run --config vitest.live.config.ts"
   },
   "dependencies": {
     "zod": "catalog:"

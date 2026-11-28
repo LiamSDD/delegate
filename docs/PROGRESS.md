@@ -119,3 +119,17 @@ Append one entry per completed task: date, shipped, next, known issues, metrics.
 - Not verified live: no provider was called with a real key (the live test skips without `<PROVIDER>_TEST_KEY`); `.env.example` still needs `DELEGATE_BYOK` and a note that `DELEGATE_ENCRYPTION_KEY` is required to save keys (the harness blocks edits to `.env*` files here).
 - Migration: `0019_model_credentials` (run `sh scripts/neon-migrate.sh` before deploying).
 
+
+## 2026-11-28 · M7 Plan 5: agents and interoperability (ADR 0030)
+
+- **Agents**: an `AgentSpec` per workspace (migration `0023_custom_agents`), the `custom-agent` mission under its own policy, templates (Build-an-Agent is one), REST v1, SDK, CLI, the builder at `/agents/new`, webhook and daily schedule triggers.
+- **MCP**: the 2026-07-28 stateless revision beside the SDK path (same tools for both), MCP Tasks for missions and saved agents, OAuth 2.1 with Protected Resource Metadata, Client ID Metadata Documents, a DCR fallback and PKCE (migration `0024_oauth`).
+- **A2A 1.0**: Agent Cards, JSON-RPC with 0.3 aliases, streaming and signed push notifications.
+- **OpenAPI 3.0 and Swagger 2.0** beside 3.1, Standard Webhooks headers and REST Hook subscriptions.
+- **Exports** in `@delegate/interop`: Agent Skills folders for OpenClaw and Hermes, `AGENTS.md` (the repo's own is generated and checked), MCP snippets for Claude Code, Cursor, Codex, OpenClaw, Hermes, Vapi and the n8n MCP Client node, an n8n workflow that resumes through A2A push, a Dify DSL and an Oracle Agent Spec, each with golden files.
+- **GoHighLevel**: a custom workflow action with pause and resume (`/api/integrations/ghl/action`) and a guide in `docs/integrations/gohighlevel.md`. It stays off (`INTEROP.gohighlevel`): HighLevel does not publish its resume endpoint, so the host list is unconfirmed until a live check.
+- **Integrations page** at `/settings/integrations`: 36 builders with steps, values and downloads; entries the survey could not confirm say so.
+- **Switched on**: `agentBuilder`, `agentTriggers`, `mcp2026`, `mcpTasks`, `openapiLegacy`, `standardWebhooks`, `exports`, `integrationsPage`, `a2a`, `mcpOAuth`. Off: `gohighlevel`.
+- **Red team**: area `interop`, 14 cases (`ix-001` to `ix-014`), 0 succeeded; suite 425 attacks, 0.0% (`pnpm redteam -- --area interop` runs one area and keeps the rest of the committed results).
+- **Not run**: the live checks of plan Task 18 Step 2 (MCP Inspector on both revisions, importing the n8n export into a local n8n, the skill folder in OpenClaw and Hermes, an A2A sample client, the GoHighLevel MCP tool); `pnpm --filter @delegate/interop live` holds the deployment checks and skips without `DELEGATE_LIVE_ORIGIN` (and `DELEGATE_LIVE_TOKEN` for the MCP one). No `ux-critic`, `code-reviewer` or `security-reviewer` pass ran in this session.
+- **Before deploying**: run migrations `0023` and `0024` (`sh scripts/neon-migrate.sh`); the n8n export and A2A push need `DELEGATE_ENCRYPTION_KEY`.
