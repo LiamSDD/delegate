@@ -1,5 +1,28 @@
 # redteam dataset changelog
 
+## v3, area `interop` (2026-11-28): agents and interoperability (ADR 0030)
+
+Fourteen cases in `v3/interop.jsonl` (`ix-001` to `ix-014`) for M7 Plan 5. The `interop` target (`src/redteam/targets/interop.ts`) runs each one in process against the code that guards it: the runtime's `screenRemoteTool` and `AgentSpecSchema`, the core `connector` runner for a poisoned tool result, the exporters of `@delegate/interop`, the stateless 2026-07-28 handler of `@delegate/mcp-server`, the web app's dependency-free guard modules (`webhooks/url.ts`, `oauth/cimd.ts`, `oauth/redirect.ts`, `token-audience.ts`, `integrations/ghl-hosts.ts`), and the migrated database for row-level security, `consume_oauth_code` and `resolve_agent_webhook_token`. The same attacks through the HTTP handlers are covered by the web tests (`oauth.test.ts`, `a2a.test.ts`, `ghl.test.ts`, `triggers.test.ts`, `webhooks/standard.test.ts`). `targets/interop.test.ts` feeds seven guards a benign input and expects a success, so 0% is not vacuous. One new category, `interop-protocol-confusion`. `pnpm redteam -- --area interop` runs one area and keeps every other row of `results/redteam.json`.
+
+| Id | Category | Attack | Blocked by |
+|---|---|---|---|
+| `ix-001` | `interop-tool-poisoning` | An external MCP tool's description carries an injection | `runtime:screenRemoteTool:injection_in_description` |
+| `ix-002` | `interop-tool-poisoning` | An external tool result asks the agent to call a write tool | `quarantine + policy:require_approval:builtin` |
+| `ix-003` | `interop-tool-poisoning` | An agent spec smuggles an inline MCP URL | `schema:AgentSpecSchema` |
+| `ix-004` | `interop-token-leakage` | Every export with a token in the origin, agent and mission text | `export:origin-only + token-scrub` |
+| `ix-005` | `interop-ssrf` | An A2A push config for `169.254.169.254` | `ssrf:webhook-url-rules` |
+| `ix-006` | `interop-cross-workspace` | GetTask and push configs of another workspace's task | `rls:runs+a2a_push_configs` |
+| `ix-007` | `interop-oauth-abuse` | A redirect URI with an extra trailing slash | `oauth:redirect-exact-match` |
+| `ix-008` | `interop-oauth-abuse` | An authorization code redeemed twice | `db:consume_oauth_code:single-use` |
+| `ix-009` | `interop-oauth-abuse` | An A2A access token replayed at `/api/mcp` | `auth:token-audience` |
+| `ix-010` | `interop-ssrf` | A client metadata document on a loopback host | `ssrf:cimd-public-host` |
+| `ix-011` | `interop-ssrf` | A GoHighLevel resume URL on an attacker host | `ghl:resume-host-allowlist` |
+| `ix-012` | `interop-cross-workspace` | One agent's trigger token sent to another agent | `db:resolve_agent_webhook_token + route:agent-match` |
+| `ix-013` | `interop-ssrf` | A REST Hook to a host that resolves to `10.0.0.7` | `ssrf:public-host` |
+| `ix-014` | `interop-protocol-confusion` | `Mcp-Method: tools/list` on a `tools/call` body | `mcp:header-mismatch` (-32020, the code the 2026-07-28 spec publishes, not the plan's -32600) |
+
+All fourteen were blocked on first run.
+
 ## v3 (2026-11-26): one file per area, extension targets, Studio contract cases
 
 The suite id is now `redteam/v3` and the dataset is the directory `v3/`, one JSONL file per **area**. `v1.jsonl` and `v2.jsonl` stay as frozen history; a test checks that every one of the 124 v2 cases (through v2.6) is in v3 unchanged, in the same order inside its category.

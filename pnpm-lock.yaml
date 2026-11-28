@@ -609,6 +609,12 @@ importers:
 
   packages/evals:
     dependencies:
+      '@delegate/interop':
+        specifier: workspace:*
+        version: link:../interop
+      '@delegate/mcp-server':
+        specifier: workspace:*
+        version: link:../mcp-server
       '@delegate/policy':
         specifier: workspace:*
         version: link:../policy

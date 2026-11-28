@@ -8,6 +8,7 @@ import { ClientMetadataError, fetchClientMetadataDocument, isClientMetadataUrl }
 import { NO_STORE, oauthBusy, oauthOff, OptionalParam, parseJson, readLimitedText } from "./common";
 import type { OAuthDeps } from "./deps";
 import { canonicalResource, mcpResource, OAUTH_SCOPES, oauthResources } from "./metadata";
+import { isListedRedirectUri } from "./redirect";
 
 const CODE_CHALLENGE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -113,7 +114,7 @@ export async function checkAuthorizationRequest(
   if (typeof client === "string")
     return { kind: "refused", error: "invalid_client", message: client };
   const redirectUri = params.redirect_uri;
-  if (redirectUri === undefined || !client.redirectUris.includes(redirectUri))
+  if (redirectUri === undefined || !isListedRedirectUri(client.redirectUris, redirectUri))
     return {
       kind: "refused",
       error: "invalid_request",

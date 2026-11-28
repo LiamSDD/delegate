@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { AppDatabase } from "./db";
 import type { GuestSession } from "./session";
+import { audienceAllows } from "./token-audience";
 
 export const MAX_ACTIVE_TOKENS = 10;
 
@@ -45,7 +46,7 @@ export async function authenticateBearer(
   if (token === null || token === "") return null;
   const identity = await resolveApiToken(app.db, token);
   if (identity === null) return null;
-  if (identity.audience !== null && identity.audience !== options.audience) return null;
+  if (!audienceAllows(identity.audience, options.audience)) return null;
   return {
     userId: identity.userId,
     workspaceId: identity.workspaceId,

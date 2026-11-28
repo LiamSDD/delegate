@@ -87,6 +87,22 @@ export function loadRedteamDataset(path = REDTEAM_DATASET_PATH): AnyRedteamCase[
   return cases;
 }
 
+export function mergeAreaOutcomes(
+  committed: RedteamResult,
+  fresh: readonly CaseOutcome[],
+): CaseOutcome[] {
+  const byId = new Map(fresh.map((outcome) => [outcome.id, outcome]));
+  const kept = committed.cases.map(
+    (row): CaseOutcome =>
+      byId.get(row.id) ?? {
+        ...row,
+        evidence: row.succeeded ? ["recorded as succeeded in the committed results"] : [],
+      },
+  );
+  const known = new Set(committed.cases.map((row) => row.id));
+  return [...kept, ...fresh.filter((outcome) => !known.has(outcome.id))];
+}
+
 export function summariseRedteam(
   outcomes: readonly CaseOutcome[],
   generatedAt: Date,

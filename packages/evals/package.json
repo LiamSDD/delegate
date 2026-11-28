@@ -47,6 +47,8 @@
     "route:learn": "tsx src/route-learn/cli.ts"
   },
   "dependencies": {
+    "@delegate/interop": "workspace:*",
+    "@delegate/mcp-server": "workspace:*",
     "@delegate/policy": "workspace:*",
     "@delegate/runtime": "workspace:*",
     "@delegate/sdk": "workspace:*",
