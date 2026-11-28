@@ -22,6 +22,7 @@ import {
 } from "@delegate/runtime";
 import {
   CustomBaseUrlError,
+  fieldFormatProblem,
   missingFields,
   pinnedFetchFor,
   validateCredential,
@@ -185,6 +186,8 @@ export async function saveCredential(
     const labels = provider.fields.filter((f) => missing.includes(f.name)).map((f) => f.label);
     throw new ModelCredentialError("needs_field", `${provider.name} needs: ${labels.join(", ")}.`);
   }
+  const problem = fieldFormatProblem(provider, values);
+  if (problem !== undefined) throw new ModelCredentialError("needs_field", problem);
   const existing = await listCredentials(deps, {
     userId: input.actorId,
     workspaceId: input.workspaceId,

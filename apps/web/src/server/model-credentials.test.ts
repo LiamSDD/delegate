@@ -100,6 +100,23 @@ describe("model credential store", () => {
         values: { apiKey: "k", password: "p" },
       }),
     ).rejects.toMatchObject({ code: "invalid_field" });
+    let calls = 0;
+    await expect(
+      saveCredential(
+        deps({
+          fetchImpl: () => {
+            calls += 1;
+            return modelsResponse();
+          },
+        }),
+        {
+          ...base,
+          providerId: "bedrock",
+          values: { region: "us-east-1.evil.example", apiKey: "k" },
+        },
+      ),
+    ).rejects.toMatchObject({ code: "needs_field", message: "Region must look like us-east-1." });
+    expect(calls).toBe(0);
   });
 
   it("refuses to save without DELEGATE_ENCRYPTION_KEY", async () => {

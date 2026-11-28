@@ -49,9 +49,50 @@ export function missingFields(
     .map((field) => field.name);
 }
 
+const FIELD_FORMATS: Partial<Record<CredentialFieldName, { pattern: RegExp; message: string }>> = {
+  region: { pattern: /^[a-z]{2}(-[a-z]+)+-\d$/, message: "Region must look like us-east-1." },
+  projectId: {
+    pattern: /^(?:[a-z0-9][a-z0-9.-]*[a-z0-9]:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$/,
+    message: "Project id must be the id from the Google Cloud console, such as acme-prod.",
+  },
+  location: {
+    pattern: /^(?:global|us|eu|[a-z]+-[a-z]+\d+)$/,
+    message: "Location must be global or a region such as us-central1.",
+  },
+};
+
+export class CredentialFieldError extends Error {
+  override readonly name = "CredentialFieldError";
+}
+
+export function malformedFields(
+  provider: CatalogProvider,
+  values: CredentialValues,
+): CredentialFieldName[] {
+  return provider.fields
+    .map((field) => field.name)
+    .filter((name) => {
+      const format = FIELD_FORMATS[name];
+      const value = values[name]?.trim() ?? "";
+      return format !== undefined && value !== "" && !format.pattern.test(value);
+    });
+}
+
+export function fieldFormatProblem(
+  provider: CatalogProvider,
+  values: CredentialValues,
+): string | undefined {
+  const names = malformedFields(provider, values);
+  if (names.length === 0) return undefined;
+  return names.map((name) => FIELD_FORMATS[name]?.message ?? `${name} is not valid.`).join(" ");
+}
+
 function fill(template: string, values: CredentialValues): string {
   return template.replace(/\{(\w+)\}/g, (_match, name: string) => {
     const value = values[name as CredentialFieldName]?.trim() ?? "";
+    const format = FIELD_FORMATS[name as CredentialFieldName];
+    if (format !== undefined && !format.pattern.test(value))
+      throw new CredentialFieldError(format.message);
     return name === "endpoint" || name === "baseUrl"
       ? value.replace(/\/+$/, "")
       : encodeURIComponent(value);
@@ -238,6 +279,8 @@ export async function validateCredential(
       .map((field) => field.label);
     return result("needs_field", `${provider.name} needs: ${labels.join(", ")}.`, warnings);
   }
+  const problem = fieldFormatProblem(provider, values);
+  if (problem !== undefined) return result("needs_field", problem, warnings);
   if (provider.validation.kind === "none")
     return result(
       "valid",
