@@ -46,6 +46,7 @@ export default async function StudioProjectPage({
         ai: isStudioEnabled(process.env, "aiGateway"),
         sharing: isStudioEnabled(process.env, "sharing"),
         pullRequests: isStudioEnabled(process.env, "pullRequests"),
+        embeds: isStudioEnabled(process.env, "embeds"),
       }}
     />
   );

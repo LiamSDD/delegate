@@ -78,6 +78,24 @@ const AREAS_BEHIND_FLAG = {
 const MIN_CASES_FOR_AREA = { "studio-public": 12, "studio-embed": 12 };
 const MIN_CASES_PER_AREA = 8;
 
+export function studioFlagProblems(flags, countCases, committed) {
+  const problems = [];
+  for (const [flag, areas] of Object.entries(AREAS_BEHIND_FLAG)) {
+    if (!(flags.enabled && flags[flag])) continue;
+    for (const area of areas) {
+      const ids = countCases(area);
+      const needed = MIN_CASES_FOR_AREA[area] ?? MIN_CASES_PER_AREA;
+      if (ids.length < needed)
+        problems.push(
+          `STUDIO.${flag} is on but ${area} has ${String(ids.length)} of ${String(needed)} cases`,
+        );
+      else if (ids.some((id) => !committed.has(id)))
+        problems.push(`STUDIO.${flag} is on but results miss cases of ${area}`);
+    }
+  }
+  return problems;
+}
+
 function prefixOf(pattern) {
   const star = pattern.indexOf("*");
   return star === -1 ? null : pattern.slice(0, star);
@@ -352,19 +370,32 @@ describe("red-team areas of the Studio workstreams", () => {
     const committed = new Set(
       JSON.parse(read("packages/evals/results/redteam.json")).cases.map((row) => row.id),
     );
-    for (const [flag, areas] of Object.entries(AREAS_BEHIND_FLAG)) {
-      if (!(flags.enabled && flags[flag])) continue;
-      for (const area of areas) {
-        const ids = caseIds(area);
-        expect(ids.length, `STUDIO.${flag} is on but ${area} is thin`).toBeGreaterThanOrEqual(
-          MIN_CASES_FOR_AREA[area] ?? MIN_CASES_PER_AREA,
-        );
-        expect(
-          ids.filter((id) => !committed.has(id)),
-          `results miss cases of ${area}`,
-        ).toEqual([]);
-      }
-    }
+    expect(studioFlagProblems(flags, caseIds, committed)).toEqual([]);
+  });
+
+  it("lets STUDIO.embeds on only with at least 12 studio-embed cases, all in the results", () => {
+    const on = { enabled: true, embeds: true };
+    const ids = (area, count) =>
+      Array.from({ length: count }, (_, index) => `${area}#${String(index + 1)}`);
+    const sized = (embed) => (area) => ids(area, area === "studio-embed" ? embed : 20);
+    const committed = (embed, withEmbed = true) =>
+      new Set(
+        Object.values(AREAS_BEHIND_FLAG)
+          .flat()
+          .filter((area) => withEmbed || area !== "studio-embed")
+          .flatMap((area) => sized(embed)(area)),
+      );
+    expect(studioFlagProblems(on, sized(11), committed(11))).toEqual([
+      "STUDIO.embeds is on but studio-embed has 11 of 12 cases",
+    ]);
+    expect(studioFlagProblems(on, sized(14), committed(14, false))).toEqual([
+      "STUDIO.embeds is on but results miss cases of studio-embed",
+    ]);
+    expect(studioFlagProblems(on, sized(14), committed(14))).toEqual([]);
+    expect(studioFlagProblems({ enabled: true, embeds: false }, sized(0), committed(0))).toEqual(
+      [],
+    );
+    expect(caseIds("studio-embed").length).toBeGreaterThanOrEqual(12);
   });
 });
 

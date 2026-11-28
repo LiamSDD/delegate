@@ -119,3 +119,13 @@ Append one entry per completed task: date, shipped, next, known issues, metrics.
 - Not verified live: no provider was called with a real key (the live test skips without `<PROVIDER>_TEST_KEY`); `.env.example` still needs `DELEGATE_BYOK` and a note that `DELEGATE_ENCRYPTION_KEY` is required to save keys (the harness blocks edits to `.env*` files here).
 - Migration: `0019_model_credentials` (run `sh scripts/neon-migrate.sh` before deploying).
 
+
+## 2026-11-28 · M7 Plan 4: embed every build (ADR 0029)
+
+- **Embeds** (migration 0022, FORCE RLS): an embed pins one version of a kit or Vite build to at most 10 https sites. Delegate scans the exact files, the owner approves them, and the public origin serves only that snapshot under `/e/<id>/` with `frame-ancestors` set to the listed sites and a 60 s CDN window, so a revocation is effective within a minute. Server builds are embedded from the owner's own https deployment, validated against private, local and metadata addresses and never proxied.
+- **`embed.js`**: one script tag; the loader checks the page's origin against the list before it frames anything ("This embed is not allowed on this site") and accepts only a typed resize message from its own frame. Kit pages and the Vite template post their height.
+- **API surfaces**: `/api/studio/projects/:id/embeds` and `/api/studio/embeds/:id` in the web app; REST v1 `studio/projects` (create, get, change, versions, files) and `embeds` (create, list, get, change sites, remove) in the OpenAPI document; SDK `client.studio` and `client.embeds`; CLI `delegate studio build|status|embed`; MCP tool `studio_embed`. Approving an embed stays in the web app.
+- **Workbench**: an Embed section in the Ship tab (sites one per line with inline checks, create, copy snippet, approve the scanned files, revoke), behind `STUDIO.embeds`.
+- **Red team**: area `studio-embed`, 14 cases (`em-001` to `em-014`), 0 succeeded (`pnpm redteam -- --area studio-embed`). The Playwright spec `e2e/studio-embed.spec.ts` (allowed site, other site, revocation after the 60 s window) is written but did not run here: no Playwright browsers are installed on this machine.
+- **`STUDIO.embeds` stays off.** Before it is switched on: create the second Vercel project for `apps/public-sites` (ADR 0026), set `STUDIO_PUBLIC_ORIGIN` on the web app, deploy, run `sh scripts/neon-migrate.sh` for 0022, regenerate `packages/evals/results/redteam.json` with a full `pnpm redteam` so it carries the `em-` cases (the flag gate in `scripts/m6-plan.test.mjs` refuses the flag without them), then create an embed on a test project, approve it, load a page from a listed and an unlisted site, revoke it and record the timings here.
+- Migration: `0022_studio_embeds` (not yet applied to Neon).

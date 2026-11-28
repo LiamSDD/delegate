@@ -8,7 +8,15 @@ import {
   type ProjectView,
   type VersionView,
 } from "@delegate/studio";
-import { Download, ExternalLink, GitBranch, GitPullRequest, Link2, Trash2 } from "lucide-react";
+import {
+  Code2,
+  Download,
+  ExternalLink,
+  GitBranch,
+  GitPullRequest,
+  Link2,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
 
@@ -18,6 +26,7 @@ import { SETTLED_SHIP_STATES } from "@/lib/studio-ship/run-view";
 import { cn } from "@/lib/utils";
 
 import { actionButton, Chip, Eyebrow, primaryButton, useNow } from "../run/primitives";
+import { EMBED_PANEL_COPY, EmbedPanel } from "../studio/embed-panel";
 import { PublicLinkPanel } from "../studio-public/public-link-panel";
 import {
   downloadZip,
@@ -36,6 +45,7 @@ export interface ShipPanelProps {
   sharing: boolean;
   pullRequests: boolean;
   publicLinks?: boolean;
+  embeds?: boolean;
 }
 
 export const SHIP_PANEL_COPY = {
@@ -183,6 +193,7 @@ export function ShipPanel({
   sharing,
   pullRequests,
   publicLinks = false,
+  embeds = false,
 }: ShipPanelProps) {
   const ids = useId();
   const origin = useOrigin();
@@ -360,6 +371,16 @@ export function ShipPanel({
           icon={<Link2 className="size-4 text-text-subtle" aria-hidden="true" />}
         >
           <PublicLinkPanel projectId={projectId} versionId={versionId} />
+        </Section>
+      ) : null}
+
+      {embeds ? (
+        <Section
+          id={`${ids}-embed`}
+          title={EMBED_PANEL_COPY.title}
+          icon={<Code2 className="size-4 text-text-subtle" aria-hidden="true" />}
+        >
+          <EmbedPanel projectId={projectId} versionId={scaffold ? null : versionId} kind="static" />
         </Section>
       ) : null}
 

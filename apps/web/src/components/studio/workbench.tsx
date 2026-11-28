@@ -45,6 +45,7 @@ export interface WorkbenchFeatures {
   ai: boolean;
   sharing: boolean;
   pullRequests: boolean;
+  embeds?: boolean;
 }
 
 type RightTab = "checks" | "ai" | "ship" | "files" | "data" | "trace";
@@ -713,6 +714,7 @@ export function Workbench({
                     version={selectedView}
                     sharing={features.sharing}
                     pullRequests={features.pullRequests}
+                    embeds={features.embeds === true}
                   />
                 ) : tab === "files" ? (
                   <FilesTab version={selectedView} parent={parentEntry} />
