@@ -66,7 +66,10 @@ export interface RuntimeRunnerOptions {
   runMission?: (options: RunMissionOptions) => Promise<RunMissionResult>;
   resumeMission?: (options: ResumeMissionOptions) => Promise<ResumeMissionResult>;
   loadPrompts?: () => RuntimePrompts;
-  byok?: (scope: { workspaceId: string; userId: string }) => Promise<RunByok | null>;
+  byok?: (scope: {
+    workspaceId: string;
+    userId: string;
+  }) => Promise<RunByok | { unavailable: string } | null>;
   flags?: Readonly<Record<ModelsFeature, boolean>>;
   settleSpend?: (
     scope: { workspaceId: string; userId: string },
@@ -125,10 +128,18 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
     studioPublic,
   }) => {
     prompts ??= loadPrompts();
-    const byok =
+    const loaded =
       scope !== undefined && options.byok !== undefined && isByokEnabled(options.env, options.flags)
         ? await options.byok(scope)
         : null;
+    if (loaded !== null && "unavailable" in loaded) {
+      await emit({
+        type: "run.failed",
+        payload: { error: { code: "model_unavailable", message: loaded.unavailable } },
+      });
+      return { status: "failed" };
+    }
+    const byok = loaded;
     const seen: { type: string; payload?: unknown }[] = [...(resumeFrom ?? [])];
     const adapted = adaptRuntimeEmit(runId, emit, byokSecrets(byok));
     const record = (draft: RunEventDraft) => {

@@ -32,6 +32,10 @@ afterAll(async () => {
 const guest = async () => (await resolveGuest(app, undefined, secret)).session;
 const key = (...parts: string[]) => parts.join("");
 
+function opened<T extends object>(value: T | { unavailable: string } | null): T | null {
+  return value !== null && !("unavailable" in value) ? value : null;
+}
+
 const modelsResponse = () =>
   Promise.resolve(
     new Response(JSON.stringify({ data: [{ id: "gpt-6.2-astra" }, { id: "gpt-6-luna" }] })),
@@ -128,7 +132,7 @@ describe("model credential store", () => {
       worker: [{ credentialId: summary.id, model: "claude-sonnet-5-5" }],
       fast: [],
     });
-    const byok = await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z"));
+    const byok = opened(await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z")));
     expect(byok?.credentials).toEqual([
       { credentialId: summary.id, providerId: "anthropic", values: { apiKey: anthropicKey } },
     ]);
@@ -137,7 +141,7 @@ describe("model credential store", () => {
       contextWindow: 1_000_000,
       price: { inputUsdPerMTok: 4, outputUsdPerMTok: 20 },
     });
-    expect(byok?.roles.fast).toEqual([]);
+    expect(byok?.roles.fast).toEqual(byok?.roles.worker);
     expect(byok?.fallbackToFree).toBe(false);
     await withTenant(app.db, session.userId, (tx) =>
       tx.insert(modelSettings).values({ workspaceId: session.workspaceId, useFreeModels: true }),
@@ -185,7 +189,9 @@ describe("model credential store", () => {
       worker: [{ credentialId: second.summary.id, model: "gpt-6.2-astra" }],
       fast: [],
     });
-    expect(await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z"))).toBeNull();
+    expect(await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z"))).toEqual({
+      unavailable: "Your OpenAI key could not be opened. Add it again in Settings → Models.",
+    });
   });
 
   it("expired credentials are not loaded", async () => {
@@ -203,7 +209,9 @@ describe("model credential store", () => {
       worker: [{ credentialId: summary.id, model: "gpt-6.2-astra" }],
       fast: [],
     });
-    expect(await loadRunCredentials(store, session, new Date("2027-06-01T00:00:00Z"))).toBeNull();
+    expect(await loadRunCredentials(store, session, new Date("2027-06-01T00:00:00Z"))).toEqual({
+      unavailable: "Your OpenAI key has expired. Add it again in Settings → Models.",
+    });
   });
 
   it("tests and deletes a stored credential, removing its assignments", async () => {
@@ -288,7 +296,7 @@ describe("model credential store", () => {
       worker: [{ credentialId: summary.id, model: "my-future-model-9" }],
       fast: [],
     });
-    const byok = await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z"));
+    const byok = opened(await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z")));
     expect(byok?.credentials[0]).toMatchObject({
       pinnedAddresses: ["93.184.216.34"],
       loopback: false,
@@ -349,7 +357,31 @@ describe("model credential store", () => {
       worker: [{ credentialId: summary.id, model: "gpt-4o" }],
       fast: [],
     });
-    const byok = await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z"));
+    const byok = opened(await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z")));
     expect(byok?.credentials[0]?.pinnedAddresses).toEqual(["20.1.2.3"]);
+  });
+
+  it("uses the visitor's model for every role when only one role is set", async () => {
+    const session = await guest();
+    const store = deps();
+    const { summary } = await saveCredential(store, {
+      workspaceId: session.workspaceId,
+      actorId: session.userId,
+      providerId: "openai",
+      label: "A",
+      values: { apiKey: "key-a" },
+    });
+    await assignRoleModels(store, session, {
+      planner: [{ credentialId: summary.id, model: "gpt-6.2-astra" }],
+      worker: [],
+      fast: [],
+    });
+    const byok = opened(await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z")));
+    expect(byok !== null && "roles" in byok ? byok.roles.worker[0]?.model : null).toBe(
+      "gpt-6.2-astra",
+    );
+    expect(byok !== null && "roles" in byok ? byok.roles.fast[0]?.model : null).toBe(
+      "gpt-6.2-astra",
+    );
   });
 });

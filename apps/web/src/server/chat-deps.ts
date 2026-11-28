@@ -65,6 +65,10 @@ export function chatDeps(): ChatDeps {
               ),
             )
           : null;
+      if (byok !== null && "unavailable" in byok) {
+        yield { type: "refusal", reason: "unavailable", message: byok.unavailable };
+        return;
+      }
       yield* answerQuestion({
         ...(byok === null ? {} : { byok }),
         assistantId,

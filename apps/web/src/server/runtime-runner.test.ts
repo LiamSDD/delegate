@@ -197,4 +197,45 @@ describe("bring your own key runs", () => {
     const { settled } = await byokRun({ DELEGATE_BYOK: "1" }, usageThenFail([]));
     expect(settled).toEqual([{ runId: "run-1", microUsd: 1_200_000, tokens: 1200 }]);
   });
+
+  it("fails the run with the reason instead of switching to free models", async () => {
+    const calls: RunMissionOptions[] = [];
+    const emitted: EventDraft[] = [];
+    const runner = createRuntimeRunner({
+      env: { DELEGATE_BYOK: "1" },
+      flags: { byok: true },
+      runMission: usageThenFail(calls),
+      loadPrompts: loadRepoPrompts,
+      byok: () =>
+        Promise.resolve({
+          unavailable: "Your OpenAI key has expired. Add it again in Settings → Models.",
+        }),
+    });
+    const result = await runner({
+      runId: "run-1",
+      missionId: "company-xray",
+      input: { url: "https://example.com/" },
+      emit: (draft) => {
+        emitted.push(draft);
+        return Promise.resolve();
+      },
+      signal: new AbortController().signal,
+      awaitPlanApproval,
+      planApprover: { type: "guest", id: "g-1" },
+      scope,
+    });
+    expect(result).toEqual({ status: "failed" });
+    expect(calls).toEqual([]);
+    expect(emitted).toEqual([
+      {
+        type: "run.failed",
+        payload: {
+          error: {
+            code: "model_unavailable",
+            message: "Your OpenAI key has expired. Add it again in Settings → Models.",
+          },
+        },
+      },
+    ]);
+  });
 });

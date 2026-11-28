@@ -381,12 +381,14 @@ export async function assignRoleModels(
 const monthStart = (now: Date): string =>
   `${String(now.getUTCFullYear())}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
 
+const providerName = (id: string): string =>
+  loadProviderCatalog().providers.find((provider) => provider.id === id)?.name ?? id;
+
 export async function loadRunCredentials(
   deps: StoreDeps,
   scope: StoreScope,
   now: Date,
-): Promise<RunByok | null> {
-  if (deps.box === null) return null;
+): Promise<RunByok | { unavailable: string } | null> {
   const box = deps.box;
   const loaded = await withTenant(deps.app.db, scope.userId, async (tx) => ({
     assignments: await tx
@@ -412,17 +414,24 @@ export async function loadRunCredentials(
   if (loaded.assignments.length === 0 || loaded.settings[0]?.useFreeModels === true) return null;
   const catalog = loadProviderCatalog();
   const opened = new Map<string, RunByok["credentials"][number]>();
+  const assigned = new Set(loaded.assignments.map((assignment) => assignment.credentialId));
+  const settle = (row: (typeof loaded.credentials)[number], problem: string) =>
+    ({
+      unavailable: `Your ${providerName(row.providerId)} key ${problem}. Add it again in Settings → Models.`,
+    }) as const;
   for (const row of loaded.credentials) {
-    if (row.expiresAt !== null && row.expiresAt.getTime() <= now.getTime()) continue;
-    const values = openValues(box, row);
-    if (values === null) continue;
+    if (!assigned.has(row.id)) continue;
+    if (row.expiresAt !== null && row.expiresAt.getTime() <= now.getTime())
+      return settle(row, "has expired");
+    const values = box === null ? null : openValues(box, row);
+    if (values === null) return settle(row, "could not be opened");
     const provider = catalog.providers.find((candidate) => candidate.id === row.providerId);
-    if (provider === undefined) continue;
+    if (provider === undefined) return settle(row, "is for a provider Delegate no longer lists");
     let endpoint: Awaited<ReturnType<typeof checkedEndpoint>>;
     try {
       endpoint = await checkedEndpoint(deps, provider, values);
     } catch {
-      continue;
+      return settle(row, "points at an address Delegate cannot use right now");
     }
     opened.set(row.id, {
       credentialId: row.id,
@@ -449,8 +458,12 @@ export async function loadRunCredentials(
       price: known?.price ?? null,
     });
   }
+  const filled = (["worker", "planner", "fast"] as const)
+    .map((role) => roles[role])
+    .find((entries) => entries.length > 0);
+  if (filled === undefined) return null;
+  for (const role of MODEL_ROLES) if (roles[role].length === 0) roles[role] = [...filled];
   const used = new Set(MODEL_ROLES.flatMap((role) => roles[role].map((e) => e.credentialId)));
-  if (used.size === 0) return null;
   const settings = loaded.settings[0];
   const monthCap = settings?.monthCapMicroUsd ?? 20_000_000;
   const spent = loaded.spend[0]?.microUsd ?? 0;
