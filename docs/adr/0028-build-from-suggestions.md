@@ -15,6 +15,7 @@ The owner asked for a **Build** button on every suggestion Delegate makes and a 
 
 - The **audit result** gets a review card with every opportunity as a row: **Build** on each row, **Build all (N)** and **Approve all** at the top. Approve all marks every row approved without starting anything; it never builds by itself.
 - The **plan approval card** gets a **Build** on each buildable step and a **Build all** beside **Approve plan**, only when at least one step is buildable.
+- The **Autopilot page** has no plan card of its own (each child has its own), so it shows the same review card under the mission graph for its buildable node once the track is chosen: on the product track that is the Studio node, built as code from the Autopilot goal, beside the Studio build Autopilot itself launches. The other tracks have no buildable node.
 - **Build** starts one `studio-code` create run from a brief derived from the suggestion (`briefFromOpportunity`, `briefFromPlanStep`) with a template picked by rules (`pickTemplate`). **Build all** starts one `build-batch` parent run that queues one child build per selected suggestion and shows their progress in one place.
 
 **A plan step is buildable** when its mission is `autopilot` and the step's node is a `studio` or `studio-code` node, or its mission is `custom-goal` and `goalAsksForProduct(objective)` (`packages/runtime/src/missions/autopilot/chain-studio.ts`) is true for the step's objective. Every other step (research, reading, synthesis, critic) is not.

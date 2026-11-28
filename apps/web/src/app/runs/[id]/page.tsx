@@ -27,6 +27,7 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
         key={record.id}
         runId={record.id}
         simulated={record.execution === "simulated"}
+        buildFromSuggestions={isBuildFromSuggestionsEnabled(process.env)}
       />
     );
   return (

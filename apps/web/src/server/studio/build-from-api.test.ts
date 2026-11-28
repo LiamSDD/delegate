@@ -548,6 +548,66 @@ describe("POST /api/runs/:id/build", () => {
   });
 });
 
+async function autopilotRun(session: GuestSession, goal: string): Promise<string> {
+  const { runId } = await createRunRecord(app, session, {
+    missionId: "autopilot",
+    input: { goal },
+    execution: "live",
+  });
+  const ctx = { runId, workspaceId: session.workspaceId, userId: session.userId };
+  const children = [
+    { nodeId: "brief", missionId: "custom-goal" as const, label: "Goal brief" },
+    { nodeId: "studio", missionId: "studio" as const, label: "Studio build" },
+  ];
+  for (const [index, child] of children.entries()) {
+    const childRunId = crypto.randomUUID();
+    await appendEvent(app, ctx, {
+      type: "child.started",
+      payload: {
+        ...child,
+        childRunId,
+        input: { goal },
+        approvals: { plan: "human", sideEffects: "none" },
+      },
+    });
+    if (index === 0)
+      await appendEvent(app, ctx, {
+        type: "child.completed",
+        payload: {
+          childRunId,
+          nodeId: child.nodeId,
+          missionId: child.missionId,
+          outcome: {
+            status: "completed",
+            summary: "Brief written.",
+            deliverable: null,
+            metrics: [],
+            links: [],
+            needsHuman: [],
+          },
+          tokens: 0,
+        },
+      });
+  }
+  return runId;
+}
+
+describe("building Autopilot's product step", () => {
+  it("builds the Studio step of a product track from the goal, and nothing else", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const goal = "A booking page for a walk-in barber";
+    const runId = await autopilotRun(session, goal);
+    const response = await build(wired, runId, { kind: "plan-step", stepId: "studio" }, cookie);
+    expect(response.status).toBe(200);
+    const brief = await build(wired, runId, { kind: "plan-step", stepId: "brief" }, cookie);
+    expect(brief.status).toBe(404);
+    await Promise.all(wired.deps.tasks.map((task) => task()));
+    const input = wired.runs[0]?.input as { brief: string };
+    expect(input.brief).toContain(`Step objective (data): ${goal}`);
+  });
+});
+
 describe("building a plan step beside Approve plan", () => {
   it("builds a buildable step while the plan still waits for approval", async () => {
     const wired = wire();
