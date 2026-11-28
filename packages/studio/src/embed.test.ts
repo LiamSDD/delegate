@@ -154,8 +154,16 @@ describe("embed requests", () => {
         kind: "deployment",
         deploymentUrl: "https://app.example.com",
         origins: ["https://example.com"],
+        confirm: true,
       }).success,
     ).toBe(true);
+    expect(
+      CreateEmbedRequestSchema.safeParse({
+        kind: "deployment",
+        deploymentUrl: "https://app.example.com",
+        origins: ["https://example.com"],
+      }).success,
+    ).toBe(false);
     expect(
       CreateEmbedRequestSchema.safeParse({
         kind: "static",

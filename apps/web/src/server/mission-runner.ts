@@ -6,6 +6,7 @@ import type {
 } from "@delegate/runtime/server";
 import type {
   StudioCodeMissionDeps,
+  StudioEmbedMissionDeps,
   StudioMissionDeps,
   StudioPublicMissionDeps,
 } from "@delegate/studio";
@@ -32,6 +33,7 @@ export interface MissionRunArgs {
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
   studioPublic?: StudioPublicMissionDeps;
+  studioEmbed?: StudioEmbedMissionDeps;
 }
 
 export type { MissionConnections };

@@ -819,6 +819,11 @@ export {
   type StudioPublicRunDependencies,
 } from "./missions/studio-public/run";
 export {
+  STUDIO_EMBED_FAILURES,
+  STUDIO_EMBED_NOT_AVAILABLE,
+  type StudioEmbedRunDependencies,
+} from "./missions/studio-embed/run";
+export {
   answerFromProject,
   createProjectKnowledge,
   isStudioAssistantReady,

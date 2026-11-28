@@ -161,6 +161,10 @@ export const CreateEmbedRequestSchema = z.discriminatedUnion("kind", [
     kind: z.literal("deployment"),
     deploymentUrl: EmbedDeploymentUrlSchema,
     origins: EmbedOriginListSchema,
+    confirm: z.literal(true, {
+      error:
+        "Confirm that this is your own deployment and that Delegate does not check what it serves",
+    }),
   }),
 ]);
 export type CreateEmbedRequest = z.infer<typeof CreateEmbedRequestSchema>;

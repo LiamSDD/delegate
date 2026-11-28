@@ -69,8 +69,9 @@ const AREAS_BEHIND_FLAG = {
   codeTier: ["studio-code"],
   fullStack: ["studio-code", "studio-fullstack"],
   publicLinks: ["studio-public", "studio-preview", "studio-publish"],
+  embeds: ["studio-embed", "studio-public", "studio-preview"],
 };
-const MIN_CASES_FOR_AREA = { "studio-public": 12 };
+const MIN_CASES_FOR_AREA = { "studio-public": 12, "studio-embed": 12 };
 const MIN_CASES_PER_AREA = 8;
 
 function prefixOf(pattern) {
@@ -332,6 +333,7 @@ describe("red-team areas of the Studio workstreams", () => {
       [
         "aiGateway",
         "codeTier",
+        "embeds",
         "enabled",
         "fullStack",
         "publicLinks",

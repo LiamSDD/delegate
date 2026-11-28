@@ -17,6 +17,7 @@ import {
   type ContinuationDriver,
   type StudioCodeMissionDeps,
   type StudioMissionDeps,
+  type StudioEmbedMissionDeps,
   type StudioPublicMissionDeps,
 } from "@delegate/studio";
 
@@ -78,6 +79,7 @@ export interface ExecuteRunOptions {
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
   studioPublic?: StudioPublicMissionDeps;
+  studioEmbed?: StudioEmbedMissionDeps;
   continuation?: ContinuationDriver;
 }
 
@@ -255,6 +257,7 @@ async function executeHeld(
       ...(options.studio === undefined ? {} : { studio: options.studio }),
       ...(options.studioCode === undefined ? {} : { studioCode: options.studioCode }),
       ...(options.studioPublic === undefined ? {} : { studioPublic: options.studioPublic }),
+      ...(options.studioEmbed === undefined ? {} : { studioEmbed: options.studioEmbed }),
       ...(options.missionId === STUDIO_SHIP_MISSION_ID
         ? {
             awaitStudioShipApproval:

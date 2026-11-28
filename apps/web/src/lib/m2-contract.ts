@@ -44,6 +44,7 @@ export const FEATURE_MISSION_IDS = [
   "studio-code",
   "studio-code-ship",
   "studio-public",
+  "studio-embed",
 ] as const;
 export type FeatureMissionId = (typeof FEATURE_MISSION_IDS)[number];
 export type ExecutableMissionId = RunnableMissionId | typeof SHIP_MISSION_ID | FeatureMissionId;
@@ -84,6 +85,7 @@ export const MISSION_LABELS: Record<string, string> = {
   autopilot: "Autopilot",
   studio: "Studio",
   "studio-ship": "Studio ship",
+  "studio-embed": "Studio embed",
 };
 
 export function missionLabel(id: string): string {

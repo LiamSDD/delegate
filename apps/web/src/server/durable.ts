@@ -8,10 +8,12 @@ import { analyseForResume, type FindInstallation } from "@delegate/runtime/serve
 import {
   STUDIO_CODE_MISSION_ID,
   STUDIO_CODE_SHIP_MISSION_ID,
+  STUDIO_EMBED_MISSION_ID,
   STUDIO_PUBLIC_MISSION_ID,
   type ContinuationDriver,
   type StudioCodeMissionDeps,
   type StudioMissionDeps,
+  type StudioEmbedMissionDeps,
   type StudioPublicMissionDeps,
 } from "@delegate/studio";
 
@@ -71,6 +73,7 @@ export interface DurableDeps {
     app: AppDatabase,
     ctx: RunContext,
   ) => Promise<StudioPublicMissionDeps | undefined>;
+  studioEmbed?: (app: AppDatabase, ctx: RunContext) => Promise<StudioEmbedMissionDeps | undefined>;
   continuation?: ContinuationDriver;
 }
 
@@ -188,6 +191,10 @@ async function resumeRun(
     deps.studioPublic === undefined || missionId !== STUDIO_PUBLIC_MISSION_ID
       ? undefined
       : await deps.studioPublic(app, ctx).catch(() => undefined);
+  const studioEmbed =
+    deps.studioEmbed === undefined || missionId !== STUDIO_EMBED_MISSION_ID
+      ? undefined
+      : await deps.studioEmbed(app, ctx).catch(() => undefined);
   if (handedOff) continuing().add(record.id);
   deps.schedule(() => {
     const run = executeRun({
@@ -204,6 +211,7 @@ async function resumeRun(
       ...(studio === undefined ? {} : { studio }),
       ...(studioCode === undefined ? {} : { studioCode }),
       ...(studioPublic === undefined ? {} : { studioPublic }),
+      ...(studioEmbed === undefined ? {} : { studioEmbed }),
       ...(deps.continuation === undefined ? {} : { continuation: deps.continuation }),
       ...(SHIPPING_MISSIONS.has(missionId) && mayAsk && deps.shipInstallations !== undefined
         ? { findInstallation: deps.shipInstallations(record.workspaceId, userId) }
