@@ -31,6 +31,8 @@ New environment variables (Vercel → *Project → Settings → Environment Vari
 | `DELEGATE_BYOK` | Development override: `1` turns on own model keys outside production. Production ignores it and follows the `MODELS.byok` flag in `apps/web/src/flags.ts`. |
 | `DELEGATE_STUDIO_CODE_GUESTS` | Development override: `1` opens the Studio code tier to every visitor outside production. Production ignores it and follows the `CODE_TIER` flag in `apps/web/src/flags.ts`. |
 
+**Owner step:** add `DELEGATE_ENCRYPTION_KEY` (required to save model keys), `DELEGATE_BYOK`, `DELEGATE_STUDIO` and `DELEGATE_STUDIO_CODE_GUESTS` to `.env.example` with the descriptions above. People who self-host or contribute start from a copy of that file; without `DELEGATE_ENCRYPTION_KEY` in it, their copy cannot save model keys.
+
 ## Ship-a-PR: Vercel Sandbox and the GitHub App
 
 Ship-a-PR (ADR 0011) runs the Engineer in a Vercel Sandbox and opens pull requests through a GitHub App you own. Both are free; neither is needed for the other missions.
