@@ -1,4 +1,8 @@
-CREATE OR REPLACE FUNCTION record_model_spend(p_workspace_id uuid, p_month date, p_micro_usd bigint, p_tokens bigint, p_run_id uuid DEFAULT NULL)
+
+GRANT CREATE ON SCHEMA public TO delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpointCREATE OR REPLACE FUNCTION record_model_spend(p_workspace_id uuid, p_month date, p_micro_usd bigint, p_tokens bigint, p_run_id uuid DEFAULT NULL)
 RETURNS bigint
 LANGUAGE plpgsql
 VOLATILE
@@ -56,10 +60,26 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION record_model_spend(uuid, date, bigint, bigint, uuid) OWNER TO delegate_definer;
+--> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION record_model_spend(uuid, date, bigint, bigint, uuid) FROM PUBLIC;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION record_model_spend(uuid, date, bigint, bigint, uuid) TO delegate_app;
+--> statement-breakpoint
+RESET ROLE;
 --> statement-breakpoint
 GRANT UPDATE ON TABLE model_spend_runs TO delegate_definer;

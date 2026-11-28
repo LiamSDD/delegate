@@ -482,6 +482,8 @@ ALTER FUNCTION studio_public_address_hash(text) OWNER TO delegate_definer;
 --> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM delegate_definer;
 --> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 REVOKE ALL ON FUNCTION
   studio_public_address_hash(text),
   publish_public_link(uuid, uuid, uuid, text, text, text, text, text, text),
@@ -493,6 +495,10 @@ REVOKE ALL ON FUNCTION
   run_public_link_sweep()
 FROM PUBLIC;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION
   publish_public_link(uuid, uuid, uuid, text, text, text, text, text, text),
   remove_public_link(uuid),
@@ -501,13 +507,23 @@ GRANT EXECUTE ON FUNCTION
   run_public_link_sweep()
 TO delegate_app;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION
   takedown_public_link(text, text),
   restore_public_link(text),
   run_public_link_sweep()
 TO delegate_maintenance;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION
   resolve_public_link(text),
   report_public_link(text, text, text, text)
 TO delegate_public_reader;
+--> statement-breakpoint
+RESET ROLE;

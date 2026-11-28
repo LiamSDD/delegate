@@ -195,6 +195,10 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION delete_workspace_data(p_workspace_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -290,6 +294,10 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION model_credential_defaults() OWNER TO delegate_definer;
@@ -298,9 +306,15 @@ ALTER FUNCTION model_assignment_same_workspace() OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION record_model_spend(uuid, date, bigint, bigint, uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION delete_workspace_data(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION
   model_credential_defaults(),
@@ -308,4 +322,10 @@ REVOKE ALL ON FUNCTION
   record_model_spend(uuid, date, bigint, bigint, uuid)
 FROM PUBLIC;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION record_model_spend(uuid, date, bigint, bigint, uuid) TO delegate_app;
+--> statement-breakpoint
+RESET ROLE;
