@@ -4,6 +4,7 @@ import {
   FILE_PATH_PATTERN,
   isWritableCodePath,
   type BuildFile,
+  type CodeLimits,
   type CodeTemplateManifest,
 } from "@delegate/studio";
 
@@ -78,12 +79,13 @@ export function checkCodeSource(
   manifest: Pick<CodeTemplateManifest, "writableRoots" | "dependencies" | "devDependencies">,
   path: string,
   content: string,
+  limits: Pick<CodeLimits, "fileBytes"> = CODE_LIMITS,
 ): string[] {
   const issues: string[] = [];
   if (!isWritableCodePath(manifest, path))
     issues.push(`${path} is not a writable source path of this template`);
-  if (Buffer.byteLength(content, "utf8") > CODE_LIMITS.fileBytes)
-    issues.push(`${path} is larger than ${String(CODE_LIMITS.fileBytes)} bytes`);
+  if (Buffer.byteLength(content, "utf8") > limits.fileBytes)
+    issues.push(`${path} is larger than ${String(limits.fileBytes)} bytes`);
   if (!/\.(?:ts|tsx)$/.test(path)) return issues;
   const allowed = new Set([
     ...Object.keys(manifest.dependencies),

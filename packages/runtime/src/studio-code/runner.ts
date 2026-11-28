@@ -2,7 +2,8 @@ import { posix } from "node:path";
 
 import {
   CODE_LIMITS,
-  CodeFileSchema,
+  CODE_LIMITS_BYOK,
+  CodeFileSchemaFor,
   SANDBOX_CPU,
   SANDBOX_INSTALL_COMMAND,
   SandboxJobReportSchema,
@@ -81,6 +82,8 @@ function refusedReport(
   });
 }
 
+const JOB_FILE = CodeFileSchemaFor(CODE_LIMITS_BYOK);
+
 export function createCodeSandboxRunner(
   sandboxes: SandboxProvider,
   options: CodeSandboxRunnerOptions,
@@ -130,7 +133,7 @@ export function createCodeSandboxRunner(
         await sandbox.writeFile(posix.join(sandbox.repoDir, file.path), file.bytes);
     }
     for (const file of job.files) {
-      const parsed = CodeFileSchema.safeParse(file);
+      const parsed = JOB_FILE.safeParse(file);
       if (!parsed.success || !isWritableCodePath(job.template, file.path)) continue;
       if (sha256Hex(parsed.data.content) !== parsed.data.sha256) continue;
       await sandbox.writeFile(

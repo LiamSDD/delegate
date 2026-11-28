@@ -5,7 +5,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { createGuestWorkspace, withTenant, type TenantTx } from "../client";
-import { githubInstallations, runs } from "../schema";
+import {
+  githubInstallations,
+  modelCredentials,
+  modelRoleAssignments,
+  modelSettings,
+  runs,
+} from "../schema";
 import {
   asAppLogin,
   createTestDb,
@@ -454,5 +460,71 @@ describe("0016 sandbox CPU ledger", () => {
       reserve(visitor, "guest", 200_000),
     ]);
     expect(both.filter((result) => result.granted)).toHaveLength(1);
+  });
+});
+
+describe("0021 code limits on the visitor's own model", () => {
+  async function ownModel(tenant: CodeTenant): Promise<void> {
+    const [credential] = await db
+      .insert(modelCredentials)
+      .values({
+        workspaceId: tenant.workspaceId,
+        providerId: "openai",
+        label: "Mine",
+        ciphertext: "sealed",
+        fieldNames: ["apiKey"],
+        keyTail: "abcd",
+      })
+      .returning({ id: modelCredentials.id });
+    if (credential === undefined) throw new Error("credential not created");
+    await db.insert(modelRoleAssignments).values({
+      workspaceId: tenant.workspaceId,
+      role: "worker",
+      position: 0,
+      credentialId: credential.id,
+      model: "visitor-model",
+    });
+  }
+
+  const files = (count: number, bytes = 12) =>
+    Array.from({ length: count }, (_, index) =>
+      codeFile(`src/M${String(index)}.ts`, `export const v = "${"x".repeat(bytes)}";\n`),
+    );
+
+  it("allows 80 files of up to 48 KB once a role uses the visitor's own model", async () => {
+    const tenant = await connected();
+    const id = await project(tenant);
+    await commit(tenant, id, app(), { status: "scaffold" });
+    expect(await commit(tenant, id, files(41))).toEqual({ ok: false, refusal: "too_many_files" });
+    await expectDatabaseError(commit(tenant, id, files(1, 30_000)), /invalid source files/);
+
+    await ownModel(tenant);
+    expect((await commit(tenant, id, files(80))).ok).toBe(true);
+    expect((await commit(tenant, id, files(1, 40_000))).ok).toBe(true);
+    expect(await commit(tenant, id, files(81))).toEqual({ ok: false, refusal: "too_many_files" });
+    await expectDatabaseError(commit(tenant, id, files(1, 50_000)), /invalid source files/);
+    expect(await commit(tenant, id, files(24, 46_000))).toEqual({
+      ok: false,
+      refusal: "source_too_large",
+    });
+  });
+
+  it("returns to the free limits when the visitor switches back to the free models", async () => {
+    const tenant = await connected();
+    const id = await project(tenant);
+    await commit(tenant, id, app(), { status: "scaffold" });
+    await ownModel(tenant);
+    await db.insert(modelSettings).values({ workspaceId: tenant.workspaceId, useFreeModels: true });
+    expect(await commit(tenant, id, files(41))).toEqual({ ok: false, refusal: "too_many_files" });
+  });
+
+  it("refuses manifest.json like every other protected file", async () => {
+    const visitor = await guest();
+    const id = await project(visitor);
+    await commit(visitor, id, app(), { status: "scaffold" });
+    await expectDatabaseError(
+      commit(visitor, id, [codeFile("manifest.json", "{}")]),
+      /invalid source files/,
+    );
   });
 });

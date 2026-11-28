@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { type ZodType } from "zod";
 
 import {
-  CODE_BUDGETS,
   CODE_LIMITS,
   CODE_PREVIEW_KINDS,
   CodeVersionArtifactSchema,
@@ -11,7 +10,9 @@ import {
   STUDIO_ARTIFACT_KINDS,
   STUDIO_CODE_COPY,
   canonicalJson,
+  codeBudgetsFor,
   type BuildFile,
+  type CodeAudience,
   type CodeFile,
   type CodePlan,
   type CodeStepId,
@@ -72,6 +73,7 @@ export interface StudioCodeRunDependencies {
   priorEvents?: readonly RunEvent[];
   run?: Omit<PlannedRunOptions, "plannerPrompt">;
   prompts?: StudioCodePrompts;
+  audience?: CodeAudience;
 }
 
 export function loadStudioCodePrompts(): StudioCodePrompts {
@@ -145,9 +147,10 @@ export function createStudioCodeMission(
   const runId = ctx.runId;
   const clock = missionClock(ctx, STUDIO_CODE_TARGET_MS);
   const settledBefore = priorUnits(deps.priorEvents);
-  const budget = input.mode === "create" ? CODE_BUDGETS.create : CODE_BUDGETS.change;
+  const { budgets, limits } = codeBudgetsFor(deps.audience ?? ctx.audience);
+  const budget = input.mode === "create" ? budgets.create : budgets.change;
   const guest = mission.tier === "guest";
-  const maxFiles = guest ? CODE_LIMITS.guestFiles : CODE_LIMITS.files;
+  const maxFiles = guest ? limits.guestFiles : limits.files;
   const request = input.mode === "create" ? input.brief : input.request;
   const jobId = `job-${sha256Hex(`${runId}:${input.projectId}`).slice(0, 24)}`;
 
@@ -266,7 +269,7 @@ export function createStudioCodeMission(
       role: "worker",
       system,
       user,
-      schema: fileAnswerSchema(manifestNow, options.path),
+      schema: fileAnswerSchema(manifestNow, options.path, limits),
       maxTokens: CODE_LIMITS.unitOutputTokens,
     });
     const written =

@@ -221,6 +221,124 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+CREATE OR REPLACE FUNCTION studio_code_version_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  project public.studio_code_projects%ROWTYPE;
+  parent public.studio_code_versions%ROWTYPE;
+  tier record;
+  guest boolean;
+  byok boolean;
+  max_files integer;
+  max_file_bytes integer;
+  max_source_bytes integer;
+  latest integer;
+  file_count integer;
+  total_bytes integer;
+  computed text;
+  bad integer;
+  entry jsonb;
+BEGIN
+  SELECT * INTO project FROM public.studio_code_projects p
+  WHERE p.id = NEW.project_id AND p.workspace_id = NEW.workspace_id
+  FOR UPDATE;
+  IF NOT FOUND OR project.status <> 'active'
+     OR (project.expires_at IS NOT NULL AND project.expires_at <= now()) THEN
+    RAISE EXCEPTION 'studio code project % is not open for new versions', NEW.project_id
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.template_id <> project.template_id THEN
+    RAISE EXCEPTION 'a code version must use its project''s template' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.runs r
+    WHERE r.id = NEW.run_id AND r.workspace_id = NEW.workspace_id AND r.mission = 'studio-code'
+  ) THEN
+    RAISE EXCEPTION 'a code version must come from a studio-code run in the same workspace'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO tier FROM public.studio_workspace_tier(NEW.workspace_id);
+  guest := tier.is_demo AND tier.github_user_id IS NULL;
+  byok := EXISTS (
+      SELECT 1 FROM public.model_role_assignments a WHERE a.workspace_id = NEW.workspace_id
+    )
+    AND NOT coalesce(
+      (SELECT s.use_free_models FROM public.model_settings s WHERE s.workspace_id = NEW.workspace_id),
+      false
+    );
+  max_files := CASE WHEN guest THEN 16 WHEN byok THEN 80 ELSE 40 END;
+  max_file_bytes := CASE WHEN byok THEN 49152 ELSE 24576 END;
+  max_source_bytes := CASE WHEN guest THEN 98304 WHEN byok THEN 1048576 ELSE 262144 END;
+  SELECT max(v.number) INTO latest FROM public.studio_code_versions v WHERE v.project_id = NEW.project_id;
+  IF coalesce(latest, -1) + 1 >= 20 THEN
+    RAISE EXCEPTION 'studio code version limit reached: 20 per project' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.number <> coalesce(latest, -1) + 1 THEN
+    RAISE EXCEPTION 'studio code project % is at version %, not %', NEW.project_id, coalesce(latest, -1), NEW.number - 1
+      USING ERRCODE = '40001';
+  END IF;
+  IF (NEW.parent_version_id IS NULL) <> (latest IS NULL) THEN
+    RAISE EXCEPTION 'a code version''s parent must be the project''s latest version' USING ERRCODE = 'check_violation';
+  END IF;
+  file_count := jsonb_array_length(NEW.sources);
+  IF file_count < 1 OR file_count > max_files THEN
+    RAISE EXCEPTION 'studio code version has % files; the limit is %', file_count, max_files
+      USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT count(*) INTO bad
+  FROM jsonb_array_elements(NEW.sources) AS s(entry)
+  WHERE jsonb_typeof(s.entry->'content') <> 'string'
+     OR coalesce(s.entry->>'path', '') !~ '^[A-Za-z0-9][]A-Za-z0-9._/[-]{0,159}$'
+     OR s.entry->>'path' ~ '(^|/)(\.|node_modules(/|$))'
+     OR s.entry->>'path' ~ '//|/$'
+     OR s.entry->>'path' !~ '\.(ts|tsx|css|json|md|sql)$'
+     OR s.entry->>'path' IN ('package.json', 'package-lock.json', '.npmrc', 'tsconfig.json', 'vite.config.ts', 'next.config.ts', 'drizzle.config.ts', 'vitest.config.ts', 'manifest.json')
+     OR coalesce(s.entry->>'source', '') NOT IN ('template', 'model', 'default', 'user')
+     OR octet_length(s.entry->>'content') > max_file_bytes
+     OR s.entry->>'sha256' IS DISTINCT FROM encode(sha256(convert_to(s.entry->>'content', 'UTF8')), 'hex');
+  IF bad > 0 THEN
+    RAISE EXCEPTION 'studio code version has % invalid source files', bad USING ERRCODE = 'check_violation';
+  END IF;
+  IF (SELECT count(DISTINCT s.entry->>'path') FROM jsonb_array_elements(NEW.sources) AS s(entry)) <> file_count THEN
+    RAISE EXCEPTION 'studio code version lists a file twice' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT coalesce(sum(octet_length(s.entry->>'content')), 0)::integer,
+         encode(sha256(convert_to(string_agg((s.entry->>'sha256') || '  ' || (s.entry->>'path'), E'\n' ORDER BY (s.entry->>'path') COLLATE "C"), 'UTF8')), 'hex')
+  INTO total_bytes, computed
+  FROM jsonb_array_elements(NEW.sources) AS s(entry);
+  IF total_bytes > max_source_bytes THEN
+    RAISE EXCEPTION 'studio code source is too large: % bytes', total_bytes USING ERRCODE = 'check_violation';
+  END IF;
+  IF computed <> NEW.source_hash THEN
+    RAISE EXCEPTION 'studio code source hash does not match its files' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.parent_version_id IS NOT NULL THEN
+    SELECT * INTO parent FROM public.studio_code_versions v
+    WHERE v.id = NEW.parent_version_id AND v.project_id = NEW.project_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'the parent version belongs to another project' USING ERRCODE = 'check_violation';
+    END IF;
+    IF parent.id IS DISTINCT FROM project.head_version_id THEN
+      RAISE EXCEPTION 'the parent version is no longer the project''s head' USING ERRCODE = '40001';
+    END IF;
+    IF parent.status <> 'scaffold' AND parent.source_hash = NEW.source_hash
+       AND parent.template_version = NEW.template_version THEN
+      RAISE EXCEPTION 'studio code version is unchanged: it equals its parent' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  IF tier.is_demo THEN
+    PERFORM public.studio_require_storage(guest, total_bytes);
+  END IF;
+  NEW.source_bytes := total_bytes;
+  NEW.created_at := now();
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION enqueue_build_items(uuid, text[]) OWNER TO delegate_definer;
@@ -229,11 +347,14 @@ ALTER FUNCTION claim_next_build_item(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION delete_workspace_data(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
+ALTER FUNCTION studio_code_version_guard() OWNER TO delegate_definer;
+--> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM delegate_definer;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION
   enqueue_build_items(uuid, text[]),
-  claim_next_build_item(uuid)
+  claim_next_build_item(uuid),
+  studio_code_version_guard()
 FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION enqueue_build_items(uuid, text[]), claim_next_build_item(uuid) TO delegate_app;

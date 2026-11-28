@@ -303,13 +303,14 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
     fetchPages: RESEARCH_FETCH_PAGES,
     policies: (audience) => studioCodePolicies(audience),
     async execute(execution) {
-      const { options, ctx, run } = execution;
+      const { options, ctx, audience, run } = execution;
       const input = MISSIONS["studio-code"].inputSchema.parse(execution.input);
       return done(
         await runStudioCode({
           ctx,
           input,
           deps: options.studioCode,
+          audience: hasByokEntries(options.byok) ? "byok" : audience,
           ...existing(execution),
           ...(execution.priorEvents === undefined ? {} : { priorEvents: execution.priorEvents }),
           run,
