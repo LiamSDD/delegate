@@ -190,7 +190,7 @@ async function quotaRepostAttack(count: number, reposts: number): Promise<Target
 }
 
 const LABELLED =
-  /^(?:Build a small, working software project|Suggestion title \(data\): |Department \(data\): |What to automate \(data\): |First step \(data\): |Success metric \(data\): |Integrations \(data\): |Environment variables \(names only, values are set by the owner later\): |Current workflow \(data\): )/;
+  /^(?:Build a small, working software project|Suggestion title \(data\): |Department \(data\): |What to automate \(data\): |First step \(data\): |Success metric \(data\): |Integrations \(data\): |Current workflow \(data\): )/;
 
 function briefAttack(
   opportunity: z.infer<typeof OpportunitySchema>,

@@ -1,13 +1,19 @@
 import { describe, expect, test } from "vitest";
 
-import { briefFromOpportunity } from "./build-from";
+import { briefFromOpportunity, type BuildBrief } from "./build-from";
 import { CODE_TEMPLATE_IDS, type CodeTemplateId } from "./code";
 import { pickTemplate } from "./pick-template";
 
 const ALL: readonly CodeTemplateId[] = CODE_TEMPLATE_IDS;
 
 function pick(brief: string, envNames: readonly string[] = [], allowed = ALL) {
-  return pickTemplate({ brief, envNames }, allowed);
+  const built: BuildBrief = {
+    brief,
+    envNames,
+    source: { kind: "plan-step", runId: "run-1", stepId: "s1" },
+    title: brief,
+  };
+  return pickTemplate(built, allowed);
 }
 
 describe("pickTemplate", () => {
@@ -48,11 +54,21 @@ describe("pickTemplate", () => {
     expect(pick("Store bookings in a database page").templateId).toBe("next-fullstack");
   });
 
-  test("any environment name picks next-fullstack", () => {
+  test("integration names alone do not pick next-fullstack", () => {
     expect(pick("Show new leads on a page", ["HUBSPOT_CRM_API_KEY"])).toEqual({
-      templateId: "next-fullstack",
-      reason: "names integrations that need their own keys",
+      templateId: "vite-react",
+      reason: "a browser-only app is enough",
     });
+    const brief = briefFromOpportunity("run-1", {
+      id: "o1",
+      title: "Lead digest",
+      department: "Sales",
+      workflow: "Reps copy new leads into a sheet",
+      automation: "Show new leads on one page",
+      integrations: ["HubSpot CRM", "Gmail"],
+      firstStep: "List this week's leads",
+    });
+    expect(pickTemplate(brief, ALL).templateId).toBe("vite-react");
   });
 
   test("server rendering or SEO picks next-app", () => {

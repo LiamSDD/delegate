@@ -9,7 +9,7 @@ export interface TemplatePick {
 interface TemplateRule {
   templateId: CodeTemplateId;
   reason: string;
-  matches: (text: string, envNames: readonly string[]) => boolean;
+  matches: (text: string) => boolean;
 }
 
 const EXTENSION = /\b(?:extensions?|chrome|firefox|browser add-ons?)\b/;
@@ -42,11 +42,6 @@ const RULES: readonly TemplateRule[] = [
     matches: (text) => FULL_STACK.test(text),
   },
   {
-    templateId: "next-fullstack",
-    reason: "names integrations that need their own keys",
-    matches: (_text, envNames) => envNames.length > 0,
-  },
-  {
     templateId: "next-app",
     reason: "mentions server rendering or SEO",
     matches: (text) => SERVER.test(text),
@@ -61,12 +56,12 @@ const DEFAULT_PICK: TemplatePick = {
 const FALLBACK_ORDER: readonly CodeTemplateId[] = ["next-app", "vite-react"];
 
 export function pickTemplate(
-  brief: Pick<BuildBrief, "brief" | "envNames">,
+  brief: Pick<BuildBrief, "brief">,
   allowed: readonly CodeTemplateId[],
 ): TemplatePick {
   if (allowed.length === 0) throw new RangeError("No code template is allowed for this build");
   const text = brief.brief.toLowerCase();
-  const rule = RULES.find((entry) => entry.matches(text, brief.envNames));
+  const rule = RULES.find((entry) => entry.matches(text));
   const picked: TemplatePick =
     rule === undefined ? DEFAULT_PICK : { templateId: rule.templateId, reason: rule.reason };
   if (allowed.includes(picked.templateId)) return picked;

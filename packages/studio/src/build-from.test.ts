@@ -54,6 +54,13 @@ describe("briefFromOpportunity", () => {
     for (const n of b.envNames) expect(n).toMatch(/^[A-Z][A-Z0-9_]{1,63}$/);
   });
 
+  test("never asks the build to read a variable generated code cannot read", () => {
+    const b = briefFromOpportunity("run-1", opp({ integrations: ["HubSpot CRM", "Gmail"] }));
+    expect(b.brief).toContain("Integrations (data): HubSpot CRM, Gmail");
+    expect(b.brief).not.toMatch(/environment variable/i);
+    for (const name of b.envNames) expect(b.brief).not.toContain(name);
+  });
+
   test("injection lines stay text inside the brief", () => {
     const b = briefFromOpportunity(
       "run-1",
@@ -88,7 +95,7 @@ describe("briefFromOpportunity", () => {
     expect(b.brief).toContain("Route each new lead to the right rep.");
     expect(b.brief).toContain("Connect the web form.");
     expect(b.brief).toContain("Leads answered within an hour");
-    expect(b.brief).toContain("SLACK_API_KEY");
+    expect(b.brief).toContain("Integrations (data): Slack");
     expect(b.brief.length).toBeLessThanOrEqual(CODE_LIMITS.briefChars);
   });
 

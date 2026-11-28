@@ -154,11 +154,6 @@ export function briefFromOpportunity(runId: string, o: BuildableOpportunity): Bu
     `First step (data): ${asData(o.firstStep)}`,
     ...(o.successMetric === undefined ? [] : [`Success metric (data): ${asData(o.successMetric)}`]),
     ...(integrations.length === 0 ? [] : [`Integrations (data): ${integrations.join(", ")}`]),
-    ...(envNames.length === 0
-      ? []
-      : [
-          `Environment variables (names only, values are set by the owner later): ${envNames.join(", ")}`,
-        ]),
   ];
   return {
     brief: assemble(OPPORTUNITY_PREAMBLE, lines, `Current workflow (data): ${asData(o.workflow)}`),
