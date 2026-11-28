@@ -13,6 +13,7 @@ import {
 } from "./model-settings-api";
 import { createSecretBox } from "./secrets";
 import { resolveGuest, signSession } from "./session";
+import { workspaceWithMember } from "./member-testing";
 
 const ORIGIN = "http://localhost:3000";
 const secret = "s".repeat(32);
@@ -207,5 +208,58 @@ describe("model settings API", () => {
       deps(),
     );
     expect(unknown.status).toBe(400);
+  });
+
+  it("answers a viewer's writes with 403, not a server error", async () => {
+    const { database, owner, member: viewer } = await workspaceWithMember("viewer");
+    try {
+      const using: ModelSettingsDeps = {
+        ...deps(),
+        api: { app: () => Promise.resolve(database), secret: () => secret, production: false },
+      };
+      const ownerCookie = `delegate_session=${signSession(owner, secret)}`;
+      const viewerCookie = `delegate_session=${signSession(viewer, secret)}`;
+      const saved = (await (
+        await handleSaveCredential(
+          request("/api/settings/models", "POST", ownerCookie, {
+            providerId: "openai",
+            label: "Owner",
+            values: { apiKey: KEY },
+          }),
+          using,
+        )
+      ).json()) as { summary: { id: string } };
+      const id = saved.summary.id;
+      const attempts = [
+        await handleSaveCredential(
+          request("/api/settings/models", "POST", viewerCookie, {
+            providerId: "openai",
+            label: "Viewer",
+            values: { apiKey: KEY },
+          }),
+          using,
+        ),
+        await handleSetRoles(
+          request("/api/settings/models/roles", "PUT", viewerCookie, roles(id)),
+          using,
+        ),
+        await handleTestCredential(
+          request(`/api/settings/models/${id}/test`, "POST", viewerCookie),
+          id,
+          using,
+        ),
+        await handleDeleteCredential(
+          request(`/api/settings/models/${id}`, "DELETE", viewerCookie),
+          id,
+          using,
+        ),
+      ];
+      expect(attempts.map((response) => response.status)).toEqual([403, 403, 403, 403]);
+      expect(await attempts[1]?.json()).toMatchObject({
+        error: { code: "forbidden", message: "Your role cannot change model keys." },
+      });
+    } finally {
+      await database.close();
+    }
   });
 });

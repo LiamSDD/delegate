@@ -80,6 +80,7 @@ async function assertSafeAppConnection(db: Database): Promise<void> {
 export interface PgliteOptions {
   dataRoot?: string;
   migrationsFolder?: string;
+  prepare?: (client: PGlite) => Promise<void>;
 }
 
 export async function createPgliteAppDatabase(options: PgliteOptions = {}): Promise<AppDatabase> {
@@ -95,6 +96,7 @@ export async function createPgliteAppDatabase(options: PgliteOptions = {}): Prom
   }
   const pglite = drizzle({ client, schema });
   await migrate(pglite, { migrationsFolder });
+  if (options.prepare !== undefined) await options.prepare(client);
   await pglite.execute(sql`set session authorization ${sql.identifier(APP_LOGIN_ROLE)}`);
   const db: Database = pglite;
   await assertSafeAppConnection(db);

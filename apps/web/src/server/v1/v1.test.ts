@@ -26,6 +26,7 @@ import { handleCreateRun } from "../api";
 import { revokeApiToken } from "../api-tokens";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import { appendEvent, createRunRecord } from "../runs";
+import { workspaceWithMember } from "../member-testing";
 import { createRateLimiter, SESSION_COOKIE, signSession } from "../session";
 import { configureWebhooks } from "../webhooks/runtime";
 import { resetFlushThrottle } from "../webhooks/dispatch";
@@ -985,6 +986,42 @@ describe("v1 model credentials", () => {
     expect(
       (await send("DELETE", `/model-credentials/${summary.id}`, { token }, using)).status,
     ).toBe(404);
+  });
+
+  it("answers an operator's writes with 403", async () => {
+    const { database, memberToken: token } = await workspaceWithMember("operator");
+    try {
+      const using: V1Deps = {
+        ...testV1Deps(database, background),
+        models: { ...modelDeps().models },
+      };
+      const created = await send(
+        "POST",
+        "/model-credentials",
+        { token, body: { providerId: "openai", label: "Viewer", values: { apiKey: KEY } } },
+        using,
+      );
+      const settings = await send(
+        "PUT",
+        "/model-credentials/settings",
+        {
+          token,
+          body: {
+            roles: { planner: [], worker: [], fast: [] },
+            fallbackToFree: false,
+            useFreeModels: true,
+            runCapUsd: 2,
+            monthCapUsd: 20,
+            unpricedTokenCap: 300000,
+          },
+        },
+        using,
+      );
+      expect([created.status, settings.status]).toEqual([403, 403]);
+      expect(await errorOf(settings)).toMatchObject({ code: "forbidden" });
+    } finally {
+      await database.close();
+    }
   });
 
   it("answers 404 while the flag is off", async () => {

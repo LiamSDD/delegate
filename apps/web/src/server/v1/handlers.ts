@@ -40,13 +40,12 @@ import { createRunEventStream, parseResumeSeq, SSE_HEADERS } from "../sse";
 import { isByokEnabled, type ModelsFeature } from "@/flags";
 
 import {
-  assignRoleModels,
   deleteCredential,
   ModelCredentialError,
   modelsOverview,
   saveCredential,
+  saveModelSettings,
   testCredential,
-  updateModelSettings,
   type StoreDeps,
 } from "../model-credentials";
 import { fromLegacyResponse, V1Error, zodIssues } from "./errors";
@@ -390,6 +389,7 @@ function modelStore(ctx: AnyContext): StoreDeps {
 
 function modelStoreError(failure: unknown): never {
   if (failure instanceof ModelCredentialError) {
+    if (failure.code === "forbidden") throw new V1Error("forbidden", failure.message);
     if (failure.code === "encryption_key_missing")
       throw new V1Error("unavailable", failure.message);
     if (failure.code === "not_found") throw notFound("model key");
@@ -432,21 +432,22 @@ const testModelCredential: Handler<"testModelCredential"> = async (ctx) => {
 
 const deleteModelCredential: Handler<"deleteModelCredential"> = async (ctx) => {
   const store = modelStore(ctx);
-  if (!(await deleteCredential(store, ctx.session, ctx.params.credentialId)))
-    throw notFound("model key");
+  const deleted = await deleteCredential(store, ctx.session, ctx.params.credentialId).catch(
+    modelStoreError,
+  );
+  if (!deleted) throw notFound("model key");
   return { body: { deleted: true } };
 };
 
 const setModelSettings: Handler<"setModelSettings"> = async (ctx) => {
   const store = modelStore(ctx);
   try {
-    await assignRoleModels(store, ctx.session, ctx.body.roles);
+    await saveModelSettings(store, ctx.session, ctx.body);
   } catch (failure) {
     if (failure instanceof ModelCredentialError && failure.code === "not_found")
       throw new V1Error("invalid_request", "Unknown credential.");
     return modelStoreError(failure);
   }
-  await updateModelSettings(store, ctx.session, ctx.body);
   return { body: await modelsOverview(store, ctx.session, new Date()) };
 };
 
