@@ -9,7 +9,14 @@ export function studioCodePlaybookKey(templateId: CodeTemplateId): string {
   return `studio-code:${templateId}`;
 }
 
-export const CODE_TEMPLATE_IDS = ["vite-react", "next-app", "next-fullstack"] as const;
+export const CODE_TEMPLATE_IDS = [
+  "vite-react",
+  "next-app",
+  "next-fullstack",
+  "node-api",
+  "node-cli",
+  "browser-extension",
+] as const;
 export const CodeTemplateIdSchema = z.enum(CODE_TEMPLATE_IDS);
 export type CodeTemplateId = z.infer<typeof CodeTemplateIdSchema>;
 

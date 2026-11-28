@@ -23,6 +23,7 @@ export * from "./copy";
 export * from "./fullstack";
 export * from "./code";
 export * from "./build-from";
+export * from "./pick-template";
 export * from "./public";
 export * from "./ports";
 export * from "./api";
