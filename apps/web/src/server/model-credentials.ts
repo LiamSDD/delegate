@@ -360,7 +360,7 @@ export async function loadRunCredentials(
         and(eq(modelSpend.workspaceId, scope.workspaceId), eq(modelSpend.month, monthStart(now))),
       ),
   }));
-  if (loaded.assignments.length === 0) return null;
+  if (loaded.assignments.length === 0 || loaded.settings[0]?.useFreeModels === true) return null;
   const catalog = loadProviderCatalog();
   const opened = new Map<string, { providerId: string; values: CredentialValues }>();
   for (const row of loaded.credentials) {
@@ -399,7 +399,7 @@ export async function loadRunCredentials(
       };
     }),
     roles,
-    fallbackToFree: settings?.fallbackToFree ?? true,
+    fallbackToFree: settings?.fallbackToFree ?? false,
     caps: {
       runMicroUsd: settings?.runCapMicroUsd ?? 2_000_000,
       monthRemainingMicroUsd: Math.max(0, monthCap - spent),

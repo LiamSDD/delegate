@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import { modelCredentials, modelRoleAssignments, withTenant } from "@delegate/db";
+import { modelCredentials, modelRoleAssignments, modelSettings, withTenant } from "@delegate/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -138,7 +138,17 @@ describe("model credential store", () => {
       price: { inputUsdPerMTok: 4, outputUsdPerMTok: 20 },
     });
     expect(byok?.roles.fast).toEqual([]);
-    expect(byok?.fallbackToFree).toBe(true);
+    expect(byok?.fallbackToFree).toBe(false);
+    await withTenant(app.db, session.userId, (tx) =>
+      tx.insert(modelSettings).values({ workspaceId: session.workspaceId, useFreeModels: true }),
+    );
+    expect(await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z"))).toBeNull();
+    await withTenant(app.db, session.userId, (tx) =>
+      tx
+        .update(modelSettings)
+        .set({ useFreeModels: false })
+        .where(eq(modelSettings.workspaceId, session.workspaceId)),
+    );
     expect(byok?.caps).toEqual({
       runMicroUsd: 2_000_000,
       monthRemainingMicroUsd: 20_000_000,

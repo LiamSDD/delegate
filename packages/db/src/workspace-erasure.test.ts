@@ -25,6 +25,7 @@ import {
   modelRoleAssignments,
   modelSettings,
   modelSpend,
+  modelSpendRuns,
   orgs,
   playbooks,
   policies,
@@ -69,6 +70,7 @@ const ERASED_DIRECTLY = [
   "model_credentials",
   "model_settings",
   "model_spend",
+  "model_spend_runs",
 ] as const;
 
 const ERASED_BY_CASCADE = [
@@ -139,6 +141,7 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["model_role_assignments", modelRoleAssignments, modelRoleAssignments.workspaceId],
   ["model_settings", modelSettings, modelSettings.workspaceId],
   ["model_spend", modelSpend, modelSpend.workspaceId],
+  ["model_spend_runs", modelSpendRuns, modelSpendRuns.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {
@@ -483,6 +486,7 @@ describe("delete_workspace_data", () => {
       modelRoleAssignments: 1,
       modelSettings: 1,
       modelSpend: 1,
+      modelSpendRuns: 0,
       auditEntries: 1,
     });
 

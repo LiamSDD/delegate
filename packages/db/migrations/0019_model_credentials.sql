@@ -34,7 +34,8 @@ CREATE TABLE "model_role_assignments" (
 --> statement-breakpoint
 CREATE TABLE "model_settings" (
 	"workspace_id" uuid PRIMARY KEY NOT NULL,
-	"fallback_to_free" boolean DEFAULT true NOT NULL,
+	"fallback_to_free" boolean DEFAULT false NOT NULL,
+	"use_free_models" boolean DEFAULT false NOT NULL,
 	"run_cap_micro_usd" bigint DEFAULT 2000000 NOT NULL,
 	"month_cap_micro_usd" bigint DEFAULT 20000000 NOT NULL,
 	"unpriced_token_cap" integer DEFAULT 300000 NOT NULL,
@@ -52,6 +53,22 @@ CREATE TABLE "model_spend" (
 	CONSTRAINT "model_spend_nonnegative" CHECK ("model_spend"."micro_usd" >= 0 AND "model_spend"."tokens" >= 0)
 );
 --> statement-breakpoint
+CREATE TABLE "model_spend_runs" (
+	"workspace_id" uuid NOT NULL,
+	"run_id" uuid PRIMARY KEY NOT NULL,
+	"month" date NOT NULL,
+	"micro_usd" bigint NOT NULL,
+	"tokens" bigint NOT NULL,
+	"settled_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "model_spend_runs" ADD CONSTRAINT "model_spend_runs_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "model_spend_runs" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE model_spend_runs FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE POLICY "model_spend_runs_select" ON "model_spend_runs" AS PERMISSIVE FOR SELECT TO "delegate_app" USING (app_workspace_role("model_spend_runs"."workspace_id") in ('owner', 'admin', 'operator', 'viewer'));--> statement-breakpoint
+CREATE POLICY "model_spend_runs_definer_all" ON "model_spend_runs" AS PERMISSIVE FOR ALL TO "delegate_definer" USING (true) WITH CHECK (true);--> statement-breakpoint
+GRANT SELECT ON TABLE model_spend_runs TO delegate_app;--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE ON TABLE model_spend_runs TO delegate_definer;--> statement-breakpoint
 ALTER TABLE "model_credentials" ADD CONSTRAINT "model_credentials_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "model_credentials" ADD CONSTRAINT "model_credentials_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "model_role_assignments" ADD CONSTRAINT "model_role_assignments_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -140,7 +157,7 @@ CREATE TRIGGER model_role_assignments_same_workspace
 BEFORE INSERT OR UPDATE ON model_role_assignments
 FOR EACH ROW EXECUTE FUNCTION model_assignment_same_workspace();
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION record_model_spend(p_workspace_id uuid, p_month date, p_micro_usd bigint, p_tokens bigint)
+CREATE OR REPLACE FUNCTION record_model_spend(p_workspace_id uuid, p_month date, p_micro_usd bigint, p_tokens bigint, p_run_id uuid DEFAULT NULL)
 RETURNS bigint
 LANGUAGE plpgsql
 VOLATILE
@@ -149,6 +166,8 @@ SET search_path = pg_catalog, public
 AS $$
 DECLARE
   total bigint;
+  month_start date := date_trunc('month', p_month)::date;
+  claimed uuid;
 BEGIN
   IF coalesce(public.app_workspace_role(p_workspace_id), '') NOT IN ('owner', 'admin', 'operator') THEN
     RAISE EXCEPTION 'record_model_spend: workspace not found' USING ERRCODE = 'no_data_found';
@@ -156,8 +175,19 @@ BEGIN
   IF p_micro_usd < 0 OR p_tokens < 0 THEN
     RAISE EXCEPTION 'record_model_spend: amounts must not be negative' USING ERRCODE = 'check_violation';
   END IF;
+  IF p_run_id IS NOT NULL THEN
+    INSERT INTO public.model_spend_runs (workspace_id, run_id, month, micro_usd, tokens)
+    VALUES (p_workspace_id, p_run_id, month_start, p_micro_usd, p_tokens)
+    ON CONFLICT (run_id) DO NOTHING
+    RETURNING run_id INTO claimed;
+    IF claimed IS NULL THEN
+      SELECT s.micro_usd INTO total FROM public.model_spend s
+      WHERE s.workspace_id = p_workspace_id AND s.month = month_start;
+      RETURN coalesce(total, 0);
+    END IF;
+  END IF;
   INSERT INTO public.model_spend AS s (workspace_id, month, micro_usd, tokens)
-  VALUES (p_workspace_id, date_trunc('month', p_month)::date, p_micro_usd, p_tokens)
+  VALUES (p_workspace_id, month_start, p_micro_usd, p_tokens)
   ON CONFLICT (workspace_id, month) DO UPDATE
     SET micro_usd = s.micro_usd + EXCLUDED.micro_usd, tokens = s.tokens + EXCLUDED.tokens
   RETURNING s.micro_usd INTO total;
@@ -221,6 +251,7 @@ BEGIN
     'modelRoleAssignments', (SELECT count(*) FROM public.model_role_assignments a WHERE a.workspace_id = p_workspace_id),
     'modelSettings', (SELECT count(*) FROM public.model_settings s WHERE s.workspace_id = p_workspace_id),
     'modelSpend', (SELECT count(*) FROM public.model_spend s WHERE s.workspace_id = p_workspace_id),
+    'modelSpendRuns', (SELECT count(*) FROM public.model_spend_runs s WHERE s.workspace_id = p_workspace_id),
     'auditEntries', (
       SELECT count(*) FROM public.audit_log l
       WHERE l.workspace_id = p_workspace_id AND l.action <> 'workspace.data_deleted'
@@ -253,6 +284,7 @@ BEGIN
   DELETE FROM public.model_credentials c WHERE c.workspace_id = p_workspace_id;
   DELETE FROM public.model_settings s WHERE s.workspace_id = p_workspace_id;
   DELETE FROM public.model_spend s WHERE s.workspace_id = p_workspace_id;
+  DELETE FROM public.model_spend_runs s WHERE s.workspace_id = p_workspace_id;
   PERFORM set_config('delegate.workspace_erasure', '', true);
   RETURN jsonb_build_object('receipt', receipt, 'counts', counts);
 END
@@ -264,7 +296,7 @@ ALTER FUNCTION model_credential_defaults() OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION model_assignment_same_workspace() OWNER TO delegate_definer;
 --> statement-breakpoint
-ALTER FUNCTION record_model_spend(uuid, date, bigint, bigint) OWNER TO delegate_definer;
+ALTER FUNCTION record_model_spend(uuid, date, bigint, bigint, uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION delete_workspace_data(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
@@ -273,7 +305,7 @@ REVOKE CREATE ON SCHEMA public FROM delegate_definer;
 REVOKE ALL ON FUNCTION
   model_credential_defaults(),
   model_assignment_same_workspace(),
-  record_model_spend(uuid, date, bigint, bigint)
+  record_model_spend(uuid, date, bigint, bigint, uuid)
 FROM PUBLIC;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION record_model_spend(uuid, date, bigint, bigint) TO delegate_app;
+GRANT EXECUTE ON FUNCTION record_model_spend(uuid, date, bigint, bigint, uuid) TO delegate_app;

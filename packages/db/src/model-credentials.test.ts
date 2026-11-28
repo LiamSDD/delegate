@@ -176,6 +176,19 @@ describe("model_settings and model_spend", () => {
     ]);
   });
 
+  it("settles a run's spend once", async () => {
+    const runId = "7f1c0f9e-1111-4111-8111-000000000001";
+    const settle = () =>
+      as(ids.ownerA, (tx) =>
+        rowsOf(
+          z.object({ total: z.coerce.number() }),
+          tx.execute(recordModelSpendSql(ids.wsA, "2027-01-05", 1_200_000, 900, runId)),
+        ),
+      );
+    expect((await settle())[0]?.total).toBe(1_200_000);
+    expect((await settle())[0]?.total).toBe(1_200_000);
+  });
+
   it("refuses spend for another workspace, negative spend and direct writes", async () => {
     await expectDatabaseError(recordSpend(ids.ownerA, ids.wsB, "2026-11-01", 1, 1), /not found/);
     await expectDatabaseError(recordSpend(ids.viewerA, ids.wsA, "2026-11-01", 1, 1), /not found/);
@@ -193,7 +206,8 @@ describe("model_settings and model_spend", () => {
       tx.insert(modelSettings).values({ workspaceId: ids.wsA }).returning(),
     );
     expect(row).toMatchObject({
-      fallbackToFree: true,
+      fallbackToFree: false,
+      useFreeModels: false,
       runCapMicroUsd: 2_000_000,
       monthCapMicroUsd: 20_000_000,
       unpricedTokenCap: 300_000,

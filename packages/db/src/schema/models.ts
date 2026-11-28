@@ -86,7 +86,8 @@ export const modelSettings = pgTable(
     workspaceId: uuid("workspace_id")
       .primaryKey()
       .references(() => workspaces.id, { onDelete: "cascade" }),
-    fallbackToFree: boolean("fallback_to_free").notNull().default(true),
+    fallbackToFree: boolean("fallback_to_free").notNull().default(false),
+    useFreeModels: boolean("use_free_models").notNull().default(false),
     runCapMicroUsd: bigint("run_cap_micro_usd", { mode: "number" }).notNull().default(2_000_000),
     monthCapMicroUsd: bigint("month_cap_micro_usd", { mode: "number" })
       .notNull()
@@ -119,10 +120,26 @@ export const modelSpend = pgTable(
   ],
 ).enableRLS();
 
+export const modelSpendRuns = pgTable(
+  "model_spend_runs",
+  {
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    runId: uuid("run_id").primaryKey(),
+    month: date("month").notNull(),
+    microUsd: bigint("micro_usd", { mode: "number" }).notNull(),
+    tokens: bigint("tokens", { mode: "number" }).notNull(),
+    settledAt: timestamp("settled_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [...tenantPolicies("model_spend_runs", t.workspaceId, { select: readers })],
+).enableRLS();
+
 export const recordModelSpendSql = (
   workspaceId: string,
   month: string,
   microUsd: number,
   tokens: number,
+  runId: string | null = null,
 ) =>
-  sql`select record_model_spend(${workspaceId}::uuid, ${month}::date, ${microUsd}::bigint, ${tokens}::bigint) as total`;
+  sql`select record_model_spend(${workspaceId}::uuid, ${month}::date, ${microUsd}::bigint, ${tokens}::bigint, ${runId}::uuid) as total`;
