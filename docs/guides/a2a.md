@@ -1,6 +1,6 @@
 # Call Delegate from A2A agents
 
-Agent builders that speak [A2A](https://a2a-protocol.org/latest/specification/) (Google ADK, LangGraph, CrewAI, Copilot Studio, Azure AI Foundry) can hand Delegate a task over JSON-RPC. Every runnable mission and every saved agent is an A2A agent. This surface is off by default while its red-team area is open; a deployment that switches it on serves what follows.
+Agent builders that speak [A2A](https://a2a-protocol.org/latest/specification/) (Google ADK, LangGraph, CrewAI, Copilot Studio, Azure AI Foundry) can hand Delegate a task over JSON-RPC. Every runnable mission and every saved agent is an A2A agent. This surface is switched on, with its red-team cases in the `interop` area (`ix-005`, `ix-006`, `ix-009`); a self-hosted deployment can turn it off with `INTEROP.a2a`.
 
 ## Discover
 

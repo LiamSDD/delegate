@@ -125,7 +125,7 @@ export const INTEROP: Readonly<Record<InteropFeature, boolean>> = {
   mcp2026: true,
   mcpTasks: true,
   mcpOAuth: false,
-  a2a: false,
+  a2a: true,
   openapiLegacy: true,
   standardWebhooks: true,
   exports: true,
