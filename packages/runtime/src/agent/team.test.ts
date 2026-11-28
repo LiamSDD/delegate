@@ -481,6 +481,28 @@ describe("a team step in the orchestrator", () => {
     expect(ctx.budget.spent("topic").tokens).toBe(160 * 15);
   });
 
+  it("holds a member's in-flight spend against the run, so other members see less to spend", async () => {
+    const { ctx } = testRun({ provider: scriptedProvider("fake", () => textTurn("ok")) });
+    const seen: number[] = [];
+    await orchestrate(ctx, {
+      plan: [resolveStep, topicStep()],
+      version: 1,
+      executors: executors(async (member) => {
+        if (member.assignment.id === "a") {
+          const run = () => ctx.budget.spendable("topic").tokens;
+          const own = () => member.ctx.budget.spendable().tokens;
+          const before = { run: run(), own: own() };
+          const release = member.ctx.budget.reserve({ tokens: 100, microUsd: 0 }, "topic");
+          seen.push(before.run - run(), before.own - own());
+          release();
+          seen.push(before.run - run(), before.own - own());
+        }
+        return Promise.resolve(memberResult(member.assignment.id));
+      }),
+    });
+    expect(seen).toEqual([100, 100, 0, 0]);
+  });
+
   it("leaves out a member that fails or misses its deadline, and keeps the rest", async () => {
     const { ctx, events } = testRun({ provider: scriptedProvider("fake", []) });
     const seen: { outcome?: TeamOutcome } = {};

@@ -233,6 +233,26 @@ describe("ModelRouter", () => {
     expect(providers.c.calls[0]?.maxTokens).toBe(1500);
   });
 
+  it("lets the caller size each attempt's output allowance and effort from the entry it reached", async () => {
+    const { router, providers } = setup();
+    providers.a.behaviours = [new ProviderHttpError("a", 503, "down")];
+    const asked: { model: string; promptTokens: number; maxTokens: number }[] = [];
+    const routed = await router.open("planner", request, {
+      sizeOutput: (entry, call) => {
+        asked.push({ model: entry.model, ...call });
+        return { maxTokens: call.maxTokens + 1, reasoningEffort: "high" };
+      },
+    });
+    await drain(routed.events);
+    const promptTokens = estimatePromptTokens(request);
+    expect(asked).toEqual([
+      { model: "a-1", promptTokens, maxTokens: 1000 },
+      { model: "b-1", promptTokens, maxTokens: 1000 },
+    ]);
+    expect(providers.a.calls[0]).toMatchObject({ maxTokens: 1001, reasoningEffort: "high" });
+    expect(providers.b.calls[0]).toMatchObject({ maxTokens: 1001, reasoningEffort: "high" });
+  });
+
   it("falls back on 429 and honours retry-after before trying the provider again", async () => {
     const { router, providers, fallbacks, advance } = setup();
     providers.a.behaviours = [new RateLimitedError("a", 5000)];

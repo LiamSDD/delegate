@@ -122,6 +122,7 @@ const REDUCER_FUNCTIONS: Record<
 
 class MemberBudget extends Budget {
   private used = 0;
+  private readonly held = new Set<BudgetAmount>();
 
   constructor(
     private readonly parent: Budget,
@@ -143,6 +144,26 @@ class MemberBudget extends Budget {
     const parent = this.parent.remaining(stepId ?? this.stepId);
     return {
       tokens: Math.min(parent.tokens, Math.max(0, this.allowance - this.used)),
+      microUsd: parent.microUsd,
+    };
+  }
+
+  override reserve(amount: BudgetAmount, stepId?: string): () => void {
+    const own = { ...amount };
+    this.held.add(own);
+    const releaseParent = this.parent.reserve(amount, stepId ?? this.stepId);
+    return () => {
+      this.held.delete(own);
+      releaseParent();
+    };
+  }
+
+  override spendable(stepId?: string): BudgetAmount {
+    const parent = this.parent.spendable(stepId ?? this.stepId);
+    let heldTokens = 0;
+    for (const amount of this.held) heldTokens += amount.tokens;
+    return {
+      tokens: Math.min(parent.tokens, Math.max(0, this.allowance - this.used - heldTokens)),
       microUsd: parent.microUsd,
     };
   }

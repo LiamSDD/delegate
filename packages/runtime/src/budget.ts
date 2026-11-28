@@ -80,9 +80,22 @@ function remainingOf(limit: number | undefined, spent: number): number {
   return limit === undefined ? Number.POSITIVE_INFINITY : Math.max(0, limit - spent);
 }
 
+function lessHeld(amount: BudgetAmount, held: BudgetAmount): BudgetAmount {
+  return {
+    tokens: Math.max(0, amount.tokens - held.tokens),
+    microUsd: Math.max(0, amount.microUsd - held.microUsd),
+  };
+}
+
+interface Reservation {
+  amount: BudgetAmount;
+  stepId: string | undefined;
+}
+
 export class Budget {
   private readonly runSpent: BudgetAmount = { tokens: 0, microUsd: 0 };
   private readonly stepSpent = new Map<string, BudgetAmount>();
+  private readonly reservations = new Set<Reservation>();
   private stepLimits: Map<string, BudgetLimits>;
 
   private readonly run: RunBudgetLimits;
@@ -139,6 +152,39 @@ export class Budget {
     return {
       tokens: Math.min(run.tokens, remainingOf(limits.maxTokens, spent.tokens)),
       microUsd: Math.min(run.microUsd, remainingOf(limits.maxMicroUsd, spent.microUsd)),
+    };
+  }
+
+  reserve(amount: BudgetAmount, stepId?: string): () => void {
+    const reservation: Reservation = { amount: { ...amount }, stepId };
+    this.reservations.add(reservation);
+    return () => {
+      this.reservations.delete(reservation);
+    };
+  }
+
+  spendable(stepId?: string): BudgetAmount {
+    const held = (inStep: (reservation: Reservation) => boolean): BudgetAmount => {
+      const total = { tokens: 0, microUsd: 0 };
+      for (const reservation of this.reservations) {
+        if (!inStep(reservation)) continue;
+        total.tokens += reservation.amount.tokens;
+        total.microUsd += reservation.amount.microUsd;
+      }
+      return total;
+    };
+    const run = lessHeld(
+      this.remaining(),
+      held(() => true),
+    );
+    if (stepId === undefined) return run;
+    const step = lessHeld(
+      this.remaining(stepId),
+      held((reservation) => reservation.stepId === stepId),
+    );
+    return {
+      tokens: Math.min(run.tokens, step.tokens),
+      microUsd: Math.min(run.microUsd, step.microUsd),
     };
   }
 

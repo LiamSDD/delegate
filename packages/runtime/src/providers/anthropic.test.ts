@@ -408,13 +408,13 @@ describe("Anthropic 2026-10-21 API", () => {
     });
   });
 
-  it("gives xhigh and max at least 64K output tokens so thinking is not cut off", () => {
+  it("sends max_tokens exactly as the caller sized it at every effort, so spend stays under the caller's budget", () => {
     const at = (reasoningEffort: ModelRequest["reasoningEffort"], maxTokens: number) =>
       toAnthropicParams({ ...request, maxTokens, ...(reasoningEffort ? { reasoningEffort } : {}) })
         .max_tokens;
-    expect(at("xhigh", 4000)).toBe(64_000);
-    expect(at("max", 4000)).toBe(64_000);
-    expect(at("max", 100_000)).toBe(100_000);
+    expect(at("xhigh", 4000)).toBe(4000);
+    expect(at("max", 4000)).toBe(4000);
+    expect(at("max", 64_000)).toBe(64_000);
     expect(at("high", 4000)).toBe(4000);
     expect(at(undefined, 4000)).toBe(4000);
   });

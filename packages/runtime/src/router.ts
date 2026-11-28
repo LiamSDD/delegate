@@ -21,6 +21,7 @@ import {
   RateLimitedError,
   toJsonSchema,
   type CallTimeouts,
+  type EffortLevel,
   type ModelProvider,
   type ModelRequest,
   type ModelStreamEvent,
@@ -59,11 +60,22 @@ export interface ModelRef {
   model: string;
 }
 
+export interface OutputCall {
+  promptTokens: number;
+  maxTokens: number;
+}
+
+export interface OutputSize {
+  maxTokens: number;
+  reasoningEffort?: EffortLevel;
+}
+
 export interface OpenOptions extends Omit<StreamOptions, "timeouts">, ChainOptions {
   estimatedPromptTokens?: number;
   skip?: ModelRef;
   offlineTimeouts?: CallTimeouts;
   onAttempt?: (entry: ChainEntry) => void;
+  sizeOutput?: (entry: ChainEntry, call: OutputCall) => OutputSize;
 }
 
 export interface RoutedStream {
@@ -527,14 +539,19 @@ export class ModelRouter {
     const { responseFormat, ...rest } = request;
     const jsonModeUnsupported =
       responseFormat?.type === "json_object" && !entry.quirks.includes(QUIRK_JSON_OBJECT);
+    const maxTokens = Math.min(request.maxTokens, entry.maxOutputTokens ?? request.maxTokens);
+    const size: OutputSize = options.sizeOutput?.(entry, { promptTokens, maxTokens }) ?? {
+      maxTokens,
+      ...(entry.reasoningEffort === undefined ? {} : { reasoningEffort: entry.reasoningEffort }),
+    };
     const stream = this.provider(entry).stream(
       {
         ...rest,
         ...(responseFormat === undefined || jsonModeUnsupported ? {} : { responseFormat }),
-        maxTokens: Math.min(request.maxTokens, entry.maxOutputTokens ?? request.maxTokens),
+        maxTokens: size.maxTokens,
         model: entry.model,
         quirks: entry.quirks,
-        ...(entry.reasoningEffort === undefined ? {} : { reasoningEffort: entry.reasoningEffort }),
+        ...(size.reasoningEffort === undefined ? {} : { reasoningEffort: size.reasoningEffort }),
       },
       streamOptions,
     );

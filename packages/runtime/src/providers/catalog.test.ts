@@ -10,6 +10,7 @@ import {
   modelParameters,
   parseProviderCatalog,
 } from "./catalog";
+import { DEEP_EFFORT_STEP_DOWN } from "../agent/output-size";
 import { EFFORT_LEVELS } from "./types";
 
 const catalog = loadProviderCatalog();
@@ -179,6 +180,17 @@ describe("model parameters", () => {
       expect(model.parameters.effort?.unverified, model.id).toBeUndefined();
       expect(model.parameters.maxOutputTokens, model.id).toBe(128_000);
     }
+  });
+
+  it("every model that offers xhigh or max also offers the high a run steps down to when its budget is short", () => {
+    const offenders = catalog.providers.flatMap((provider) =>
+      [...provider.defaultModels.map((model) => model.parameters), provider.modelDefaults]
+        .map((parameters) => parameters?.effort?.levels ?? [])
+        .filter((levels) => levels.some((level) => level === "xhigh" || level === "max"))
+        .filter((levels) => !levels.includes(DEEP_EFFORT_STEP_DOWN))
+        .map(() => provider.id),
+    );
+    expect(offenders).toEqual([]);
   });
 
   it("OpenAI models take the Responses levels low, medium and high, marked unverified", () => {

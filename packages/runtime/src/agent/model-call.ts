@@ -1,15 +1,18 @@
-import { costMicroUsd, priceFor } from "../budget";
+import { costMicroUsd, priceFor, UnknownPriceError } from "../budget";
 import { type ModelRole, type RoutingOrdering, type Usage } from "../events";
-import { type ChainEntry } from "../models";
+import { type ChainEntry, type ModelPrice } from "../models";
 import { type StopReason, type ToolCall, type TokenUsage } from "../providers/types";
 import {
   NoModelAvailableError,
   type ModelRef,
   type OpenOptions,
+  type OutputCall,
+  type OutputSize,
   type RoutedStream,
   type RouterRequest,
 } from "../router";
 import { RunAbortedError, type RunContext } from "./context";
+import { sizeOutput } from "./output-size";
 
 export const DEFAULT_RATE_LIMIT_PATIENCE_MS = 45_000;
 const RATE_LIMIT_SLACK_MS = 50;
@@ -105,7 +108,52 @@ function maxQualityRouting(
   };
 }
 
-async function openPatiently(ctx: RunContext, options: ModelCallOptions): Promise<RoutedStream> {
+function entryPrice(ctx: RunContext, entry: ChainEntry): ModelPrice | null {
+  return entry.credentialId === undefined
+    ? priceFor(ctx.config, entry.provider.id, entry.model)
+    : (entry.price ?? null);
+}
+
+function heldPrice(ctx: RunContext, entry: ChainEntry): ModelPrice | null {
+  try {
+    return entryPrice(ctx, entry);
+  } catch (error) {
+    if (error instanceof UnknownPriceError) return null;
+    throw error;
+  }
+}
+
+interface OutputHold {
+  size: (entry: ChainEntry, call: OutputCall) => OutputSize;
+  release: () => void;
+}
+
+function holdOutput(ctx: RunContext, stepId: string | undefined): OutputHold {
+  let release: (() => void) | undefined;
+  return {
+    size: (entry, call) => {
+      release?.();
+      const { worstCase, ...size } = sizeOutput({
+        entry,
+        price: heldPrice(ctx, entry),
+        ...call,
+        spendable: ctx.budget.spendable(stepId),
+      });
+      release = ctx.budget.reserve(worstCase, stepId);
+      return size;
+    },
+    release: () => {
+      release?.();
+      release = undefined;
+    },
+  };
+}
+
+async function openPatiently(
+  ctx: RunContext,
+  options: ModelCallOptions,
+  hold: OutputHold,
+): Promise<RoutedStream> {
   const patience = options.maxRateLimitWaitMs ?? DEFAULT_RATE_LIMIT_PATIENCE_MS;
   const max = maxQualityRouting(ctx, options.quality);
   let waited = 0;
@@ -118,6 +166,7 @@ async function openPatiently(ctx: RunContext, options: ModelCallOptions): Promis
         ...(ctx.signal === undefined ? {} : { signal: ctx.signal }),
         ...(options.skip === undefined ? {} : { skip: options.skip }),
         ...max?.options,
+        sizeOutput: hold.size,
       });
       await max?.announced();
       return routed;
@@ -161,16 +210,22 @@ export async function callModel(
   options: ModelCallOptions,
 ): Promise<ModelCallResult> {
   const release = await ctx.gate.acquire(options.role);
+  const hold = holdOutput(ctx, options.stepId);
   try {
-    return await streamCall(ctx, options);
+    return await streamCall(ctx, options, hold);
   } finally {
+    hold.release();
     release();
   }
 }
 
-async function streamCall(ctx: RunContext, options: ModelCallOptions): Promise<ModelCallResult> {
+async function streamCall(
+  ctx: RunContext,
+  options: ModelCallOptions,
+  hold: OutputHold,
+): Promise<ModelCallResult> {
   ctx.attributeTo(options.stepId);
-  const routed = await openPatiently(ctx, options);
+  const routed = await openPatiently(ctx, options, hold);
   let text = "";
   let reasoning = "";
   const toolCalls: ToolCall[] = [];
@@ -218,12 +273,7 @@ async function streamCall(ctx: RunContext, options: ModelCallOptions): Promise<M
     );
   }
   options.onStreamEnd?.();
-  const cost = costMicroUsd(
-    routed.entry.credentialId === undefined
-      ? priceFor(ctx.config, routed.provider, routed.model)
-      : (routed.entry.price ?? null),
-    tokenUsage,
-  );
+  const cost = costMicroUsd(entryPrice(ctx, routed.entry), tokenUsage);
   const usage = toUsage(
     tokenUsage,
     estimated,
