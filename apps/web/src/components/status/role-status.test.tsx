@@ -54,6 +54,19 @@ describe("RoleStatusList", () => {
     expect(html).toContain("request refused");
   });
 
+  it("status page names a probe cut off by its token limit plainly", () => {
+    const html = renderToString(
+      <RoleStatusList
+        summary={summariseHealth(
+          [{ ...row("fake-worker", false, 5), failure: "cut_off" }],
+          TEST_MODELS_CONFIG,
+          NOW,
+        )}
+      />,
+    );
+    expect(html).toContain("ran out of probe tokens");
+  });
+
   it("status page shows No checks yet with an empty table", () => {
     expect(
       renderToString(<RoleStatusList summary={summariseHealth([], TEST_MODELS_CONFIG, NOW)} />),

@@ -139,6 +139,16 @@ describe("orderByHealth", () => {
     expect(ordered.demoted).toEqual([]);
   });
 
+  it("never demotes a reasoning model that ran out of probe tokens", () => {
+    const snap = snapshotFromRows(
+      [result("p", "a", { ok: false, failure: "cut_off", minutesAgo: 1 })],
+      NOW,
+    );
+    const ordered = orderByHealth([e("p", "a"), e("p", "b")], snap, NOW);
+    expect(ids(ordered.chain)).toEqual(["p/a", "p/b"]);
+    expect(ordered.demoted).toEqual([]);
+  });
+
   it("demotes client errors, empty answers and broken tool calls inside the window", () => {
     const snap = snapshotFromRows(
       [

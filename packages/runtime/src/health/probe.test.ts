@@ -12,7 +12,7 @@ import {
   type ModelStreamEvent,
   type StreamOptions,
 } from "../providers/types";
-import { PROBE_TIMEOUTS, ProbeResultSchema, probeEntry } from "./probe";
+import { PROBE_MAX_TOKENS, PROBE_TIMEOUTS, ProbeResultSchema, probeEntry } from "./probe";
 
 const provider: ProviderConfig = {
   id: "free",
@@ -118,6 +118,60 @@ describe("probeEntry", () => {
     expect(result).toMatchObject({ ok: false, failure: "empty" });
   });
 
+  it("probeEntry gives reasoning models room: 512 output tokens for each probe", () => {
+    expect(PROBE_MAX_TOKENS).toBe(512);
+  });
+
+  it("probeEntry never asks for more than the entry's own output cap", async () => {
+    const scripted = scriptedProvider([textTurn("ready")]);
+    await probeEntry({ ...entry, maxOutputTokens: 200 }, scripted);
+    expect(scripted.requests[0]?.maxTokens).toBe(200);
+    const roomy = scriptedProvider([textTurn("ready")]);
+    await probeEntry({ ...entry, maxOutputTokens: 1_500 }, roomy);
+    expect(roomy.requests[0]?.maxTokens).toBe(PROBE_MAX_TOKENS);
+  });
+
+  it("probeEntry marks reasoning cut off at max_tokens as cut_off, not empty", async () => {
+    const result = await probeEntry(
+      entry,
+      scriptedProvider([
+        [
+          { type: "reasoning_delta", text: "Let me think about how to say ready" },
+          { type: "stop", reason: "max_tokens" },
+        ],
+      ]),
+    );
+    expect(result).toMatchObject({ ok: false, failure: "cut_off" });
+    expect(result.detail).toContain(String(PROBE_MAX_TOKENS));
+  });
+
+  it("probeEntry marks a tool probe cut off at max_tokens before its call as cut_off", async () => {
+    const result = await probeEntry(
+      toolEntry,
+      scriptedProvider([
+        [
+          { type: "reasoning_delta", text: "I should call the tool" },
+          { type: "stop", reason: "max_tokens" },
+        ],
+      ]),
+      { kind: "tool" },
+    );
+    expect(result).toMatchObject({ ok: false, failure: "cut_off" });
+  });
+
+  it("probeEntry still passes an answer that arrived before the token limit", async () => {
+    const result = await probeEntry(
+      entry,
+      scriptedProvider([
+        [
+          { type: "text_delta", text: "ready" },
+          { type: "stop", reason: "max_tokens" },
+        ],
+      ]),
+    );
+    expect(result).toMatchObject({ ok: true, failure: null });
+  });
+
   it("probeEntry passes a tool probe that calls record_number with n = 7", async () => {
     const result = await probeEntry(
       toolEntry,
@@ -181,7 +235,7 @@ describe("probeEntry", () => {
       model: "free-text",
       system: "Reply with one word.",
       messages: [{ role: "user", content: "Say ready." }],
-      maxTokens: 16,
+      maxTokens: PROBE_MAX_TOKENS,
       quirks: ["q-1"],
       reasoningEffort: "low",
     });
@@ -189,11 +243,11 @@ describe("probeEntry", () => {
     expect(scripted.options[0]?.timeouts).toEqual(PROBE_TIMEOUTS);
   });
 
-  it("probeEntry sends one record_number tool with 64 output tokens for a tool probe", async () => {
+  it("probeEntry sends one record_number tool with the probe budget for a tool probe", async () => {
     const scripted = scriptedProvider([toolTurn("record_number", { n: 7 })]);
     await probeEntry(toolEntry, scripted, { kind: "tool" });
     const request = scripted.requests[0];
-    expect(request?.maxTokens).toBe(64);
+    expect(request?.maxTokens).toBe(PROBE_MAX_TOKENS);
     expect(request?.messages).toEqual([
       { role: "user", content: "Call record_number with n = 7." },
     ]);

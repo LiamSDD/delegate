@@ -11,6 +11,7 @@ const ROLE_LABEL: Record<ModelRole, string> = {
 
 const FAILURE_LABEL: Record<ProbeFailure, string> = {
   empty: "empty answer",
+  cut_off: "ran out of probe tokens",
   wrong_answer: "wrong answer",
   invalid_tool_call: "invalid tool call",
   rate_limited: "rate limited",

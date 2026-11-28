@@ -10,12 +10,14 @@ import {
   type CallTimeouts,
   type ModelProvider,
   type ModelRequest,
+  type StopReason,
   type ToolCall,
 } from "../providers/types";
 import { redactSecrets } from "../redact";
 
 export const PROBE_FAILURES = [
   "empty",
+  "cut_off",
   "wrong_answer",
   "invalid_tool_call",
   "rate_limited",
@@ -48,6 +50,7 @@ export const ProbeResultSchema = z.strictObject({
 export type ProbeResult = z.infer<typeof ProbeResultSchema>;
 
 export const PROBE_TIMEOUTS: CallTimeouts = { firstTokenMs: 20_000, totalMs: 45_000 };
+export const PROBE_MAX_TOKENS = 512;
 
 export const PROBE_TOOL_NAME = "record_number";
 const PROBE_NUMBER = 7;
@@ -66,10 +69,15 @@ interface Outcome {
   detail: string | null;
 }
 
+function probeBudget(entry: ChainEntry): number {
+  return Math.min(PROBE_MAX_TOKENS, entry.maxOutputTokens ?? PROBE_MAX_TOKENS);
+}
+
 function probeRequest(entry: ChainEntry, kind: ProbeKind): ModelRequest {
   const shape = {
     model: entry.model,
     quirks: entry.quirks,
+    maxTokens: probeBudget(entry),
     ...(entry.reasoningEffort === undefined ? {} : { reasoningEffort: entry.reasoningEffort }),
   };
   if (kind === "text")
@@ -77,13 +85,11 @@ function probeRequest(entry: ChainEntry, kind: ProbeKind): ModelRequest {
       ...shape,
       system: "Reply with one word.",
       messages: [{ role: "user", content: "Say ready." }],
-      maxTokens: 16,
     };
   return {
     ...shape,
     system: "Use the tool you are given.",
     messages: [{ role: "user", content: `Call ${PROBE_TOOL_NAME} with n = ${PROBE_NUMBER}.` }],
-    maxTokens: 64,
     tools: [
       {
         name: PROBE_TOOL_NAME,
@@ -122,6 +128,14 @@ function judgeTool(calls: readonly ToolCall[], text: string): Outcome {
   if (parsed.data.n !== PROBE_NUMBER)
     return { failure: "wrong_answer", detail: `called with n = ${parsed.data.n}` };
   return { failure: null, detail: null };
+}
+
+function cutOff(outcome: Outcome, stop: StopReason | undefined, budget: number): Outcome {
+  if (outcome.failure === null || stop !== "max_tokens") return outcome;
+  return {
+    failure: "cut_off",
+    detail: `stopped at the ${String(budget)}-token limit before answering`,
+  };
 }
 
 function classifyHttp(error: ProviderHttpError): ProbeFailure {
@@ -175,6 +189,7 @@ export async function probeEntry(
   let outcome: Outcome;
   try {
     let inBandError: string | undefined;
+    let stop: StopReason | undefined;
     for await (const event of provider.stream(probeRequest(entry, kind), {
       timeouts: options.timeouts ?? PROBE_TIMEOUTS,
       ...(options.signal === undefined ? {} : { signal: options.signal }),
@@ -188,15 +203,18 @@ export async function probeEntry(
         firstTokenAt = now();
       if (event.type === "text_delta") text += event.text;
       if (event.type === "tool_call_complete") calls.push(event.call);
+      if (event.type === "stop") stop = event.reason;
       if (event.type === "stop" && event.reason === "error")
         inBandError = event.raw ?? "the provider stopped with an error";
     }
     outcome =
       inBandError !== undefined
         ? { failure: "unavailable", detail: inBandError }
-        : kind === "text"
-          ? judgeText(text)
-          : judgeTool(calls, text);
+        : cutOff(
+            kind === "text" ? judgeText(text) : judgeTool(calls, text),
+            stop,
+            probeBudget(entry),
+          );
   } catch (error) {
     outcome = classifyError(error);
   }
