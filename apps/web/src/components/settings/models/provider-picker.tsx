@@ -46,7 +46,7 @@ export function ProviderPicker({
           rel="noreferrer"
           className="w-fit font-mono text-2xs text-text-subtle underline-offset-2 hover:text-text hover:underline"
         >
-          Where to find a {current.name} key
+          Where to find your {current.name} key
         </a>
       )}
     </div>
