@@ -1,3 +1,4 @@
+import { isDbCodeStoreReady } from "@delegate/db/studio-code";
 import { createEmbedFileCollector } from "@delegate/runtime";
 import { createEmbedScanner } from "@delegate/runtime/server";
 import { StudioNotImplementedError, type StudioEmbedMissionDeps } from "@delegate/studio";
@@ -7,7 +8,7 @@ import { isStudioEnabled } from "@/flags";
 
 import type { AppDatabase } from "../db";
 import type { RunContext } from "../runs";
-import { codeProjectStore, isCodeTierReady } from "./code-store";
+import { codeProjectStore } from "./code-store";
 import { isStudioReady } from "./deps";
 import { embedApprovalDesk, embedStore } from "./embed-store";
 import { studioPublicOrigin } from "./public-origin";
@@ -37,7 +38,7 @@ export function studioEmbedMissionDeps(
       files: createEmbedFileCollector({
         studio: studioStore(app, session),
         compiler: createKitCompiler(),
-        ...(isCodeTierReady() ? { code: codeProjectStore(app, session) } : {}),
+        ...(isDbCodeStoreReady() ? { code: codeProjectStore(app, session) } : {}),
       }),
       approvals: embedApprovalDesk(app, ctx),
     });

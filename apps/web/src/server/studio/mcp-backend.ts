@@ -5,7 +5,13 @@ import {
   type StudioEmbedRequest,
   type StudioFilesView,
 } from "@delegate/mcp-server";
-import { ArchetypeSchema, EmbedSchema, quotaAddress, studioPath } from "@delegate/studio";
+import {
+  ArchetypeSchema,
+  EMBED_COPY,
+  EmbedSchema,
+  quotaAddress,
+  studioPath,
+} from "@delegate/studio";
 import type { ResolveDns } from "@delegate/runtime/security";
 import { z } from "zod";
 
@@ -15,6 +21,7 @@ import type { ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
 import type { GuestSession } from "../session";
 import { createStudioProject, type StudioFailure } from "./create-project";
+import { findCodeProjectPage } from "./code-project-page";
 import { isStudioReady } from "./deps";
 import { createEmbedForSession } from "./embeds";
 import { compileVersion, startStudioChange, studioParts } from "./projects-api";
@@ -63,18 +70,31 @@ export function studioMcpBackend(context: StudioMcpContext): StudioBackend | und
     if (found === undefined) throw new BackendError("Studio is not ready on this deployment.");
     return found;
   };
-  async function embed(request: StudioEmbedRequest): Promise<StudioEmbedCreated> {
-    let body: Record<string, unknown>;
-    if (request.deploymentUrl === undefined) {
-      const studio = await parts();
-      const project = await studio.store.getProject(request.projectId);
-      if (project?.status !== "active") throw new BackendError(NOT_VISIBLE);
+  async function staticHead(projectId: string): Promise<string> {
+    const studio = await parts();
+    const project = await studio.store.getProject(projectId);
+    if (project?.status === "active") {
       const head =
         project.headVersionId === null
           ? null
           : await studio.store.getVersion(project.id, project.headVersionId);
       if (head === null || head.status === "scaffold") throw new BackendError(NOTHING_TO_EMBED);
-      body = { kind: "static", versionId: head.id, origins: request.origins };
+      return head.id;
+    }
+    const code = await findCodeProjectPage(app, session, projectId, env);
+    if (code === null) throw new BackendError(NOT_VISIBLE);
+    if (code.embed.kind !== "static") throw new BackendError(EMBED_COPY.staticOnly);
+    if (code.embed.versionId === null) throw new BackendError(NOTHING_TO_EMBED);
+    return code.embed.versionId;
+  }
+  async function embed(request: StudioEmbedRequest): Promise<StudioEmbedCreated> {
+    let body: Record<string, unknown>;
+    if (request.deploymentUrl === undefined) {
+      body = {
+        kind: "static",
+        versionId: await staticHead(request.projectId),
+        origins: request.origins,
+      };
     } else {
       body = {
         kind: "deployment",

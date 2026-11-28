@@ -1,7 +1,8 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
-import { createDbStudioStore } from "@delegate/db";
+import { createDbStudioStore, runs, withTenant } from "@delegate/db";
 import { createEmbedFileCollector } from "@delegate/runtime";
+import { EMBED_COPY } from "@delegate/studio";
 import { createFakeCompiler, createFakeEmbedScanner } from "@delegate/studio/testing";
 
 import { STUDIO_TOOL_NAMES } from "@delegate/mcp-server";
@@ -14,6 +15,7 @@ import { handleMcp } from "../mcp-endpoint";
 import type { MissionRunner } from "../mission-runner";
 import { appendEvent } from "../runs";
 import { resolveGuest } from "../session";
+import { codeProjectStore } from "./code-store";
 import { studioMissionDeps } from "./deps";
 import { embedApprovalDesk, embedStore } from "./embed-store";
 import { studioMcpBackend } from "./mcp-backend";
@@ -233,6 +235,94 @@ describe("studio_embed through the MCP backend", () => {
       env: { NODE_ENV: "production", STUDIO_PUBLIC_ORIGIN: "https://embed.example" },
     });
     expect(kitOnly?.embed).toBeUndefined();
+  });
+
+  async function codeProject(
+    session: { userId: string; workspaceId: string },
+    templateId: "vite-react" | "next-app",
+  ) {
+    const store = codeProjectStore(app, session);
+    const projectId = randomUUID();
+    const created = await store.createProject({ id: projectId, name: "Todos", templateId });
+    if (!created.ok) throw new Error(created.refusal);
+    const [run] = await withTenant(app.db, session.userId, (tx) =>
+      tx
+        .insert(runs)
+        .values({ workspaceId: session.workspaceId, mission: "studio-code", input: {} })
+        .returning({ id: runs.id }),
+    );
+    const content = "export const x = 1;\n";
+    const committed = await store.commitVersion({
+      id: randomUUID(),
+      projectId,
+      parentVersionId: null,
+      runId: run?.id ?? "",
+      templateId,
+      templateVersion: "1.0.0",
+      files: [
+        {
+          path: "src/x.ts",
+          content,
+          sha256: createHash("sha256").update(content).digest("hex"),
+          bytes: content.length,
+          source: "model",
+        },
+      ],
+      status: "verified",
+      buildHash: "b".repeat(64),
+    });
+    if (!committed.ok) throw new Error(committed.refusal);
+    return { projectId, versionId: committed.value.id };
+  }
+
+  it("finds a code project like REST v1: pins a Vite head, refuses a server build without a deployment", async () => {
+    const { session } = await tokenSession();
+    const backend = studioMcpBackend({
+      app,
+      session,
+      deps: embedDeps(),
+      origin: STUDIO_TEST_ORIGIN,
+      ip: "203.0.113.10",
+      env: EMBED_ENV,
+      resolveDns: () => Promise.resolve(["93.184.216.34"]),
+    });
+    if (backend?.embed === undefined) throw new Error("expected the embed method");
+    const vite = await codeProject(session, "vite-react");
+    const created = await backend.embed({
+      projectId: vite.projectId,
+      origins: ["https://shop.example.com"],
+    });
+    expect(created).toMatchObject({
+      kind: "static",
+      status: "pending",
+      studioUrl: `${STUDIO_TEST_ORIGIN}/studio/${vite.projectId}`,
+    });
+    const stored = await embedStore(app, session).get(created.embedId);
+    expect(stored?.versionId).toBe(vite.versionId);
+    const stranger = await tokenSession();
+    const other = studioMcpBackend({
+      app,
+      session: stranger.session,
+      deps: embedDeps(),
+      origin: STUDIO_TEST_ORIGIN,
+      ip: "203.0.113.11",
+      env: EMBED_ENV,
+      resolveDns: () => Promise.resolve(["93.184.216.34"]),
+    });
+    if (other?.embed === undefined) throw new Error("expected the embed method");
+    await expect(
+      other.embed({ projectId: vite.projectId, origins: ["https://shop.example.com"] }),
+    ).rejects.toThrow(/No Studio project with that id/);
+    const server = await codeProject(stranger.session, "next-app");
+    await expect(
+      other.embed({ projectId: server.projectId, origins: ["https://shop.example.com"] }),
+    ).rejects.toThrow(EMBED_COPY.staticOnly);
+    const framed = await other.embed({
+      projectId: server.projectId,
+      origins: ["https://shop.example.com"],
+      deploymentUrl: "https://app.example.com",
+    });
+    expect(framed).toMatchObject({ kind: "deployment", status: "active" });
   });
 
   it("refuses a scaffold head and frames a confirmed public deployment", async () => {

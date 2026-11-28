@@ -17,6 +17,7 @@ import {
   type Embed,
   type EmbedScanner,
 } from "@delegate/studio";
+import { embedOutputHash, sha256Hex } from "@delegate/studio/node";
 import { createFakeCompiler, createFakeEmbedScanner, sampleSpec } from "@delegate/studio/testing";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -27,6 +28,7 @@ import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import { createRuntimeRunner } from "../runtime-runner";
 import { readAllEvents } from "../runs";
 import { createRateLimiter, resolveGuest, signSession, type GuestSession } from "../session";
+import { codeProjectStore } from "./code-store";
 import { embedApprovalDesk, embedStore } from "./embed-store";
 import {
   EMBED_API_COPY,
@@ -131,6 +133,69 @@ async function seedVersion(owner: Guest, projectId: string, number: number, head
   return versionId;
 }
 
+async function seedViteBuild(owner: Guest) {
+  const store = codeProjectStore(app, owner.session);
+  const projectId = randomUUID();
+  const created = await store.createProject({
+    id: projectId,
+    name: "Todos",
+    templateId: "vite-react",
+  });
+  if (!created.ok) throw new Error(created.refusal);
+  const [run] = await withTenant(app.db, owner.session.userId, (tx) =>
+    tx
+      .insert(runs)
+      .values({ workspaceId: owner.session.workspaceId, mission: "studio-code", input: {} })
+      .returning({ id: runs.id }),
+  );
+  const encode = (text: string) => new TextEncoder().encode(text);
+  const build = [
+    {
+      path: "index.html",
+      mediaType: "text/html; charset=utf-8",
+      text: '<!doctype html><div id="root"></div><script defer src="./assets/app.js"></script>',
+    },
+    {
+      path: "assets/app.js",
+      mediaType: "text/javascript; charset=utf-8",
+      text: 'document.getElementById("root").textContent = "Todos";',
+    },
+  ].map((entry) => {
+    const bytes = encode(entry.text);
+    return { path: entry.path, mediaType: entry.mediaType, bytes, sha256: sha256Hex(bytes) };
+  });
+  const buildHash = embedOutputHash(build);
+  const source = "export const x = 1;\n";
+  const committed = await store.commitVersion({
+    id: randomUUID(),
+    projectId,
+    parentVersionId: null,
+    runId: run?.id ?? "",
+    templateId: "vite-react",
+    templateVersion: "1.0.0",
+    files: [
+      {
+        path: "src/x.ts",
+        content: source,
+        sha256: sha256Hex(source),
+        bytes: source.length,
+        source: "model",
+      },
+    ],
+    status: "verified",
+    buildHash,
+  });
+  if (!committed.ok) throw new Error(committed.refusal);
+  const put = await store.putBuild({
+    projectId,
+    versionId: committed.value.id,
+    buildHash,
+    files: build,
+  });
+  if (!put.ok) throw new Error(put.refusal);
+  return { projectId, versionId: committed.value.id, buildHash };
+}
+
 type TestDeps = ApiDeps & { tasks: (() => Promise<void>)[] };
 
 function apiDeps(
@@ -147,6 +212,7 @@ function apiDeps(
         files: createEmbedFileCollector({
           studio: createDbStudioStore(target.db, session),
           compiler,
+          code: codeProjectStore(target, session),
         }),
         approvals: embedApprovalDesk(target, ctx),
       });
@@ -546,6 +612,37 @@ describe("embed API", () => {
     );
     expect(crossSite.status).toBe(403);
     expect(deps.tasks).toEqual([]);
+  });
+
+  it("embeds a Vite build of a code project: scans its exact build, waits for approval, then serves it", async () => {
+    const owner = await guest();
+    const vite = await seedViteBuild(owner);
+    const deps = apiDeps();
+    const { response, body } = await createStatic(owner, deps, vite);
+    expect(response.status).toBe(202);
+    const embedId = body.embed.id;
+    await drain(deps);
+    const waiting = await view(owner, deps, embedId);
+    expect(waiting.activation?.state).toBe("awaiting_approval");
+    expect(waiting.activation?.approval).toMatchObject({
+      outputHash: vite.buildHash,
+      paths: ["assets/app.js", "index.html"],
+    });
+    const decided = await handleEmbedDecision(
+      request(`/api/studio/embeds/${embedId}/decision`, owner, {
+        body: { decision: "approved" },
+      }),
+      embedId,
+      deps,
+      ENV,
+    );
+    expect(decided.status).toBe(200);
+    await drain(deps);
+    const live = await view(owner, deps, embedId);
+    expect(live.status).toBe("active");
+    expect(live.embed.outputHash).toBe(vite.buildHash);
+    const served = await embedStore(app, owner.session).readPublicFile(embedId, "assets/app.js");
+    expect(new TextDecoder().decode(served?.bytes)).toContain("Todos");
   });
 
   it("keeps the embed pending when the owner declines", async () => {
