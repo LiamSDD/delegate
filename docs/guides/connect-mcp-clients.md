@@ -129,7 +129,7 @@ Both are switched on, with their red-team cases in the `interop` area (`ix-014` 
 
 ## Signing in with OAuth instead of a token
 
-ChatGPT, Claude.ai, OpenClaw and Hermes connect through OAuth 2.1 rather than a pasted header. OAuth is switched on (its red-team cases are `ix-007` to `ix-010` in the `interop` area; a self-hosted deployment can turn it off with `INTEROP.mcpOAuth`), and Delegate is the authorization server for its own MCP endpoint:
+ChatGPT, Claude.ai, OpenClaw and Hermes connect through OAuth 2.1 rather than a pasted header. OAuth is off on this deployment until the merged tree passes the full check, red-team and security review and a live MCP Inspector check (its red-team cases are `ix-007` to `ix-010` in the `interop` area; `INTEROP.mcpOAuth` switches it on). Where it is on, Delegate is the authorization server for its own MCP endpoint:
 
 - A request without a token gets `401` with `WWW-Authenticate: Bearer realm="delegate", resource_metadata="https://<your-host>/.well-known/oauth-protected-resource", scope="missions:run agents:run"`. The Protected Resource Metadata names `https://<your-host>/api/mcp` as the resource and the same host as the authorization server; its metadata is at `/.well-known/oauth-authorization-server`.
 - Clients identify themselves with a Client ID Metadata Document (an https URL as `client_id`, fetched with SSRF checks, at most 16 KB, 5 seconds, no redirects). Dynamic Client Registration at `/api/oauth/register` remains for older clients. Only public clients with PKCE `S256` are accepted; `plain` is refused.
