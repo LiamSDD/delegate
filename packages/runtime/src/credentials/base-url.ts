@@ -1,7 +1,9 @@
 import { ConnectorUrlError, validateConnectorUrl } from "../connectors/url";
+import { endpointFromFields, type CatalogProvider } from "../providers/catalog";
 import { type ResolveDns } from "../tools/fetch";
 import { classifyAddress } from "../tools/ip";
 import { createPinnedFetch } from "../tools/node-fetch";
+import { baseUrlFor, type CredentialValues } from "./validate";
 
 export class CustomBaseUrlError extends Error {
   override readonly name = "CustomBaseUrlError";
@@ -90,4 +92,25 @@ export function pinnedFetchFor(
       return Promise.reject(new CustomBaseUrlError(`${target.host} is not the checked endpoint`));
     return pinned(input, init);
   };
+}
+
+export async function checkProviderEndpoint(
+  provider: CatalogProvider,
+  values: CredentialValues,
+  options: { production: boolean; selfHostedOwner: boolean; resolveDns: ResolveDns },
+): Promise<CheckedBaseUrl | null> {
+  if (!endpointFromFields(provider)) return null;
+  const target = baseUrlFor(provider, values);
+  if (provider.hostSuffixes !== undefined) {
+    let url: URL;
+    try {
+      url = new URL(target);
+    } catch {
+      throw new CustomBaseUrlError(NOT_ALLOWED);
+    }
+    if (url.protocol !== "https:") throw new CustomBaseUrlError(HTTPS_REQUIRED);
+    if (!provider.hostSuffixes.some((suffix) => url.hostname.endsWith(suffix)))
+      throw new CustomBaseUrlError(NOT_ALLOWED);
+  }
+  return validateCustomBaseUrl(target, options);
 }

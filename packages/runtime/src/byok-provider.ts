@@ -2,7 +2,7 @@ import { type RunByok, type RunByokCaps } from "./byok";
 import { authFor, baseUrlFor, type CredentialValues } from "./credentials/validate";
 import { type ChainEntry } from "./models";
 import { createAnthropicProvider } from "./providers/anthropic";
-import { catalogProvider, loadProviderCatalog } from "./providers/catalog";
+import { catalogProvider, endpointFromFields, loadProviderCatalog } from "./providers/catalog";
 import { createOpenAICompatibleProvider } from "./providers/openai-compatible";
 import { createOpenAIResponsesProvider } from "./providers/openai-responses";
 import { type ModelProvider } from "./providers/types";
@@ -36,7 +36,7 @@ export function createByokProvider(
   const provider = catalogProvider(loadProviderCatalog(), credential.providerId);
   const values = credential.values;
   let fetchImpl = givenFetch;
-  if (provider.custom === true && givenFetch === undefined) {
+  if (endpointFromFields(provider) && givenFetch === undefined) {
     if (credential.pinnedAddresses === undefined || credential.pinnedAddresses.length === 0)
       throw new Error(`The ${provider.name} address was not checked; open Settings and test it`);
     fetchImpl = pinnedFetchFor(new URL(baseUrlFor(provider, values)), credential.pinnedAddresses, {

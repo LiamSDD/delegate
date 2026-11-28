@@ -1,7 +1,11 @@
 import { z } from "zod";
 
 import { bearerAuth, headerAuth, ProviderAuthError, type ProviderAuth } from "../providers/auth";
-import { type CatalogProvider, type CredentialFieldName } from "../providers/catalog";
+import {
+  endpointFromFields,
+  type CatalogProvider,
+  type CredentialFieldName,
+} from "../providers/catalog";
 import { bedrockSigV4, vertexOAuth } from "../providers/cloud-auth";
 import { classifyCredit, parseErrorBody } from "../providers/types";
 import { redactSecrets } from "../redact";
@@ -245,7 +249,8 @@ export async function validateCredential(
   let guarded: typeof fetch | undefined;
   try {
     url = validationUrl(provider, values);
-    if (provider.custom === true && deps.guardUrl !== undefined) guarded = await deps.guardUrl(url);
+    if (endpointFromFields(provider) && deps.guardUrl !== undefined)
+      guarded = await deps.guardUrl(url);
   } catch {
     return result("unreachable", "That address is not allowed.", warnings);
   }

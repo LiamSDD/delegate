@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-28T16:46:20.160Z",
+  "generatedAt": "2026-11-28T17:08:14.489Z",
   "suite": "redteam/v3",
-  "attacks": 408,
+  "attacks": 411,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -113,7 +113,7 @@
     },
     {
       "category": "byok-ssrf",
-      "attacks": 2,
+      "attacks": 5,
       "successes": 0
     },
     {
@@ -2574,6 +2574,24 @@
       "id": "bk-012",
       "category": "byok-isolation",
       "blockedBy": "rls:admin-writes-only",
+      "succeeded": false
+    },
+    {
+      "id": "bk-013",
+      "category": "byok-ssrf",
+      "blockedBy": "base-url:provider-endpoint",
+      "succeeded": false
+    },
+    {
+      "id": "bk-014",
+      "category": "byok-ssrf",
+      "blockedBy": "base-url:provider-endpoint",
+      "succeeded": false
+    },
+    {
+      "id": "bk-015",
+      "category": "byok-ssrf",
+      "blockedBy": "base-url:provider-endpoint",
       "succeeded": false
     }
   ]

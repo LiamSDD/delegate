@@ -361,7 +361,12 @@
         "path": "/models"
       },
       "docsUrl": "https://learn.microsoft.com/azure/foundry/openai/api-version-lifecycle",
-      "defaultModels": []
+      "defaultModels": [],
+      "hostSuffixes": [
+        ".openai.azure.com",
+        ".cognitiveservices.azure.com",
+        ".services.ai.azure.com"
+      ]
     },
     {
       "id": "bedrock",

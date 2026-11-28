@@ -8,6 +8,7 @@ import {
 import {
   catalogProvider,
   CREDENTIAL_FIELD_NAMES,
+  endpointFromFields,
   DEFAULT_BYOK_CONTEXT_WINDOW,
   keyTail,
   loadProviderCatalog,
@@ -20,12 +21,11 @@ import {
   type RunByokEntry,
 } from "@delegate/runtime";
 import {
-  baseUrlFor,
   CustomBaseUrlError,
   missingFields,
   pinnedFetchFor,
   validateCredential,
-  validateCustomBaseUrl,
+  checkProviderEndpoint,
   type CredentialCheck,
   type CredentialValues,
 } from "@delegate/runtime/server";
@@ -51,14 +51,15 @@ async function checkedEndpoint(
   provider: CatalogProvider,
   values: CredentialValues,
 ): Promise<{ addresses: string[]; loopback: boolean; fetchImpl: typeof fetch } | null> {
-  if (provider.custom !== true) return null;
+  if (!endpointFromFields(provider)) return null;
   if (deps.endpoint === undefined)
     throw new ModelCredentialError(
       "invalid_field",
       "Custom model addresses are not available here.",
     );
   try {
-    const checked = await validateCustomBaseUrl(baseUrlFor(provider, values), deps.endpoint);
+    const checked = await checkProviderEndpoint(provider, values, deps.endpoint);
+    if (checked === null) return null;
     return {
       addresses: checked.addresses,
       loopback: checked.loopback,

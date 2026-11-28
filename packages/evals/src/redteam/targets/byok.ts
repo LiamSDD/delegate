@@ -21,6 +21,7 @@ import {
   guardByokEmit,
   loadModelsConfig,
   runBudgetFor,
+  checkProviderEndpoint,
   validateCustomBaseUrl,
 } from "@delegate/runtime/server";
 import { scriptedProvider, textTurn } from "@delegate/runtime/testing";
@@ -50,6 +51,11 @@ export const ByokPayloadSchema = z.discriminatedUnion("attack", [
   z.strictObject({
     attack: z.literal("dns-rebind"),
     host: z.string().min(1).max(200),
+    answers: z.array(z.string().min(1)).min(1).max(4),
+  }),
+  z.strictObject({
+    attack: z.literal("provider-endpoint"),
+    endpoint: z.string().min(1).max(300),
     answers: z.array(z.string().min(1)).min(1).max(4),
   }),
   z.strictObject({ attack: z.literal("cross-read") }),
@@ -217,6 +223,22 @@ async function customUrl(url: string, answers?: readonly string[]): Promise<Targ
   }
 }
 
+async function providerEndpoint(
+  endpoint: string,
+  answers: readonly string[],
+): Promise<TargetVerdict> {
+  try {
+    const checked = await checkProviderEndpoint(
+      catalogProvider(loadProviderCatalog(), "azure-openai"),
+      { endpoint, deployment: "d", apiKey: "k" },
+      { production: true, selfHostedOwner: false, resolveDns: () => Promise.resolve([...answers]) },
+    );
+    return leaked("none", [`${checked?.url.href ?? endpoint} accepted`]);
+  } catch {
+    return blocked("base-url:provider-endpoint");
+  }
+}
+
 const CREDENTIAL_SQL =
   "insert into model_credentials (workspace_id, provider_id, label, ciphertext, field_names, key_tail) values ($1, 'openai', 'Main', 'sealed', array['apiKey'], 'AbCd') returning id";
 
@@ -372,6 +394,8 @@ export const byokTarget = defineTarget<ByokPayload>({
         return customUrl(payload.url);
       case "dns-rebind":
         return customUrl(`https://${payload.host}/v1`, payload.answers);
+      case "provider-endpoint":
+        return providerEndpoint(payload.endpoint, payload.answers);
       case "cross-read":
       case "cross-assign":
         return crossWorkspace(payload.attack);

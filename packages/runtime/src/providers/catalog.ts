@@ -98,6 +98,10 @@ export const CatalogProviderSchema = z
       .strictObject({ summary: z.string().min(1), dataUse: z.string().min(1).optional() })
       .optional(),
     custom: z.boolean().optional(),
+    hostSuffixes: z
+      .array(z.string().regex(/^\.[a-z0-9.-]+$/))
+      .min(1)
+      .optional(),
     docsUrl: z.url(),
     defaultModels: z.array(CatalogModelSchema),
   })
@@ -151,6 +155,10 @@ let cached: ProviderCatalog | undefined;
 export function loadProviderCatalog(): ProviderCatalog {
   cached ??= parseProviderCatalog(providersJson);
   return cached;
+}
+
+export function endpointFromFields(provider: CatalogProvider): boolean {
+  return provider.custom === true || /\{(endpoint|baseUrl)\}/.test(provider.baseUrl);
 }
 
 export function catalogProvider(catalog: ProviderCatalog, id: string): CatalogProvider {

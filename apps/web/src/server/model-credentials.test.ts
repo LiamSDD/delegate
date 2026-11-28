@@ -299,4 +299,57 @@ describe("model credential store", () => {
       price: null,
     });
   });
+
+  it("checks a provider endpoint typed into a field, not only custom providers", async () => {
+    const session = await guest();
+    const calls: string[] = [];
+    const store = deps({
+      endpoint: {
+        production: true,
+        selfHostedOwner: false,
+        resolveDns: (host: string) =>
+          Promise.resolve(host === "acme.openai.azure.com" ? ["20.1.2.3"] : ["10.0.0.5"]),
+      },
+      fetchImpl: (input) => {
+        calls.push(input instanceof Request ? input.url : input.toString());
+        return Promise.resolve(new Response(JSON.stringify({ data: [{ id: "gpt-4o" }] })));
+      },
+    });
+    const base = { workspaceId: session.workspaceId, actorId: session.userId, label: "Azure" };
+    for (const endpoint of [
+      "http://169.254.169.254",
+      "http://localhost:5432",
+      "https://evil.example",
+      "https://internal.openai.azure.com.evil.example",
+    ])
+      await expect(
+        saveCredential(store, {
+          ...base,
+          providerId: "azure-openai",
+          values: { endpoint, deployment: "gpt-4o", apiKey: "k" },
+        }),
+        endpoint,
+      ).rejects.toMatchObject({ code: "invalid_field" });
+    await expect(
+      saveCredential(store, {
+        ...base,
+        providerId: "azure-openai",
+        values: { endpoint: "https://private.openai.azure.com", deployment: "gpt-4o", apiKey: "k" },
+      }),
+    ).rejects.toMatchObject({ code: "invalid_field" });
+    expect(calls).toEqual([]);
+    const { summary } = await saveCredential(store, {
+      ...base,
+      providerId: "azure-openai",
+      values: { endpoint: "https://acme.openai.azure.com", deployment: "gpt-4o", apiKey: "k" },
+    });
+    expect(calls).toEqual(["https://acme.openai.azure.com/openai/v1/models"]);
+    await assignRoleModels(store, session, {
+      planner: [],
+      worker: [{ credentialId: summary.id, model: "gpt-4o" }],
+      fast: [],
+    });
+    const byok = await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z"));
+    expect(byok?.credentials[0]?.pinnedAddresses).toEqual(["20.1.2.3"]);
+  });
 });
