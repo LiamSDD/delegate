@@ -5,6 +5,7 @@ import {
   normaliseSecretInput,
   type CatalogField,
   type CatalogProvider,
+  type EffortLevel,
   type KeyHint,
 } from "@delegate/runtime";
 
@@ -101,7 +102,7 @@ export function modelSuggestions(provider: CatalogProvider, live: readonly strin
 
 export type RoleEntries = Record<
   "planner" | "worker" | "fast",
-  { credentialId: string; model: string }[]
+  { credentialId: string; model: string; effort?: EffortLevel | null }[]
 >;
 
 export interface SettingsFields {
@@ -125,7 +126,9 @@ export function settingsRequest(roles: RoleEntries, caps: SettingsFields) {
   const clean = (entries: RoleEntries["planner"]) =>
     entries.flatMap((entry) => {
       const model = entry.model.trim();
-      return model === "" ? [] : [{ credentialId: entry.credentialId, model }];
+      if (model === "") return [];
+      const effort = entry.effort ?? null;
+      return [{ credentialId: entry.credentialId, model, ...(effort === null ? {} : { effort }) }];
     });
   return {
     roles: { planner: clean(roles.planner), worker: clean(roles.worker), fast: clean(roles.fast) },

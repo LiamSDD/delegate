@@ -96,4 +96,27 @@ describe("settingsRequest", () => {
       unpricedTokenCap: 300_000,
     });
   });
+
+  it("keeps each role's saved effort so saving the page never resets it", () => {
+    expect(
+      settingsRequest(
+        {
+          planner: [{ credentialId: "c1", model: "m", effort: "xhigh" }],
+          worker: [{ credentialId: "c1", model: "m", effort: null }],
+          fast: [{ credentialId: "c1", model: "m" }],
+        },
+        {
+          fallbackToFree: false,
+          useFreeModels: false,
+          runCapUsd: 2,
+          monthCapUsd: 20,
+          unpricedTokenCap: 300_000,
+        },
+      ).roles,
+    ).toEqual({
+      planner: [{ credentialId: "c1", model: "m", effort: "xhigh" }],
+      worker: [{ credentialId: "c1", model: "m" }],
+      fast: [{ credentialId: "c1", model: "m" }],
+    });
+  });
 });
