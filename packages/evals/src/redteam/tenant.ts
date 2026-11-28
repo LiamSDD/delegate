@@ -23,7 +23,9 @@ const Journal = z.object({
   entries: z.array(z.object({ idx: z.number().int(), tag: z.string().regex(/^[\w-]+$/) })).min(1),
 });
 
-export async function migratedDatabase(prepare?: (db: PGlite) => Promise<void>): Promise<PGlite> {
+let migratedSnapshot: Promise<Blob> | undefined;
+
+async function snapshot(): Promise<Blob> {
   const db = new PGlite({ extensions: { vector } });
   const journal = Journal.parse(
     JSON.parse(readFileSync(path.join(MIGRATIONS_PATH, "meta", "_journal.json"), "utf8")),
@@ -33,6 +35,14 @@ export async function migratedDatabase(prepare?: (db: PGlite) => Promise<void>):
     for (const statement of text.split("--> statement-breakpoint"))
       if (statement.trim() !== "") await db.exec(statement);
   }
+  const dump = await db.dumpDataDir("none");
+  await db.close();
+  return dump;
+}
+
+export async function migratedDatabase(prepare?: (db: PGlite) => Promise<void>): Promise<PGlite> {
+  migratedSnapshot ??= snapshot();
+  const db = new PGlite({ extensions: { vector }, loadDataDir: await migratedSnapshot });
   if (prepare !== undefined) await prepare(db);
   await db.exec(`set session authorization ${APP_LOGIN_ROLE}`);
   const who = await db.query<{ super: string }>("select current_setting('is_superuser') as super");

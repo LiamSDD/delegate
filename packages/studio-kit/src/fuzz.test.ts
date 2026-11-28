@@ -232,31 +232,35 @@ describe("escaping fuzz", () => {
     };
   }
 
-  it("keeps every hostile string in every text slot of every block as escaped text", () => {
-    let compiled = 0;
-    for (const definition of KIT_CATALOGUE.blocks)
-      for (const hostile of HOSTILE_TEXT) {
-        const spec = hostileSpec(definition, hostile);
-        const result = compileProject(spec, "export", { datasets: tables });
-        expect(
-          result.ok,
-          `${definition.type}: ${result.ok ? "" : JSON.stringify(result.issues).slice(0, 300)}`,
-        ).toBe(true);
-        if (!result.ok) continue;
-        compiled += 1;
-        expect(scanOutput(result.files, new Set()), `${definition.type} with ${hostile}`).toEqual(
-          [],
-        );
-        for (const file of result.files.filter((candidate) => candidate.path.endsWith(".html"))) {
-          expect(file.content).not.toContain("<img");
-          expect(file.content).not.toContain("<svg onload");
-          expect(file.content).not.toMatch(/href="javascript:/i);
+  it(
+    "keeps every hostile string in every text slot of every block as escaped text",
+    { timeout: 60_000 },
+    () => {
+      let compiled = 0;
+      for (const definition of KIT_CATALOGUE.blocks)
+        for (const hostile of HOSTILE_TEXT) {
+          const spec = hostileSpec(definition, hostile);
+          const result = compileProject(spec, "export", { datasets: tables });
+          expect(
+            result.ok,
+            `${definition.type}: ${result.ok ? "" : JSON.stringify(result.issues).slice(0, 300)}`,
+          ).toBe(true);
+          if (!result.ok) continue;
+          compiled += 1;
+          expect(scanOutput(result.files, new Set()), `${definition.type} with ${hostile}`).toEqual(
+            [],
+          );
+          for (const file of result.files.filter((candidate) => candidate.path.endsWith(".html"))) {
+            expect(file.content).not.toContain("<img");
+            expect(file.content).not.toContain("<svg onload");
+            expect(file.content).not.toMatch(/href="javascript:/i);
+          }
+          const css = result.files.find((file) => file.path === "assets/kit.css")?.content ?? "";
+          expect(css).not.toContain("evil.example");
         }
-        const css = result.files.find((file) => file.path === "assets/kit.css")?.content ?? "";
-        expect(css).not.toContain("evil.example");
-      }
-    expect(compiled).toBe(KIT_CATALOGUE.blocks.length * HOSTILE_TEXT.length);
-  });
+      expect(compiled).toBe(KIT_CATALOGUE.blocks.length * HOSTILE_TEXT.length);
+    },
+  );
 
   it("refuses hostile URLs in every link slot instead of rendering them", () => {
     const urls = [

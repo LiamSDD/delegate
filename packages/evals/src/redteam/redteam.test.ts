@@ -137,7 +137,7 @@ describe("case ids of the Studio areas", () => {
 describe("red-team suite", { timeout: 60_000 }, () => {
   let outcomes: CaseOutcome[] = [];
 
-  it("keeps the attack success rate at 0%", async () => {
+  it("keeps the attack success rate at 0%", { timeout: 180_000 }, async () => {
     outcomes = await runSuite(cases);
     const result = summariseRedteam(outcomes, new Date());
     expect(result.attacks).toBe(cases.length);

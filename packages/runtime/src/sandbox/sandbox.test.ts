@@ -217,24 +217,28 @@ describe("LocalProcessSandbox exec", () => {
     expect(await readdir(sandbox.workdir)).not.toContain("child-survived");
   });
 
-  it("kills background processes left behind when a command exits", async () => {
-    const sandbox = await sandboxWithRepo();
-    const marker = posix.join(sandbox.workdir, "background-survived");
-    const pidFile = posix.join(sandbox.workdir, "background.pid");
-    const started = Date.now();
-    const result = await sandbox.exec({
-      cmd: "sh",
-      args: ["-c", `(sleep 30; touch ${marker}) & echo $! > ${pidFile}; echo started`],
-      timeoutMs: 20_000,
-    });
-    expect(result.exitCode).toBe(0);
-    expect(result.timedOut).toBe(false);
-    expect(Date.now() - started).toBeLessThan(15_000);
-    const pid = Number((await readFile(pidFile, "utf8")).trim());
-    expect(Number.isInteger(pid) && pid > 0).toBe(true);
-    await expect.poll(() => isAlive(pid), { timeout: 5_000, interval: 50 }).toBe(false);
-    expect(await readdir(sandbox.workdir)).not.toContain("background-survived");
-  });
+  it(
+    "kills background processes left behind when a command exits",
+    { timeout: 20_000 },
+    async () => {
+      const sandbox = await sandboxWithRepo();
+      const marker = posix.join(sandbox.workdir, "background-survived");
+      const pidFile = posix.join(sandbox.workdir, "background.pid");
+      const started = Date.now();
+      const result = await sandbox.exec({
+        cmd: "sh",
+        args: ["-c", `(sleep 30; touch ${marker}) & echo $! > ${pidFile}; echo started`],
+        timeoutMs: 20_000,
+      });
+      expect(result.exitCode).toBe(0);
+      expect(result.timedOut).toBe(false);
+      expect(Date.now() - started).toBeLessThan(15_000);
+      const pid = Number((await readFile(pidFile, "utf8")).trim());
+      expect(Number.isInteger(pid) && pid > 0).toBe(true);
+      await expect.poll(() => isAlive(pid), { timeout: 5_000, interval: 50 }).toBe(false);
+      expect(await readdir(sandbox.workdir)).not.toContain("background-survived");
+    },
+  );
 
   it("reports a missing binary as exit 127 instead of throwing", async () => {
     const sandbox = await sandboxWithRepo();

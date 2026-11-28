@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  defaultPolicy,
   withByokSpendCap,
   CAPABILITIES,
   GITHUB_API_HOST,

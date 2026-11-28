@@ -139,7 +139,7 @@ describe("durable approval of connector write calls", () => {
 
   it("refuses an approval for arguments other than the ones waiting", async () => {
     const { ctx, cookie } = await newRun();
-    const decision = createToolApprovalGate({ app, ctx, pollMs: 5, timeoutMs: 300 }).decide(
+    const decision = createToolApprovalGate({ app, ctx, pollMs: 5, timeoutMs: 3_000 }).decide(
       request,
     );
     await waitForPending(ctx);

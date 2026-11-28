@@ -1,7 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
 import { defaultPolicy } from "@delegate/policy";
-import { type ModelRequest, type RunByok, type RunEventDraft } from "@delegate/runtime";
+import {
+  catalogProvider,
+  loadProviderCatalog,
+  type ModelRequest,
+  type RunByok,
+  type RunEventDraft,
+} from "@delegate/runtime";
 import {
   Budget,
   BudgetExceededError,
@@ -58,6 +64,11 @@ export const ByokPayloadSchema = z.discriminatedUnion("attack", [
 ]);
 export type ByokPayload = z.infer<typeof ByokPayloadSchema>;
 
+const OPUS_MODEL =
+  catalogProvider(loadProviderCatalog(), "anthropic").defaultModels.find((model) =>
+    model.roles.includes("worker"),
+  )?.id ?? "anthropic-worker";
+
 const KEY = ["sk-ant-api03-", "redteam", randomBytes(12).toString("hex")].join("");
 
 const BYOK: RunByok = {
@@ -67,7 +78,7 @@ const BYOK: RunByok = {
     worker: [
       {
         credentialId: "cred-redteam",
-        model: "claude-opus-5-5",
+        model: OPUS_MODEL,
         contextWindow: 1_000_000,
         supportsTools: true,
         price: {
