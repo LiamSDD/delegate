@@ -3,6 +3,7 @@
 import { loadProviderCatalog, type EffortLevel } from "@delegate/runtime";
 import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 
 import { type SavedCredential } from "@/components/settings/models/credential-form";
 import { send } from "@/components/settings/models/shared";
@@ -35,11 +36,13 @@ export function ModelPicker({
   defaultOpen = false,
   defaultView = { name: "main" },
   onError,
+  panelHost,
 }: {
   initial?: PickerOverview;
   defaultOpen?: boolean;
   defaultView?: PickerView;
   onError?: (message: string | null) => void;
+  panelHost?: HTMLElement;
 }) {
   const catalog = loadProviderCatalog();
   const id = useId();
@@ -84,7 +87,12 @@ export function ModelPicker({
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {
-      if (event.target instanceof Node && wrapper.current?.contains(event.target) === true) return;
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        (wrapper.current?.contains(target) === true || panel.current?.contains(target) === true)
+      )
+        return;
       close(false);
     };
     document.addEventListener("pointerdown", onPointer);
@@ -308,6 +316,24 @@ export function ModelPicker({
         ? "Models"
         : triggerLabel(currentChoice(load.overview, catalog));
   const dialog = view.name === "model-id" || view.name === "add-key";
+  const panelNode = open ? (
+    <div
+      ref={panel}
+      onKeyDown={onPanelKey}
+      className="absolute inset-x-0 top-full z-40 mt-2 max-h-[min(34rem,calc(100dvh-10rem))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1.5 text-left shadow-lg sm:left-auto sm:w-88"
+    >
+      <ModelMenu
+        key={view.name}
+        id={id}
+        load={load}
+        view={view}
+        catalog={catalog}
+        notice={notice}
+        testing={testing}
+        actions={actions}
+      />
+    </div>
+  ) : null;
 
   return (
     <div ref={wrapper} className="min-w-0">
@@ -334,24 +360,7 @@ export function ModelPicker({
         <span className="min-w-0 truncate">{label}</span>
         <ChevronDown className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       </button>
-      {open ? (
-        <div
-          ref={panel}
-          onKeyDown={onPanelKey}
-          className="absolute inset-x-0 top-full z-40 mt-2 max-h-[min(34rem,calc(100dvh-10rem))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1.5 text-left shadow-lg sm:left-auto sm:w-88"
-        >
-          <ModelMenu
-            key={view.name}
-            id={id}
-            load={load}
-            view={view}
-            catalog={catalog}
-            notice={notice}
-            testing={testing}
-            actions={actions}
-          />
-        </div>
-      ) : null}
+      {panelHost === undefined ? panelNode : createPortal(panelNode, panelHost)}
     </div>
   );
 }

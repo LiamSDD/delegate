@@ -9,7 +9,8 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { MISSION_INPUT_ID } from "@/components/command-palette";
 import { KindGlyph } from "@/components/kind-glyph";
-import { isStudioEnabled } from "@/flags";
+import { ModelPicker } from "@/components/model-picker/model-picker";
+import { isByokEnabled, isStudioEnabled } from "@/flags";
 import { awaitsRepo, detectMission, MAX_INPUT_LENGTH } from "@/lib/detect-mission";
 import {
   type CompanyMission,
@@ -30,10 +31,12 @@ export function MissionInput({
   examples,
   initialAutoApprove = false,
   studio = isStudioEnabled({}),
+  models = isByokEnabled({}),
 }: {
   examples: readonly ExampleTarget[];
   initialAutoApprove?: boolean;
   studio?: boolean;
+  models?: boolean;
 }) {
   const [value, setValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -49,6 +52,7 @@ export function MissionInput({
   const [department, setDepartment] = useState("");
   const [autoApprove, setAutoApprove] = useState(initialAutoApprove);
   const [autopilot, setAutopilot] = useState(false);
+  const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null);
   const departmentId = useId();
   const autoId = useId();
   const autopilotId = useId();
@@ -66,175 +70,201 @@ export function MissionInput({
 
   return (
     <div className="flex flex-col gap-4">
-      <Form
-        action="/runs/new"
-        onSubmit={(event) => {
-          if (detected === null) {
+      <div ref={setPanelHost} className="relative">
+        <Form
+          action="/runs/new"
+          onSubmit={(event) => {
+            if (detected === null) {
+              event.preventDefault();
+              inputRef.current?.focus();
+              return;
+            }
             event.preventDefault();
-            inputRef.current?.focus();
-            return;
-          }
-          event.preventDefault();
-          if (starting) return;
-          setStarting(true);
-          setStartError(null);
-          if (detected.kind === "build") {
-            void startStudioBuild(detected).then((result) => {
+            if (starting) return;
+            setStarting(true);
+            setStartError(null);
+            if (detected.kind === "build") {
+              void startStudioBuild(detected).then((result) => {
+                if (result.ok) {
+                  router.push(studioPath(result.projectId));
+                  return;
+                }
+                setStarting(false);
+                setStartError(result.message);
+                inputRef.current?.focus();
+              });
+              return;
+            }
+            void startRun(
+              runRequestFor(detected, {
+                companyMission: mission,
+                department,
+                rawInput: value,
+                autopilot: goal && autopilot,
+              }),
+            ).then((result) => {
               if (result.ok) {
-                router.push(studioPath(result.projectId));
+                router.push(`/runs/${result.runId}`);
                 return;
               }
               setStarting(false);
               setStartError(result.message);
               inputRef.current?.focus();
             });
-            return;
-          }
-          void startRun(
-            runRequestFor(detected, {
-              companyMission: mission,
-              department,
-              rawInput: value,
-              autopilot: goal && autopilot,
-            }),
-          ).then((result) => {
-            if (result.ok) {
-              router.push(`/runs/${result.runId}`);
-              return;
-            }
-            setStarting(false);
-            setStartError(result.message);
-            inputRef.current?.focus();
-          });
-        }}
-        className="group rounded-xl border border-border-strong bg-surface shadow-md transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft),var(--elevation-md)]"
-      >
-        <label id={labelId} htmlFor={MISSION_INPUT_ID} className="sr-only">
-          Company URL, GitHub repo or goal
-        </label>
-        <input
-          ref={inputRef}
-          id={MISSION_INPUT_ID}
-          name="q"
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            setStartError(null);
           }}
-          maxLength={MAX_INPUT_LENGTH}
-          placeholder={
-            studio
-              ? "A company URL, a GitHub repo, a goal, or a site to build"
-              : "A company URL, a GitHub repo, or a goal"
-          }
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          enterKeyHint="go"
-          aria-describedby={statusId}
-          className="h-16 w-full rounded-t-xl bg-transparent px-5 text-lg text-text outline-none placeholder:text-text-subtle focus-visible:outline-none sm:text-xl"
-        />
-        <div className="flex h-12 items-center gap-3 border-t border-border pr-2 pl-5">
-          <div id={statusId} aria-live="polite" className="min-w-0 flex-1 text-sm">
-            <AnimatePresence mode="popLayout" initial={false}>
-              {startError !== null ? (
-                <motion.span
-                  key="error"
-                  role="alert"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.14 }}
-                  className="block truncate text-danger"
-                  title={startError}
-                >
-                  {startError}
-                </motion.span>
-              ) : awaitingRepo ? (
-                <motion.span
-                  key="awaiting-repo"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.14 }}
-                  className="flex min-w-0 items-center gap-2 text-text-subtle"
-                >
-                  <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-dashed border-border-strong px-2 text-xs font-medium text-text-muted">
-                    <KindGlyph kind="repo" />
-                    Repo X-ray
-                  </span>
-                  <span className="truncate font-mono text-xs">
-                    <span className="sr-only sm:not-sr-only">keep typing </span>owner/repo
-                  </span>
-                </motion.span>
-              ) : detected === null ? (
-                <motion.span
-                  key="idle"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.14 }}
-                  className="flex items-center gap-2 truncate text-text-subtle"
-                >
-                  <span className="hidden sm:inline">Detects</span>
-                  <span className="font-mono text-xs">company URL</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono text-xs">github.com/owner/repo</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono text-xs">a goal</span>
-                  {studio ? (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono text-xs">a site to build</span>
-                    </>
-                  ) : null}
-                </motion.span>
-              ) : (
-                <motion.span
-                  key={detected.kind}
-                  initial={{ opacity: 0, y: 3 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -3 }}
-                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex min-w-0 items-center gap-2"
-                >
-                  <span className="sr-only">Detected mission:</span>
-                  <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2 text-xs font-medium text-text">
-                    {detected.kind === "build" ? (
-                      <LayoutTemplate className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    ) : (
-                      <KindGlyph kind={detected.kind} />
-                    )}
-                    {detected.label}
-                  </span>
-                  {detected.kind === "goal" || detected.kind === "build" ? null : (
-                    <span className="truncate font-mono text-xs text-text-muted">
-                      {detected.target}
-                    </span>
-                  )}
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </div>
-          <button
-            type="submit"
-            aria-disabled={detected === null || starting}
+          className="group rounded-xl border border-border-strong bg-surface shadow-md transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft),var(--elevation-md)]"
+        >
+          <label id={labelId} htmlFor={MISSION_INPUT_ID} className="sr-only">
+            Company URL, GitHub repo or goal
+          </label>
+          <input
+            ref={inputRef}
+            id={MISSION_INPUT_ID}
+            name="q"
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value);
+              setStartError(null);
+            }}
+            maxLength={MAX_INPUT_LENGTH}
+            placeholder={
+              studio
+                ? "A company URL, a GitHub repo, a goal, or a site to build"
+                : "A company URL, a GitHub repo, or a goal"
+            }
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            enterKeyHint="go"
+            aria-describedby={statusId}
+            className="h-16 w-full rounded-t-xl bg-transparent px-5 text-lg text-text outline-none placeholder:text-text-subtle focus-visible:outline-none sm:text-xl"
+          />
+          <div
             className={cn(
-              "inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
-              detected === null || starting
-                ? "cursor-not-allowed bg-surface-2 text-text-subtle"
-                : "bg-accent text-accent-fg hover:bg-accent/90",
+              "flex items-center gap-3 border-t border-border pr-2 pl-5",
+              models ? "min-h-12 flex-wrap gap-y-1 py-2 sm:h-12 sm:flex-nowrap sm:py-0" : "h-12",
             )}
           >
-            {starting
-              ? "Starting…"
-              : awaitingRepo
-                ? "Run Repo X-ray"
-                : runLabelFor(detected, { companyMission: mission, autopilot: goal && autopilot })}
-            <CornerDownLeft className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-          </button>
-        </div>
-      </Form>
+            <div
+              id={statusId}
+              aria-live="polite"
+              className={cn("min-w-0 flex-1 text-sm", models ? "basis-full sm:basis-auto" : null)}
+            >
+              <AnimatePresence mode="popLayout" initial={false}>
+                {startError !== null ? (
+                  <motion.span
+                    key="error"
+                    role="alert"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.14 }}
+                    className="block truncate text-danger"
+                    title={startError}
+                  >
+                    {startError}
+                  </motion.span>
+                ) : awaitingRepo ? (
+                  <motion.span
+                    key="awaiting-repo"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.14 }}
+                    className="flex min-w-0 items-center gap-2 text-text-subtle"
+                  >
+                    <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-dashed border-border-strong px-2 text-xs font-medium text-text-muted">
+                      <KindGlyph kind="repo" />
+                      Repo X-ray
+                    </span>
+                    <span className="truncate font-mono text-xs">
+                      <span className="sr-only sm:not-sr-only">keep typing </span>owner/repo
+                    </span>
+                  </motion.span>
+                ) : detected === null ? (
+                  <motion.span
+                    key="idle"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.14 }}
+                    className="flex items-center gap-2 truncate text-text-subtle"
+                  >
+                    <span className="hidden sm:inline">Detects</span>
+                    <span className="font-mono text-xs">company URL</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono text-xs">github.com/owner/repo</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono text-xs">a goal</span>
+                    {studio ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono text-xs">a site to build</span>
+                      </>
+                    ) : null}
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key={detected.kind}
+                    initial={{ opacity: 0, y: 3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -3 }}
+                    transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex min-w-0 items-center gap-2"
+                  >
+                    <span className="sr-only">Detected mission:</span>
+                    <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2 text-xs font-medium text-text">
+                      {detected.kind === "build" ? (
+                        <LayoutTemplate
+                          className="size-3.5"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <KindGlyph kind={detected.kind} />
+                      )}
+                      {detected.label}
+                    </span>
+                    {detected.kind === "goal" || detected.kind === "build" ? null : (
+                      <span className="truncate font-mono text-xs text-text-muted">
+                        {detected.target}
+                      </span>
+                    )}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
+            {models ? (
+              <div className="-ml-2 min-w-0 flex-1 sm:ml-0 sm:max-w-64 sm:flex-none">
+                <ModelPicker
+                  onError={setStartError}
+                  {...(panelHost === null ? {} : { panelHost })}
+                />
+              </div>
+            ) : null}
+            <button
+              type="submit"
+              aria-disabled={detected === null || starting}
+              className={cn(
+                "inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
+                detected === null || starting
+                  ? "cursor-not-allowed bg-surface-2 text-text-subtle"
+                  : "bg-accent text-accent-fg hover:bg-accent/90",
+              )}
+            >
+              {starting
+                ? "Starting…"
+                : awaitingRepo
+                  ? "Run Repo X-ray"
+                  : runLabelFor(detected, {
+                      companyMission: mission,
+                      autopilot: goal && autopilot,
+                    })}
+              <CornerDownLeft className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+        </Form>
+      </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         {offered?.kind === "build" ? (
           <div

@@ -146,11 +146,13 @@ export function Group({
   id,
   heading,
   status,
+  statusTone = "danger",
   children,
 }: {
   id: string;
   heading: string;
   status?: string | null;
+  statusTone?: "danger" | "muted";
   children: ReactNode;
 }) {
   return (
@@ -162,7 +164,14 @@ export function Group({
       >
         <span className="truncate">{heading}</span>
         {status === undefined || status === null ? null : (
-          <span className="shrink-0 text-danger normal-case tracking-normal">{status}</span>
+          <span
+            className={cn(
+              "shrink-0 tracking-normal normal-case",
+              statusTone === "danger" ? "text-danger" : "text-text-muted",
+            )}
+          >
+            {status}
+          </span>
         )}
       </div>
       {children}

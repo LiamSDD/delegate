@@ -243,12 +243,14 @@ function MoreView({ id, load, catalog, actions }: ModelMenuProps) {
       <Separator />
       {moreModelGroups(catalog).map(({ provider, models }) => {
         const saved = credentialForProvider(overview, provider.id);
-        const detail = saved === undefined ? "Add a key" : undefined;
+
         return (
           <Group
             key={provider.id}
             id={`${id}-provider-${provider.id}`}
-            heading={saved === undefined ? provider.name : `${provider.name} · key saved`}
+            heading={provider.name}
+            status={saved === undefined ? "needs a key" : "key saved"}
+            statusTone="muted"
           >
             {models.map((model) => (
               <RadioItem
@@ -258,7 +260,6 @@ function MoreView({ id, load, catalog, actions }: ModelMenuProps) {
                   choice.providerId === provider.id &&
                   choice.model === model.id
                 }
-                detail={detail}
                 onSelect={() => {
                   actions.chooseCatalogue(provider.id, model.id);
                 }}
@@ -268,7 +269,6 @@ function MoreView({ id, load, catalog, actions }: ModelMenuProps) {
             ))}
             {models.length === 0 ? (
               <MenuItem
-                detail={detail}
                 onSelect={() => {
                   actions.show({ name: "model-id", providerId: provider.id });
                 }}
@@ -331,6 +331,7 @@ function ModelIdView({
   const fixed = providerId === null ? null : catalogProvider(catalog, providerId);
   const submit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    event.stopPropagation();
     const trimmed = model.trim();
     if (trimmed === "" || chosen === "") return;
     actions.chooseCatalogue(chosen, trimmed);

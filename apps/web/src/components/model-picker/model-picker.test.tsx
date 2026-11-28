@@ -1,12 +1,18 @@
 import { loadProviderCatalog } from "@delegate/runtime";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { MissionInput } from "@/components/mission-input";
+import { isByokEnabled } from "@/flags";
 import { type PickerOverview } from "@/lib/model-picker";
 
 import { ModelMenu, type PickerActions, type PickerView } from "./model-menu";
 import { ModelPicker } from "./model-picker";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => undefined }),
+}));
 
 const catalog = loadProviderCatalog();
 const CLAUDE = "11111111-1111-4111-8111-111111111111";
@@ -141,9 +147,9 @@ describe("model picker menu", () => {
   it("More models lists every provider, its default models and any model id", () => {
     const html = render(withClaude, { name: "more" });
     for (const provider of catalog.providers) expect(html).toContain(provider.name);
-    expect(html).toContain("Anthropic · key saved");
+    expect(html).toMatch(/Anthropic<\/span><span[^>]*>key saved</);
+    expect(html).toMatch(/OpenAI<\/span><span[^>]*>needs a key</);
     expect(html).toContain("GPT-6.2 Astra");
-    expect(html).toContain("Add a key");
     expect(html).toContain("Any OpenRouter model id…");
     expect(html).toContain("Type any model id…");
   });
@@ -234,5 +240,22 @@ describe("model menu states", () => {
     expect(html).toContain("Loading your models…");
     expect(html).toContain('aria-busy="true"');
     expect(count(html, 'aria-disabled="true"')).toBe(2);
+  });
+});
+
+describe("next to the mission input", () => {
+  it("sits in the input's bar, before the run button, while bring-your-own models is on", () => {
+    expect(isByokEnabled({})).toBe(true);
+    const html = renderToStaticMarkup(createElement(MissionInput, { examples: [] }));
+    expect(html).toContain('aria-label="Model: Loading models"');
+    expect(html.indexOf('aria-haspopup="menu"')).toBeLessThan(html.indexOf('type="submit"'));
+    expect(html).toMatch(/<div class="relative"><form/);
+    expect(html.match(/<form/g)).toHaveLength(1);
+  });
+
+  it("is absent when the flag is off", () => {
+    const html = renderToStaticMarkup(createElement(MissionInput, { examples: [], models: false }));
+    expect(html).not.toContain('aria-haspopup="menu"');
+    expect(html).not.toContain("Loading models");
   });
 });

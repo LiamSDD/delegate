@@ -5,6 +5,7 @@ import { RunPipeline } from "@/components/run-pipeline";
 import { type ExampleTarget, MissionInput } from "@/components/mission-input";
 import { SectionHeading } from "@/components/section-heading";
 import { TrustStrip } from "@/components/trust-strip";
+import { isByokEnabled } from "@/flags";
 import { AUTO_APPROVE_COOKIE } from "@/lib/runs/preferences";
 import { pipelineStats } from "@/server/pipeline-stats";
 
@@ -45,7 +46,11 @@ export default async function HomePage() {
           </p>
         </div>
         <div className="flex max-w-3xl flex-col gap-6">
-          <MissionInput examples={EXAMPLES} initialAutoApprove={autoApprove} />
+          <MissionInput
+            examples={EXAMPLES}
+            initialAutoApprove={autoApprove}
+            models={isByokEnabled(process.env)}
+          />
           <RunPipeline stats={pipelineStats()} />
         </div>
       </section>
