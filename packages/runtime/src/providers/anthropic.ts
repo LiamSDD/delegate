@@ -13,6 +13,8 @@ import {
 } from "@anthropic-ai/sdk/resources/messages";
 
 import {
+  classifyCredit,
+  CreditExhaustedError,
   ProviderHttpError,
   ProviderNetworkError,
   ProviderTimeoutError,
@@ -36,6 +38,7 @@ export type AnthropicStreamFactory = (
 export interface AnthropicProviderOptions {
   id?: string;
   apiKey?: string;
+  workspaceId?: string;
   baseURL?: string;
   fetch?: typeof fetch;
   createStream?: AnthropicStreamFactory;
@@ -43,6 +46,7 @@ export interface AnthropicProviderOptions {
 }
 
 export const ANTHROPIC_BASE_URL = "https://api.anthropic.com";
+export const ANTHROPIC_API_VERSION = "2026-10-21";
 
 const STOP_REASONS: Partial<Record<string, StopReason>> = {
   end_turn: "end",
@@ -147,6 +151,11 @@ function mapError(providerId: string, timeoutMs: number, error: unknown): unknow
     return new ProviderNetworkError(providerId, error.message);
   if (error instanceof APIError) {
     const status = typeof error.status === "number" ? error.status : 0;
+    if (
+      classifyCredit(status, error.error as unknown) === "no_credit" ||
+      error.errorCode === "enforced_spend_limit_reached"
+    )
+      return new CreditExhaustedError(providerId);
     if (status === 429) {
       const headers = error.headers instanceof Headers ? error.headers : new Headers();
       return new RateLimitedError(providerId, parseRetryAfter(headers, Date.now()));
@@ -168,9 +177,14 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Mode
   const createStream: AnthropicStreamFactory =
     options.createStream ??
     (async (params, signal) => {
+      const workspaceId = options.workspaceId?.trim() ?? "";
       client ??= new Anthropic({
-        apiKey,
-        authToken: null,
+        apiKey: null,
+        authToken: apiKey,
+        defaultHeaders: {
+          "anthropic-version": ANTHROPIC_API_VERSION,
+          ...(workspaceId === "" ? {} : { "anthropic-workspace-id": workspaceId }),
+        },
         baseURL: options.baseURL ?? ANTHROPIC_BASE_URL,
         fetch: (input, init) => fetchImpl(input, { ...init, redirect: "error" }),
         maxRetries: 0,

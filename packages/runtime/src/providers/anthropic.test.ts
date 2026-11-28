@@ -6,7 +6,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { createAnthropicProvider } from "./anthropic";
+import { createAnthropicProvider, toAnthropicParams } from "./anthropic";
 import {
   ProviderHttpError,
   ProviderTimeoutError,
@@ -323,5 +323,47 @@ describe("Anthropic adapter", () => {
       createStream: () => Promise.reject(new APIConnectionTimeoutError()),
     });
     await expect(collect(slow.stream(request))).rejects.toBeInstanceOf(ProviderTimeoutError);
+  });
+});
+
+describe("Anthropic 2026-10-21 API", () => {
+  it("sends bearer auth, version 2026-10-21 and the workspace header", async () => {
+    const seen: Headers[] = [];
+    const provider = createAnthropicProvider({
+      apiKey: "sk-ant-api03-x",
+      workspaceId: "wrkspc_1",
+      fetch: (_input, init) => {
+        seen.push(new Headers(init?.headers));
+        return Promise.resolve(
+          new Response('{"type":"error","error":{"type":"api_error","message":"x"}}', {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      },
+    });
+    await expect(collect(provider.stream(request))).rejects.toBeInstanceOf(ProviderHttpError);
+    expect(seen[0]?.get("authorization")).toBe("Bearer sk-ant-api03-x");
+    expect(seen[0]?.get("anthropic-version")).toBe("2026-10-21");
+    expect(seen[0]?.get("anthropic-workspace-id")).toBe("wrkspc_1");
+    expect(seen[0]?.get("x-api-key")).toBeNull();
+  });
+
+  it("never sends sampling parameters", () => {
+    const params = toAnthropicParams({
+      ...request,
+      temperature: 0.2,
+      tools: [
+        {
+          name: "lookup",
+          description: "Look up a fact",
+          inputSchema: z.object({ q: z.string() }),
+        },
+      ],
+    });
+    expect("temperature" in params).toBe(false);
+    expect("top_p" in params).toBe(false);
+    expect("top_k" in params).toBe(false);
+    expect(params.tool_choice).toEqual({ type: "auto" });
   });
 });

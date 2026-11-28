@@ -182,6 +182,7 @@ export const FALLBACK_REASONS = [
   "client_error",
   "model_unavailable",
   "exceeds_provider_capacity",
+  "no_credit",
 ] as const;
 export const FallbackReasonSchema = z.enum(FALLBACK_REASONS);
 export type FallbackReason = z.infer<typeof FallbackReasonSchema>;

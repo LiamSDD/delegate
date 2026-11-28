@@ -92,6 +92,48 @@ export class ProviderError extends Error {
   }
 }
 
+export class CreditExhaustedError extends ProviderError {
+  override readonly name = "CreditExhaustedError";
+  constructor(providerId: string, detail = "the account has no credit left") {
+    super(providerId, detail);
+  }
+}
+
+const CREDIT_CODES = new Set([
+  "enforced_spend_limit_reached",
+  "credit_balance_exhausted",
+  "organization_spend_limit_exceeded",
+  "project_spend_limit_exceeded",
+  "insufficient_quota",
+  "billing_error",
+]);
+
+function creditMarkers(body: unknown): string[] {
+  if (typeof body !== "object" || body === null) return [];
+  const error = (body as { error?: unknown }).error;
+  if (typeof error !== "object" || error === null) return [];
+  const { type, code, details } = error as { type?: unknown; code?: unknown; details?: unknown };
+  const detailCode =
+    typeof details === "object" && details !== null
+      ? (details as { error_code?: unknown }).error_code
+      : undefined;
+  return [type, code, detailCode].filter((value): value is string => typeof value === "string");
+}
+
+export function classifyCredit(status: number, body: unknown): "no_credit" | null {
+  if (status === 402) return "no_credit";
+  if (status !== 429) return null;
+  return creditMarkers(body).some((marker) => CREDIT_CODES.has(marker)) ? "no_credit" : null;
+}
+
+export function parseErrorBody(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
+}
+
 export class RateLimitedError extends ProviderError {
   override readonly name = "RateLimitedError";
   constructor(

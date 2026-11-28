@@ -3,6 +3,9 @@ import { z } from "zod";
 import { ProviderAuthError, type ProviderAuth } from "./auth";
 import { SseLimitError, SseTimeoutError, parseSse, readBoundedText } from "./sse";
 import {
+  classifyCredit,
+  CreditExhaustedError,
+  parseErrorBody,
   ProviderHttpError,
   ProviderNetworkError,
   ProviderTimeoutError,
@@ -243,10 +246,13 @@ export function createOpenAICompatibleProvider(options: OpenAICompatibleOptions)
       withoutJsonMode.add(request.model);
       response = await open(request, streamOptions, false);
     }
-    if (response.status === 429) {
+    if (response.status === 429 || response.status === 402) {
       const retryAfterMs = parseRetryAfter(response.headers, now());
-      await response.body?.cancel().catch(() => undefined);
-      throw new RateLimitedError(options.id, retryAfterMs);
+      const text = await snippet(response, idleTimeoutMs).catch(() => "");
+      if (classifyCredit(response.status, parseErrorBody(text)) === "no_credit")
+        throw new CreditExhaustedError(options.id);
+      if (response.status === 429) throw new RateLimitedError(options.id, retryAfterMs);
+      throw new ProviderHttpError(options.id, response.status, text);
     }
     if (!response.ok) {
       throw new ProviderHttpError(

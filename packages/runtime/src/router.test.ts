@@ -4,6 +4,7 @@ import { z } from "zod";
 import { type ModelFallbackPayload } from "./events";
 import { type ModelsConfig, parseModelsConfig, type ChainEntry } from "./models";
 import {
+  CreditExhaustedError,
   ProviderHttpError,
   ProviderNetworkError,
   ProviderTimeoutError,
@@ -266,6 +267,14 @@ describe("ModelRouter", () => {
     providers.a.behaviours = [error];
     expect((await router.open("planner", request)).provider).toBe("b");
     expect(fallbacks[0]?.reason).toBe(reason);
+  });
+
+  it("router records no_credit and moves to the next entry", async () => {
+    const { router, providers, fallbacks } = setup();
+    providers.a.behaviours = [new CreditExhaustedError("a"), new CreditExhaustedError("a")];
+    expect((await router.open("planner", request)).provider).toBe("b");
+    expect((await router.open("planner", request)).provider).toBe("b");
+    expect(fallbacks.map((fallback) => fallback.reason)).toEqual(["no_credit", "no_credit"]);
   });
 
   it("does not fall back on a plain 400, which signals a bug in the request", async () => {

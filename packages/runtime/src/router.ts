@@ -13,6 +13,7 @@ import {
   type LatencyMode,
 } from "./models";
 import {
+  CreditExhaustedError,
   ProviderHttpError,
   ProviderNetworkError,
   ProviderTimeoutError,
@@ -190,6 +191,7 @@ const CLIENT_ERROR_STATUSES = new Set([401, 402, 403, 408, 422]);
 const CONTEXT_ERROR_PATTERN = /context|length|token/i;
 const REASONS_WITHOUT_HEALTH_PENALTY = new Set<FallbackReason>([
   "client_error",
+  "no_credit",
   "model_unavailable",
   "context_too_small",
 ]);
@@ -205,6 +207,7 @@ function classifyHttp(error: ProviderHttpError): Rejection | undefined {
 }
 
 function classify(error: unknown): Rejection | undefined {
+  if (error instanceof CreditExhaustedError) return { reason: "no_credit" };
   if (error instanceof RateLimitedError) {
     return error.retryAfterMs === undefined
       ? { reason: "rate_limited" }
