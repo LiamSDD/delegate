@@ -8,6 +8,8 @@ import {
   createDbBuildQueue,
   listBuildSources,
   releaseBuildSource,
+  replaceBuildSource,
+  restoreBuildSource,
 } from "./build-queue";
 import { withTenant, type TenantTx } from "./client";
 import { buildBatchItems, runs } from "./schema";
@@ -172,6 +174,82 @@ describe("build sources", () => {
     expect(await asApp(() => listBuildSources(db, ids.ownerB, source))).toEqual([]);
     await asApp(() => releaseBuildSource(db, ids.ownerA, claim));
     expect(await asApp(() => listBuildSources(db, ids.ownerA, source))).toEqual([]);
+  });
+
+  it("replaces only the claim of the run it names, and only when that claim is old enough", async () => {
+    const source = await newRun(ids.ownerA, ids.wsA, "automation-audit");
+    const first = {
+      workspaceId: ids.wsA,
+      sourceRunId: source,
+      sourceKey: "opportunity-o2",
+      runId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000011",
+      projectId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000012",
+      templateId: "vite-react",
+    };
+    const second = {
+      ...first,
+      runId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000013",
+      projectId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000014",
+      templateId: "next-app",
+    };
+    await asApp(() => claimBuildSource(db, ids.ownerA, first));
+    const existing = {
+      sourceKey: first.sourceKey,
+      runId: first.runId,
+      projectId: first.projectId,
+      templateId: first.templateId,
+    };
+    expect(
+      await asApp(() =>
+        replaceBuildSource(db, ids.ownerA, second, {
+          runId: first.runId,
+          claimedBefore: new Date(Date.now() - 60_000),
+        }),
+      ),
+    ).toEqual({ claimed: false, existing });
+    expect(
+      await asApp(() =>
+        replaceBuildSource(db, ids.ownerA, second, { runId: second.runId, claimedBefore: null }),
+      ),
+    ).toEqual({ claimed: false, existing });
+    const replaced = await asApp(() =>
+      replaceBuildSource(db, ids.ownerA, second, { runId: first.runId, claimedBefore: null }),
+    );
+    expect(replaced).toEqual({
+      claimed: true,
+      previous: { ...first, createdAt: expect.any(Date) as Date },
+    });
+    expect(await asApp(() => listBuildSources(db, ids.ownerA, source))).toEqual([
+      {
+        sourceKey: second.sourceKey,
+        runId: second.runId,
+        projectId: second.projectId,
+        templateId: second.templateId,
+      },
+    ]);
+    const previous = replaced.claimed ? replaced.previous : null;
+    if (previous === null) throw new Error("not replaced");
+    await asApp(() =>
+      restoreBuildSource(db, ids.ownerA, { ...second, runId: first.runId }, previous),
+    );
+    expect(await asApp(() => listBuildSources(db, ids.ownerA, source))).toHaveLength(1);
+    expect((await asApp(() => listBuildSources(db, ids.ownerA, source)))[0]?.runId).toBe(
+      second.runId,
+    );
+    await asApp(() => restoreBuildSource(db, ids.ownerA, second, previous));
+    expect(await asApp(() => listBuildSources(db, ids.ownerA, source))).toEqual([existing]);
+    await expectDatabaseError(
+      asApp(() =>
+        replaceBuildSource(
+          db,
+          ids.ownerB,
+          { ...first, runId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000015" },
+          { runId: second.runId, claimedBefore: null },
+        ),
+      ),
+      /row-level security/,
+    );
+    expect(await asApp(() => listBuildSources(db, ids.ownerA, source))).toHaveLength(1);
   });
 
   it("refuses a claim on another workspace's run", async () => {

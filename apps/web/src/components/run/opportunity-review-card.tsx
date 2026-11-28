@@ -34,18 +34,29 @@ export function BuildCell({
   label: string;
 }) {
   const view = rowView(build);
+  const buildable = canBuild(build);
   return (
     <div className="flex flex-col items-start gap-1 sm:items-end">
-      {canBuild(build) && onBuild === undefined ? null : canBuild(build) ? (
-        <button
-          type="button"
-          onClick={onBuild}
-          aria-label={`${view.label}: ${label}`}
-          className={actionButton}
-        >
-          <Hammer className="size-3.5" aria-hidden="true" />
-          {view.label}
-        </button>
+      {buildable && onBuild === undefined && view.href === null ? null : buildable ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {onBuild === undefined ? null : (
+            <button
+              type="button"
+              onClick={onBuild}
+              aria-label={`${view.label}: ${label}`}
+              className={actionButton}
+            >
+              <Hammer className="size-3.5" aria-hidden="true" />
+              {view.label}
+            </button>
+          )}
+          {view.href === null ? null : (
+            <Link href={view.href} className={actionButton}>
+              {BUILD_REVIEW_COPY.open}
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
       ) : view.href === null ? (
         <span
           role="status"

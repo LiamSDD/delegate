@@ -1,14 +1,18 @@
-import { listBuildSources } from "@delegate/db";
+import { claimBuildSource, listBuildSources, withTenant } from "@delegate/db";
 import { BUILD_BATCH_COPY, type RunEvent } from "@delegate/runtime";
 import { runMission } from "@delegate/runtime/server";
 import {
+  CodeTemplateIdSchema,
   SANDBOX_CPU,
   briefFromOpportunity,
   pickTemplate,
+  type CodeVersion,
   type StudioCodeMissionDeps,
 } from "@delegate/studio";
 import { createFakeStudioCodeDeps } from "@delegate/studio/testing";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import type { ApiDeps } from "../api";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
@@ -94,6 +98,42 @@ async function guest(): Promise<{ session: GuestSession; cookie: string }> {
 }
 
 const audit = simulatedAudit("https://acme.example", 6);
+
+async function commitTemplateVersion(
+  session: GuestSession,
+  build: { runId: string; projectId: string; templateId: string },
+  status: "verified" | "partial",
+): Promise<{ version: CodeVersion; parentVersionId: string }> {
+  const store = codeProjectStore(app, session);
+  const project = await store.getProject(build.projectId);
+  const templates = codeTemplates();
+  const template = templates.get(CodeTemplateIdSchema.parse(build.templateId));
+  const parentVersionId = project?.headVersionId ?? null;
+  if (parentVersionId === null || template === null) throw new Error("no scaffold");
+  const committed = await store.commitVersion({
+    id: crypto.randomUUID(),
+    projectId: build.projectId,
+    parentVersionId,
+    runId: build.runId,
+    templateId: template.id,
+    templateVersion: template.version,
+    files: templates.files(template.id).map((file) => ({ ...file, source: "template" as const })),
+    status,
+    buildHash: null,
+  });
+  if (!committed.ok) throw new Error("not committed");
+  return { version: committed.value, parentVersionId };
+}
+
+async function projectStatus(session: GuestSession, projectId: string): Promise<string | null> {
+  const result = await withTenant(app.db, session.userId, (tx) =>
+    tx.execute(sql`select status from studio_code_projects where id = ${projectId}`),
+  );
+  return (
+    z.object({ rows: z.array(z.object({ status: z.string() })) }).parse(result).rows[0]?.status ??
+    null
+  );
+}
 
 async function auditRun(
   session: GuestSession,
@@ -231,6 +271,176 @@ describe("POST /api/runs/:id/build", () => {
     expect(second.status).toBe(200);
     expect(await second.json()).toMatchObject({ runId: first.runId, reused: true });
     expect(wired.deps.tasks).toHaveLength(1);
+  });
+
+  it("builds again after the first build failed, from a single Build and from a batch", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const body = { kind: "opportunity", opportunityId: opportunity(3).id };
+    const first = (await (await build(wired, runId, body, cookie)).json()) as {
+      runId: string;
+      projectId: string;
+    };
+    const fail = (childRunId: string) =>
+      appendEvent(
+        app,
+        { runId: childRunId, workspaceId: session.workspaceId, userId: session.userId },
+        { type: "run.failed", payload: { error: { code: "code_build_failed", message: "No." } } },
+      );
+    await fail(first.runId);
+    const again = await build(wired, runId, body, cookie);
+    expect(again.status).toBe(200);
+    const second = (await again.json()) as { runId: string; reused: boolean };
+    expect(second.reused).toBe(false);
+    expect(second.runId).not.toBe(first.runId);
+    expect(wired.deps.tasks).toHaveLength(2);
+    expect(await projectStatus(session, first.projectId)).toBe("archived");
+    const listed = BuildStatusResponseSchema.parse(
+      await (await status(wired, runId, cookie)).json(),
+    );
+    expect(listed.builds).toContainEqual(
+      expect.objectContaining({ key: `opportunity-${opportunity(3).id}`, runId: second.runId }),
+    );
+
+    await fail(second.runId);
+    const { runId: batchRunId } = await createRunRecord(app, session, {
+      missionId: "build-batch",
+      input: {},
+      execution: "live",
+    });
+    const deps = buildBatchMissionDeps(
+      app,
+      { runId: batchRunId, workspaceId: session.workspaceId, userId: session.userId },
+      wired.deps,
+      ENV,
+    );
+    const third = await deps.startBuild(
+      {
+        key: `opportunity-${opportunity(3).id}`,
+        source: { kind: "opportunity", runId, opportunityId: opportunity(3).id },
+      },
+      1,
+    );
+    if (!("childRunId" in third)) throw new Error("the build did not start again");
+    expect([first.runId, second.runId]).not.toContain(third.childRunId);
+  });
+
+  it("keeps a failed build that still holds a usable version", async () => {
+    const wired = wire({ tier: "connected" });
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const body = { kind: "opportunity", opportunityId: opportunity(5).id };
+    const first = (await (await build(wired, runId, body, cookie)).json()) as {
+      runId: string;
+      projectId: string;
+      templateId: string;
+    };
+    const committed = await commitTemplateVersion(session, first, "partial");
+    const child = { runId: first.runId, workspaceId: session.workspaceId, userId: session.userId };
+    const files = committed.version.files.length;
+    await appendEvent(app, child, {
+      type: "studio.code.version.committed",
+      payload: {
+        projectId: first.projectId,
+        versionId: committed.version.id,
+        number: committed.version.number,
+        parentVersionId: committed.parentVersionId,
+        templateId: committed.version.templateId,
+        templateVersion: committed.version.templateVersion,
+        sourceHash: committed.version.sourceHash,
+        status: "partial",
+        buildHash: null,
+        files: { total: files, template: files, model: 0, default: 0, user: 0 },
+      },
+    });
+    await appendEvent(app, child, {
+      type: "run.failed",
+      payload: { error: { code: "worker_lost", message: "Lost." } },
+    });
+    const again = await build(wired, runId, body, cookie);
+    expect(await again.json()).toMatchObject({ runId: first.runId, reused: true });
+    expect(await projectStatus(session, first.projectId)).toBe("active");
+    const listed = BuildStatusResponseSchema.parse(
+      await (await status(wired, runId, cookie)).json(),
+    );
+    expect(listed.builds).toContainEqual(
+      expect.objectContaining({ runId: first.runId, state: "partial" }),
+    );
+  });
+
+  it("never retires a project that holds a usable version, and puts its claim back", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const body = { kind: "opportunity", opportunityId: opportunity(1).id };
+    const first = (await (await build(wired, runId, body, cookie)).json()) as {
+      runId: string;
+      projectId: string;
+      templateId: string;
+    };
+    await commitTemplateVersion(session, first, "verified");
+    await appendEvent(
+      app,
+      { runId: first.runId, workspaceId: session.workspaceId, userId: session.userId },
+      { type: "run.failed", payload: { error: { code: "code_build_failed", message: "No." } } },
+    );
+    const refused = await build(wired, runId, body, cookie);
+    expect(refused.status).toBe(409);
+    expect(await projectStatus(session, first.projectId)).toBe("active");
+    expect(await listBuildSources(app.db, session.userId, runId)).toEqual([
+      expect.objectContaining({ runId: first.runId, projectId: first.projectId }),
+    ]);
+  });
+
+  it("puts the failed build back when the new build cannot start", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const body = { kind: "opportunity", opportunityId: opportunity(2).id };
+    const first = (await (await build(wired, runId, body, cookie)).json()) as { runId: string };
+    await appendEvent(
+      app,
+      { runId: first.runId, workspaceId: session.workspaceId, userId: session.userId },
+      { type: "run.failed", payload: { error: { code: "code_build_failed", message: "No." } } },
+    );
+    const spent = wire({ quotaSpent: true });
+    const queued = await build(spent, runId, body, cookie);
+    expect(queued.status).toBe(202);
+    expect(await listBuildSources(app.db, session.userId, runId)).toEqual([
+      expect.objectContaining({ runId: first.runId }),
+    ]);
+  });
+
+  it("keeps a fresh claim whose run is not recorded yet, and replaces it once it is stale", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const key = `opportunity-${opportunity(4).id}`;
+    const pending = crypto.randomUUID();
+    await claimBuildSource(app.db, session.userId, {
+      workspaceId: session.workspaceId,
+      sourceRunId: runId,
+      sourceKey: key,
+      runId: pending,
+      projectId: crypto.randomUUID(),
+      templateId: "vite-react",
+    });
+    const body = { kind: "opportunity", opportunityId: opportunity(4).id };
+    expect(await (await build(wired, runId, body, cookie)).json()).toMatchObject({
+      runId: pending,
+      reused: true,
+    });
+    const later: Wired = {
+      ...wired,
+      deps: { ...wired.deps, now: () => new Date(Date.now() + 3_600_000) },
+    };
+    const rebuilt = (await (await build(later, runId, body, cookie)).json()) as {
+      runId: string;
+      reused: boolean;
+    };
+    expect(rebuilt.reused).toBe(false);
+    expect(rebuilt.runId).not.toBe(pending);
   });
 
   it("refuses a run from another workspace with 404", async () => {

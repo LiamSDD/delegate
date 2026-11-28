@@ -5,8 +5,12 @@ import {
   createDbBuildQueue,
   listBuildSources,
   releaseBuildSource,
+  replaceBuildSource,
+  restoreBuildSource,
   runs as runsTable,
   withTenant,
+  type BuildSourceClaim,
+  type BuildSourceReplaceResult,
 } from "@delegate/db";
 import {
   AUTOMATION_AUDIT_KIND,
@@ -193,6 +197,21 @@ interface ItemContext {
   now: () => number;
 }
 
+async function claimFreshSource(
+  context: Pick<ItemContext, "app" | "session" | "now">,
+  claim: BuildSourceClaim,
+): Promise<BuildSourceReplaceResult> {
+  const { app, session } = context;
+  const claimed = await claimBuildSource(app.db, session.userId, claim);
+  if (claimed.claimed) return { claimed: true, previous: null };
+  const outcome = await codeChildOutcome(app, session.userId, claimed.existing.runId);
+  if (outcome !== "failed" && outcome !== "missing") return claimed;
+  return replaceBuildSource(app.db, session.userId, claim, {
+    runId: claimed.existing.runId,
+    claimedBefore: outcome === "missing" ? new Date(context.now() - RETRY_MS) : null,
+  });
+}
+
 export async function startBuildItem(
   context: ItemContext,
   buildable: BuildableItem,
@@ -213,7 +232,7 @@ export async function startBuildItem(
     projectId,
     templateId: pick.templateId,
   };
-  const claimed = await claimBuildSource(app.db, session.userId, claim);
+  const claimed = await claimFreshSource(context, claim);
   if (!claimed.claimed)
     return {
       kind: "reused",
@@ -238,7 +257,11 @@ export async function startBuildItem(
       templateId: built.templateId,
       reason: pick.reason,
     };
-  await releaseBuildSource(app.db, session.userId, claim).catch(() => undefined);
+  await (
+    claimed.previous === null
+      ? releaseBuildSource(app.db, session.userId, claim)
+      : restoreBuildSource(app.db, session.userId, claim, claimed.previous)
+  ).catch(() => undefined);
   const retryAt = new Date(context.now() + RETRY_MS).toISOString();
   switch (built.refusal) {
     case "quota":
@@ -281,20 +304,28 @@ async function codeDepsFor(
   ).catch(() => undefined);
 }
 
-export async function codeChildStatus(
+async function codeChildOutcome(
   app: AppDatabase,
   userId: string,
   childRunId: string,
-): Promise<BuildChildStatus> {
+): Promise<BuildChildStatus | "missing"> {
   const record = await getRunRecord(app, userId, childRunId);
-  if (record === null) return "failed";
+  if (record === null) return "missing";
   if (record.lastEventType === null || !isTerminalEventType(record.lastEventType)) return "running";
-  if (record.lastEventType === "run.failed") return "failed";
   const events = await readAllEvents(app, userId, childRunId);
   const committed = events.findLast((event) => event.type === "studio.code.version.committed");
   const status =
     committed?.type === "studio.code.version.committed" ? committed.payload.status : null;
   return status === "verified" || status === "partial" ? status : "failed";
+}
+
+export async function codeChildStatus(
+  app: AppDatabase,
+  userId: string,
+  childRunId: string,
+): Promise<BuildChildStatus> {
+  const outcome = await codeChildOutcome(app, userId, childRunId);
+  return outcome === "missing" ? "failed" : outcome;
 }
 
 export function buildBatchMissionDeps(

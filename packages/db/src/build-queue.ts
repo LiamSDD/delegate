@@ -3,10 +3,10 @@ import {
   type BuildQueueEntry,
   type BuildQueueStore,
 } from "@delegate/runtime";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { withTenant, type Database } from "./client";
+import { withTenant, type Database, type TenantTx } from "./client";
 import { BUILD_QUEUE_STATUSES, buildBatchItems, buildSources } from "./schema";
 
 const QueueRowSchema = z.object({
@@ -89,35 +89,115 @@ export interface BuildSourceClaim {
   templateId: string;
 }
 
+export type BuildSourceClaimResult =
+  { claimed: true } | { claimed: false; existing: BuildSourceRecord };
+
+async function claimIn(tx: TenantTx, claim: BuildSourceClaim): Promise<BuildSourceClaimResult> {
+  const inserted = await tx
+    .insert(buildSources)
+    .values(claim)
+    .onConflictDoNothing()
+    .returning({ runId: buildSources.runId });
+  if (inserted.length > 0) return { claimed: true as const };
+  const [existing] = await tx
+    .select({
+      sourceKey: buildSources.sourceKey,
+      runId: buildSources.runId,
+      projectId: buildSources.projectId,
+      templateId: buildSources.templateId,
+    })
+    .from(buildSources)
+    .where(
+      and(
+        eq(buildSources.workspaceId, claim.workspaceId),
+        eq(buildSources.sourceRunId, claim.sourceRunId),
+        eq(buildSources.sourceKey, claim.sourceKey),
+      ),
+    );
+  if (existing === undefined) throw new Error("build source vanished after a conflict");
+  return { claimed: false as const, existing };
+}
+
 export async function claimBuildSource(
   db: Database,
   userId: string,
   claim: BuildSourceClaim,
-): Promise<{ claimed: true } | { claimed: false; existing: BuildSourceRecord }> {
+): Promise<BuildSourceClaimResult> {
+  return withTenant(db, userId, (tx) => claimIn(tx, claim));
+}
+
+export interface BuildSourceRow extends BuildSourceClaim {
+  createdAt: Date;
+}
+
+export type BuildSourceReplaceResult =
+  | { claimed: true; previous: BuildSourceRow | null }
+  | { claimed: false; existing: BuildSourceRecord };
+
+const SOURCE_ROW = {
+  workspaceId: buildSources.workspaceId,
+  sourceRunId: buildSources.sourceRunId,
+  sourceKey: buildSources.sourceKey,
+  runId: buildSources.runId,
+  projectId: buildSources.projectId,
+  templateId: buildSources.templateId,
+  createdAt: buildSources.createdAt,
+};
+
+function sameSource(claim: Pick<BuildSourceClaim, "workspaceId" | "sourceRunId" | "sourceKey">) {
+  return [
+    eq(buildSources.workspaceId, claim.workspaceId),
+    eq(buildSources.sourceRunId, claim.sourceRunId),
+    eq(buildSources.sourceKey, claim.sourceKey),
+  ];
+}
+
+export async function replaceBuildSource(
+  db: Database,
+  userId: string,
+  claim: BuildSourceClaim,
+  previous: { runId: string; claimedBefore: Date | null },
+): Promise<BuildSourceReplaceResult> {
   return withTenant(db, userId, async (tx) => {
-    const inserted = await tx
-      .insert(buildSources)
-      .values(claim)
-      .onConflictDoNothing()
-      .returning({ runId: buildSources.runId });
-    if (inserted.length > 0) return { claimed: true as const };
-    const [existing] = await tx
-      .select({
-        sourceKey: buildSources.sourceKey,
-        runId: buildSources.runId,
-        projectId: buildSources.projectId,
-        templateId: buildSources.templateId,
-      })
-      .from(buildSources)
+    const [removed] = await tx
+      .delete(buildSources)
       .where(
         and(
-          eq(buildSources.workspaceId, claim.workspaceId),
-          eq(buildSources.sourceRunId, claim.sourceRunId),
-          eq(buildSources.sourceKey, claim.sourceKey),
+          ...sameSource(claim),
+          eq(buildSources.runId, previous.runId),
+          ...(previous.claimedBefore === null
+            ? []
+            : [lte(buildSources.createdAt, previous.claimedBefore)]),
         ),
+      )
+      .returning(SOURCE_ROW);
+    if (removed !== undefined)
+      await tx.execute(
+        sql`update studio_code_projects p set status = 'archived', updated_at = now()
+            where p.id = ${removed.projectId} and p.workspace_id = ${removed.workspaceId}
+              and p.status = 'active' and p.active_run_id is null
+              and not exists (
+                select 1 from studio_code_versions v
+                where v.project_id = p.id and v.status in ('verified', 'partial')
+              )`,
       );
-    if (existing === undefined) throw new Error("build source vanished after a conflict");
-    return { claimed: false as const, existing };
+    const result = await claimIn(tx, claim);
+    return result.claimed ? { claimed: true as const, previous: removed ?? null } : result;
+  });
+}
+
+export async function restoreBuildSource(
+  db: Database,
+  userId: string,
+  claim: Pick<BuildSourceClaim, "workspaceId" | "sourceRunId" | "sourceKey" | "runId">,
+  previous: BuildSourceRow,
+): Promise<void> {
+  await withTenant(db, userId, async (tx) => {
+    const removed = await tx
+      .delete(buildSources)
+      .where(and(...sameSource(claim), eq(buildSources.runId, claim.runId)))
+      .returning({ runId: buildSources.runId });
+    if (removed.length > 0) await tx.insert(buildSources).values(previous).onConflictDoNothing();
   });
 }
 

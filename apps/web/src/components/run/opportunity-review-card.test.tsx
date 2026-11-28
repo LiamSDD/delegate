@@ -136,6 +136,23 @@ describe("opportunity review card", () => {
     expect(html).toContain(BUILD_REVIEW_COPY.verified);
   });
 
+  it("offers Build again beside Open build after a build failed, and Build all includes it", () => {
+    const failed = reviewReducer(initialReview(), {
+      type: "status",
+      status: {
+        batchRunId: null,
+        builds: [{ key: keys[0] ?? "", state: "failed", runId: CHILD }],
+      },
+    });
+    expect(buildableKeys(failed, keys)).toEqual(keys);
+    const html = card({ ...failed.builds });
+    expect(html).toContain(`aria-label="${BUILD_REVIEW_COPY.buildAgain}: Opportunity number 1"`);
+    expect(html).toContain(`href="/runs/${CHILD}"`);
+    expect(html).toContain(BUILD_REVIEW_COPY.open);
+    expect(html).toContain(BUILD_REVIEW_COPY.failed);
+    expect(html).toContain("Build all (6)");
+  });
+
   it("puts a refused build back with the server's neutral message", () => {
     const starting = reviewReducer(initialReview(), { type: "starting", keys });
     const refused = reviewReducer(starting, {

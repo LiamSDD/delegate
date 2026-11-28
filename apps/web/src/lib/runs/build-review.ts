@@ -51,6 +51,7 @@ export const BUILD_REVIEW_COPY = {
   intro:
     "Build writes each suggestion as a real project and checks it in a sandbox. Build all queues one build per suggestion; they start as build slots free up.",
   build: "Build",
+  buildAgain: "Build again",
   buildAll: (count: number) => `Build all (${String(count)})`,
   approve: "Approve",
   approveAll: "Approve all",
@@ -110,11 +111,7 @@ export function rowBuildFromBatchItem(item: BuildBatchItemView): RowBuild {
 }
 
 export function canBuild(build: RowBuild): boolean {
-  return (
-    build.state === "idle" ||
-    build.state === "expired" ||
-    (build.state === "failed" && build.runId === undefined)
-  );
+  return build.state === "idle" || build.state === "expired" || build.state === "failed";
 }
 
 export function isOpen(build: RowBuild): boolean {
@@ -171,7 +168,7 @@ export function rowView(build: RowBuild): RowView {
             tone: "danger",
           }
         : {
-            label: BUILD_REVIEW_COPY.open,
+            label: BUILD_REVIEW_COPY.buildAgain,
             note: BUILD_REVIEW_COPY.failed,
             href: `/runs/${build.runId}`,
             tone: "danger",
