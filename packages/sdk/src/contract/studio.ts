@@ -209,6 +209,16 @@ export const UpdateEmbedOriginsRequestSchema = z
   .describe("The new list of allowed sites, replacing the old one.");
 export type UpdateEmbedOriginsRequest = z.input<typeof UpdateEmbedOriginsRequestSchema>;
 
+export const ActivateEmbedRequestSchema = z
+  .strictObject({
+    versionId: z
+      .uuid()
+      .optional()
+      .describe("The version to show instead; the project's head version when omitted."),
+  })
+  .describe("The version a static embed should show next.");
+export type ActivateEmbedRequest = z.input<typeof ActivateEmbedRequestSchema>;
+
 export const EmbedActivationSchema = z
   .object({
     runId: z.uuid(),
@@ -246,7 +256,7 @@ export const EmbedResourceSchema = z
     url: z.string().nullable().describe("What the frame loads, once the embed is active."),
     activation: EmbedActivationSchema.nullable(),
     studioUrl: z.string().describe("The project in the web app, where the owner approves."),
-    runId: z.uuid().optional().describe("On create: the run that scans the files."),
+    runId: z.uuid().optional().describe("On create or update: the run that scans the files."),
   })
   .describe("An embed: one pinned build, framed only on the sites it lists.");
 export type EmbedResource = z.infer<typeof EmbedResourceSchema>;

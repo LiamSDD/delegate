@@ -174,6 +174,11 @@ export const UpdateEmbedOriginsRequestSchema = z.strictObject({
 });
 export type UpdateEmbedOriginsRequest = z.infer<typeof UpdateEmbedOriginsRequestSchema>;
 
+export const ActivateEmbedRequestSchema = z.strictObject({
+  versionId: z.uuid(),
+});
+export type ActivateEmbedRequest = z.infer<typeof ActivateEmbedRequestSchema>;
+
 export const EMBED_ID_PATTERN = /^[A-Za-z0-9-]{1,64}$/;
 export const EmbedPathIdSchema = z.string().regex(EMBED_ID_PATTERN);
 

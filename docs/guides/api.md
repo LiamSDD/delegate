@@ -109,6 +109,7 @@ Another workspace's run is `not_found`, not `forbidden`: the API does not reveal
 | `GET /api/v1/embeds/{embedId}` | One embed, its snippet and its scan and approval |
 | `PATCH /api/v1/embeds/{embedId}` | Replace the sites allowed to frame the embed |
 | `DELETE /api/v1/embeds/{embedId}` | Remove an embed; sites show nothing within a minute |
+| `POST /api/v1/embeds/{embedId}/activation` | Update an embed to another version; the current one stays live until the owner approves the new files |
 | `GET /api/v1/openapi.json` | This API as OpenAPI 3.1 |
 
 Approving side effects (a connector tool call, opening a pull request) is deliberately **not** in the API. Those decisions are made by a person in the web app, where the full arguments or the diff are shown. A run that waits for one lists it in `pendingApprovals` and links to the page in `webUrl`.
@@ -186,7 +187,7 @@ curl -s -X POST "$DELEGATE_URL/api/v1/studio/projects/$PROJECT/embeds" \
   -d '{"origins":["https://www.example.com"]}'
 ```
 
-A build answers `202` with `projectId` and `runId`; follow the run like any other. An embed of a static build (kit pages and Vite apps) starts `pending`: Delegate scans the exact files, and the owner approves them in the web app before anything is served. The answer carries the `snippet`, one script tag for the listed sites. A server build is embedded from your own https deployment with `deploymentUrl` and `"confirm": true`. Approving an embed is done in the web app, like approving side effects.
+A build answers `202` with `projectId` and `runId`; follow the run like any other. An embed of a static build (kit pages and Vite apps) starts `pending`: Delegate scans the exact files, and the owner approves them in the web app before anything is served. The answer carries the `snippet`, one script tag for the listed sites. A server build is embedded from your own https deployment with `deploymentUrl` and `"confirm": true`. To show a newer version on the same sites, `POST /api/v1/embeds/{embedId}/activation` with `{"versionId": …}` (or `{}` for the project's head): the embed keeps its id and snippet, and keeps showing what it shows now until the new files pass the scan and the owner approves them. Approving an embed is done in the web app, like approving side effects; an API token cannot approve one.
 
 ### Ask an assistant
 
@@ -228,7 +229,7 @@ console.log(finished.status, finished.deliverable?.title, finished.webUrl);
 - `artifacts.list`, `artifacts.get`
 - `assistants.list`, `assistants.chat`, `assistants.chatStream`
 - `studio.create`, `studio.get`, `studio.change`, `studio.versions`, `studio.files`
-- `embeds.create`, `embeds.list`, `embeds.get`, `embeds.updateOrigins`, `embeds.revoke`
+- `embeds.create`, `embeds.list`, `embeds.get`, `embeds.updateOrigins`, `embeds.revoke`, `embeds.updateVersion`
 - `runs.events(runId, { after, signal })` is an async iterator over the event stream. It reconnects from the last sequence when the server closes the stream and ends after the terminal event.
 - `waitForRun(runId, { timeoutMs, until })` polls until the run is terminal, or with `until: "attention"` until it needs a decision. It throws `DelegateTimeoutError` (with `lastRun`) when the time is up; the default is ten minutes.
 - Every `POST` gets an `Idempotency-Key` automatically, so the SDK can retry it safely; pass `{ idempotencyKey }` to choose your own. Requests are retried twice on connection errors, `429`, `502`, `503` and `504`, honouring `Retry-After` up to 30 seconds.

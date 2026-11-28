@@ -2,6 +2,7 @@ import type { RunEvent } from "@delegate/runtime";
 import { systemResolveDns, STUDIO_EMBED_NOT_AVAILABLE } from "@delegate/runtime/server";
 import type { ResolveDns } from "@delegate/runtime/security";
 import {
+  ActivateEmbedRequestSchema,
   CreateEmbedRequestSchema,
   EMBED_COPY,
   EMBED_LIMITS,
@@ -25,6 +26,7 @@ import { EmbedUrlError, validateDeploymentUrl } from "./embed-url";
 import {
   embedApprovalOf,
   embedStore,
+  isEmbeddableVersion,
   latestEmbedRun,
   recordEmbedDecision,
   type PendingEmbedApproval,
@@ -51,6 +53,7 @@ export const EMBED_API = {
   project: (projectId: string) => `/api/studio/projects/${projectId}/embeds`,
   embed: (embedId: string) => `/api/studio/embeds/${embedId}`,
   decision: (embedId: string) => `/api/studio/embeds/${embedId}/decision`,
+  activation: (embedId: string) => `/api/studio/embeds/${embedId}/activation`,
 } as const;
 
 export const EmbedDecisionRequestSchema = z.strictObject({
@@ -65,6 +68,9 @@ export const EMBED_API_COPY = {
   limit: `A project can have at most ${String(EMBED_LIMITS.maxPerProject)} embeds and a workspace ${String(EMBED_LIMITS.maxPerWorkspace)}. Remove one first.`,
   revoked: "This embed was removed. Create a new one instead.",
   nothingToDecide: "There is no embed waiting for your approval.",
+  versionNotFound: "No built version with that id in this embed's project.",
+  unchanged: "This embed already shows that version.",
+  checking: "This embed's files are still being checked. Wait for that to finish, then try again.",
 } as const;
 
 export function embedSnippet(publicOrigin: string, embedId: string): string {
@@ -380,35 +386,7 @@ export async function createEmbedForSession(
   const embed = created.value;
   if (embed.kind === "deployment" || embed.versionId === null)
     return json(studio, await viewOf(studio, embed, origin.origin, null), 201);
-  const input = { embedId: embed.id, versionId: embed.versionId };
-  const { runId } = await createRunRecord(studio.app, studio.session, {
-    missionId: STUDIO_EMBED_MISSION_ID,
-    input,
-    execution: deps.runner().execution,
-  });
-  const ctx: RunContext = {
-    runId,
-    workspaceId: studio.session.workspaceId,
-    userId: studio.session.userId,
-  };
-  if (!(await scheduleActivation(studio, ctx, input, deps))) {
-    await appendEvent(studio.app, ctx, {
-      type: "run.failed",
-      payload: { error: { ...STUDIO_EMBED_NOT_AVAILABLE } },
-    });
-    return studioError(501, "not_implemented", STUDIO_EMBED_NOT_AVAILABLE.message, {
-      headers: studio.headers,
-    });
-  }
-  const view = await viewOf(studio, embed, origin.origin, {
-    runId,
-    versionId: embed.versionId,
-    state: "scanning",
-    scan: null,
-    approval: null,
-    error: null,
-  });
-  return json(studio, { ...view, runId }, 202);
+  return startActivation(studio, embed, embed.versionId, deps, origin.origin);
 }
 
 export async function handleListEmbeds(
@@ -488,6 +466,85 @@ export async function handleUpdateEmbedOrigins(
   );
   if (!updated.ok) return refusal(studio, updated.refusal);
   return json(studio, await viewOf(studio, updated.value, origin.origin));
+}
+
+async function startActivation(
+  studio: StudioSession,
+  embed: Embed,
+  versionId: string,
+  deps: ApiDeps,
+  publicOrigin: string,
+): Promise<Response> {
+  const input = { embedId: embed.id, versionId };
+  const { runId } = await createRunRecord(studio.app, studio.session, {
+    missionId: STUDIO_EMBED_MISSION_ID,
+    input,
+    execution: deps.runner().execution,
+  });
+  const ctx: RunContext = {
+    runId,
+    workspaceId: studio.session.workspaceId,
+    userId: studio.session.userId,
+  };
+  if (!(await scheduleActivation(studio, ctx, input, deps))) {
+    await appendEvent(studio.app, ctx, {
+      type: "run.failed",
+      payload: { error: { ...STUDIO_EMBED_NOT_AVAILABLE } },
+    });
+    return studioError(501, "not_implemented", STUDIO_EMBED_NOT_AVAILABLE.message, {
+      headers: studio.headers,
+    });
+  }
+  const view = await viewOf(studio, embed, publicOrigin, {
+    runId,
+    versionId,
+    state: "scanning",
+    scan: null,
+    approval: null,
+    error: null,
+  });
+  return json(studio, { ...view, runId }, 202);
+}
+
+export async function handleActivateEmbed(
+  request: Request,
+  embedId: string,
+  deps: ApiDeps,
+  env: Env = process.env,
+): Promise<Response> {
+  const off = guardStudio(env, "embeds");
+  if (off !== null) return off;
+  const studio = await embedSession(request, deps, true);
+  if (studio instanceof Response) return studio;
+  const origin = publicOriginOf(request, env);
+  if (!origin.enabled) return originUnset(studio);
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
+  const parsed = ActivateEmbedRequestSchema.safeParse(body.value);
+  if (!parsed.success)
+    return studioError(422, "invalid_request", "Send { versionId } of a built version.", {
+      issues: issuesOf(parsed.error),
+      headers: studio.headers,
+    });
+  const found = await loadEmbed(studio, embedId);
+  if ("response" in found) return found.response;
+  const { embed } = found;
+  if (embed.status === "revoked") return refusal(studio, "revoked");
+  if (embed.kind !== "static") return refusal(studio, "kind_mismatch");
+  const { versionId } = parsed.data;
+  if (!(await isEmbeddableVersion(studio.app, studio.session, embed, versionId)))
+    return studioError(404, "not_found", EMBED_API_COPY.versionNotFound, {
+      headers: studio.headers,
+    });
+  if (embed.status === "active" && embed.versionId === versionId)
+    return studioError(409, "unchanged", EMBED_API_COPY.unchanged, { headers: studio.headers });
+  const current = await activationOf(studio, embed);
+  if (current !== null && (current.state === "scanning" || current.state === "activating"))
+    return studioError(409, "run_active", EMBED_API_COPY.checking, { headers: studio.headers });
+  if (deps.runner().execution !== "live") return studioRunnerUnavailable(studio.headers);
+  const tooMany = limited(studioClientAddress(request), studio, deps);
+  if (tooMany !== null) return tooMany;
+  return startActivation(studio, embed, versionId, deps, origin.origin);
 }
 
 async function recordRevocation(studio: StudioSession, embed: Embed): Promise<void> {

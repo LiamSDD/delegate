@@ -4,6 +4,7 @@ import {
   EMBED_LIMITS,
   EmbedApprovalActionSchema,
   STUDIO_EMBED_MISSION_ID,
+  type Embed,
   type EmbedApprovalDesk,
   type EmbedStore,
   type PublicApprovalDecision,
@@ -55,6 +56,32 @@ export async function embedApprovalOf(
     if (action.success) return { rowId: row.id, status: row.status, action: action.data };
   }
   return null;
+}
+
+const FoundRowsSchema = z.object({ rows: z.array(z.unknown()) });
+
+export async function isEmbeddableVersion(
+  app: AppDatabase,
+  session: GuestSession,
+  embed: Pick<Embed, "projectId" | "workspaceId">,
+  versionId: string,
+): Promise<boolean> {
+  if (!z.uuid().safeParse(versionId).success) return false;
+  const result = await withTenant(app.db, session.userId, (tx) =>
+    tx.execute(sql`
+      select 1 from studio_versions v
+      where v.id = ${versionId}::uuid and v.project_id = ${embed.projectId}::uuid
+        and v.workspace_id = ${embed.workspaceId}::uuid and v.status <> 'scaffold'
+      union all
+      select 1 from studio_code_versions v
+      join studio_code_projects p on p.id = v.project_id
+      where v.id = ${versionId}::uuid and v.project_id = ${embed.projectId}::uuid
+        and v.workspace_id = ${embed.workspaceId}::uuid
+        and v.status in ('verified', 'partial') and v.build_hash is not null
+        and p.template_id = 'vite-react'
+    `),
+  );
+  return FoundRowsSchema.parse(result).rows.length > 0;
 }
 
 export const EmbedRunInputSchema = z.object({ embedId: z.uuid(), versionId: z.uuid() });

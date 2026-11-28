@@ -10,6 +10,7 @@ import {
   EmbedPanel,
   EmbedRow,
   embedStatusLine,
+  embedUpdateLine,
   parseOriginDraft,
 } from "./embed-panel";
 
@@ -17,6 +18,7 @@ const PROJECT = "11111111-1111-4111-8111-111111111111";
 const VERSION = "44444444-4444-4444-8444-444444444444";
 const EMBED = "55555555-5555-4555-8555-555555555555";
 const RUN = "66666666-6666-4666-8666-666666666666";
+const NEXT = "88888888-8888-4888-8888-888888888888";
 const SNIPPET = `<script src="https://embed.example/embed.js" data-embed="${EMBED}" async></script>`;
 
 function markup(node: Parameters<typeof renderToString>[0]): string {
@@ -180,6 +182,75 @@ describe("the Embed section of the Ship tab", () => {
     expect(html).toContain("This embed was removed by its owner");
     expect(html).not.toContain(EMBED_PANEL_COPY.copy);
     expect(html).not.toContain(">Revoke<");
+  });
+
+  it("offers to update a live static embed to the version open in the workbench", () => {
+    const active = view({}, { status: "active", outputHash: "a".repeat(64) });
+    const html = markup(
+      <EmbedRow
+        view={active}
+        busy={false}
+        updateTo={NEXT}
+        onRevoke={() => undefined}
+        onDecide={() => undefined}
+        onUpdate={() => undefined}
+      />,
+    );
+    expect(html).toContain(EMBED_PANEL_COPY.update);
+    for (const hidden of [
+      view({}, { status: "active", versionId: NEXT }),
+      view({}, { status: "revoked" }),
+      view({}, { kind: "deployment", versionId: null, deploymentUrl: "https://app.example.com" }),
+    ])
+      expect(
+        markup(
+          <EmbedRow
+            view={hidden}
+            busy={false}
+            updateTo={NEXT}
+            onRevoke={() => undefined}
+            onDecide={() => undefined}
+            onUpdate={() => undefined}
+          />,
+        ),
+      ).not.toContain(EMBED_PANEL_COPY.update);
+  });
+
+  it("keeps a live embed live while an update is checked, and says how the update went", () => {
+    const updating = (state: "scanning" | "awaiting_approval" | "blocked") =>
+      view(
+        {
+          activation: {
+            runId: RUN,
+            versionId: NEXT,
+            state,
+            scan: null,
+            error: null,
+            approval: null,
+          },
+        },
+        { status: "active", outputHash: "a".repeat(64) },
+      );
+    expect(embedStatusLine(updating("scanning"))).toBe(EMBED_PANEL_COPY.active);
+    expect(embedUpdateLine(updating("scanning"))).toBe(
+      `${EMBED_PANEL_COPY.updatePrefix} ${EMBED_PANEL_COPY.scanning}`,
+    );
+    expect(embedUpdateLine(updating("blocked"))).toBe(
+      `${EMBED_PANEL_COPY.updatePrefix} ${EMBED_COPY.scanBlocked}`,
+    );
+    const busy = markup(
+      <EmbedRow
+        view={updating("scanning")}
+        busy={false}
+        updateTo={RUN}
+        onRevoke={() => undefined}
+        onDecide={() => undefined}
+        onUpdate={() => undefined}
+      />,
+    );
+    expect(busy).toContain(EMBED_PANEL_COPY.scanning);
+    expect(busy).not.toContain(EMBED_PANEL_COPY.update);
+    expect(embedUpdateLine(view({}, { status: "active" }))).toBeNull();
   });
 
   it("never calls an embed live before it is active", () => {

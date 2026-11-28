@@ -15,6 +15,7 @@ import {
   fillCounts,
   ProjectSpecSchema,
   type Embed,
+  type EmbedScanner,
 } from "@delegate/studio";
 import { createFakeCompiler, createFakeEmbedScanner, sampleSpec } from "@delegate/studio/testing";
 import { and, eq } from "drizzle-orm";
@@ -28,7 +29,9 @@ import { readAllEvents } from "../runs";
 import { createRateLimiter, resolveGuest, signSession, type GuestSession } from "../session";
 import { embedApprovalDesk, embedStore } from "./embed-store";
 import {
+  EMBED_API_COPY,
   embedSnippet,
+  handleActivateEmbed,
   handleCreateEmbed,
   handleEmbedDecision,
   handleGetEmbed,
@@ -87,7 +90,18 @@ async function seedProject(owner: Guest) {
       archetype: "landing",
     }),
   );
-  const spec = ProjectSpecSchema.parse(jsonbOrder(sampleSpec(projectId)));
+  const versionId = await seedVersion(owner, projectId, 0);
+  return { projectId, versionId };
+}
+
+async function seedVersion(owner: Guest, projectId: string, number: number, headline?: string) {
+  const sample = sampleSpec(projectId);
+  if (headline !== undefined) {
+    const hero = sample.pages[0]?.blocks[0];
+    if (hero === undefined) throw new Error("the sample spec has no hero");
+    hero.slots = { ...hero.slots, headline };
+  }
+  const spec = ProjectSpecSchema.parse(jsonbOrder(sample));
   const compiled = compiler.compile(spec, "preview");
   if (!compiled.ok) throw new Error("fixture does not compile");
   const versionId = await withTenant(app.db, owner.session.userId, async (tx) => {
@@ -100,9 +114,9 @@ async function seedProject(owner: Guest) {
       .values({
         projectId,
         workspaceId: owner.session.workspaceId,
-        number: 0,
+        number,
         runId: run?.id ?? "",
-        label: "First version",
+        label: `Version ${String(number)}`,
         spec,
         specHash: compiled.manifest.specHash,
         outputHash: compiled.manifest.outputHash,
@@ -114,19 +128,22 @@ async function seedProject(owner: Guest) {
       .returning({ id: studioVersions.id });
     return version?.id ?? "";
   });
-  return { projectId, versionId };
+  return versionId;
 }
 
 type TestDeps = ApiDeps & { tasks: (() => Promise<void>)[] };
 
-function apiDeps(overrides: Partial<ApiDeps> = {}): TestDeps {
+function apiDeps(
+  overrides: Partial<ApiDeps> = {},
+  scanner: EmbedScanner = createFakeEmbedScanner(),
+): TestDeps {
   return studioTestDeps(app, createRuntimeRunner({ env: {} }), {
     studioEmbed: (target, ctx) => {
       const session = { userId: ctx.userId, workspaceId: ctx.workspaceId };
       return Promise.resolve({
         origin: studioPublicOrigin(STUDIO_TEST_ORIGIN, ENV),
         embeds: embedStore(target, session),
-        scanner: createFakeEmbedScanner(),
+        scanner,
         files: createEmbedFileCollector({
           studio: createDbStudioStore(target.db, session),
           compiler,
@@ -381,6 +398,154 @@ describe("embed API", () => {
     expect(after.status).toBe("pending");
     expect(after.activation?.state).toBe("awaiting_approval");
     expect(await embedStore(app, owner.session).resolvePublic(embedId)).toBeNull();
+  });
+
+  it("updates an active embed to another version and keeps the old bytes live until the new ones pass", async () => {
+    const owner = await guest();
+    const project = await seedProject(owner);
+    const deps = apiDeps({ guestLimiter: createRateLimiter({ limit: 50, windowMs: 3_600_000 }) });
+    const { body } = await createStatic(owner, deps, project);
+    const embedId = body.embed.id;
+    await drain(deps);
+    const approve = async () => {
+      const decided = await handleEmbedDecision(
+        request(`/api/studio/embeds/${embedId}/decision`, owner, {
+          body: { decision: "approved" },
+        }),
+        embedId,
+        deps,
+        ENV,
+      );
+      expect(decided.status).toBe(200);
+      await drain(deps);
+    };
+    await approve();
+    const first = await view(owner, deps, embedId);
+    expect(first.status).toBe("active");
+    const firstHash = first.embed.outputHash;
+    const served = async () => {
+      const file = await embedStore(app, owner.session).readPublicFile(embedId, "index.html");
+      return file === null ? "" : new TextDecoder().decode(file.bytes);
+    };
+    expect(await served()).toContain("dog-walking");
+    const activate = (versionId: string) =>
+      handleActivateEmbed(
+        request(`/api/studio/embeds/${embedId}/activation`, owner, { body: { versionId } }),
+        embedId,
+        deps,
+        ENV,
+      );
+
+    const blockedVersion = await seedVersion(owner, project.projectId, 1, "Type your card number");
+    const blockedStart = await activate(blockedVersion);
+    expect(blockedStart.status).toBe(202);
+    const started = (await blockedStart.json()) as EmbedView & { runId?: string };
+    expect(started.activation).toMatchObject({ versionId: blockedVersion, state: "scanning" });
+    expect(started.runId).toBe(started.activation?.runId);
+    await drain(deps);
+    const afterBlock = await view(owner, deps, embedId);
+    expect(afterBlock.status).toBe("active");
+    expect(afterBlock.embed.versionId).toBe(project.versionId);
+    expect(afterBlock.embed.outputHash).toBe(firstHash);
+    expect(afterBlock.activation).toMatchObject({ versionId: blockedVersion, state: "blocked" });
+    expect(await served()).toContain("dog-walking");
+    expect((await embedStore(app, owner.session).resolvePublic(embedId))?.outputHash).toBe(
+      firstHash,
+    );
+
+    const nextVersion = await seedVersion(owner, project.projectId, 2, "Walks across Leeds");
+    expect((await activate(nextVersion)).status).toBe(202);
+    await drain(deps);
+    const waiting = await view(owner, deps, embedId);
+    expect(waiting.status).toBe("active");
+    expect(waiting.embed.outputHash).toBe(firstHash);
+    expect(waiting.activation).toMatchObject({
+      versionId: nextVersion,
+      state: "awaiting_approval",
+    });
+    expect(await served()).toContain("dog-walking");
+    await approve();
+    const updated = await view(owner, deps, embedId);
+    expect(updated.status).toBe("active");
+    expect(updated.embed.versionId).toBe(nextVersion);
+    expect(updated.embed.outputHash).toBe(waiting.activation?.approval?.outputHash);
+    expect(updated.embed.outputHash).not.toBe(firstHash);
+    expect(await served()).toContain("Walks across Leeds");
+
+    const again = await activate(nextVersion);
+    expect(again.status).toBe(409);
+    expect((await errorOf(again)).code).toBe("unchanged");
+  });
+
+  it("refuses to update a deployment embed, a removed embed, or to a version of another project", async () => {
+    const owner = await guest();
+    const project = await seedProject(owner);
+    const other = await seedProject(owner);
+    const deps = apiDeps({ guestLimiter: createRateLimiter({ limit: 50, windowMs: 3_600_000 }) });
+    const { body } = await createStatic(owner, deps, project);
+    await drain(deps);
+    const activate = (embedId: string, versionId: string, who: Guest = owner) =>
+      handleActivateEmbed(
+        request(`/api/studio/embeds/${embedId}/activation`, who, { body: { versionId } }),
+        embedId,
+        deps,
+        ENV,
+      );
+    const foreign = await activate(body.embed.id, other.versionId);
+    expect(foreign.status).toBe(404);
+    expect((await errorOf(foreign)).message).toBe(EMBED_API_COPY.versionNotFound);
+    const invalid = await handleActivateEmbed(
+      request(`/api/studio/embeds/${body.embed.id}/activation`, owner, {
+        body: { versionId: "head" },
+      }),
+      body.embed.id,
+      deps,
+      ENV,
+    );
+    expect(invalid.status).toBe(422);
+    const stranger = await activate(body.embed.id, project.versionId, await guest());
+    expect(stranger.status).toBe(404);
+
+    const deployment = await handleCreateEmbed(
+      request(`/api/studio/projects/${project.projectId}/embeds`, owner, {
+        body: {
+          kind: "deployment",
+          deploymentUrl: "https://app.example.com/",
+          origins: [SITE],
+          confirm: true,
+        },
+      }),
+      project.projectId,
+      deps,
+      ENV,
+      dns(),
+    );
+    const deployed = (await deployment.json()) as EmbedView;
+    const notStatic = await activate(deployed.embed.id, project.versionId);
+    expect(notStatic.status).toBe(422);
+    expect((await errorOf(notStatic)).code).toBe("static_only");
+
+    await handleRevokeEmbed(
+      request(`/api/studio/embeds/${body.embed.id}`, owner, { method: "DELETE" }),
+      body.embed.id,
+      deps,
+      ENV,
+    );
+    const removed = await activate(body.embed.id, project.versionId);
+    expect(removed.status).toBe(409);
+    expect((await errorOf(removed)).code).toBe("embed_revoked");
+
+    const crossSite = await handleActivateEmbed(
+      request(`/api/studio/embeds/${body.embed.id}/activation`, owner, {
+        body: { versionId: project.versionId },
+        site: "cross-site",
+      }),
+      body.embed.id,
+      deps,
+      ENV,
+    );
+    expect(crossSite.status).toBe(403);
+    expect(deps.tasks).toEqual([]);
   });
 
   it("keeps the embed pending when the owner declines", async () => {

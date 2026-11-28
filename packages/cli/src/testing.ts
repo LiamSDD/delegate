@@ -260,6 +260,26 @@ export function createFakeApi(): FakeApi {
           { status: 202 },
         );
       }
+      const activation = /^\/embeds\/([^/]+)\/activation$/.exec(path);
+      if (activation !== null && method === "POST") {
+        const embed = api.embeds.get(activation[1] ?? "");
+        if (embed === undefined)
+          return envelope(404, "not_found", "No embed with that id is visible to this token.");
+        const runId = nextId();
+        const updated = EmbedResourceSchema.parse({
+          ...embed,
+          activation: {
+            runId,
+            versionId: embed.versionId ?? nextId(),
+            state: "scanning",
+            error: null,
+            approval: null,
+          },
+          runId,
+        });
+        api.embeds.set(embed.id, updated);
+        return Response.json(updated, { status: 202 });
+      }
       const studio = /^\/studio\/projects\/([^/]+)(\/.*)?$/.exec(path);
       if (studio !== null) {
         const project = api.projects.get(studio[1] ?? "");

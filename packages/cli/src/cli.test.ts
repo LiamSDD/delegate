@@ -143,6 +143,7 @@ describe("delegate: usage", () => {
       'delegate studio build "<prompt>"',
       "delegate studio status <project-id>",
       "delegate studio embed <project-id> --origin <url>",
+      "delegate studio update-embed <embed-id>",
     ]) {
       expect(guide, command).toContain(command);
       expect(HELP, command).toContain(command);
@@ -176,6 +177,8 @@ describe("delegate: usage", () => {
       ["studio", "status"],
       ["studio", "embed"],
       ["studio", "embed", "p1"],
+      ["studio", "update-embed"],
+      ["studio", "update-embed", "e1", "e2"],
       ["studio", "launch", "p1"],
     ]) {
       const api = createFakeApi();
@@ -890,6 +893,31 @@ describe("delegate studio", () => {
       origins: ["https://a.com", "https://b.com"],
       confirm: true,
     });
+  });
+
+  it("updates an embed to the project's head version and says the current one stays live", async () => {
+    const api = createFakeApi();
+    api.addProject({ id: PROJECT });
+    expect(
+      await runCli(["studio", "embed", PROJECT, "--origin", "https://a.com"], session(api)),
+    ).toBe(EXIT.ok);
+    const embed = [...api.embeds.values()][0];
+    const io = session(api);
+    expect(await runCli(["studio", "update-embed", embed?.id ?? ""], io)).toBe(EXIT.ok);
+    const request = api.requests.at(-1);
+    expect(request?.method).toBe("POST");
+    expect(request?.path).toBe(`/embeds/${embed?.id ?? ""}/activation`);
+    expect(request?.body).toEqual({});
+    expect(io.text()).toContain("keep showing the current version until you approve");
+    expect(io.text()).toContain(`Approve: ${embed?.studioUrl ?? ""}`);
+    const json = session(api);
+    expect(await runCli(["studio", "update-embed", embed?.id ?? "", "--json"], json)).toBe(EXIT.ok);
+    expect(JSON.parse(json.text())).toMatchObject({
+      id: embed?.id,
+      activation: { state: "scanning" },
+    });
+    const missing = session(api);
+    expect(await runCli(["studio", "update-embed", PROJECT], missing)).toBe(EXIT.notFound);
   });
 
   it("asks for an origin with the usage exit code before calling the API", async () => {

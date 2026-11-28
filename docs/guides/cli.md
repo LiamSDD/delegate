@@ -91,6 +91,7 @@ Two guards worth knowing:
 | `delegate studio build "<prompt>" [--tier kit\|code] [--template <id>] [--wait]` | Start a Studio build; `--wait` follows its run to the end |
 | `delegate studio status <project-id>` | A Studio project: its head version and the build running now |
 | `delegate studio embed <project-id> --origin <url>... [--deployment <url>]` | Create an embed and print its snippet |
+| `delegate studio update-embed <embed-id>` | Point a static embed at the project's head version, keeping its snippet |
 
 Every command that talks to the API takes `--api-url <url>` and `--json`.
 
@@ -138,9 +139,12 @@ delegate studio build "A landing page for a dog-walking business in Leeds" --wai
 delegate studio build "A habit tracker" --tier code --template vite-react
 delegate studio status 3f2c1b0a-9e8d-4c7b-8a6f-5e4d3c2b1a09
 delegate studio embed 3f2c1b0a-9e8d-4c7b-8a6f-5e4d3c2b1a09 --origin https://www.example.com > snippet.html
+delegate studio update-embed 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
 ```
 
 `studio embed` prints exactly one line, the script tag to paste into the listed sites, and writes what happens next to standard error. An embed of a static build shows nothing until you approve the scanned files in Studio. `--deployment <url>` embeds your own https deployment of a server build instead; giving the flag confirms that the deployment is yours and that Delegate does not check what it serves. Repeat `--origin` for up to ten sites.
+
+`studio update-embed` scans the project's head version for an existing static embed. The embed keeps its id, snippet and sites, and your sites keep showing the version they show now until you approve the new files in Studio; if the scan blocks them or you decline, nothing changes.
 
 With `--wait`, the exit code follows the build's run: 0 when it completed, 10 when it failed, 12 when `--timeout` elapsed first.
 

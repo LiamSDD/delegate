@@ -32,6 +32,7 @@ import {
   RunSchema,
 } from "./schemas";
 import {
+  ActivateEmbedRequestSchema,
   ChangeStudioProjectRequestSchema,
   CreateEmbedRequestSchema,
   CreateStudioProjectRequestSchema,
@@ -673,6 +674,35 @@ export const OPERATIONS = {
     errors: ["not_found"],
     authenticated: true,
     idempotencyKey: false,
+    eventStream: null,
+  }),
+  activateEmbed: operation({
+    method: "POST",
+    path: "/embeds/{embedId}/activation",
+    tag: "Embeds",
+    summary: "Update an embed to another version",
+    description:
+      "Starts a run that scans the files of another built version of the same project (the head when no version is named). The embed keeps its id, snippet and sites, and keeps showing the version it shows now until the owner approves the new files in the web app; if the scan blocks them or the owner declines, nothing changes.",
+    params: EmbedIdParamsSchema,
+    query: undefined,
+    body: ActivateEmbedRequestSchema,
+    bodyRequired: false,
+    maxBodyBytes: SMALL_BODY_BYTES,
+    response: EmbedResourceSchema,
+    status: 202,
+    errors: [
+      "invalid_request",
+      "invalid_json",
+      "unsupported_media_type",
+      "not_found",
+      "conflict",
+      "embed_revoked",
+      "static_only",
+      "rate_limited",
+      "unavailable",
+    ],
+    authenticated: true,
+    idempotencyKey: true,
     eventStream: null,
   }),
   getOpenApi: operation({

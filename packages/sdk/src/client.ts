@@ -201,6 +201,11 @@ export interface EmbedsApi {
     options?: Pick<RequestOptions, "signal">,
   ): Promise<EmbedResource>;
   revoke(embedId: string, options?: Pick<RequestOptions, "signal">): Promise<EmbedResource>;
+  updateVersion(
+    embedId: string,
+    versionId?: string,
+    options?: RequestOptions,
+  ): Promise<EmbedResource>;
 }
 
 export interface DelegateClient {
@@ -678,6 +683,12 @@ export function createDelegateClient(options: DelegateClientOptions): DelegateCl
       }),
     revoke: (embedId, options) =>
       call("revokeEmbed", { params: { embedId }, signal: options?.signal }),
+    updateVersion: (embedId, versionId, options) =>
+      call("activateEmbed", {
+        params: { embedId },
+        body: versionId === undefined ? {} : { versionId },
+        ...withOptions(options),
+      }),
   };
 
   return {

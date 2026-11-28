@@ -27,6 +27,7 @@ import { isStudioEnabled } from "@/flags";
 import { codeTierParts, handleCodeChange, handleCreateCodeProject } from "../studio/code-api";
 import { createStudioProject, type StudioFailure } from "../studio/create-project";
 import {
+  handleActivateEmbed,
   handleCreateEmbed,
   handleGetEmbed,
   handleListEmbeds,
@@ -609,6 +610,31 @@ const revokeEmbed: StudioHandler<"revokeEmbed"> = async (ctx) => {
   return { body: embedResource(ctx, view) };
 };
 
+const activateEmbed: StudioHandler<"activateEmbed"> = async (ctx) => {
+  const { embedId } = ctx.params;
+  const current = await okBody(
+    await handleGetEmbed(
+      forwarded(ctx, `/api/studio/embeds/${embedId}`, "GET"),
+      embedId,
+      ctx.deps.api,
+      envOf(ctx),
+    ),
+    EmbedViewSchema,
+  );
+  const located = await locate(ctx, current.embed.projectId);
+  const versionId = await embeddableVersion(located, ctx.body.versionId);
+  const view = await okBody(
+    await handleActivateEmbed(
+      forwarded(ctx, `/api/studio/embeds/${embedId}/activation`, "POST", { versionId }),
+      embedId,
+      ctx.deps.api,
+      envOf(ctx),
+    ),
+    EmbedViewSchema,
+  );
+  return { body: embedResource(ctx, view) };
+};
+
 export const STUDIO_HANDLERS = {
   createStudioProject: startStudioBuild,
   getStudioProject,
@@ -620,6 +646,7 @@ export const STUDIO_HANDLERS = {
   getEmbed,
   updateEmbedOrigins,
   revokeEmbed,
+  activateEmbed,
 } satisfies {
   [
     Id in
@@ -633,5 +660,6 @@ export const STUDIO_HANDLERS = {
       | "getEmbed"
       | "updateEmbedOrigins"
       | "revokeEmbed"
+      | "activateEmbed"
   ]: StudioHandler<Id>;
 };

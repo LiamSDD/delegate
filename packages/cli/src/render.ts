@@ -380,6 +380,15 @@ export function renderStudioProject(project: StudioProject): string[] {
   ];
 }
 
+export function renderEmbedUpdate(embed: EmbedResource): string[] {
+  const versionId = embed.activation?.versionId ?? embed.versionId ?? "";
+  return [
+    `Embed ${embed.id}: Delegate scans version ${versionId}, then you approve the files in Studio.`,
+    "Your sites keep showing the current version until you approve; the snippet stays the same.",
+    `Approve: ${embed.studioUrl}`,
+  ];
+}
+
 export function renderEmbedNote(embed: EmbedResource): string[] {
   if (embed.kind === "deployment")
     return [

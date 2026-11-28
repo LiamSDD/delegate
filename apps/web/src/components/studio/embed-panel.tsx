@@ -1,7 +1,7 @@
 "use client";
 
 import { EMBED_COPY, EMBED_LIMITS, EmbedOriginSchema } from "@delegate/studio";
-import { Check, Copy, Trash2 } from "lucide-react";
+import { Check, Copy, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import type { EmbedActivationState, EmbedView } from "@/server/studio/embeds";
@@ -45,6 +45,8 @@ export const EMBED_PANEL_COPY = {
   failed: "The activation did not finish, so nothing is shown.",
   pending: "Not shown anywhere yet.",
   noVersion: "Pick a checked version (version 1 or later) to embed it.",
+  update: "Update to this version",
+  updatePrefix: "Update:",
   tooMany: `At most ${String(EMBED_LIMITS.maxOrigins)} sites`,
   none: "No embeds yet.",
   unavailable: "Embeds are not available here.",
@@ -115,15 +117,33 @@ export function embedStatusLine(view: EmbedView): string {
     : ACTIVATION_LINES[state];
 }
 
+export function embedUpdateLine(view: EmbedView): string | null {
+  const { embed, activation } = view;
+  if (embed.status !== "active" || activation === null) return null;
+  if (activation.versionId === embed.versionId || activation.state === "active") return null;
+  return `${EMBED_PANEL_COPY.updatePrefix} ${ACTIVATION_LINES[activation.state]}`;
+}
+
 const SETTLING: ReadonlySet<EmbedActivationState> = new Set(["scanning", "activating"]);
 
-function needsPolling(views: readonly EmbedView[]): boolean {
-  return views.some(
-    (view) =>
-      view.embed.status === "pending" &&
-      view.activation !== null &&
-      SETTLING.has(view.activation.state),
+function settling(view: EmbedView): boolean {
+  return (
+    view.embed.status !== "revoked" &&
+    view.activation !== null &&
+    SETTLING.has(view.activation.state)
   );
+}
+
+function needsPolling(views: readonly EmbedView[]): boolean {
+  return views.some(settling);
+}
+
+function offersUpdate(view: EmbedView, updateTo: string | null | undefined): updateTo is string {
+  const { embed, activation } = view;
+  if (embed.kind !== "static" || embed.status === "revoked") return false;
+  if (updateTo === null || updateTo === undefined || updateTo === embed.versionId) return false;
+  if (settling(view)) return false;
+  return !(activation?.versionId === updateTo && activation.state === "awaiting_approval");
 }
 
 export function SnippetBlock({ snippet }: { snippet: string }) {
@@ -163,13 +183,16 @@ function bytesLabel(bytes: number): string {
 export interface EmbedRowProps {
   view: EmbedView;
   busy: boolean;
+  updateTo?: string | null;
   onRevoke: (embedId: string) => void;
   onDecide: (embedId: string, decision: "approved" | "rejected") => void;
+  onUpdate?: (embedId: string, versionId: string) => void;
 }
 
-export function EmbedRow({ view, busy, onRevoke, onDecide }: EmbedRowProps) {
+export function EmbedRow({ view, busy, updateTo, onRevoke, onDecide, onUpdate }: EmbedRowProps) {
   const { embed, activation } = view;
   const revoked = embed.status === "revoked";
+  const update = embedUpdateLine(view);
   const approval = activation?.state === "awaiting_approval" ? activation.approval : null;
   const anchor = `embed-approval-${embed.id}`;
   return (
@@ -179,19 +202,34 @@ export function EmbedRow({ view, busy, onRevoke, onDecide }: EmbedRowProps) {
           <Chip>{embed.kind === "static" ? "static build" : "your deployment"}</Chip>
           <Chip>{embed.status}</Chip>
         </div>
-        {revoked ? null : (
-          <button
-            type="button"
-            className={actionButton}
-            disabled={busy}
-            onClick={() => {
-              onRevoke(embed.id);
-            }}
-          >
-            <Trash2 className="size-3.5" aria-hidden="true" />
-            {EMBED_PANEL_COPY.revoke}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {onUpdate !== undefined && offersUpdate(view, updateTo) ? (
+            <button
+              type="button"
+              className={actionButton}
+              disabled={busy}
+              onClick={() => {
+                onUpdate(embed.id, updateTo);
+              }}
+            >
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+              {EMBED_PANEL_COPY.update}
+            </button>
+          ) : null}
+          {revoked ? null : (
+            <button
+              type="button"
+              className={actionButton}
+              disabled={busy}
+              onClick={() => {
+                onRevoke(embed.id);
+              }}
+            >
+              <Trash2 className="size-3.5" aria-hidden="true" />
+              {EMBED_PANEL_COPY.revoke}
+            </button>
+          )}
+        </div>
       </div>
       <p className={revoked ? "text-sm text-text-subtle" : "text-sm text-text"} role="status">
         {embedStatusLine(view)}
@@ -204,6 +242,7 @@ export function EmbedRow({ view, busy, onRevoke, onDecide }: EmbedRowProps) {
           </>
         )}
       </p>
+      {update === null ? null : <p className="text-sm text-text-muted">{update}</p>}
       <p className="text-xs text-text-muted">{embed.origins.join(", ")}</p>
       {activation?.state === "blocked" && activation.scan !== null ? (
         <ul className="space-y-1 text-xs text-danger" aria-label="Safety scan findings">
@@ -504,11 +543,15 @@ export function EmbedPanel({
               key={view.embed.id}
               view={view}
               busy={busy}
+              updateTo={versionId}
               onRevoke={(embedId) => {
                 act(send(oneEmbed(embedId), "DELETE"));
               }}
               onDecide={(embedId, decision) => {
                 act(send(`${oneEmbed(embedId)}/decision`, "POST", { decision }));
+              }}
+              onUpdate={(embedId, next) => {
+                act(send(`${oneEmbed(embedId)}/activation`, "POST", { versionId: next }));
               }}
             />
           ))}

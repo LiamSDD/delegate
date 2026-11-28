@@ -167,6 +167,7 @@ describe("v1 authentication", () => {
       ["GET", `/embeds/${run.id}`],
       ["PATCH", `/embeds/${run.id}`, { origins: ["https://a.example"] }],
       ["DELETE", `/embeds/${run.id}`],
+      ["POST", `/embeds/${run.id}/activation`, {}],
     ];
     expect(calls).toHaveLength(Object.keys(OPERATIONS).length - 1);
     for (const bad of ["nope", `${token.slice(0, -2)}xx`, ""]) {
@@ -1350,6 +1351,101 @@ describe("v1 Studio and embeds", { timeout: 40_000 }, () => {
     );
     expect(after.status).toBe(409);
     expect((await errorOf(after)).code).toBe("embed_revoked");
+  });
+
+  async function seedNextVersion(
+    session: { userId: string; workspaceId: string },
+    projectId: string,
+  ): Promise<string> {
+    const sample = sampleSpec(projectId);
+    const hero = sample.pages[0]?.blocks[0];
+    if (hero === undefined) throw new Error("the sample spec has no hero");
+    hero.slots = { ...hero.slots, headline: "Walks across Leeds" };
+    const spec = ProjectSpecSchema.parse(JSON.parse(JSON.stringify(sample)));
+    const compiled = createFakeCompiler().compile(spec, "preview");
+    if (!compiled.ok) throw new Error("fixture does not compile");
+    return withTenant(app.db, session.userId, async (tx) => {
+      const [run] = await tx
+        .insert(runs)
+        .values({ workspaceId: session.workspaceId, mission: "studio", input: {} })
+        .returning({ id: runs.id });
+      const [version] = await tx
+        .insert(studioVersions)
+        .values({
+          projectId,
+          workspaceId: session.workspaceId,
+          number: 1,
+          runId: run?.id ?? "",
+          label: "Second version",
+          spec,
+          specHash: compiled.manifest.specHash,
+          outputHash: compiled.manifest.outputHash,
+          kitVersion: compiled.manifest.kitVersion,
+          mode: "fallback",
+          status: "checked",
+          blocks: fillCounts(spec),
+        })
+        .returning({ id: studioVersions.id });
+      return version?.id ?? "";
+    });
+  }
+
+  it("updates an embed to another version, the head when none is named, after the last check ends", async () => {
+    const { token, session } = await workspaceWithToken(app);
+    const using = studioDeps();
+    const seeded = await seedCheckedVersion(session);
+    const created = await send(
+      "POST",
+      `/studio/projects/${seeded.projectId}/embeds`,
+      { token, body: { versionId: seeded.versionId, origins: [SITE] } },
+      using,
+    );
+    const embed = EmbedResourceSchema.parse(await created.json());
+    const busy = await send("POST", `/embeds/${embed.id}/activation`, { token, body: {} }, using);
+    expect(busy.status).toBe(409);
+    expect((await errorOf(busy)).code).toBe("conflict");
+    await appendEvent(
+      app,
+      { runId: embed.runId ?? "", workspaceId: session.workspaceId, userId: session.userId },
+      { type: "run.failed", payload: { error: { code: "embed_busy", message: "Busy" } } },
+    );
+    const next = await seedNextVersion(session, seeded.projectId);
+    const updated = await send(
+      "POST",
+      `/embeds/${embed.id}/activation`,
+      { token, body: {} },
+      using,
+    );
+    expect(updated.status, await updated.clone().text()).toBe(202);
+    const resource = EmbedResourceSchema.parse(await updated.json());
+    expect(resource).toMatchObject({ id: embed.id, status: "pending" });
+    expect(resource.activation).toMatchObject({ versionId: next, state: "scanning" });
+    expect(resource.runId).toBe(resource.activation?.runId);
+    expect(resource.runId).not.toBe(embed.runId);
+    await expect
+      .poll(() =>
+        using.calls.some(
+          (call) =>
+            call.missionId === "studio-embed" &&
+            JSON.stringify(call.input) === JSON.stringify({ embedId: embed.id, versionId: next }),
+        ),
+      )
+      .toBe(true);
+    const unknown = await send(
+      "POST",
+      `/embeds/${embed.id}/activation`,
+      { token, body: { versionId: crypto.randomUUID() } },
+      using,
+    );
+    expect(unknown.status).toBe(404);
+    const stranger = await workspaceWithToken(app);
+    const foreign = await send(
+      "POST",
+      `/embeds/${embed.id}/activation`,
+      { token: stranger.token, body: {} },
+      using,
+    );
+    expect(foreign.status).toBe(404);
   });
 
   it("maps deployment refusals to their own codes", async () => {

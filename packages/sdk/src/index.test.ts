@@ -863,6 +863,8 @@ describe("studio and embeds", () => {
     await client.embeds.get(EMBED_ID);
     await client.embeds.updateOrigins(EMBED_ID, ["https://b.com"]);
     await client.embeds.revoke(EMBED_ID);
+    await client.embeds.updateVersion(EMBED_ID, VERSION_ID);
+    await client.embeds.updateVersion(EMBED_ID);
     expect(calls.map((call) => `${call.method} ${call.url.pathname}${call.url.search}`)).toEqual([
       "POST /api/v1/studio/projects",
       `GET /api/v1/studio/projects/${PROJECT_ID}`,
@@ -873,7 +875,12 @@ describe("studio and embeds", () => {
       `GET /api/v1/embeds/${EMBED_ID}`,
       `PATCH /api/v1/embeds/${EMBED_ID}`,
       `DELETE /api/v1/embeds/${EMBED_ID}`,
+      `POST /api/v1/embeds/${EMBED_ID}/activation`,
+      `POST /api/v1/embeds/${EMBED_ID}/activation`,
     ]);
+    expect(calls[9]?.body).toEqual({ versionId: VERSION_ID });
+    expect(calls[10]?.body).toEqual({});
+    expect(calls[10]?.headers.get("idempotency-key")).toMatch(/^[0-9a-f-]{36}$/);
     expect(calls[0]?.body).toEqual({ prompt: "A landing page", tier: "kit" });
     expect(calls[7]?.body).toEqual({ origins: ["https://b.com"] });
     expect(calls[7]?.headers.get("idempotency-key")).toBeNull();

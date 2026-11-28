@@ -57,6 +57,7 @@ describe("OpenAPI document", () => {
       getEmbed: "GET /embeds/{embedId}",
       updateEmbedOrigins: "PATCH /embeds/{embedId}",
       revokeEmbed: "DELETE /embeds/{embedId}",
+      activateEmbed: "POST /embeds/{embedId}/activation",
     } as const;
     for (const [id, route] of Object.entries(expected)) {
       const [method = "", path = ""] = route.split(" ");

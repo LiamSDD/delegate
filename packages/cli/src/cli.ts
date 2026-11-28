@@ -45,6 +45,7 @@ import {
   renderOutcome,
   renderRun,
   renderEmbedNote,
+  renderEmbedUpdate,
   renderRunList,
   renderStudioProject,
 } from "./render";
@@ -89,6 +90,7 @@ Usage
   delegate studio build "<prompt>" [--tier kit|code] [--template <id>] [--wait] [--json]
   delegate studio status <project-id> [--json]
   delegate studio embed <project-id> --origin <url>... [--deployment <url>] [--json]
+  delegate studio update-embed <embed-id> [--json]
 
 Missions and their input
 ${missionLines.join("\n")}
@@ -722,14 +724,28 @@ async function studioEmbed(io: CliIo, invocation: Invocation, rest: string[]): P
   return EXIT.ok;
 }
 
+async function studioUpdateEmbed(
+  io: CliIo,
+  invocation: Invocation,
+  rest: string[],
+): Promise<ExitCode> {
+  const [embedId = ""] = exactly(rest, ["embed-id"], "studio update-embed");
+  const { client } = await connect(io, invocation.flags);
+  const embed = await client.embeds.updateVersion(embedId, undefined, { signal: io.signal });
+  if (invocation.flags.json === true) printJson(io, embed);
+  else for (const text of renderEmbedUpdate(embed)) line(io, text);
+  return EXIT.ok;
+}
+
 async function studio(io: CliIo, invocation: Invocation): Promise<ExitCode> {
   const [action, ...rest] = invocation.positionals;
   if (action === "build") return studioBuild(io, invocation, rest);
   if (action === "status") return studioStatus(io, invocation, rest);
   if (action === "embed") return studioEmbed(io, invocation, rest);
+  if (action === "update-embed") return studioUpdateEmbed(io, invocation, rest);
   throw usage(
     action === undefined
-      ? "Usage: delegate studio <build|status|embed>"
+      ? "Usage: delegate studio <build|status|embed|update-embed>"
       : `Unknown command "studio ${plain(action, 40)}".`,
     "Run `delegate --help` for the commands.",
   );
