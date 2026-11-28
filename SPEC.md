@@ -118,7 +118,7 @@ The agent runtime is written by hand on the Anthropic TypeScript SDK (Messages A
   5. **BYOK Claude** for visitors or self-hosters with their own key.
 - A router handles per-provider rate limits, `retry-after`, context-window checks and health, and emits `model.fallback` events so every step shows which model served it.
 - `ModelProvider` has two adapters: OpenAI-compatible (all free providers) and Anthropic (BYOK, used when a visitor or self-hoster supplies a Claude key; Bedrock and Vertex later through the same interface).
-- The hosted site uses providers whose terms allow serving the public, with server-side abuse limits that visitors never see as a tier (a refused request reads "Busy right now. Try again in N minutes.") and a designed "free capacity used up" state. NVIDIA's trial tier is evaluation-only by its terms and is used for owner-run evals and recordings only.
+- The hosted site uses providers whose terms allow serving the public, with server-side abuse limits that visitors never see as a tier (a refused request reads "Busy right now. Try again in N minutes.") and a designed "free capacity used up" state. NVIDIA serves the hosted site when the server has its key (owner decision, ADR 0003 Amendment 3), with the caveat that its API catalog trial terms are for development and evaluation, not production; the provider-terms rule keeps out any provider marked evaluation-only, and none is marked so today.
 - A daily smoke test checks every configured provider and model, because free tiers change often.
 
 ### 3. Context engineering
@@ -295,7 +295,7 @@ Every milestone ends deployed and demoable. `main` is always shippable; unfinish
 - [ ] *Done when:* Demo B steps 1–2 work from a terminal
 
 ### M7 · Enterprise
-- [x] Open access (owner decision 2026-11-28): no login, no guest tier, guest mode or demo wording anywhere a visitor looks; every feature (code builds, max quality, Studio sharing through public links) open to every visitor for free; abuse limits stay server-side with neutral copy; workspaces kept in a browser keep data for 90 days (migration `0026`, session cookie 90 days). Connect GitHub stays for what needs repository access or an accountable author.
+- [x] Open access (owner decision 2026-11-28): no login, no guest tier, guest mode or demo wording anywhere a visitor looks; every feature (code builds, max quality) open to every visitor for free, while Studio sharing without GitHub waits on public links (`STUDIO.publicLinks` stays off until their origin is set up); abuse limits stay server-side with neutral copy; workspaces kept in a browser keep data for 90 days (migration `0026`, session cookie 90 days). Connect GitHub stays for what needs repository access or an accountable author.
 - [ ] RBAC + SSO, policy editor with dry-run, Mission Control (Mission Control and a policy dry run shipped, ADR 0019; member roles are enforced in row-level security; SSO and policy editing not started)
 - [ ] Standing missions and triggers, Competitive Intel monitor, Doc Intelligence, Data Analyst
 - [ ] BYOK and the provider interface (Bedrock/Vertex), Docker Compose self-hosting — BYOK for every provider in `config/providers.json` built in M7 Plan 1 (ADR 0027); Docker Compose self-hosting not started

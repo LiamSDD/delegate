@@ -25,13 +25,13 @@ pnpm check        # typecheck, lint, test and build
 
 Needs Node 26 and pnpm 12. No keys needed.
 
-**[Live site](https://delegate-beryl.vercel.app)** (no login, every feature open) · **[Docs](https://delegate-beryl.vercel.app/docs)** · **[Case study](docs/CASE_STUDY.md)** · [Evals](https://delegate-beryl.vercel.app/evals)
+**[Live site](https://delegate-beryl.vercel.app)** (no login, free) · **[Docs](https://delegate-beryl.vercel.app/docs)** · **[Case study](docs/CASE_STUDY.md)** · [Evals](https://delegate-beryl.vercel.app/evals)
 
 ## Status
 
 - M0–M5 shipped; M6 platform interfaces shipped except Ops Pulse; M7 in progress.
 - Five missions and Autopilot run live end to end. Ship-a-PR is built and off on the hosted site.
-- Open access: no login and no guest tier; every feature is open to every visitor, abuse limits stay on the server, and a browser's workspace keeps its data for 90 days.
+- Open access: no login and no guest tier; every feature is open to every visitor, with two gaps for visitors without GitHub: Studio sharing waits on public links (their separate origin is not set up yet), and a code project with a server is built, tested and downloadable but not previewed in place. Abuse limits stay on the server, and a browser's workspace keeps its data for 90 days.
 - Latest live X-ray eval: 81% pass (95% CI 57–93%, n=16), p50 62 s, $0.
 - 2,700 tests. Every number here comes from code or committed result files; see [`/evals`](https://delegate-beryl.vercel.app/evals) and [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
@@ -191,7 +191,7 @@ Guides: [API](docs/guides/api.md) · [CLI](docs/guides/cli.md) · [webhooks](doc
 | M4 · Trust layer | Red-team suite, replay, fork-from-step, `/evals` scoreboard | Done |
 | M5 · Engineering missions | Repo X-ray, Ship-a-PR in a sandbox | Done; Ship-a-PR has not opened a live pull request yet |
 | M6 · Platform interfaces | REST API, SDK, webhooks, CLI, MCP server and connectors, Ops Pulse | Shipped except Ops Pulse |
-| M7 · Enterprise | RBAC + SSO, policy editor, Mission Control, standing missions, self-hosting | In progress: open access (no login, every feature open, 90-day retention), Mission Control, Settings with a policy dry run, BYOK Claude and member roles in row-level security are in; SSO, policy editing, standing missions and Bedrock/Vertex are not |
+| M7 · Enterprise | RBAC + SSO, policy editor, Mission Control, standing missions, self-hosting | In progress: open access (no login, free, 90-day retention), Mission Control, Settings with a policy dry run, BYOK Claude and member roles in row-level security are in; SSO, policy editing, standing missions and Bedrock/Vertex are not |
 | M8 · Launch polish | Load test, accessibility audit, demo videos | Planned |
 
 Shipped beyond the original plan: Autopilot, deep research, agent teams, evolving playbooks and the training loop. Next: Studio, which takes an idea to a working product. Full spec and demo scripts: [`SPEC.md`](SPEC.md), [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).

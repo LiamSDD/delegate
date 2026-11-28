@@ -54,7 +54,7 @@ Every run on the hosted site is evaluated against `hosted-research`, "Hosted res
 - capabilities limited to `web.fetch`, `artifact.write` and `scratchpad.write`;
 - outbound requests only through fetch tools, to public hostnames;
 - spend capped at zero, per run and per day;
-- only providers whose terms allow serving the public, local providers, or your own key (evaluation-only free tiers stay off the hosted site because their terms require it);
+- only providers whose terms allow serving the public, local providers, or your own key (a provider marked evaluation-only would stay off the hosted site; none is today, and NVIDIA's trial serves it under the owner's decision in ADR 0003 Amendment 3);
 - confidential and restricted data may not be sent to any tool.
 
 Ship-a-PR adds its own policies. Without a connected GitHub installation, `ship-patch-only` denies opening a pull request, because that needs repository access, so the result is a patch. With one, `ship-connected` requires approval and keeps spend at zero.

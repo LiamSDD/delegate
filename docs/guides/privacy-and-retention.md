@@ -4,7 +4,7 @@ This page says what Delegate stores, what it redacts, who can read it and when i
 
 ## Who you are to the system
 
-There are no accounts and no login. The first time you start a run, the server creates a workspace for your browser and gives it a session cookie. Every feature is open to every visitor. (Internally the workspace is still flagged `is_demo` and its user has kind `guest`; those names predate the open-access decision and are not shown anywhere.)
+There are no accounts and no login. The first time you start a run, the server creates a workspace for your browser and gives it a session cookie. Every feature is open to every visitor, except that sharing a Studio page without GitHub waits on public links. (Internally the workspace is still flagged `is_demo` and its user has kind `guest`; those names predate the open-access decision and are not shown anywhere.)
 
 | Stored in your browser | Purpose | Lifetime |
 |---|---|---|
@@ -59,7 +59,7 @@ So a deliverable can contain personal data that a company published about itself
 
 ## Where prompts go
 
-Model calls leave the server for a hosted provider. `config/models.json` lists the providers, and each entry records the provider's terms and the highest data classification it may receive. The hosted policy (`hosted-research`) allows only providers whose terms permit serving the public, local providers, or your own key, and it forbids sending confidential or restricted data to any tool. Providers whose free tier is for evaluation only stay off the hosted site because their terms require it; with your own key and model set, your provider serves instead.
+Model calls leave the server for a hosted provider. `config/models.json` lists the providers, and each entry records the provider's terms and the highest data classification it may receive. The hosted policy (`hosted-research`) allows only providers whose terms permit serving the public, local providers, or your own key, and it forbids sending confidential or restricted data to any tool. The provider-terms rule keeps any provider marked evaluation-only off the hosted site; none is marked so today. NVIDIA serves the hosted site when the server has its key (owner decision, ADR 0003 Amendment 3): its API catalog trial terms are for development and evaluation, not production, so treat what you send as public, which the hosted policy already requires. With your own key and model set, your provider serves instead.
 
 On the hosted site, what is sent to a model is content fetched from public sources plus the goal or URL you typed. If you add connectors, the facts extracted from their output are sent too. Do not put secrets in a goal.
 

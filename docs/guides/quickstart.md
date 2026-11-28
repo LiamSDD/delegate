@@ -4,7 +4,7 @@ You need a browser. There is no sign-up and no key to paste.
 
 ## 1. Open the live site
 
-Go to https://delegate-beryl.vercel.app. Your first run creates a workspace for this browser, identified by a signed, HTTP-only session cookie that lasts 90 days. There is no account and no login; every feature is open. Runs you start are visible only to that browser.
+Go to https://delegate-beryl.vercel.app. Your first run creates a workspace for this browser, identified by a signed, HTTP-only session cookie that lasts 90 days. There is no account and no login; every feature is open, except that sharing a Studio page without GitHub waits on public links. Runs you start are visible only to that browser.
 
 ## 2. Give it one input
 
