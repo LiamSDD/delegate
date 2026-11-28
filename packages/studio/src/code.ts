@@ -385,7 +385,7 @@ export type SandboxTier = z.infer<typeof SandboxTierSchema>;
 export const CODE_PREVIEW_KINDS: Record<SandboxTier, readonly ("static" | "server")[]> = {
   owner: ["static", "server"],
   connected: ["static", "server"],
-  guest: ["static", "server"],
+  guest: ["static"],
 };
 
 export function cpuMsCharged(wallClockMs: number, vcpus: number = SANDBOX_CPU.vcpus): number {

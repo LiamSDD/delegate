@@ -32,7 +32,7 @@ const TEMPLATES = [
   {
     id: "next-app",
     label: "Next.js",
-    note: "A server app; previews on a temporary sandbox address",
+    note: "A server app, built and tested in the sandbox; download it to run it",
   },
 ] as const;
 
