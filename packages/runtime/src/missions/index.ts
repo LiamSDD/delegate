@@ -23,6 +23,9 @@ import { XRAY_PLAN } from "./company-xray/plan";
 import { ShipAPrInputSchema } from "./ship-a-pr/input";
 import { SHIP_CAPABILITIES } from "./ship-a-pr/plan";
 import { SHIP_RESULT_KIND, ShipResultSchema } from "./ship-a-pr/schema";
+import { CustomAgentInputSchema } from "./custom-agent/input";
+import { CUSTOM_AGENT_CAPABILITIES } from "./custom-agent/plan";
+import { AGENT_REPLY_KIND, AgentReplySchema } from "./custom-agent/schema";
 import { CustomGoalInputSchema } from "./custom-goal/input";
 import { GOAL_BRIEF_KIND, GoalBriefSchema } from "./custom-goal/schema";
 import { RepoXrayInputSchema } from "./repo-xray/input";
@@ -89,6 +92,16 @@ export const MISSIONS = {
       CAPABILITIES.connectorRead,
       CAPABILITIES.connectorWrite,
     ],
+  },
+  "custom-agent": {
+    id: "custom-agent",
+    title: "Saved agent",
+    description:
+      "Answers one message as an agent saved in this workspace: its author's instructions, knowledge and tools, under a policy built from exactly those tools. Connector and web output is read through the quarantined reader; connector writes and child missions wait for a human approval or are denied, as the agent says.",
+    inputSchema: CustomAgentInputSchema,
+    deliverableSchema: AgentReplySchema,
+    deliverableKind: AGENT_REPLY_KIND,
+    capabilities: [...CUSTOM_AGENT_CAPABILITIES],
   },
   "repo-xray": {
     id: "repo-xray",
@@ -161,6 +174,7 @@ export * from "./next-actions";
 export * from "./build-agent";
 export * from "./ship-a-pr";
 export * from "./custom-goal";
+export * from "./custom-agent";
 export * from "./autopilot";
 export * from "./repo-xray";
 export * from "./studio";

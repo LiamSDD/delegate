@@ -1,4 +1,4 @@
-import { CAPABILITIES, type Capability } from "@delegate/policy";
+import { agentToolCapabilities, type Capability } from "@delegate/policy";
 import { z } from "zod";
 
 import { ChildMissionIdSchema, ModelRoleSchema } from "../events";
@@ -116,17 +116,6 @@ export const AgentSpecSchema = z
   });
 export type AgentSpec = z.infer<typeof AgentSpecSchema>;
 
-const TOOL_CAPABILITIES: Record<AgentToolRef["kind"], readonly Capability[]> = {
-  connector: [CAPABILITIES.connectorRead, CAPABILITIES.connectorWrite],
-  mission: [CAPABILITIES.runChild],
-  "web-fetch": [CAPABILITIES.webFetch],
-};
-
 export function agentCapabilities(spec: AgentSpec): Capability[] {
-  return [
-    ...new Set<Capability>([
-      CAPABILITIES.artifactWrite,
-      ...spec.tools.flatMap((tool) => TOOL_CAPABILITIES[tool.kind]),
-    ]),
-  ];
+  return agentToolCapabilities(spec.tools);
 }

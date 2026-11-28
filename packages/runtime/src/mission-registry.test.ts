@@ -9,6 +9,7 @@ import {
   studioShipConnectedPolicy,
   studioShipGuestPolicy,
   CAPABILITIES,
+  customAgentPolicy,
 } from "@delegate/policy";
 import {
   SITE_PUBLISH_CAPABILITY,
@@ -21,6 +22,8 @@ import {
 import { createFakeStudioDeps } from "@delegate/studio/testing";
 import { describe, expect, it } from "vitest";
 
+import { agentSpecHash } from "./agents/hash";
+import { AgentSpecSchema } from "./agents/spec";
 import { CHILD_MISSION_IDS, PlanStepsSchema, type RunEventDraft } from "./events";
 import {
   BUILD_AGENT_FETCH_PAGES,
@@ -102,6 +105,50 @@ describe("mission registry", () => {
     expect(missionPolicies("ship-a-pr", "public-demo", { ...base, studio: connected })).toEqual([
       shipDemoPolicy,
     ]);
+  });
+});
+
+describe("the saved-agent mission", () => {
+  const agent = AgentSpecSchema.parse({
+    name: "Researcher",
+    slug: "researcher",
+    instructions: "Research the question.",
+    roles: { main: "worker" },
+    tools: [{ kind: "web-fetch" }],
+    knowledge: [],
+    triggers: [],
+    evals: [],
+    approvals: { sideEffects: "ask" },
+  });
+  const input = {
+    agentId: "0b5a3c1e-6f7d-4e2a-9b8c-1d2e3f4a5b6c",
+    specHash: agentSpecHash(agent),
+    spec: agent,
+    message: "What changed this week?",
+  };
+
+  it("is registered, not restorable, and keeps its capabilities fixed", () => {
+    expect(MISSIONS["custom-agent"].deliverableKind).toBe("agent-reply");
+    const runtime = MISSION_RUNTIMES["custom-agent"];
+    expect(runtime.restorable).toBe(false);
+    expect(runtime.fixedCapabilities).toBe(true);
+  });
+
+  it("builds its policy from the agent spec in the run input", () => {
+    const base = { env: {}, input } as unknown as RunMissionOptions;
+    expect(missionPolicies("custom-agent", "public-demo", base)).toEqual([
+      customAgentPolicy(agent, defaultPolicy),
+    ]);
+    expect(missionPolicies("custom-agent", "owner", base)).toEqual([
+      customAgentPolicy(agent, ownerDefaultPolicy),
+    ]);
+    const [unreadable] = missionPolicies("custom-agent", "public-demo", {
+      ...base,
+      input: { message: "no spec" },
+    });
+    expect(unreadable?.rules.find((rule) => rule.kind === "capability_allowlist")).toMatchObject({
+      capabilities: [CAPABILITIES.artifactWrite],
+    });
   });
 });
 
