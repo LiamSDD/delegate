@@ -1,4 +1,6 @@
-import { defaultPolicy } from "@delegate/policy";
+import { readFileSync } from "node:fs";
+
+import { BYOK_SPEND_CAP_ID, defaultPolicy, ZERO_SPEND_ID } from "@delegate/policy";
 import { describe, expect, it } from "vitest";
 
 import { callModel } from "./agent/model-call";
@@ -9,7 +11,7 @@ import { byokRunBudget } from "./byok-provider";
 import { createRunEmitter } from "./agent/emitter";
 import { resolveChain } from "./models";
 import { applyLearnedOrder } from "./routing/learned";
-import { loadModelsConfig, runBudgetFor, createServerProvider } from "./server";
+import { assistantPolicies, loadModelsConfig, runBudgetFor, createServerProvider } from "./server";
 import { textTurn, scriptedProvider, TEST_MODELS_CONFIG } from "./testing/fakes";
 import { type ModelRequest } from "./providers/types";
 import { type RunEventDraft } from "./events";
@@ -341,5 +343,32 @@ describe("own-key usage outside the event log", () => {
     await emit({ runId: "r", type: "usage.updated", payload: { ...usage, ownKey: true } });
     await emit({ runId: "r", type: "usage.updated", payload: usage });
     expect(seen).toEqual([{ microUsd: 700, tokens: 120 }]);
+  });
+});
+
+describe("chat and reflection policies", () => {
+  const ruleIds = (policies: ReturnType<typeof assistantPolicies>) =>
+    policies.flatMap((policy) => policy.rules.map((rule) => rule.id));
+
+  it("keep the zero-spend rule on the free models", () => {
+    expect(ruleIds(assistantPolicies("public-demo", undefined))).toContain(ZERO_SPEND_ID);
+  });
+
+  it("swap zero spend for the visitor's spend cap when their key is in use", () => {
+    const capped = { ...BYOK_OPUS, caps: { ...BYOK_OPUS.caps, monthRemainingMicroUsd: 700_000 } };
+    const policies = assistantPolicies("public-demo", capped);
+    expect(ruleIds(policies)).not.toContain(ZERO_SPEND_ID);
+    const cap = policies
+      .flatMap((policy) => policy.rules)
+      .find((rule) => rule.id === BYOK_SPEND_CAP_ID);
+    expect(cap).toMatchObject({ kind: "spend_cap", perRunMicroUsd: 700_000 });
+    expect(ruleIds(assistantPolicies("owner", capped))).not.toContain(ZERO_SPEND_ID);
+  });
+
+  it("are what answerQuestion and the reflection step run under", () => {
+    const source = readFileSync(new URL("./server.ts", import.meta.url), "utf8");
+    expect(source).not.toContain("policies: [options.audience");
+    expect(source).not.toContain("policies: [audience");
+    expect(source.match(/policies: assistantPolicies\(/g)).toHaveLength(2);
   });
 });

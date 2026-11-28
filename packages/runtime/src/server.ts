@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 
-import { defaultPolicy, ownerDefaultPolicy, withConnectorAccess } from "@delegate/policy";
+import {
+  defaultPolicy,
+  ownerDefaultPolicy,
+  type Policy,
+  withByokSpendCap,
+  withConnectorAccess,
+} from "@delegate/policy";
 import {
   type StudioCodeMissionDeps,
   type StudioMissionDeps,
@@ -317,6 +323,13 @@ export function runBudgetFor(audience: Audience, byok: RunByok | undefined): Run
     : RUN_BUDGETS[audience];
 }
 
+export function assistantPolicies(audience: Audience, byok: RunByok | undefined): Policy[] {
+  const base = [audience === "public-demo" ? defaultPolicy : ownerDefaultPolicy];
+  return hasByokEntries(byok)
+    ? withByokSpendCap(base, runBudgetFor(audience, byok).maxMicroUsd)
+    : base;
+}
+
 export function createServerProvider(
   entry: ChainEntry,
   env: Env,
@@ -578,7 +591,7 @@ async function learnFromRun(
           }
         : REFLECT_BUDGET,
     }),
-    policies: [audience === "public-demo" ? defaultPolicy : ownerDefaultPolicy],
+    policies: assistantPolicies(audience, options.byok),
     createProvider: (entry) =>
       createServerProvider(
         entry,
@@ -720,7 +733,7 @@ export function answerQuestion(options: AnswerQuestionOptions): AsyncGenerator<A
               ? byokRunBudget(options.byok.caps, anyByokEntryUnpriced(options.byok))
               : CHAT_BUDGETS[options.audience],
           }),
-          policies: [options.audience === "public-demo" ? defaultPolicy : ownerDefaultPolicy],
+          policies: assistantPolicies(options.audience, options.byok),
           createProvider: (entry) =>
             createServerProvider(
               entry,
