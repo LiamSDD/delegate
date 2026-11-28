@@ -1,3 +1,4 @@
+import { type RunByok } from "../byok";
 import { type Policy } from "@delegate/policy";
 
 import { type Budget } from "../budget";
@@ -117,6 +118,7 @@ export function createProviderGate(
 }
 
 export interface RunContextOptions {
+  byok?: RunByok;
   runId: string;
   workspaceId: string;
   audience: Audience;
@@ -174,6 +176,7 @@ export function createRunContext(options: RunContextOptions): RunContext {
     env: options.env,
     context: {
       config: options.config,
+      ...(options.byok === undefined ? {} : { byok: options.byok }),
       audience: options.audience,
       environment: options.environment ?? "server",
       classification: options.classification,

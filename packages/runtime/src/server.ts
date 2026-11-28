@@ -1,7 +1,15 @@
+import { byokRunBudget, createByokProvider, everyByokEntryUnpriced } from "./byok-provider";
+import { hasByokEntries, type RunByok } from "./byok";
+import { type CredentialValues } from "./credentials/validate";
 import { readFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 
-import { defaultPolicy, ownerDefaultPolicy, withConnectorAccess } from "@delegate/policy";
+import {
+  defaultPolicy,
+  ownerDefaultPolicy,
+  withByokSpendCap,
+  withConnectorAccess,
+} from "@delegate/policy";
 import {
   type StudioCodeMissionDeps,
   type StudioMissionDeps,
@@ -78,6 +86,7 @@ import { type RegisteredTool } from "./tools/registry";
 export * from "./index";
 export * from "./providers/cloud-auth";
 export * from "./credentials/validate";
+export * from "./byok-provider";
 export {
   createRepoXrayMission,
   runRepoXray,
@@ -93,6 +102,7 @@ export interface RunMissionOptions {
   missionId: MissionId;
   input: unknown;
   context: { audience: Audience; classification: "public" };
+  byok?: RunByok;
   env: Record<string, string | undefined>;
   emit: (event: RunEventDraft) => Promise<void>;
   signal?: AbortSignal;
@@ -280,11 +290,31 @@ export function loadCompanyXrayPrompts(): Pick<
   return { reader: prompts.reader, researcher: prompts.researcher, synthesis: prompts.synthesis };
 }
 
+export function byokCredentialFor(
+  byok: RunByok | undefined,
+  entry: ChainEntry,
+): { providerId: string; values: CredentialValues } | undefined {
+  if (entry.credentialId === undefined || byok === undefined) return undefined;
+  return byok.credentials.find((credential) => credential.credentialId === entry.credentialId);
+}
+
+export function runBudgetFor(audience: Audience, byok: RunByok | undefined): RunBudgetLimits {
+  return hasByokEntries(byok)
+    ? byokRunBudget(byok.caps, everyByokEntryUnpriced(byok))
+    : RUN_BUDGETS[audience];
+}
+
 export function createServerProvider(
   entry: ChainEntry,
   env: Env,
   fetchImpl?: typeof fetch,
+  credential?: { providerId: string; values: CredentialValues },
 ): ModelProvider {
+  if (entry.credentialId !== undefined) {
+    if (credential === undefined)
+      throw new Error(`No saved key for ${entry.provider.id}; add it again in Settings`);
+    return createByokProvider(entry, credential, fetchImpl);
+  }
   const provider = entry.provider;
   const apiKey = provider.apiKeyEnv === undefined ? undefined : env[provider.apiKeyEnv];
   switch (provider.kind) {
@@ -392,10 +422,14 @@ async function executeMission(
     missionId: mission.id,
     ...(learnedRouting === undefined ? {} : { learnedRouting }),
     emitter: createRunEmitter(emit, resume?.events),
-    budget: new Budget({ run: RUN_BUDGETS[audience] }),
-    policies: missionPolicies(mission.id, audience, options).map((policy) =>
-      withConnectorAccess(policy, options.connections?.hosts ?? []),
-    ),
+    budget: new Budget({ run: runBudgetFor(audience, options.byok) }),
+    policies: (hasByokEntries(options.byok)
+      ? withByokSpendCap(
+          missionPolicies(mission.id, audience, options),
+          runBudgetFor(audience, options.byok).maxMicroUsd,
+        )
+      : missionPolicies(mission.id, audience, options)
+    ).map((policy) => withConnectorAccess(policy, options.connections?.hosts ?? [])),
     ...(options.connections === undefined
       ? {}
       : {
@@ -404,7 +438,14 @@ async function executeMission(
             ? {}
             : { approvals: options.connections.approvals }),
         }),
-    createProvider: (entry) => createServerProvider(entry, options.env, options.fetchImpl),
+    createProvider: (entry) =>
+      createServerProvider(
+        entry,
+        options.env,
+        options.fetchImpl,
+        byokCredentialFor(options.byok, entry),
+      ),
+    ...(options.byok === undefined ? {} : { byok: options.byok }),
     environment: "server",
     ...(options.latency === undefined ? {} : { latency: options.latency }),
     quality: resolveQuality(audience, options.quality, options.qualityTimeouts),
@@ -515,9 +556,23 @@ async function learnFromRun(
     config: run.config,
     env: options.env,
     emitter: createRunEmitter(() => Promise.resolve()),
-    budget: new Budget({ run: REFLECT_BUDGET }),
+    budget: new Budget({
+      run: hasByokEntries(options.byok)
+        ? {
+            maxTokens: REFLECT_BUDGET.maxTokens,
+            maxMicroUsd: runBudgetFor(audience, options.byok).maxMicroUsd,
+          }
+        : REFLECT_BUDGET,
+    }),
     policies: [audience === "public-demo" ? defaultPolicy : ownerDefaultPolicy],
-    createProvider: (entry) => createServerProvider(entry, options.env, options.fetchImpl),
+    createProvider: (entry) =>
+      createServerProvider(
+        entry,
+        options.env,
+        options.fetchImpl,
+        byokCredentialFor(options.byok, entry),
+      ),
+    ...(options.byok === undefined ? {} : { byok: options.byok }),
     environment: "server",
     ...(options.latency === undefined ? {} : { latency: options.latency }),
     now: run.now,
@@ -598,6 +653,7 @@ export const CHAT_BUDGETS: Record<Audience, RunBudgetLimits> = {
 };
 
 export interface AnswerQuestionOptions extends AnswerQuestionInput {
+  byok?: RunByok;
   env: Record<string, string | undefined>;
   audience: Audience;
   assistants?: AssistantStore;
@@ -643,9 +699,20 @@ export function answerQuestion(options: AnswerQuestionOptions): AsyncGenerator<A
           config,
           env: options.env,
           emitter: createRunEmitter(() => Promise.resolve()),
-          budget: new Budget({ run: CHAT_BUDGETS[options.audience] }),
+          budget: new Budget({
+            run: hasByokEntries(options.byok)
+              ? byokRunBudget(options.byok.caps, everyByokEntryUnpriced(options.byok))
+              : CHAT_BUDGETS[options.audience],
+          }),
           policies: [options.audience === "public-demo" ? defaultPolicy : ownerDefaultPolicy],
-          createProvider: (entry) => createServerProvider(entry, options.env, options.fetchImpl),
+          createProvider: (entry) =>
+            createServerProvider(
+              entry,
+              options.env,
+              options.fetchImpl,
+              byokCredentialFor(options.byok, entry),
+            ),
+          ...(options.byok === undefined ? {} : { byok: options.byok }),
           environment: "server",
           ...(options.latency === undefined ? {} : { latency: options.latency }),
           ...(options.now === undefined ? {} : { now: options.now }),

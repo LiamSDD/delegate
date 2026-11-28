@@ -1,6 +1,6 @@
 import { type CredentialFieldName } from "./providers/catalog";
 import { type ModelRole } from "./events";
-import { type ModelPrice } from "./models";
+import { type ModelPrice } from "./pricing";
 
 export interface RunByokCredential {
   credentialId: string;

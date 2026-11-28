@@ -110,6 +110,14 @@ export function applyLearnedOrder(
   chain: readonly ChainEntry[],
   entry: Pick<LearnedEntry, "order"> | undefined,
 ): OrderedChain {
+  const pinned = chain.filter((candidate) => candidate.credentialId !== undefined);
+  if (pinned.length > 0) {
+    const free = applyLearnedOrder(
+      chain.filter((candidate) => candidate.credentialId === undefined),
+      entry,
+    );
+    return { chain: [...pinned, ...free.chain], ordering: free.ordering };
+  }
   if (entry === undefined) return { chain: [...chain], ordering: "configured" };
   const rank = new Map(entry.order.map((model, index) => [modelKey(model), index]));
   const key = (candidate: ChainEntry) =>

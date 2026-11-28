@@ -235,3 +235,22 @@ export const shipOwnerPolicy: Policy = PolicySchema.parse({
     },
   ],
 });
+
+export const BYOK_SPEND_CAP_ID = "byok-spend-cap";
+export const ZERO_SPEND_ID = "zero-spend";
+
+export function withByokSpendCap(policies: readonly Policy[], perRunMicroUsd: number): Policy[] {
+  return policies.map((policy) => ({
+    ...policy,
+    rules: policy.rules.map((rule) =>
+      rule.id === ZERO_SPEND_ID && rule.kind === "spend_cap"
+        ? {
+            id: BYOK_SPEND_CAP_ID,
+            kind: "spend_cap" as const,
+            perRunMicroUsd,
+            onExceed: "deny" as const,
+          }
+        : rule,
+    ),
+  }));
+}

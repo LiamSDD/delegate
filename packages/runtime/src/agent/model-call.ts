@@ -216,7 +216,12 @@ async function streamCall(ctx: RunContext, options: ModelCallOptions): Promise<M
     );
   }
   options.onStreamEnd?.();
-  const cost = costMicroUsd(priceFor(ctx.config, routed.provider, routed.model), tokenUsage);
+  const cost = costMicroUsd(
+    routed.entry.credentialId === undefined
+      ? priceFor(ctx.config, routed.provider, routed.model)
+      : (routed.entry.price ?? null),
+    tokenUsage,
+  );
   const usage = toUsage(
     tokenUsage,
     estimated,

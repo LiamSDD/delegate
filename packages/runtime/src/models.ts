@@ -1,6 +1,9 @@
 import { z } from "zod";
 
+import { type RunByok } from "./byok";
 import { type ModelRole } from "./events";
+import { ModelPriceSchema, type ModelPrice } from "./pricing";
+import { loadProviderCatalog, type CatalogProvider } from "./providers/catalog";
 
 export const PROVIDER_KINDS = ["openai-compatible", "anthropic", "webllm", "ollama"] as const;
 export const PROVIDER_TERMS = ["public-demo-ok", "evaluation-only", "local-only", "byok"] as const;
@@ -17,13 +20,7 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 const envName = z.string().regex(/^[A-Z][A-Z0-9_]*$/);
 
-export const ModelPriceSchema = z.strictObject({
-  inputUsdPerMTok: z.number().nonnegative(),
-  outputUsdPerMTok: z.number().nonnegative(),
-  cacheReadUsdPerMTok: z.number().nonnegative(),
-  cacheWriteUsdPerMTok: z.number().nonnegative(),
-});
-export type ModelPrice = z.infer<typeof ModelPriceSchema>;
+export { ModelPriceSchema, type ModelPrice } from "./pricing";
 
 export const ProviderConfigSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -171,6 +168,7 @@ export type Env = Readonly<Record<string, string | undefined>>;
 
 export interface ChainContext {
   config: ModelsConfig;
+  byok?: RunByok;
   audience: "public-demo" | "owner";
   environment: "server" | "browser";
   classification: DataClassification;
@@ -191,6 +189,8 @@ export interface ChainEntry {
   maxOutputTokens?: number;
   interactive: boolean;
   unverified: boolean;
+  credentialId?: string;
+  price?: ModelPrice | null;
 }
 
 function hasEnv(env: Env, name: string | undefined): boolean {
@@ -246,9 +246,49 @@ export function isProviderAvailable(
   return provider.keyless || hasEnv(env, provider.apiKeyEnv);
 }
 
+export function byokProviderConfig(provider: CatalogProvider): ProviderConfig {
+  return {
+    id: provider.id,
+    kind: provider.adapter === "anthropic" ? "anthropic" : "openai-compatible",
+    keyless: false,
+    terms: "byok",
+    maxClassification: "confidential",
+    dataPolicy: `Your own ${provider.name} account; its terms apply.`,
+  };
+}
+
+function byokEntries(role: ModelRole, byok: RunByok | undefined): ChainEntry[] {
+  if (byok === undefined) return [];
+  const catalog = loadProviderCatalog();
+  const providers = new Map(byok.credentials.map((c) => [c.credentialId, c.providerId]));
+  return byok.roles[role].flatMap((entry): ChainEntry[] => {
+    const providerId = providers.get(entry.credentialId);
+    const provider = catalog.providers.find((candidate) => candidate.id === providerId);
+    if (provider === undefined) return [];
+    const known = provider.defaultModels.find((model) => model.id === entry.model);
+    return [
+      {
+        role,
+        provider: byokProviderConfig(provider),
+        model: entry.model,
+        displayName: known?.displayName ?? entry.model,
+        contextWindow: entry.contextWindow,
+        supportsTools: entry.supportsTools,
+        quirks: [],
+        interactive: true,
+        unverified: known?.unverified === true || known === undefined,
+        credentialId: entry.credentialId,
+        price: entry.price,
+      },
+    ];
+  });
+}
+
 export function resolveChain(role: ModelRole, env: Env, context: ChainContext): ChainEntry[] {
   const providers = new Map(context.config.providers.map((provider) => [provider.id, provider]));
-  const chain: ChainEntry[] = [];
+  const own = byokEntries(role, context.byok);
+  if (own.length > 0 && context.byok?.fallbackToFree === false) return own;
+  const chain: ChainEntry[] = [...own];
   const offline = context.latency === "offline";
   for (const entry of context.config.roles[role]) {
     const interactive = entry.interactive !== false;

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  defaultPolicy,
+  withByokSpendCap,
   CAPABILITIES,
   GITHUB_API_HOST,
   GITHUB_OPEN_PR_TOOL,
@@ -125,5 +127,20 @@ describe("ship-a-pr policies", () => {
     expect(evaluate([ownerDefaultPolicy], sandbox(CAPABILITIES.sandboxWrite)).decision).toBe(
       "deny",
     );
+  });
+});
+
+describe("withByokSpendCap", () => {
+  it("the byok policy baseline has byok-spend-cap and no zero-spend", () => {
+    const [policy] = withByokSpendCap([defaultPolicy], 1_500_000);
+    const ids = policy?.rules.map((rule) => rule.id) ?? [];
+    expect(ids).toContain("byok-spend-cap");
+    expect(ids).not.toContain("zero-spend");
+    expect(policy?.rules.find((rule) => rule.id === "byok-spend-cap")).toMatchObject({
+      kind: "spend_cap",
+      perRunMicroUsd: 1_500_000,
+      onExceed: "deny",
+    });
+    expect(defaultPolicy.rules.map((rule) => rule.id)).toContain("zero-spend");
   });
 });

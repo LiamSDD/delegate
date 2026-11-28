@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import providersJson from "../../../../config/providers.json";
 import { ModelRoleSchema } from "../events";
-import { ModelPriceSchema } from "../models";
+import { ModelPriceSchema } from "../pricing";
 
 export const CREDENTIAL_FIELD_NAMES = [
   "apiKey",
