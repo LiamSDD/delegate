@@ -19,7 +19,7 @@ import { z } from "zod";
 import { codeTierGuestFlags, isCodeTierOpenTo } from "@/flags";
 import { busyMessage } from "@/lib/busy";
 
-import { type ApiDeps, clientIp, retryAfterSeconds as retryAfterHeader } from "../api";
+import { type ApiDeps, retryAfterSeconds as retryAfterHeader } from "../api";
 import type { AppDatabase } from "../db";
 import { executeRun } from "../execute-run";
 import { createDbLease } from "../leases";
@@ -150,7 +150,8 @@ async function takeBuildAllowance(
 ): Promise<Response | null> {
   const { studio, code } = started;
   if (code.tier === "owner") return null;
-  const network = deps.ipLimiter.take(clientIp(request));
+  const address = studioClientAddress(request);
+  const network = deps.ipLimiter.take(address);
   if (!network.ok)
     return fallbackResponse(429, "rate_limited", busyMessage(network.retryAfterMs), {
       ...studio.headers,
@@ -159,7 +160,7 @@ async function takeBuildAllowance(
   const guest = code.tier === "guest";
   const decision = await quotas(studio.app).takeAll([
     quotaTake("code.build.workspace.hour", studio.session.workspaceId, guest),
-    quotaTake("code.build.ip.day", studioClientAddress(request), guest),
+    quotaTake("code.build.ip.day", address, guest),
   ]);
   if (decision.allowed) return null;
   const refused = decision.refused;
