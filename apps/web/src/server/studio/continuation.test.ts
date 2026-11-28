@@ -264,21 +264,23 @@ describe("apps/web/vercel.json", () => {
     functions: Record<string, { experimentalTriggers: Record<string, unknown>[] }>;
   };
 
-  it("has one cron, once a day, for the sweep route", () => {
-    expect(config.crons).toHaveLength(1);
-    const [cron] = config.crons;
-    expect(cron?.path).toBe("/api/internal/studio/sweep");
-    expect(
-      existsSync(
-        path.join(webRoot, "src", "app", "api", "internal", "studio", "sweep", "route.ts"),
-      ),
-    ).toBe(true);
-    const fields = (cron?.schedule ?? "").split(" ");
-    expect(fields).toHaveLength(5);
-    const [minute, hour, ...rest] = fields;
-    expect(minute).toMatch(/^([0-9]|[1-5][0-9])$/);
-    expect(hour).toMatch(/^([0-9]|1[0-9]|2[0-3])$/);
-    expect(rest).toEqual(["*", "*", "*"]);
+  it("has two crons, each once a day: the sweep and the free-tier health check", () => {
+    expect(config.crons.map((cron) => cron.path)).toEqual([
+      "/api/internal/studio/sweep",
+      "/api/internal/models/health",
+    ]);
+    for (const cron of config.crons) {
+      expect(
+        existsSync(path.join(webRoot, "src", "app", ...cron.path.slice(1).split("/"), "route.ts")),
+        cron.path,
+      ).toBe(true);
+      const fields = cron.schedule.split(" ");
+      expect(fields).toHaveLength(5);
+      const [minute, hour, ...rest] = fields;
+      expect(minute).toMatch(/^([0-9]|[1-5][0-9])$/);
+      expect(hour).toMatch(/^([0-9]|1[0-9]|2[0-3])$/);
+      expect(rest).toEqual(["*", "*", "*"]);
+    }
   });
 
   it("makes the continue route a private queue consumer of the continuation topic", () => {

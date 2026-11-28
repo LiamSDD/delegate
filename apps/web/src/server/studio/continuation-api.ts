@@ -1,5 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
-
 import { type QuotaScope, STUDIO_QUOTAS } from "@delegate/studio";
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -7,6 +5,7 @@ import { z } from "zod";
 import { isStudioEnabled } from "@/flags";
 
 import type { ApiDeps } from "../api";
+import { bearerMatches } from "../cron-auth";
 import type { AppDatabase } from "../db";
 import type { DurableDeps } from "../durable";
 import { reviveOrSweep } from "../durable";
@@ -247,12 +246,6 @@ export async function wakeStalledRuns(
     }
   }
   return counts;
-}
-
-function bearerMatches(request: Request, secret: string): boolean {
-  const presented = Buffer.from(request.headers.get("authorization") ?? "");
-  const expected = Buffer.from(`Bearer ${secret}`);
-  return presented.length === expected.length && timingSafeEqual(presented, expected);
 }
 
 export async function handleSweep(

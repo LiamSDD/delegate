@@ -5,7 +5,9 @@ import {
   codeTierGuestFlags,
   isByokEnabled,
   isCodeTierOpenTo,
+  HEALTH,
   isFakeRunnerEnabled,
+  isHealthEnabled,
   isOwnerModeEnabled,
   isShipAPrEnabled,
   isStudioEnabled,
@@ -97,6 +99,22 @@ describe("isByokEnabled", () => {
   it("follows the flag when it is on", () => {
     expect(isByokEnabled({ NODE_ENV: "production" }, { byok: true })).toBe(true);
     expect(isByokEnabled({ NODE_ENV: "development" }, { byok: false })).toBe(false);
+  });
+});
+
+describe("isHealthEnabled", () => {
+  it("free-tier health is off until its flip, and the env switch cannot turn it on in production", () => {
+    expect(HEALTH.enabled).toBe(false);
+    expect(isHealthEnabled({ NODE_ENV: "production" })).toBe(false);
+    expect(isHealthEnabled({ NODE_ENV: "production", DELEGATE_HEALTH: "1" })).toBe(false);
+    expect(isHealthEnabled({ NODE_ENV: "development", DELEGATE_HEALTH: "1" })).toBe(true);
+  });
+
+  it("follows the flag when it is on, and DELEGATE_HEALTH=0 is a kill switch", () => {
+    expect(isHealthEnabled({ NODE_ENV: "production" }, { enabled: true })).toBe(true);
+    expect(
+      isHealthEnabled({ NODE_ENV: "production", DELEGATE_HEALTH: "0" }, { enabled: true }),
+    ).toBe(false);
   });
 });
 
