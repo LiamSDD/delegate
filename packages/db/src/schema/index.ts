@@ -9,3 +9,4 @@ export * from "./learning";
 export * from "./platform";
 export * from "./studio";
 export * from "./models";
+export * from "./build-batches";

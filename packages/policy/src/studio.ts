@@ -281,3 +281,30 @@ export function studioCodeShipPolicies(audience: StudioAudience, connected: bool
 export function studioPublicPolicies(audience: StudioAudience): Policy[] {
   return [audience === "owner" ? studioPublicOwnerPolicy : studioPublicPolicy];
 }
+
+export const BUILD_START_CHILD_TOOL = "build.start_child";
+
+export const buildBatchPolicy: Policy = PolicySchema.parse({
+  id: "build-batch",
+  name: "Build all: one queued code build per suggestion",
+  description:
+    "The parent run of a Build all. It queues the chosen suggestions and starts one code-tier child run for each, and every child runs under its own code-tier policy. The batch itself writes only its report artifact: no model calls of its own, no sandbox, no outbound requests, no publishing, no pull requests and no spend. Starting a child is a system action with no model provider, so provider terms are enforced by each child's own policy.",
+  rules: [
+    {
+      id: "artifact-only-capabilities",
+      kind: "capability_allowlist",
+      capabilities: [CAPABILITIES.artifactWrite],
+    },
+    {
+      id: "no-publishing",
+      kind: "deny_tools",
+      tools: [STUDIO_PUBLISH_TOOL, STUDIO_PUBLIC_PUBLISH_TOOL, GITHUB_OPEN_PR_TOOL],
+    },
+    zeroSpend,
+    noConfidentialData,
+  ],
+});
+
+export function buildBatchPolicies(_audience: StudioAudience): Policy[] {
+  return [buildBatchPolicy];
+}

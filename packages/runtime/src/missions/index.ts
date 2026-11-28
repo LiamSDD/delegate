@@ -16,6 +16,12 @@ import {
 import { AutomationAuditInputSchema } from "./automation-audit/input";
 import { AutomationAuditSchema } from "./automation-audit/schema";
 import { BuildAgentInputSchema } from "./build-agent/input";
+import { BUILD_BATCH_CAPABILITIES } from "./build-batch/plan";
+import {
+  BUILD_BATCH_REPORT_KIND,
+  BuildBatchInputSchema,
+  BuildBatchReportSchema,
+} from "./build-batch/schema";
 import { ASSISTANT_KIND, AssistantArtifactSchema } from "./build-agent/schema";
 import { CompanyXrayBriefSchema } from "./company-xray/brief";
 import { CompanyXrayInputSchema } from "./company-xray/input";
@@ -150,6 +156,16 @@ export const MISSIONS = {
     deliverableKind: STUDIO_ARTIFACT_KINDS.publicLink,
     capabilities: [...STUDIO_PUBLIC_CAPABILITIES],
   },
+  "build-batch": {
+    id: "build-batch",
+    title: "Build all",
+    description:
+      "Experimental. Starts one Studio code-tier build per chosen suggestion (at most eight), each as its own run with its own sandbox checks. Items are queued with durable positions and start in order as build slots free up; an item that cannot start yet waits instead of failing, and one still waiting after 24 hours expires. The batch only tracks its children: it calls no model and publishes nothing.",
+    inputSchema: BuildBatchInputSchema,
+    deliverableSchema: BuildBatchReportSchema,
+    deliverableKind: BUILD_BATCH_REPORT_KIND,
+    capabilities: [...BUILD_BATCH_CAPABILITIES],
+  },
 } as const;
 
 export type MissionId = keyof typeof MISSIONS;
@@ -168,3 +184,4 @@ export * from "./studio-ship";
 export * from "./studio-code";
 export * from "./studio-code-ship";
 export * from "./studio-public";
+export * from "./build-batch";

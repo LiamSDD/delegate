@@ -1,4 +1,5 @@
 import {
+  CodeTemplateIdSchema,
   foldStudioEvent,
   STUDIO_EVENT_PAYLOADS,
   STUDIO_SHIP_POLICY_ID,
@@ -47,6 +48,9 @@ export const RUN_EVENT_TYPES = [
   "studio.sandbox.reported",
   "studio.public.scanned",
   "studio.public.published",
+  "build.item.queued",
+  "build.item.started",
+  "build.item.settled",
 ] as const;
 
 export const RUN_EVENT_TYPE_PATTERN = /^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,3}$/;
@@ -401,6 +405,7 @@ export const CHILD_MISSION_IDS = [
   "repo-xray",
   "ship-a-pr",
   "studio",
+  "studio-code",
 ] as const;
 export const ChildMissionIdSchema = z.enum(CHILD_MISSION_IDS);
 export type ChildMissionId = z.infer<typeof ChildMissionIdSchema>;
@@ -488,6 +493,34 @@ export const PlaybookAppliedSchema = z.object({
   tokens: tokenCount,
 });
 export type PlaybookApplied = z.infer<typeof PlaybookAppliedSchema>;
+
+export const BUILD_ITEM_KEY_PATTERN = /^[a-z0-9-]{1,64}$/;
+export const BuildItemKeySchema = z.string().regex(BUILD_ITEM_KEY_PATTERN);
+export const BUILD_BATCH_MAX_ITEMS = 8;
+export const BUILD_ITEM_OUTCOMES = ["verified", "partial", "failed", "expired"] as const;
+export const BuildItemOutcomeSchema = z.enum(BUILD_ITEM_OUTCOMES);
+export type BuildItemOutcome = z.infer<typeof BuildItemOutcomeSchema>;
+
+export const BuildItemQueuedPayloadSchema = z.strictObject({
+  key: BuildItemKeySchema,
+  position: z.number().int().min(1).max(BUILD_BATCH_MAX_ITEMS),
+});
+export type BuildItemQueuedPayload = z.infer<typeof BuildItemQueuedPayloadSchema>;
+
+export const BuildItemStartedPayloadSchema = z.strictObject({
+  key: BuildItemKeySchema,
+  childRunId: z.uuid(),
+  projectId: z.uuid(),
+  templateId: CodeTemplateIdSchema,
+});
+export type BuildItemStartedPayload = z.infer<typeof BuildItemStartedPayloadSchema>;
+
+export const BuildItemSettledPayloadSchema = z.strictObject({
+  key: BuildItemKeySchema,
+  status: BuildItemOutcomeSchema,
+  childRunId: z.uuid().optional(),
+});
+export type BuildItemSettledPayload = z.infer<typeof BuildItemSettledPayloadSchema>;
 
 export const RunEventSchema = z.discriminatedUnion("type", [
   event(
@@ -670,6 +703,9 @@ export const RunEventSchema = z.discriminatedUnion("type", [
   event("studio.sandbox.reported", STUDIO_EVENT_PAYLOADS["studio.sandbox.reported"]),
   event("studio.public.scanned", STUDIO_EVENT_PAYLOADS["studio.public.scanned"]),
   event("studio.public.published", STUDIO_EVENT_PAYLOADS["studio.public.published"]),
+  event("build.item.queued", BuildItemQueuedPayloadSchema),
+  event("build.item.started", BuildItemStartedPayloadSchema),
+  event("build.item.settled", BuildItemSettledPayloadSchema),
 ]);
 
 export type RunEvent = z.infer<typeof RunEventSchema>;
@@ -1121,6 +1157,9 @@ export function foldRun(events: readonly RunEvent[]): RunState {
       case "tool.result":
       case "critic.flagged":
       case "connector.call":
+      case "build.item.queued":
+      case "build.item.started":
+      case "build.item.settled":
         break;
     }
   }

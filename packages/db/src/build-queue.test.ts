@@ -1,0 +1,225 @@
+import { CODE_TEMPLATE_IDS } from "@delegate/studio";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import {
+  claimBuildSource,
+  createDbBuildQueue,
+  listBuildSources,
+  releaseBuildSource,
+} from "./build-queue";
+import { withTenant, type TenantTx } from "./client";
+import { buildBatchItems, runs } from "./schema";
+import { seedMember, seedUser, seedWorkspaceContent } from "./testing/fixtures";
+import {
+  asAppLogin,
+  createTestDb,
+  expectDatabaseError,
+  rowsOf,
+  type TestDb,
+} from "./testing/pglite";
+
+let harness: Awaited<ReturnType<typeof createTestDb>>;
+let db: TestDb;
+const ids = { ownerA: "", viewerA: "", ownerB: "", wsA: "", wsB: "" };
+
+beforeAll(async () => {
+  harness = await createTestDb();
+  db = harness.db;
+  const ownerA = await seedUser(db, "owner-a");
+  const viewerA = await seedUser(db, "viewer-a");
+  const ownerB = await seedUser(db, "owner-b");
+  const a = await seedWorkspaceContent(db, "a", ownerA.id);
+  const b = await seedWorkspaceContent(db, "b", ownerB.id);
+  await seedMember(db, a.workspace.id, ownerA.id, "owner");
+  await seedMember(db, a.workspace.id, viewerA.id, "viewer");
+  await seedMember(db, b.workspace.id, ownerB.id, "owner");
+  Object.assign(ids, {
+    ownerA: ownerA.id,
+    viewerA: viewerA.id,
+    ownerB: ownerB.id,
+    wsA: a.workspace.id,
+    wsB: b.workspace.id,
+  });
+});
+
+afterAll(async () => {
+  await harness.client.close();
+});
+
+const as = <T>(userId: string, fn: (tx: TenantTx) => Promise<T>): Promise<T> =>
+  asAppLogin(db, () => withTenant(db, userId, fn));
+
+async function newRun(userId: string, workspaceId: string, mission = "build-batch") {
+  const [run] = await as(userId, (tx) =>
+    tx.insert(runs).values({ workspaceId, mission, input: {} }).returning({ id: runs.id }),
+  );
+  if (run === undefined) throw new Error("run not created");
+  return run.id;
+}
+
+const keys = ["opportunity-o1", "opportunity-o2", "opportunity-o3"];
+
+describe("build batch queue", () => {
+  it("assigns positions 1..n once and claims the lowest due position", async () => {
+    const batch = await newRun(ids.ownerA, ids.wsA);
+    const queue = asAppQueue(ids.ownerA, batch);
+    expect(await queue.enqueue(keys)).toBe(3);
+    expect(await queue.enqueue(keys)).toBe(0);
+    const rows = await as(ids.ownerA, (tx) =>
+      tx.select().from(buildBatchItems).orderBy(buildBatchItems.position),
+    );
+    expect(rows.filter((row) => row.batchRunId === batch).map((row) => row.itemKey)).toEqual(keys);
+
+    const first = await queue.claimNext();
+    expect(first).toMatchObject({
+      key: "opportunity-o1",
+      position: 1,
+      status: "claimed",
+      attempts: 1,
+    });
+    const second = await queue.claimNext();
+    expect(second?.key).toBe("opportunity-o2");
+    await queue.requeue("opportunity-o2", new Date(Date.now() + 3_600_000));
+    await queue.markStarted("opportunity-o1", "aaaaaaaa-aaaa-4aaa-8aaa-000000000001");
+    expect((await queue.claimNext())?.key).toBe("opportunity-o3");
+    expect(await queue.claimNext()).toBeNull();
+    await queue.markSettled("opportunity-o3", "expired");
+    const after = await as(ids.ownerA, (tx) =>
+      tx.select().from(buildBatchItems).orderBy(buildBatchItems.position),
+    );
+    expect(
+      after
+        .filter((row) => row.batchRunId === batch)
+        .map((row) => [row.itemKey, row.status, row.childRunId]),
+    ).toEqual([
+      ["opportunity-o1", "started", "aaaaaaaa-aaaa-4aaa-8aaa-000000000001"],
+      ["opportunity-o2", "queued", null],
+      ["opportunity-o3", "expired", null],
+    ]);
+  });
+
+  it("refuses another workspace, a viewer, and a run that is not a batch", async () => {
+    const batch = await newRun(ids.ownerA, ids.wsA);
+    await expectDatabaseError(asAppQueue(ids.ownerB, batch).enqueue(keys), /batch run not found/);
+    await expectDatabaseError(asAppQueue(ids.viewerA, batch).enqueue(keys), /batch run not found/);
+    const audit = await newRun(ids.ownerA, ids.wsA, "automation-audit");
+    await expectDatabaseError(asAppQueue(ids.ownerA, audit).enqueue(keys), /batch run not found/);
+    await asAppQueue(ids.ownerA, batch).enqueue(keys);
+    await expectDatabaseError(asAppQueue(ids.ownerB, batch).claimNext(), /batch run not found/);
+    const seenByB = await as(ids.ownerB, (tx) => tx.select().from(buildBatchItems));
+    expect(seenByB.filter((row) => row.batchRunId === batch)).toEqual([]);
+  });
+
+  it("refuses more than eight items, repeated keys and bad key shapes", async () => {
+    const batch = await newRun(ids.ownerA, ids.wsA);
+    const queue = asAppQueue(ids.ownerA, batch);
+    const nine = Array.from({ length: 9 }, (_, i) => `k-${String(i)}`);
+    await expectDatabaseError(queue.enqueue(nine), /1 to 8 items/);
+    await expectDatabaseError(queue.enqueue(["a", "a"]), /repeats/);
+    await expectDatabaseError(queue.enqueue(["Not A Key"]), /build_batch_items_key_format/);
+  });
+
+  it("lets the app insert queue rows only through the function", async () => {
+    const batch = await newRun(ids.ownerA, ids.wsA);
+    await expectDatabaseError(
+      as(ids.ownerA, (tx) =>
+        tx
+          .insert(buildBatchItems)
+          .values({ workspaceId: ids.wsA, batchRunId: batch, itemKey: "x", position: 1 }),
+      ),
+      /permission denied/,
+    );
+  });
+});
+
+describe("build sources", () => {
+  it("returns the first build for a second click and releases only its own claim", async () => {
+    const source = await newRun(ids.ownerA, ids.wsA, "automation-audit");
+    const claim = {
+      workspaceId: ids.wsA,
+      sourceRunId: source,
+      sourceKey: "opportunity-o1",
+      runId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000001",
+      projectId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000002",
+      templateId: "vite-react",
+    };
+    expect(await asApp(() => claimBuildSource(db, ids.ownerA, claim))).toEqual({ claimed: true });
+    const again = await asApp(() =>
+      claimBuildSource(db, ids.ownerA, {
+        ...claim,
+        runId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000003",
+        projectId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000004",
+      }),
+    );
+    expect(again).toEqual({
+      claimed: false,
+      existing: {
+        sourceKey: "opportunity-o1",
+        runId: claim.runId,
+        projectId: claim.projectId,
+        templateId: "vite-react",
+      },
+    });
+    await asApp(() =>
+      releaseBuildSource(db, ids.ownerA, {
+        ...claim,
+        runId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000003",
+      }),
+    );
+    expect(await asApp(() => listBuildSources(db, ids.ownerA, source))).toHaveLength(1);
+    expect(await asApp(() => listBuildSources(db, ids.ownerB, source))).toEqual([]);
+    await asApp(() => releaseBuildSource(db, ids.ownerA, claim));
+    expect(await asApp(() => listBuildSources(db, ids.ownerA, source))).toEqual([]);
+  });
+
+  it("refuses a claim on another workspace's run", async () => {
+    const source = await newRun(ids.ownerA, ids.wsA, "automation-audit");
+    await expectDatabaseError(
+      asApp(() =>
+        claimBuildSource(db, ids.ownerB, {
+          workspaceId: ids.wsA,
+          sourceRunId: source,
+          sourceKey: "opportunity-o1",
+          runId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000005",
+          projectId: "bbbbbbbb-bbbb-4bbb-8bbb-000000000006",
+          templateId: "vite-react",
+        }),
+      ),
+      /row-level security/,
+    );
+  });
+});
+
+describe("code template constraint", () => {
+  it("accepts exactly the template ids the contracts list", async () => {
+    const rows = await rowsOf(
+      z.object({ name: z.string(), definition: z.string() }),
+      db.execute(
+        sql`select conname as name, pg_get_constraintdef(oid) as definition from pg_constraint where conname in ('studio_code_projects_template_known', 'studio_code_versions_template_known')`,
+      ),
+    );
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      const listed = [...row.definition.matchAll(/'([a-z-]+)'::text/g)].map((match) => match[1]);
+      expect(listed.sort(), row.name).toEqual([...CODE_TEMPLATE_IDS].sort());
+    }
+  });
+});
+
+function asApp<T>(fn: () => Promise<T>): Promise<T> {
+  return asAppLogin(db, fn);
+}
+
+function asAppQueue(userId: string, batchRunId: string) {
+  const queue = createDbBuildQueue(db, userId, batchRunId);
+  return {
+    enqueue: (list: readonly string[]) => asApp(() => queue.enqueue(list)),
+    claimNext: () => asApp(() => queue.claimNext()),
+    requeue: (key: string, at: Date) => asApp(() => queue.requeue(key, at)),
+    markStarted: (key: string, child: string) => asApp(() => queue.markStarted(key, child)),
+    markSettled: (key: string, status: "verified" | "partial" | "failed" | "expired") =>
+      asApp(() => queue.markSettled(key, status)),
+  };
+}

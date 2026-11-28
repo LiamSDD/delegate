@@ -1,3 +1,4 @@
+import { type RunEmitter } from "../agent/emitter";
 import { type RunEvent, type RunEventDraft } from "../events";
 
 export const YIELD_POLICY_ID = "durable-yield";
@@ -47,4 +48,23 @@ export interface SliceClock {
 
 export function sliceExpired(clock: SliceClock): boolean {
   return clock.now() - clock.startedAt >= clock.sliceMs;
+}
+
+export interface GatedEmitter extends RunEmitter {
+  close(): void;
+}
+
+export function gatedEmitter(inner: RunEmitter): GatedEmitter {
+  let closed = false;
+  return {
+    emit: (event) => (closed ? Promise.resolve() : inner.emit(event)),
+    queue: (event) => {
+      if (!closed) inner.queue(event);
+    },
+    flush: () => inner.flush(),
+    history: () => inner.history(),
+    close: () => {
+      closed = true;
+    },
+  };
 }

@@ -471,6 +471,30 @@ const samples: Record<RunEvent["type"], unknown> = {
       expiresAt: "2026-12-05T10:00:00.000Z",
     },
   },
+  "build.item.queued": {
+    type: "build.item.queued",
+    stepId: "queue",
+    payload: { key: "opportunity-o1", position: 1 },
+  },
+  "build.item.started": {
+    type: "build.item.started",
+    stepId: "dispatch",
+    payload: {
+      key: "opportunity-o1",
+      childRunId: "00000000-0000-4000-8000-000000000011",
+      projectId: "00000000-0000-4000-8000-000000000012",
+      templateId: "next-fullstack",
+    },
+  },
+  "build.item.settled": {
+    type: "build.item.settled",
+    stepId: "dispatch",
+    payload: {
+      key: "opportunity-o1",
+      status: "partial",
+      childRunId: "00000000-0000-4000-8000-000000000011",
+    },
+  },
 };
 
 function envelope(seq: number, body: unknown): unknown {
@@ -482,9 +506,9 @@ function build(bodies: unknown[]): RunEvent[] {
 }
 
 describe("RunEvent", () => {
-  it("lists exactly the thirty-nine event types", () => {
-    expect(RUN_EVENT_TYPES).toHaveLength(39);
-    expect(new Set(RUN_EVENT_TYPES).size).toBe(39);
+  it("lists exactly the forty-two event types", () => {
+    expect(RUN_EVENT_TYPES).toHaveLength(42);
+    expect(new Set(RUN_EVENT_TYPES).size).toBe(42);
     expect(Object.keys(samples).sort()).toEqual([...RUN_EVENT_TYPES].sort());
   });
 

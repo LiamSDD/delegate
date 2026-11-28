@@ -9,7 +9,6 @@ import {
 } from "@delegate/studio";
 
 import { type RunContext } from "../../agent/context";
-import { type RunEmitter } from "../../agent/emitter";
 import {
   runPlannedMission,
   stepFailure,
@@ -19,7 +18,7 @@ import {
 import { missionClock } from "../../agent/pacing";
 import { type StepExecutor, type SubAgentResult } from "../../agent/subagent";
 import { type ExistingArtifact } from "../../durable/checkpoints";
-import { yieldMarkerDraft } from "../../durable/yield";
+import { gatedEmitter, yieldMarkerDraft } from "../../durable/yield";
 import { type RunEvent } from "../../events";
 import { type PromptFile } from "../../prompts";
 import { StudioBuild, StudioYield } from "./build";
@@ -47,25 +46,6 @@ export interface StudioRunDependencies {
 }
 
 export type StudioRunStatus = "completed" | "failed" | "yielded";
-
-interface GatedEmitter extends RunEmitter {
-  close(): void;
-}
-
-function gatedEmitter(inner: RunEmitter): GatedEmitter {
-  let closed = false;
-  return {
-    emit: (event) => (closed ? Promise.resolve() : inner.emit(event)),
-    queue: (event) => {
-      if (!closed) inner.queue(event);
-    },
-    flush: () => inner.flush(),
-    history: () => inner.history(),
-    close: () => {
-      closed = true;
-    },
-  };
-}
 
 function done(summary: string, artifacts: readonly string[] = []): SubAgentResult {
   return {

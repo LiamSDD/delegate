@@ -1,4 +1,5 @@
 import {
+  buildBatchPolicies,
   defaultPolicy,
   ownerDefaultPolicy,
   shipConnectedPolicy,
@@ -25,6 +26,7 @@ import { type KnowledgeStore } from "./knowledge/types";
 import { MISSIONS, type MissionId } from "./missions";
 import { runAutomationAudit } from "./missions/automation-audit/run";
 import { runBuildAgent } from "./missions/build-agent/run";
+import { runBuildBatch } from "./missions/build-batch/run";
 import { type AssistantStore } from "./missions/build-agent/schema";
 import { runCompanyXray } from "./missions/company-xray/run";
 import { runCustomGoal } from "./missions/custom-goal/run";
@@ -347,6 +349,25 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
           input,
           deps: options.studioPublic,
           ...existing(execution),
+          run,
+        }),
+      );
+    },
+  },
+  "build-batch": {
+    restorable: true,
+    fetchPages: 0,
+    policies: (audience) => buildBatchPolicies(audience),
+    async execute(execution) {
+      const { options, ctx, prompts, run } = execution;
+      const input = MISSIONS["build-batch"].inputSchema.parse(execution.input);
+      return done(
+        await runBuildBatch({
+          ctx,
+          input,
+          deps: options.buildBatch,
+          plannerPrompt: prompts.planner,
+          ...(execution.priorEvents === undefined ? {} : { priorEvents: execution.priorEvents }),
           run,
         }),
       );

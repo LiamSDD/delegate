@@ -15,6 +15,8 @@ import {
   artifacts,
   assistants,
   auditLog,
+  buildBatchItems,
+  buildSources,
   chunks,
   documents,
   githubInstallations,
@@ -71,6 +73,8 @@ const ERASED_DIRECTLY = [
   "model_settings",
   "model_spend",
   "model_spend_runs",
+  "build_batch_items",
+  "build_sources",
 ] as const;
 
 const ERASED_BY_CASCADE = [
@@ -142,6 +146,8 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["model_settings", modelSettings, modelSettings.workspaceId],
   ["model_spend", modelSpend, modelSpend.workspaceId],
   ["model_spend_runs", modelSpendRuns, modelSpendRuns.workspaceId],
+  ["build_batch_items", buildBatchItems, buildBatchItems.workspaceId],
+  ["build_sources", buildSources, buildSources.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {
@@ -454,6 +460,20 @@ describe("delete_workspace_data", () => {
     });
     await db.insert(modelSettings).values({ workspaceId: a.workspace.id });
     await db.insert(modelSpend).values({ workspaceId: a.workspace.id, month: "2026-11-01" });
+    await db.insert(buildBatchItems).values({
+      workspaceId: a.workspace.id,
+      batchRunId: a.run.id,
+      itemKey: "opportunity-o1",
+      position: 1,
+    });
+    await db.insert(buildSources).values({
+      workspaceId: a.workspace.id,
+      sourceRunId: a.run.id,
+      sourceKey: "opportunity-o1",
+      runId: "cccccccc-cccc-4ccc-8ccc-000000000001",
+      projectId: "cccccccc-cccc-4ccc-8ccc-000000000002",
+      templateId: "vite-react",
+    });
 
     const result = await erase(ids.ownerA, a.workspace.id);
     expect(result.counts).toEqual({
@@ -487,6 +507,8 @@ describe("delete_workspace_data", () => {
       modelSettings: 1,
       modelSpend: 1,
       modelSpendRuns: 0,
+      buildBatchItems: 1,
+      buildSources: 1,
       auditEntries: 1,
     });
 

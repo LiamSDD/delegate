@@ -51,6 +51,7 @@ import {
   type RateLimitHook,
 } from "./missions/build-agent/chat";
 import { createMemoryAssistantStore, type AssistantStore } from "./missions/build-agent/schema";
+import { type BuildBatchMissionDeps } from "./missions/build-batch/run";
 import { type FindInstallation, type ShipLimits } from "./missions/ship-a-pr/run";
 import { type AwaitShipApproval } from "./missions/ship-a-pr/schema";
 import { STUDIO_AI_PROMPT_FILES } from "./missions/studio-assistant/prompt-files";
@@ -140,6 +141,7 @@ export interface RunMissionOptions {
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
   studioPublic?: StudioPublicMissionDeps;
+  buildBatch?: BuildBatchMissionDeps;
 }
 
 export interface MissionConnections {
