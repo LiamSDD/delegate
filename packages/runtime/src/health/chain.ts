@@ -73,6 +73,7 @@ export interface ProbeFreeChainInput {
   lastProbedAt: ReadonlyMap<string, number>;
   createProvider: (entry: ChainEntry) => ModelProvider;
   now?: () => number;
+  signal?: AbortSignal;
 }
 
 interface ProbeJob {
@@ -116,20 +117,20 @@ function ownerSecrets(provider: ProviderConfig, env: Env): string[] {
 async function runPool<T, R>(
   items: readonly T[],
   concurrency: number,
-  work: (item: T) => Promise<R>,
+  signal: AbortSignal | undefined,
+  work: (item: T) => Promise<R | undefined>,
 ): Promise<R[]> {
-  const results = new Array<R>(items.length);
+  const results: (R | undefined)[] = new Array<R | undefined>(items.length);
   let next = 0;
   const worker = async () => {
-    while (next < items.length) {
+    while (next < items.length && signal?.aborted !== true) {
       const index = next;
       next += 1;
-      const item = items[index] as T;
-      results[index] = await work(item);
+      results[index] = await work(items[index] as T);
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => worker()));
-  return results;
+  return results.filter((result): result is R => result !== undefined);
 }
 
 export async function probeFreeChain(input: ProbeFreeChainInput): Promise<ProbeResult[]> {
@@ -147,11 +148,14 @@ export async function probeFreeChain(input: ProbeFreeChainInput): Promise<ProbeR
         ]
       : [{ entry, kind: "text", provider }];
   });
-  return runPool(jobs, FREE_PROBE_LIMITS.concurrency, (job) =>
-    probeEntry(job.entry, job.provider(), {
+  const signal = input.signal;
+  return runPool(jobs, FREE_PROBE_LIMITS.concurrency, signal, async (job) => {
+    const result = await probeEntry(job.entry, job.provider(), {
       kind: job.kind,
       now,
       secrets: ownerSecrets(job.entry.provider, input.env),
-    }),
-  );
+      ...(signal === undefined ? {} : { signal }),
+    });
+    return signal?.aborted === true && !result.ok ? undefined : result;
+  });
 }

@@ -56,6 +56,7 @@ export interface ProbeOptions {
   now?: () => number;
   timeouts?: CallTimeouts;
   secrets?: readonly string[];
+  signal?: AbortSignal;
 }
 
 interface Outcome {
@@ -166,6 +167,7 @@ export async function probeEntry(
     let inBandError: string | undefined;
     for await (const event of provider.stream(probeRequest(entry, kind), {
       timeouts: options.timeouts ?? PROBE_TIMEOUTS,
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
     })) {
       if (
         firstTokenAt === null &&

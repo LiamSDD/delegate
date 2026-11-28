@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { parseModelsConfig, type ChainEntry, type ModelsConfig } from "../models";
-import { type ModelProvider, type ModelStreamEvent } from "../providers/types";
+import {
+  ProviderNetworkError,
+  type ModelProvider,
+  type ModelStreamEvent,
+} from "../providers/types";
 import { FREE_PROBE_LIMITS, freeProbeTargets, probeFreeChain, probeKey } from "./chain";
 
 const HEALTH_MODELS_CONFIG: ModelsConfig = parseModelsConfig({
@@ -249,6 +253,42 @@ describe("probeFreeChain", () => {
     expect(new Set(results.map((r) => probeKey(r.provider, r.model))).size).toBe(24);
     expect(results.map((r) => r.model)).toContain("k-model-0");
     expect(results.map((r) => r.model)).not.toContain("k-model-24");
+  });
+
+  it("probeFreeChain stops at its signal and drops the probes it cut short", async () => {
+    const controller = new AbortController();
+    let calls = 0;
+    const results = await probeFreeChain({
+      config: configWithEntries(6),
+      env: {},
+      lastProbedAt: new Map(),
+      signal: controller.signal,
+      createProvider: (entry) => ({
+        id: entry.provider.id,
+        async *stream(request, options) {
+          calls += 1;
+          if (entry.model === "k-model-0" && (request.tools?.length ?? 0) === 0) {
+            yield* answer(request);
+            return;
+          }
+          await new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, entry.model === "k-model-0" ? 5 : 200);
+            options?.signal?.addEventListener("abort", () => {
+              clearTimeout(timer);
+              resolve();
+            });
+          });
+          if (entry.model === "k-model-0") controller.abort();
+          if (options?.signal?.aborted === true)
+            throw new ProviderNetworkError(entry.provider.id, "aborted");
+          yield* answer(request);
+        },
+      }),
+    });
+    expect(results).toEqual([
+      expect.objectContaining({ model: "k-model-0", kind: "text", ok: true }),
+    ]);
+    expect(calls).toBeLessThan(9);
   });
 
   it("probeFreeChain records a provider that cannot be built as a failed probe", async () => {
