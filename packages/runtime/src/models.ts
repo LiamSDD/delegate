@@ -3,7 +3,13 @@ import { z } from "zod";
 import { type RunByok } from "./byok";
 import { type ModelRole } from "./events";
 import { ModelPriceSchema, type ModelPrice } from "./pricing";
-import { loadProviderCatalog, type CatalogProvider } from "./providers/catalog";
+import {
+  loadProviderCatalog,
+  modelEffort,
+  modelParameters,
+  type CatalogProvider,
+} from "./providers/catalog";
+import { type EffortLevel } from "./providers/types";
 
 export const PROVIDER_KINDS = ["openai-compatible", "anthropic", "webllm", "ollama"] as const;
 export const PROVIDER_TERMS = ["public-demo-ok", "evaluation-only", "local-only", "byok"] as const;
@@ -185,7 +191,7 @@ export interface ChainEntry {
   contextWindow: number;
   supportsTools: boolean;
   quirks: string[];
-  reasoningEffort?: ReasoningEffort;
+  reasoningEffort?: EffortLevel;
   maxOutputTokens?: number;
   interactive: boolean;
   unverified: boolean;
@@ -266,6 +272,8 @@ function byokEntries(role: ModelRole, byok: RunByok | undefined): ChainEntry[] {
     const provider = catalog.providers.find((candidate) => candidate.id === providerId);
     if (provider === undefined) return [];
     const known = provider.defaultModels.find((model) => model.id === entry.model);
+    const effort = modelEffort(provider, entry.model, entry.effort);
+    const { maxOutputTokens } = modelParameters(provider, entry.model);
     return [
       {
         role,
@@ -275,6 +283,8 @@ function byokEntries(role: ModelRole, byok: RunByok | undefined): ChainEntry[] {
         contextWindow: entry.contextWindow,
         supportsTools: entry.supportsTools,
         quirks: [],
+        ...(effort === undefined ? {} : { reasoningEffort: effort }),
+        ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
         interactive: true,
         unverified: known?.unverified === true || known === undefined,
         credentialId: entry.credentialId,

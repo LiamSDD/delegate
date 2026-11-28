@@ -11,7 +11,7 @@ import { resolveChain } from "./models";
 import { applyLearnedOrder } from "./routing/learned";
 import { loadModelsConfig, runBudgetFor, createServerProvider } from "./server";
 import { textTurn, scriptedProvider, TEST_MODELS_CONFIG } from "./testing/fakes";
-import { type ModelRequest } from "./providers/types";
+import { type EffortLevel, type ModelRequest } from "./providers/types";
 import { type RunEventDraft } from "./events";
 
 const OPUS_PRICE = {
@@ -322,5 +322,117 @@ describe("own-key usage outside the event log", () => {
     await emit({ runId: "r", type: "usage.updated", payload: { ...usage, ownKey: true } });
     await emit({ runId: "r", type: "usage.updated", payload: usage });
     expect(seen).toEqual([{ microUsd: 700, tokens: 120 }]);
+  });
+});
+
+describe("byok effort", () => {
+  const withEffort = (
+    providerId: string,
+    model: string,
+    effort: EffortLevel | undefined,
+  ): RunByok => ({
+    credentials: [
+      {
+        credentialId: "cred-e",
+        providerId,
+        values: { apiKey: ["sk-", "test-", providerId].join("") },
+      },
+    ],
+    roles: {
+      planner: [],
+      worker: [
+        {
+          credentialId: "cred-e",
+          model,
+          contextWindow: 128_000,
+          supportsTools: true,
+          price: null,
+          ...(effort === undefined ? {} : { effort }),
+        },
+      ],
+      fast: [],
+    },
+    fallbackToFree: false,
+    caps: BYOK_OPUS.caps,
+  });
+
+  const entryFor = (byok: RunByok) => resolveChain("worker", {}, { ...CTX, byok })[0];
+
+  it("carries an effort the model accepts into the chain with the catalogue output limit", () => {
+    expect(entryFor(withEffort("anthropic", "claude-opus-5-5", "max"))).toMatchObject({
+      reasoningEffort: "max",
+      maxOutputTokens: 128_000,
+    });
+    expect(entryFor(withEffort("anthropic", "claude-opus-5-5", undefined))?.reasoningEffort).toBe(
+      undefined,
+    );
+  });
+
+  it("drops an effort the catalogue does not list for that model", () => {
+    expect(
+      entryFor(withEffort("mistral", "mistral-large-latest", "high"))?.reasoningEffort,
+    ).toBeUndefined();
+    expect(entryFor(withEffort("openai", "gpt-6.2-astra", "max"))?.reasoningEffort).toBeUndefined();
+    expect(entryFor(withEffort("openai", "gpt-6.2-astra", "high"))?.reasoningEffort).toBe("high");
+  });
+
+  async function sentBody(byok: RunByok): Promise<Record<string, unknown>> {
+    const bodies: Record<string, unknown>[] = [];
+    const ctx = createRunContext({
+      runId: "run_e",
+      workspaceId: "ws_1",
+      audience: "public-demo",
+      classification: "public",
+      config: loadModelsConfig(),
+      env: {},
+      byok,
+      emitter: createRunEmitter(() => Promise.resolve()),
+      budget: new Budget({ run: byokRunBudget(byok.caps, true) }),
+      policies: [defaultPolicy],
+      createProvider: (candidate) =>
+        createServerProvider(
+          candidate,
+          {},
+          (_input, init) => {
+            bodies.push(
+              JSON.parse(typeof init?.body === "string" ? init.body : "{}") as Record<
+                string,
+                unknown
+              >,
+            );
+            return Promise.resolve(
+              new Response('{"error":{"type":"invalid_request_error","message":"stop"}}', {
+                status: 400,
+                headers: { "content-type": "application/json" },
+              }),
+            );
+          },
+          byok.credentials[0],
+        ),
+    });
+    await callModel(ctx, { role: "worker", request }).catch(() => undefined);
+    const [body] = bodies;
+    if (body === undefined) throw new Error("no request was sent");
+    return body;
+  }
+
+  it("a run on Claude sends the stored effort as output_config.effort", async () => {
+    const body = await sentBody(withEffort("anthropic", "claude-sonnet-5-5", "high"));
+    expect(body.output_config).toEqual({ effort: "high" });
+    expect(body).not.toHaveProperty("temperature");
+  });
+
+  it("a run on OpenAI sends the stored effort as reasoning.effort", async () => {
+    const body = await sentBody(withEffort("openai", "gpt-6.2-astra", "low"));
+    expect(body.reasoning).toEqual({ effort: "low" });
+  });
+
+  it("an OpenAI-compatible provider gets reasoning_effort only where the catalogue lists it", async () => {
+    expect(
+      (await sentBody(withEffort("groq", "openai/gpt-oss-120b", "high"))).reasoning_effort,
+    ).toBe("high");
+    expect(
+      await sentBody(withEffort("mistral", "mistral-large-latest", "high")),
+    ).not.toHaveProperty("reasoning_effort");
   });
 });

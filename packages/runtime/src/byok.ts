@@ -1,6 +1,7 @@
 import { loadProviderCatalog, type CredentialFieldName } from "./providers/catalog";
 import { type ModelRole } from "./events";
 import { type ModelPrice } from "./pricing";
+import { type EffortLevel } from "./providers/types";
 
 export interface RunByokCredential {
   credentialId: string;
@@ -16,6 +17,7 @@ export interface RunByokEntry {
   contextWindow: number;
   supportsTools: boolean;
   price: ModelPrice | null;
+  effort?: EffortLevel;
 }
 
 export interface RunByokCaps {

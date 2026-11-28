@@ -22,6 +22,7 @@ import {
   parseRetryAfter,
   toJsonSchema,
   type ChatMessage,
+  type EffortLevel,
   type ModelProvider,
   type ModelRequest,
   type ModelStreamEvent,
@@ -47,6 +48,9 @@ export interface AnthropicProviderOptions {
 
 export const ANTHROPIC_BASE_URL = "https://api.anthropic.com";
 export const ANTHROPIC_API_VERSION = "2026-10-21";
+export const DEEP_EFFORT_MIN_MAX_TOKENS = 64_000;
+
+const DEEP_EFFORTS: ReadonlySet<EffortLevel> = new Set(["xhigh", "max"]);
 
 const STOP_REASONS: Partial<Record<string, StopReason>> = {
   end_turn: "end",
@@ -120,9 +124,13 @@ function toAnthropicMessages(messages: readonly ChatMessage[]): MessageParam[] {
 }
 
 export function toAnthropicParams(request: ModelRequest): MessageCreateParamsStreaming {
+  const effort = request.reasoningEffort;
   const params: MessageCreateParamsStreaming = {
     model: request.model,
-    max_tokens: request.maxTokens,
+    max_tokens:
+      effort !== undefined && DEEP_EFFORTS.has(effort)
+        ? Math.max(request.maxTokens, DEEP_EFFORT_MIN_MAX_TOKENS)
+        : request.maxTokens,
     stream: true,
     system: [{ type: "text", text: request.system, cache_control: { type: "ephemeral" } }],
     messages: toAnthropicMessages(request.messages),
@@ -136,9 +144,17 @@ export function toAnthropicParams(request: ModelRequest): MessageCreateParamsStr
     }));
     params.tool_choice = { type: "auto" };
   }
-  if (request.responseFormat?.type === "json_schema") {
+  if (request.responseFormat?.type === "json_schema" || effort !== undefined) {
     params.output_config = {
-      format: { type: "json_schema", schema: toJsonSchema(request.responseFormat.schema) },
+      ...(effort === undefined ? {} : { effort }),
+      ...(request.responseFormat?.type === "json_schema"
+        ? {
+            format: {
+              type: "json_schema" as const,
+              schema: toJsonSchema(request.responseFormat.schema),
+            },
+          }
+        : {}),
     };
   }
   return params;
