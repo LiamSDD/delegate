@@ -3,6 +3,8 @@ import { codeFile } from "@delegate/studio/node";
 import { createFakeStudioCodeDeps } from "@delegate/studio/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { STUDIO } from "@/flags";
+
 import type { ApiDeps } from "../api";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import type { MissionRunArgs, MissionRunner } from "../mission-runner";
@@ -123,9 +125,16 @@ describe("code go-live API", () => {
   it("answers 404 while Studio or full-stack is off", async () => {
     const deps = studioTestDeps(null);
     const request = () => studioTestRequest("/api/studio/code/projects", { method: "POST" });
-    for (const env of [STUDIO_OFF, { NODE_ENV: "development" }]) {
+    expect((await handleStartCodeShip(request(), PROJECT, deps, STUDIO_OFF)).status).toBe(404);
+    expect((await handleCodeShipDecision(request(), RUN, deps, STUDIO_OFF)).status).toBe(404);
+    const shipped = STUDIO as Record<keyof typeof STUDIO, boolean>;
+    shipped.fullStack = false;
+    try {
+      const env = { NODE_ENV: "development" };
       expect((await handleStartCodeShip(request(), PROJECT, deps, env)).status).toBe(404);
       expect((await handleCodeShipDecision(request(), RUN, deps, env)).status).toBe(404);
+    } finally {
+      shipped.fullStack = true;
     }
   });
 

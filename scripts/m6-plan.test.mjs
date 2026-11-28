@@ -446,7 +446,8 @@ describe("the plan, the ADR and the code say the same thing", () => {
     const code = read("packages/studio/src/code.ts");
     expect(code).toContain('"--ignore-scripts"');
     const flags = studioFlags();
-    expect([flags.fullStack, flags.publicLinks]).toEqual([false, false]);
+    expect(flags.publicLinks).toBe(false);
+    expect(caseIds("studio-fullstack").length).toBeGreaterThanOrEqual(flags.fullStack ? 8 : 0);
     expect(read("apps/web/src/flags.ts")).toContain(
       "CODE_TIER: Readonly<{ guests: boolean }> = { guests: false }",
     );

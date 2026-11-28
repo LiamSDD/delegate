@@ -55,7 +55,7 @@ The harness result is a `SmokeResultSchema` value inside the sandbox report; a f
 
 ## Consequences
 
-- `next-fullstack` joins `vite-react` and `next-app` as a vetted template; `STUDIO.fullStack` stays off until its red-team area (`studio-fullstack`) has the required cases at 0 succeeded attacks.
+- `next-fullstack` joins `vite-react` and `next-app` as a vetted template; `STUDIO.fullStack` stays off until its red-team area (`studio-fullstack`) has the required cases at 0 succeeded attacks. Turned on in plan 3 Task 15 (2026-11-28) with `studio-fullstack` at 13 cases and `studio-code` at 30, 0 succeeded, before the owner's live sandbox check listed below; if that check fails, the one-line constant goes back to `false`.
 - The template is larger than the others, so its writable roots and file counts are checked against the limits of the run's audience, not one fixed number.
 - Visitors who go live own every secret; Delegate's copy says so before the pull request (`STUDIO_FULLSTACK_COPY.noSecrets`).
 

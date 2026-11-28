@@ -2,6 +2,8 @@ import { SANDBOX_CPU, STUDIO_CODE_COPY, type StudioCodeMissionDeps } from "@dele
 import { createFakeStudioCodeDeps } from "@delegate/studio/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { STUDIO } from "@/flags";
+
 import type { ApiDeps } from "../api";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import type { MissionRunArgs, MissionRunner } from "../mission-runner";
@@ -250,14 +252,20 @@ describe("code tier API", () => {
     expect(started.status).toBe(202);
     expect(await started.json()).toMatchObject({ templateId: "next-fullstack" });
 
-    const off = wire({ fake: { guest: false } });
-    const refused = await handleCreateCodeProject(
-      studioTestRequest("/api/studio/code/projects", json(brief)),
-      off.deps,
-      { NODE_ENV: "development" },
-    );
-    expect(refused.status).toBe(400);
-    expect(off.deps.tasks).toHaveLength(0);
+    const shipped = STUDIO as Record<keyof typeof STUDIO, boolean>;
+    shipped.fullStack = false;
+    try {
+      const off = wire({ fake: { guest: false } });
+      const refused = await handleCreateCodeProject(
+        studioTestRequest("/api/studio/code/projects", json(brief)),
+        off.deps,
+        { NODE_ENV: "development" },
+      );
+      expect(refused.status).toBe(400);
+      expect(off.deps.tasks).toHaveLength(0);
+    } finally {
+      shipped.fullStack = true;
+    }
 
     const visitor = wire();
     expect((await create(visitor, brief)).status).toBe(403);
