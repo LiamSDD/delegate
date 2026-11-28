@@ -337,7 +337,7 @@ export async function startSiteIndexRun(
   deps: ApiDeps,
 ): Promise<string | null> {
   const url = siteToIndex(agent.spec);
-  if (url === null) return null;
+  if (url === null || deps.runner().execution !== "live") return null;
   if ((await readRunsPaused(app, session)) !== null) return null;
   if (!deps.guestLimiter.take(session.userId).ok) return null;
   const host = new URL(url).hostname.replace(/^www\./, "");

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { hostOf, passRateLabel } from "@/lib/runs/build-agent";
+import { listAgents } from "@/server/agents/api";
+import { isAgentBuilderOn } from "@/server/agents/builder";
 import { listAssistants } from "@/server/assistants";
 import { currentGuest } from "@/server/page-session";
 
@@ -16,6 +18,8 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 export default async function AgentsPage() {
   const guest = await currentGuest();
   const assistants = guest === null ? [] : await listAssistants(guest.app, guest.session);
+  const builder = isAgentBuilderOn();
+  const saved = builder && guest !== null ? await listAgents(guest.app, guest.session) : [];
 
   return (
     <div className="mx-auto flex max-w-content flex-col gap-10 px-6 pt-16 pb-24 md:pt-24">
@@ -29,13 +33,51 @@ export default async function AgentsPage() {
           every claim and says so when the answer is not there. Built from an Audit with one click
           on “Build it”.
         </p>
-        <Link
-          href="/agents/playbooks"
-          className="self-start text-sm font-medium text-accent hover:underline"
-        >
-          What the agents learned from past runs
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          {builder ? (
+            <Link
+              href="/agents/new"
+              className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent/90"
+            >
+              New agent
+            </Link>
+          ) : null}
+          <Link
+            href="/agents/playbooks"
+            className="text-sm font-medium text-accent hover:underline"
+          >
+            What the agents learned from past runs
+          </Link>
+        </div>
       </header>
+
+      {saved.length === 0 ? null : (
+        <section aria-labelledby="saved-agents" className="flex flex-col gap-4">
+          <h2 id="saved-agents" className="text-lg font-medium">
+            Saved agents
+          </h2>
+          <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
+            {saved.map((agent) => (
+              <li key={agent.id} className="relative hover:bg-surface-2/60">
+                <div className="flex flex-col gap-1 px-4 py-4">
+                  <Link
+                    href={`/agents/${agent.id}/edit`}
+                    className="text-md font-medium text-text after:absolute after:inset-0 hover:text-accent"
+                  >
+                    {agent.spec.name}
+                  </Link>
+                  <span className="font-mono text-2xs text-text-subtle">
+                    {`${agent.slug} · version ${String(agent.version)}`}
+                  </span>
+                  {agent.spec.description === "" ? null : (
+                    <span className="text-sm text-text-muted">{agent.spec.description}</span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {assistants.length === 0 ? (
         <div className="flex flex-col items-start gap-4 rounded-xl border border-dashed border-border-strong px-6 py-10">

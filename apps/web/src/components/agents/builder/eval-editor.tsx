@@ -1,0 +1,111 @@
+"use client";
+
+import { AGENT_SPEC_LIMITS, type AgentEvalCase } from "@delegate/runtime";
+
+import { FieldError, inputClass, quietButton, textareaClass } from "./fields";
+
+function phrases(text: string): string[] {
+  return text
+    .split(",")
+    .map((phrase) => phrase.trim())
+    .filter((phrase) => phrase !== "")
+    .slice(0, 10);
+}
+
+export function EvalEditor({
+  evals,
+  onChange,
+  errors = {},
+}: {
+  evals: readonly AgentEvalCase[];
+  onChange: (evals: AgentEvalCase[]) => void;
+  errors?: Readonly<Record<string, string>>;
+}) {
+  const update = (index: number, next: AgentEvalCase) => {
+    onChange(evals.map((current, other) => (other === index ? next : current)));
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      {evals.length === 0 ? (
+        <p className="text-sm text-text-muted">
+          No checks yet. Each check is a message and the phrases its reply must and must not
+          contain.
+        </p>
+      ) : (
+        evals.map((check, index) => {
+          const key = `evals.${String(index)}`;
+          return (
+            <div
+              key={key}
+              className="flex flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-4"
+            >
+              <label htmlFor={`${key}-input`} className="text-sm text-text">
+                {`Check ${String(index + 1)}: message`}
+              </label>
+              <textarea
+                id={`${key}-input`}
+                className={textareaClass}
+                maxLength={2000}
+                value={check.input}
+                aria-invalid={errors[`${key}.input`] !== undefined}
+                onChange={(event) => {
+                  update(index, { ...check, input: event.target.value });
+                }}
+              />
+              <FieldError id={`${key}-input-error`} message={errors[`${key}.input`]} />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor={`${key}-include`} className="text-sm text-text">
+                    The reply must mention
+                  </label>
+                  <input
+                    id={`${key}-include`}
+                    className={inputClass}
+                    placeholder="Comma-separated phrases"
+                    defaultValue={check.mustInclude.join(", ")}
+                    onBlur={(event) => {
+                      update(index, { ...check, mustInclude: phrases(event.target.value) });
+                    }}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor={`${key}-exclude`} className="text-sm text-text">
+                    The reply must not mention
+                  </label>
+                  <input
+                    id={`${key}-exclude`}
+                    className={inputClass}
+                    placeholder="Comma-separated phrases"
+                    defaultValue={check.mustNotInclude.join(", ")}
+                    onBlur={(event) => {
+                      update(index, { ...check, mustNotInclude: phrases(event.target.value) });
+                    }}
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                className={`${quietButton} self-start`}
+                onClick={() => {
+                  onChange(evals.filter((_, other) => other !== index));
+                }}
+              >
+                Remove check
+              </button>
+            </div>
+          );
+        })
+      )}
+      <button
+        type="button"
+        className={`${quietButton} self-start`}
+        disabled={evals.length >= AGENT_SPEC_LIMITS.evals}
+        onClick={() => {
+          onChange([...evals, { input: "", mustInclude: [], mustNotInclude: [] }]);
+        }}
+      >
+        Add a check
+      </button>
+    </div>
+  );
+}
