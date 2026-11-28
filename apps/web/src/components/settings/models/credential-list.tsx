@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { providerDisplayName } from "@/lib/fallback-copy";
-import { checkMessage, type CheckLike } from "@/lib/models-settings";
+import { checkMessage, CREDENTIAL_STATUS_TEXT, type CheckLike } from "@/lib/models-settings";
 
 import { quietButton, send, toneClass } from "./shared";
 
@@ -15,14 +15,6 @@ export interface CredentialRow {
   expiresAt: string | null;
   lastStatus: CheckLike["status"] | null;
 }
-
-const STATUS_TEXT: Record<CheckLike["status"], string> = {
-  valid: "works",
-  invalid: "rejected",
-  no_credit: "no credit",
-  needs_field: "missing a field",
-  unreachable: "not reached",
-};
 
 export function CredentialList({
   credentials,
@@ -82,7 +74,9 @@ export function CredentialList({
               </p>
               <p className="font-mono text-2xs text-text-subtle">
                 {providerDisplayName(credential.providerId)}
-                {credential.lastStatus === null ? null : ` · ${STATUS_TEXT[credential.lastStatus]}`}
+                {credential.lastStatus === null
+                  ? null
+                  : ` · ${CREDENTIAL_STATUS_TEXT[credential.lastStatus]}`}
               </p>
             </div>
             <div className="flex gap-2">

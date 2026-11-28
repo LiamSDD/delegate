@@ -3,7 +3,7 @@
 import { loadProviderCatalog } from "@delegate/runtime";
 import { useState } from "react";
 
-import { orderedProviders, settingsRequest } from "@/lib/models-settings";
+import { DEFAULT_MODEL_SETTINGS, orderedProviders, settingsRequest } from "@/lib/models-settings";
 
 import { CapsForm, type CapsValue } from "./caps-form";
 import { CredentialForm, type SavedCredential } from "./credential-form";
@@ -17,15 +17,6 @@ export interface ModelsPanelInitial {
   roles: RoleChoice;
   settings: (CapsValue & { monthSpentUsd: number }) | null;
 }
-
-const DEFAULT_CAPS: CapsValue & { monthSpentUsd: number } = {
-  fallbackToFree: false,
-  useFreeModels: false,
-  runCapUsd: 2,
-  monthCapUsd: 20,
-  unpricedTokenCap: 300_000,
-  monthSpentUsd: 0,
-};
 
 function Section({
   id,
@@ -60,7 +51,7 @@ export function ModelsPanel({ initial }: { initial: ModelsPanelInitial }) {
   const [credentials, setCredentials] = useState(initial.credentials);
   const [roles, setRoles] = useState<RoleChoice>(initial.roles);
   const [caps, setCaps] = useState<CapsValue>(() => {
-    const { monthSpentUsd: _spent, ...editable } = initial.settings ?? DEFAULT_CAPS;
+    const { monthSpentUsd: _spent, ...editable } = initial.settings ?? DEFAULT_MODEL_SETTINGS;
     return editable;
   });
   const [liveModels, setLiveModels] = useState<Record<string, string[]>>({});
