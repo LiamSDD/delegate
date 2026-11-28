@@ -167,9 +167,8 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       return adapted(draft);
     };
     const extra = { microUsd: 0, tokens: 0 };
-    const settle = async (status: string) => {
+    const settle = async () => {
       if (byok === null || scope === undefined || options.settleSpend === undefined) return;
-      if (status === "yielded") return;
       const logged = usageTotals(seen);
       const totals = {
         microUsd: logged.microUsd + extra.microUsd,
@@ -219,20 +218,17 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       ...(studioPublic === undefined ? {} : { studioPublic }),
       ...learning,
     };
-    let outcome = "failed";
     try {
       if (resumeFrom !== undefined) {
         const result = await resumeMission({ ...shared, events: resumeFrom });
-        const status =
-          result.status === "completed" || result.status === "yielded" ? result.status : "failed";
-        outcome = status;
-        return { status };
+        return {
+          status:
+            result.status === "completed" || result.status === "yielded" ? result.status : "failed",
+        };
       }
-      const result = await runMission({ ...shared, missionId, input });
-      outcome = result.status;
-      return result;
+      return await runMission({ ...shared, missionId, input });
     } finally {
-      await settle(outcome);
+      await settle();
     }
   };
 }

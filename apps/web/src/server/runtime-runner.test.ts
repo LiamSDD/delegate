@@ -331,14 +331,25 @@ describe("bring your own key runs", () => {
     ]);
   });
 
-  it("does not settle a run that yields to its next slice", async () => {
+  it("settles the run's total so far at every slice end, a yield included", async () => {
     const yielding = async (options: RunMissionOptions): Promise<RunMissionResult> => {
       await usageThenFail([])(options);
       return { status: "yielded" };
     };
-    const { settled, result } = await byokRun({ DELEGATE_BYOK: "1" }, yielding);
-    expect(result).toEqual({ status: "yielded" });
-    expect(settled).toEqual([]);
+    const first = await byokRun({ DELEGATE_BYOK: "1" }, yielding);
+    expect(first.result).toEqual({ status: "yielded" });
+    expect(first.settled).toEqual([{ runId: "run-1", microUsd: 1_200_000, tokens: 1200 }]);
+    const logged = first.emitted.map(
+      (draft, index) =>
+        ({
+          runId: "run-1",
+          seq: index + 1,
+          at: "2026-11-28T10:00:00.000Z",
+          ...draft,
+        }) as unknown as RunEvent,
+    );
+    const second = await byokRun({ DELEGATE_BYOK: "1" }, usageThenFail([]), logged);
+    expect(second.settled).toEqual([{ runId: "run-1", microUsd: 2_400_000, tokens: 2400 }]);
   });
 
   it("refuses to start a run once this month's own-model spend limit is reached", async () => {

@@ -18,7 +18,7 @@ Run the new migrations before you deploy the code. From this repository, run `sh
 | `0016_studio_code` | Studio code projects, their versions and builds, and the sandbox CPU ledger (`reserve_sandbox_cpu`, `settle_sandbox_cpu`) |
 | `0017_studio_public` | Studio public links and abuse reports, with publish, report, takedown, restore and the link sweep |
 | `0019_model_credentials` | Model keys sealed per row, role assignments, model settings and the monthly spend ledger (`record_model_spend`), all under FORCE row-level security; keys, roles and settings can be written only by owners and admins |
-| `0027_model_spend_run_owner` | `record_model_spend` refuses a run id that belongs to another workspace |
+| `0027_model_spend_run_owner` | `record_model_spend` refuses a run id that belongs to another workspace, and settles a run's total so far at every slice end, charging only what is new, so a run that waits for plan approval or hands off is charged for everything it spent |
 
 Migrations from other parts of this release are listed after these when they are merged.
 
