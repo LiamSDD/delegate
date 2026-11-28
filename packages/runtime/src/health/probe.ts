@@ -148,6 +148,14 @@ function classifyError(error: unknown): Outcome {
   };
 }
 
+export function classifyProbeError(error: unknown): { failure: ProbeFailure; detail: string } {
+  const outcome = classifyError(error);
+  return {
+    failure: outcome.failure ?? "network",
+    detail: outcome.detail ?? "the call failed",
+  };
+}
+
 export function cleanDetail(detail: string | null, secrets: readonly string[]): string | null {
   if (detail === null) return null;
   return redactSecrets(detail.replace(/\s+/g, " "), secrets).slice(0, PROBE_DETAIL_MAX);
