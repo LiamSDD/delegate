@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { isByokEnabled, type ByokEnv } from "@/flags";
+import { isByokEnabled, isInteropEnabled, type ByokEnv, type InteropEnv } from "@/flags";
 import { cn } from "@/lib/utils";
 
 export const SETTINGS_PAGES = [
@@ -43,12 +43,26 @@ export const MODELS_SETTINGS_PAGE = {
   summary: "Your own API keys for any provider, which model each role uses, and spend limits.",
 } as const;
 
+export const INTEGRATIONS_SETTINGS_PAGE = {
+  href: "/settings/integrations",
+  label: "Integrations",
+  summary: "Setup for n8n, OpenClaw, Cursor, Copilot Studio and the other agent builders.",
+} as const;
+
 export function visibleSettingsPages(
-  env: ByokEnv = process.env,
+  env: ByokEnv & InteropEnv = process.env,
 ): readonly { href: string; label: string; summary: string }[] {
-  if (!isByokEnabled(env)) return SETTINGS_PAGES;
-  const [overview, ...rest] = SETTINGS_PAGES;
-  return [overview, MODELS_SETTINGS_PAGE, ...rest];
+  const [overview, connections, ...rest] = SETTINGS_PAGES;
+  const integrations = isInteropEnabled("integrationsPage", env)
+    ? [INTEGRATIONS_SETTINGS_PAGE]
+    : [];
+  return [
+    overview,
+    ...(isByokEnabled(env) ? [MODELS_SETTINGS_PAGE] : []),
+    connections,
+    ...integrations,
+    ...rest,
+  ];
 }
 
 export type SettingsHref = (typeof SETTINGS_PAGES)[number]["href"];
