@@ -767,6 +767,37 @@ describe("modelCredentials", () => {
     ]);
   });
 
+  it("reads each model's context window and tools switch and sends them back unchanged", async () => {
+    const tuned = {
+      credentialId: CREDENTIAL_ID,
+      model: "my-tuned-model",
+      effort: null,
+      contextWindow: 32_000,
+      supportsTools: false,
+    };
+    const plain = { ...tuned, model: "gpt-6.2-astra", contextWindow: null, supportsTools: true };
+    const older = { credentialId: CREDENTIAL_ID, model: "gpt-6.2-astra" };
+    const overview = {
+      credentials: [summary],
+      roles: { planner: [plain], worker: [tuned], fast: [older] },
+      settings: null,
+    };
+    const { client, calls } = clientFor(() => Response.json(overview));
+    const listed = await client.modelCredentials.list();
+    expect(listed.roles.worker[0]).toEqual(tuned);
+    expect(listed.roles.planner[0]).toEqual(plain);
+    expect(listed.roles.fast[0]).toEqual({ ...older, effort: null });
+    await client.modelCredentials.setRoles({
+      roles: listed.roles,
+      fallbackToFree: false,
+      useFreeModels: true,
+      runCapUsd: 2,
+      monthCapUsd: 20,
+      unpricedTokenCap: 300000,
+    });
+    expect(calls[1]?.body).toMatchObject({ roles: { planner: [plain], worker: [tuned] } });
+  });
+
   it("sends an effort per role and reads it back", async () => {
     const entry = { credentialId: CREDENTIAL_ID, model: "gpt-6.2-astra", effort: "high" as const };
     const overview = {

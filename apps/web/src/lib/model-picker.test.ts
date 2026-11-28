@@ -247,6 +247,46 @@ describe("request bodies", () => {
     });
   });
 
+  it("the free switch and an effort change carry each entry's context window and tools switch", () => {
+    const tuned = {
+      credentialId: GPT,
+      model: "my-tuned-model",
+      effort: null,
+      contextWindow: 32_000,
+      supportsTools: false,
+    };
+    const plain = { ...tuned, model: "gpt-6.2-astra", contextWindow: null, supportsTools: true };
+    const current = overview({
+      credentials: [credential(GPT, "openai")],
+      roles: { planner: [plain], worker: [tuned], fast: [tuned] },
+    });
+    expect(freeModelsBody(current).roles).toEqual(current.roles);
+    const low = effortBody(current, currentChoice(current, catalog), "low").roles;
+    expect(low.worker).toEqual([{ ...tuned, effort: "low" }]);
+    expect(low.planner).toEqual([plain]);
+  });
+
+  it("choosing the same model again keeps its settings, and another model drops them", () => {
+    const tuned = {
+      credentialId: GPT,
+      model: "my-tuned-model",
+      effort: null,
+      contextWindow: 32_000,
+      supportsTools: false,
+    };
+    const current = overview({
+      credentials: [credential(GPT, "openai")],
+      roles: { planner: [], worker: [tuned], fast: [] },
+      settings: { ...settings, useFreeModels: true },
+    });
+    const same = chooseModelBody(current, catalog, { credentialId: GPT, model: tuned.model });
+    expect(same.roles).toEqual({ planner: [tuned], worker: [tuned], fast: [tuned] });
+    const other = chooseModelBody(current, catalog, { credentialId: GPT, model: "gpt-6.2-astra" });
+    expect(other.roles.worker).toEqual([
+      { credentialId: GPT, model: "gpt-6.2-astra", effort: null },
+    ]);
+  });
+
   it("an effort applies to every entry of the current model and nothing else", () => {
     const current = overview({
       roles: {
@@ -317,6 +357,22 @@ describe("route answers", () => {
     expect(() =>
       PickerOverviewSchema.parse({ ...answer, roles: everyRole(CLAUDE, "m", "turbo" as never) }),
     ).toThrow();
+  });
+
+  it("reads each entry's context window and tools switch, and an older answer without them", () => {
+    const tuned = { credentialId: CLAUDE, model: "m", effort: null, contextWindow: 32_000 };
+    const parsed = PickerOverviewSchema.parse({
+      credentials: [],
+      roles: {
+        planner: [{ ...tuned, contextWindow: null, supportsTools: true }],
+        worker: [{ ...tuned, supportsTools: false }],
+        fast: [{ credentialId: CLAUDE, model: "m" }],
+      },
+      settings: null,
+    });
+    expect(parsed.roles.planner[0]).toMatchObject({ contextWindow: null, supportsTools: true });
+    expect(parsed.roles.worker[0]).toMatchObject({ contextWindow: 32_000, supportsTools: false });
+    expect(parsed.roles.fast[0]).toEqual({ credentialId: CLAUDE, model: "m", effort: null });
   });
 
   it("applyBody predicts the overview the PUT returns, so the switch is instant", () => {

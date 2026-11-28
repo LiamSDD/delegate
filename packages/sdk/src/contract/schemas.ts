@@ -641,7 +641,7 @@ const RoleModelSchema = z.strictObject({
     .min(1)
     .max(200)
     .describe("Any model id the provider serves, including new ones."),
-  contextWindow: z.number().int().positive().max(100_000_000).optional(),
+  contextWindow: z.number().int().positive().max(100_000_000).nullable().optional(),
   supportsTools: z.boolean().optional(),
   effort: ModelEffortSchema.nullable().optional(),
 });
@@ -650,6 +650,12 @@ const RoleAssignmentSchema = z.object({
   credentialId: z.string(),
   model: z.string(),
   effort: ModelEffortSchema.nullable().default(null),
+  contextWindow: z
+    .number()
+    .nullable()
+    .optional()
+    .describe("The context window you set for this model, or null for the 128K default."),
+  supportsTools: z.boolean().optional().describe("False when this model is sent no tools."),
 });
 
 export const ModelSettingsRequestSchema = z

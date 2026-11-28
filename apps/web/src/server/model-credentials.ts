@@ -340,7 +340,7 @@ export type RoleModelChoice = Readonly<
     readonly {
       credentialId: string;
       model: string;
-      contextWindow?: number | undefined;
+      contextWindow?: number | null | undefined;
       supportsTools?: boolean | undefined;
       effort?: EffortLevel | null | undefined;
     }[]
@@ -516,6 +516,8 @@ export interface RoleAssignmentView {
   credentialId: string;
   model: string;
   effort: EffortLevel | null;
+  contextWindow: number | null;
+  supportsTools: boolean;
 }
 
 export interface ModelsOverview {
@@ -555,6 +557,8 @@ export async function modelsOverview(
       credentialId: row.credentialId,
       model: row.model,
       effort: row.effort ?? null,
+      contextWindow: row.contextWindow ?? null,
+      supportsTools: row.supportsTools,
     });
   const settings = loaded.settings[0];
   return {

@@ -8,6 +8,7 @@ import {
   orderedProviders,
   pastedKeyPreview,
   settingsRequest,
+  withModel,
 } from "./models-settings";
 
 const catalog = loadProviderCatalog();
@@ -118,5 +119,45 @@ describe("settingsRequest", () => {
       worker: [{ credentialId: "c1", model: "m" }],
       fast: [{ credentialId: "c1", model: "m" }],
     });
+  });
+
+  it("keeps each model's context window and tools switch so saving the page never resets them", () => {
+    expect(
+      settingsRequest(
+        {
+          planner: [
+            { credentialId: "c1", model: "m", contextWindow: 32_000, supportsTools: false },
+          ],
+          worker: [{ credentialId: "c1", model: "m", contextWindow: null, supportsTools: true }],
+          fast: [{ credentialId: "c1", model: "m" }],
+        },
+        {
+          fallbackToFree: false,
+          useFreeModels: false,
+          runCapUsd: 2,
+          monthCapUsd: 20,
+          unpricedTokenCap: 300_000,
+        },
+      ).roles,
+    ).toEqual({
+      planner: [{ credentialId: "c1", model: "m", contextWindow: 32_000, supportsTools: false }],
+      worker: [{ credentialId: "c1", model: "m", contextWindow: null, supportsTools: true }],
+      fast: [{ credentialId: "c1", model: "m" }],
+    });
+  });
+
+  it("typing a different model id drops the old model's effort, context window and tools switch", () => {
+    expect(
+      withModel(
+        {
+          credentialId: "c1",
+          model: "m",
+          effort: "high",
+          contextWindow: 32_000,
+          supportsTools: false,
+        },
+        "n",
+      ),
+    ).toEqual({ credentialId: "c1", model: "n", effort: null });
   });
 });

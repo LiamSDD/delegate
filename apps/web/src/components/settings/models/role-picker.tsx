@@ -4,19 +4,15 @@ import {
   catalogProvider,
   loadProviderCatalog,
   MODEL_ROLES,
-  type EffortLevel,
   type ModelRole,
 } from "@delegate/runtime";
 
-import { MODELS_COPY, modelSuggestions } from "@/lib/models-settings";
+import { MODELS_COPY, modelSuggestions, withModel, type RoleEntry } from "@/lib/models-settings";
 
 import { type CredentialRow } from "./credential-list";
 import { inputClass } from "./shared";
 
-export type RoleChoice = Record<
-  ModelRole,
-  { credentialId: string; model: string; effort?: EffortLevel | null }[]
->;
+export type RoleChoice = Record<ModelRole, RoleEntry[]>;
 
 const ROLE_TEXT: Record<ModelRole, { label: string; help: string }> = {
   planner: { label: "Planner", help: "Plans the work and writes the final deliverable." },
@@ -88,7 +84,7 @@ export function RolePicker({
                   if (choice === undefined) return;
                   onChange({
                     ...roles,
-                    [role]: [{ ...choice, model: event.target.value, effort: null }],
+                    [role]: [withModel(choice, event.target.value)],
                   });
                 }}
               />

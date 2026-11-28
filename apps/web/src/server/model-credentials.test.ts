@@ -182,7 +182,13 @@ describe("model credential store", () => {
     expect(byok?.roles.fast[0]).not.toHaveProperty("effort");
     const overview = await modelsOverview(store, session, new Date("2026-11-28T10:00:00Z"));
     expect(overview.roles.planner).toEqual([
-      { credentialId: summary.id, model: "claude-opus-5-5", effort: "xhigh" },
+      {
+        credentialId: summary.id,
+        model: "claude-opus-5-5",
+        effort: "xhigh",
+        contextWindow: null,
+        supportsTools: true,
+      },
     ]);
     expect(overview.roles.worker[0]?.effort).toBeNull();
     const openai = await saveCredential(store, {

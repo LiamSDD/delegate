@@ -32,6 +32,8 @@ const AssignmentSchema = z.object({
   credentialId: z.string(),
   model: z.string(),
   effort: EffortLevelSchema.nullable().default(null),
+  contextWindow: z.number().int().positive().nullable().optional(),
+  supportsTools: z.boolean().optional(),
 });
 
 export const PickerOverviewSchema = z.object({
@@ -75,6 +77,8 @@ export interface PickerAssignment {
   credentialId: string;
   model: string;
   effort: EffortLevel | null;
+  contextWindow?: number | null | undefined;
+  supportsTools?: boolean | undefined;
 }
 
 export type PickerRoles = Record<ModelRole, PickerAssignment[]>;
@@ -260,14 +264,22 @@ export function chooseModelBody(
   const levels =
     provider === undefined ? [] : (modelParameters(provider, target.model).effort?.levels ?? []);
   const effort = carried !== null && levels.includes(carried) ? carried : null;
-  const entry = (): PickerAssignment => ({
-    credentialId: target.credentialId,
-    model: target.model,
-    effort,
-  });
+  const anyRole = PRIMARY_ORDER.flatMap((role) => overview.roles[role]).find((entry) =>
+    sameModel(entry, target),
+  );
+  const entry = (role: ModelRole): PickerAssignment => {
+    const kept = overview.roles[role].find((saved) => sameModel(saved, target)) ?? anyRole;
+    return {
+      credentialId: target.credentialId,
+      model: target.model,
+      effort,
+      ...(kept?.contextWindow === undefined ? {} : { contextWindow: kept.contextWindow }),
+      ...(kept?.supportsTools === undefined ? {} : { supportsTools: kept.supportsTools }),
+    };
+  };
   return {
     ...settingsOf(overview),
-    roles: { planner: [entry()], worker: [entry()], fast: [entry()] },
+    roles: { planner: [entry("planner")], worker: [entry("worker")], fast: [entry("fast")] },
     useFreeModels: false,
   };
 }

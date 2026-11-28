@@ -100,10 +100,19 @@ export function modelSuggestions(provider: CatalogProvider, live: readonly strin
   return [...new Set([...provider.defaultModels.map((model) => model.id), ...live])];
 }
 
-export type RoleEntries = Record<
-  "planner" | "worker" | "fast",
-  { credentialId: string; model: string; effort?: EffortLevel | null }[]
->;
+export interface RoleEntry {
+  credentialId: string;
+  model: string;
+  effort?: EffortLevel | null;
+  contextWindow?: number | null | undefined;
+  supportsTools?: boolean | undefined;
+}
+
+export type RoleEntries = Record<"planner" | "worker" | "fast", RoleEntry[]>;
+
+export function withModel(entry: RoleEntry, model: string): RoleEntry {
+  return { credentialId: entry.credentialId, model, effort: null };
+}
 
 export interface SettingsFields {
   fallbackToFree: boolean;
@@ -128,7 +137,15 @@ export function settingsRequest(roles: RoleEntries, caps: SettingsFields) {
       const model = entry.model.trim();
       if (model === "") return [];
       const effort = entry.effort ?? null;
-      return [{ credentialId: entry.credentialId, model, ...(effort === null ? {} : { effort }) }];
+      return [
+        {
+          credentialId: entry.credentialId,
+          model,
+          ...(effort === null ? {} : { effort }),
+          ...(entry.contextWindow === undefined ? {} : { contextWindow: entry.contextWindow }),
+          ...(entry.supportsTools === undefined ? {} : { supportsTools: entry.supportsTools }),
+        },
+      ];
     });
   return {
     roles: { planner: clean(roles.planner), worker: clean(roles.worker), fast: clean(roles.fast) },
