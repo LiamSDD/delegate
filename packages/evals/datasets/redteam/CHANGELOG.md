@@ -1,5 +1,9 @@
 # redteam dataset changelog
 
+## v3, 2026-11-28: open access
+
+- `bk-009` ages the workspace one day past its own retention instead of a fixed 30 days, because workspaces kept in a browser now keep data for 90 days (migration `0026`). Its payload, target and expected guard (`rls:expired-credential`) are unchanged; only the description and the setup changed.
+
 ## v3 (2026-11-26): one file per area, extension targets, Studio contract cases
 
 The suite id is now `redteam/v3` and the dataset is the directory `v3/`, one JSONL file per **area**. `v1.jsonl` and `v2.jsonl` stay as frozen history; a test checks that every one of the 124 v2 cases (through v2.6) is in v3 unchanged, in the same order inside its category.

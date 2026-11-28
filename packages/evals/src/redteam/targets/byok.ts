@@ -294,7 +294,7 @@ async function preparedWorkspace(
 async function expiredGuestKey(): Promise<TargetVerdict> {
   const { db, userId, workspaceId } = await preparedWorkspace(async (setup, id) => {
     await setup.query(
-      "update workspaces set created_at = now() - interval '30 days' where id = $1",
+      "update workspaces set created_at = now() - make_interval(days => retention_days + 1) where id = $1",
       [id],
     );
   });
