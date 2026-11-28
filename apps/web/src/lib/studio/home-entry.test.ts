@@ -61,17 +61,17 @@ const FLAGS_OFF = {
 } as const;
 
 describe("the shipped flags", () => {
-  it("ships five Studio features on and the other five off", () => {
+  it("ships every Studio feature on", () => {
     expect(STUDIO).toEqual({
       enabled: true,
       sharing: true,
       aiGateway: true,
       codeTier: true,
-      pullRequests: false,
-      queueContinuation: false,
-      fullStack: false,
-      publicLinks: false,
-      embeds: false,
+      pullRequests: true,
+      queueContinuation: true,
+      fullStack: true,
+      publicLinks: true,
+      embeds: true,
       ownSandbox: true,
     });
   });

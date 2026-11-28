@@ -563,7 +563,8 @@ describe("the plan, the ADR and the code say the same thing", () => {
     const code = read("packages/studio/src/code.ts");
     expect(code).toContain('"--ignore-scripts"');
     const flags = studioFlags();
-    expect(flags.publicLinks).toBe(false);
+    expect(caseIds("studio-public").length).toBeGreaterThanOrEqual(flags.publicLinks ? 30 : 0);
+    expect(caseIds("studio-embed").length).toBeGreaterThanOrEqual(flags.embeds ? 15 : 0);
     expect(caseIds("studio-fullstack").length).toBeGreaterThanOrEqual(flags.fullStack ? 8 : 0);
     expect(read("apps/web/src/flags.ts")).toContain(
       "CODE_TIER: Readonly<{ guests: boolean }> = { guests: true }",

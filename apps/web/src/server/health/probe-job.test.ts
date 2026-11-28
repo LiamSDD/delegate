@@ -232,11 +232,11 @@ describe("maybeProbe", () => {
 });
 
 describe("probeAfterRun", () => {
-  it("schedules nothing while the HEALTH flag is off", () => {
+  it("schedules nothing while health is switched off", () => {
     const scheduled: (() => Promise<void>)[] = [];
     expect(
       probeAfterRun(app, {
-        env: { NODE_ENV: "production", DELEGATE_HEALTH: "1" },
+        env: { NODE_ENV: "production", DELEGATE_HEALTH: "0" },
         schedule: (task) => scheduled.push(task),
       }),
     ).toBe(false);
@@ -300,12 +300,12 @@ describe("GET /api/internal/models/health", () => {
     expect(fake.providerCalls).toBe(0);
   });
 
-  it("the cron route skips while the HEALTH flag is off", async () => {
+  it("the cron route skips while health is switched off", async () => {
     const fake = fakeDeps({ slot: true });
     const res = await handleModelHealth(
       request({ authorization: "Bearer s" }),
       fake.deps,
-      { ...LIVE_ENV, CRON_SECRET: "s", NODE_ENV: "production" },
+      { ...LIVE_ENV, CRON_SECRET: "s", NODE_ENV: "production", DELEGATE_HEALTH: "0" },
       fake.jobOptions,
     );
     expect(res.status).toBe(200);

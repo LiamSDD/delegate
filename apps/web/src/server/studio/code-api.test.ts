@@ -265,19 +265,19 @@ describe("code tier API", () => {
 
   it("builds next-fullstack only while full-stack is on, with or without GitHub", async () => {
     const brief = { brief: "A SaaS with sign-in and payments", templateId: "next-fullstack" };
-    const off = wire({ fake: { guest: false } });
-    const refused = await handleCreateCodeProject(
-      studioTestRequest("/api/studio/code/projects", json(brief)),
-      off.deps,
-      { NODE_ENV: "production" },
-    );
-    expect(refused.status).toBe(400);
-    expect(off.deps.tasks).toHaveLength(0);
-
     const shipped = STUDIO as Record<keyof typeof STUDIO, boolean>;
     const before = shipped.fullStack;
-    shipped.fullStack = true;
     try {
+      shipped.fullStack = false;
+      const off = wire({ fake: { guest: false } });
+      const refused = await handleCreateCodeProject(
+        studioTestRequest("/api/studio/code/projects", json(brief)),
+        off.deps,
+        { NODE_ENV: "production" },
+      );
+      expect(refused.status).toBe(400);
+      expect(off.deps.tasks).toHaveLength(0);
+      shipped.fullStack = true;
       const on = wire({ fake: { guest: false } });
       const started = await handleCreateCodeProject(
         studioTestRequest("/api/studio/code/projects", json(brief)),

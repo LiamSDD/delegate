@@ -240,7 +240,11 @@ describe("public links API", () => {
   it("answers 404 while the flag is off", async () => {
     const owner = await guest();
     const deps = apiDeps();
-    const off = { NODE_ENV: "production", STUDIO_PUBLIC_ORIGIN: PUBLIC_ORIGIN };
+    const off = {
+      NODE_ENV: "production",
+      DELEGATE_STUDIO: "0",
+      STUDIO_PUBLIC_ORIGIN: PUBLIC_ORIGIN,
+    };
     for (const response of [
       await handlePublishPublic(request("/x", owner, { body: {} }), randomUUID(), deps, off),
       await handlePublicDecision(request("/x", owner, { body: {} }), randomUUID(), deps, off),

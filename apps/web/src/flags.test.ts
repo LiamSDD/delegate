@@ -109,11 +109,15 @@ describe("isByokEnabled", () => {
 });
 
 describe("isHealthEnabled", () => {
-  it("free-tier health is off until its flip, and the env switch cannot turn it on in production", () => {
-    expect(HEALTH).toEqual({ probes: false, statusPage: false });
+  it("free-tier health ships on, and the env switch cannot change production except to kill it", () => {
+    expect(HEALTH).toEqual({ probes: true, statusPage: true });
+    const off = { probes: false, statusPage: false };
     for (const feature of ["probes", "statusPage"] as const) {
-      expect(isHealthEnabled({ NODE_ENV: "production" }, feature)).toBe(false);
-      expect(isHealthEnabled({ NODE_ENV: "production", DELEGATE_HEALTH: "1" }, feature)).toBe(
+      expect(isHealthEnabled({ NODE_ENV: "production" }, feature)).toBe(true);
+      expect(isHealthEnabled({ NODE_ENV: "production", DELEGATE_HEALTH: "0" }, feature)).toBe(
+        false,
+      );
+      expect(isHealthEnabled({ NODE_ENV: "production", DELEGATE_HEALTH: "1" }, feature, off)).toBe(
         false,
       );
       expect(isHealthEnabled({ NODE_ENV: "development", DELEGATE_HEALTH: "1" }, feature)).toBe(
@@ -148,17 +152,17 @@ describe("isCodeTierOpenTo", () => {
 });
 
 describe("what Studio ships", () => {
-  it("ships the kit, sharing, AI gateway, code tier and own sandboxes, and nothing unverified", () => {
+  it("ships every Studio surface, embeds and public links included", () => {
     expect(STUDIO).toEqual({
       enabled: true,
       sharing: true,
-      pullRequests: false,
+      pullRequests: true,
       aiGateway: true,
-      queueContinuation: false,
+      queueContinuation: true,
       codeTier: true,
-      fullStack: false,
-      publicLinks: false,
-      embeds: false,
+      fullStack: true,
+      publicLinks: true,
+      embeds: true,
       ownSandbox: true,
     });
   });

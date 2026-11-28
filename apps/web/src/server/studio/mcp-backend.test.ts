@@ -232,7 +232,11 @@ describe("studio_embed through the MCP backend", () => {
     expect(studioMcpBackend({ ...context, env: EMBED_ENV })?.embed).toBeTypeOf("function");
     const kitOnly = studioMcpBackend({
       ...context,
-      env: { NODE_ENV: "production", STUDIO_PUBLIC_ORIGIN: "https://embed.example" },
+      env: {
+        NODE_ENV: "production",
+        DELEGATE_STUDIO: "0",
+        STUDIO_PUBLIC_ORIGIN: "https://embed.example",
+      },
     });
     expect(kitOnly?.embed).toBeUndefined();
   });
