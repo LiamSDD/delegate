@@ -4,6 +4,7 @@ export * from "./events";
 export * from "./models";
 export * from "./budget";
 export * from "./router";
+export * from "./daily-allowance";
 export * from "./prompts";
 export * from "./providers";
 export * from "./missions";

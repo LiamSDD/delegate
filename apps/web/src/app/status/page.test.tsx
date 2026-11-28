@@ -33,6 +33,9 @@ describe("/status", () => {
       "Measured by Delegate&#x27;s own probes: one short text call and one tool call per model",
     );
     expect(html).toContain(
+      "Models without tool support, and providers with a daily cap or one call at a time, get the text call only.",
+    );
+    expect(html).toContain(
       "Models used only when a run can wait minutes for an answer are not checked.",
     );
     expect(html).toContain("No checks yet");

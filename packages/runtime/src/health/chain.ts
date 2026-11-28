@@ -1,3 +1,4 @@
+import { dailyAllowanceLeft, takeDailyAllowance } from "../daily-allowance";
 import {
   isProviderAvailable,
   type ChainEntry,
@@ -12,7 +13,10 @@ export const FREE_PROBE_LIMITS = {
   maxEntries: 24,
   concurrency: 2,
   keylessEveryMs: 60 * 60_000,
+  dailyShare: 0.1,
 } as const;
+
+const DAY_MS = 24 * 60 * 60_000;
 
 const ROLES = ["planner", "worker", "fast"] as const;
 const UNPROBED_KINDS = new Set<ProviderConfig["kind"]>(["webllm", "ollama", "anthropic"]);
@@ -34,6 +38,29 @@ export interface ProbeTargetOptions {
   includeOffline?: boolean;
 }
 
+export function isMeteredProvider(provider: ProviderConfig): boolean {
+  return (
+    provider.limits?.requestsPerDay !== undefined || provider.limits?.maxConcurrent !== undefined
+  );
+}
+
+export function probeIntervalMs(provider: ProviderConfig, entriesOnProvider: number): number {
+  const perDay = provider.limits?.requestsPerDay;
+  if (perDay !== undefined)
+    return Math.max(
+      FREE_PROBE_LIMITS.keylessEveryMs,
+      Math.ceil(
+        (DAY_MS * Math.max(1, entriesOnProvider)) / (perDay * FREE_PROBE_LIMITS.dailyShare),
+      ),
+    );
+  if (provider.keyless || isMeteredProvider(provider)) return FREE_PROBE_LIMITS.keylessEveryMs;
+  return 0;
+}
+
+export function probeKinds(entry: ChainEntry): ProbeKind[] {
+  return entry.supportsTools && !isMeteredProvider(entry.provider) ? ["text", "tool"] : ["text"];
+}
+
 export function freeProbeTargets(
   config: ModelsConfig,
   env: Env,
@@ -43,7 +70,7 @@ export function freeProbeTargets(
 ): ChainEntry[] {
   const providers = new Map(config.providers.map((provider) => [provider.id, provider]));
   const seen = new Set<string>();
-  const targets: ChainEntry[] = [];
+  const candidates: ChainEntry[] = [];
   for (const role of ROLES) {
     for (const entry of config.roles[role]) {
       const key = probeKey(entry.provider, entry.model);
@@ -52,10 +79,7 @@ export function freeProbeTargets(
       seen.add(key);
       const provider = providers.get(entry.provider);
       if (provider === undefined || !isFreeServerProvider(provider, env)) continue;
-      const last = lastProbedAt.get(key);
-      if (provider.keyless && last !== undefined && now - last < FREE_PROBE_LIMITS.keylessEveryMs)
-        continue;
-      targets.push({
+      candidates.push({
         role,
         provider,
         model: entry.model,
@@ -70,7 +94,14 @@ export function freeProbeTargets(
       });
     }
   }
-  return targets;
+  const perProvider = new Map<string, number>();
+  for (const entry of candidates)
+    perProvider.set(entry.provider.id, (perProvider.get(entry.provider.id) ?? 0) + 1);
+  return candidates.filter((entry) => {
+    const last = lastProbedAt.get(probeKey(entry.provider.id, entry.model));
+    const interval = probeIntervalMs(entry.provider, perProvider.get(entry.provider.id) ?? 1);
+    return last === undefined || now - last >= interval;
+  });
 }
 
 export interface ProbeFreeChainInput {
@@ -80,12 +111,6 @@ export interface ProbeFreeChainInput {
   createProvider: (entry: ChainEntry) => ModelProvider;
   now?: () => number;
   signal?: AbortSignal;
-}
-
-interface ProbeJob {
-  entry: ChainEntry;
-  kind: ProbeKind;
-  provider: () => ModelProvider;
 }
 
 function unbuildableProvider(id: string, error: unknown): ModelProvider {
@@ -124,19 +149,46 @@ async function runPool<T, R>(
   items: readonly T[],
   concurrency: number,
   signal: AbortSignal | undefined,
-  work: (item: T) => Promise<R | undefined>,
+  lane: (item: T) => { id: string; limit: number },
+  work: (item: T) => Promise<R[]>,
 ): Promise<R[]> {
-  const results: (R | undefined)[] = new Array<R | undefined>(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length && signal?.aborted !== true) {
-      const index = next;
-      next += 1;
-      results[index] = await work(items[index] as T);
-    }
+  const results: R[][] = items.map(() => []);
+  const pending = items.map((_, index) => index);
+  const busy = new Map<string, number>();
+  const running = new Set<Promise<void>>();
+  let failure: { error: unknown } | undefined;
+  const free = (item: T) => {
+    const { id, limit } = lane(item);
+    return (busy.get(id) ?? 0) < limit;
   };
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => worker()));
-  return results.filter((result): result is R => result !== undefined);
+  while (pending.length > 0 && signal?.aborted !== true && failure === undefined) {
+    const pick = pending.findIndex((index) => free(items[index] as T));
+    if (running.size >= concurrency || pick === -1) {
+      await Promise.race(running);
+      continue;
+    }
+    const [index] = pending.splice(pick, 1) as [number];
+    const item = items[index] as T;
+    const { id } = lane(item);
+    busy.set(id, (busy.get(id) ?? 0) + 1);
+    const task: Promise<void> = work(item)
+      .then(
+        (found) => {
+          results[index] = found;
+        },
+        (error: unknown) => {
+          failure ??= { error };
+        },
+      )
+      .finally(() => {
+        busy.set(id, (busy.get(id) ?? 1) - 1);
+        running.delete(task);
+      });
+    running.add(task);
+  }
+  await Promise.all(running);
+  if (failure !== undefined) throw failure.error;
+  return results.flat();
 }
 
 export async function probeFreeChain(input: ProbeFreeChainInput): Promise<ProbeResult[]> {
@@ -145,23 +197,33 @@ export async function probeFreeChain(input: ProbeFreeChainInput): Promise<ProbeR
     0,
     FREE_PROBE_LIMITS.maxEntries,
   );
-  const jobs = targets.flatMap((entry): ProbeJob[] => {
-    const provider = lazyProvider(entry, input.createProvider);
-    return entry.supportsTools
-      ? [
-          { entry, kind: "text", provider },
-          { entry, kind: "tool", provider },
-        ]
-      : [{ entry, kind: "text", provider }];
-  });
   const signal = input.signal;
-  return runPool(jobs, FREE_PROBE_LIMITS.concurrency, signal, async (job) => {
-    const result = await probeEntry(job.entry, job.provider(), {
-      kind: job.kind,
-      now,
-      secrets: ownerSecrets(job.entry.provider, input.env),
-      ...(signal === undefined ? {} : { signal }),
-    });
-    return signal?.aborted === true && !result.ok ? undefined : result;
-  });
+  const aborted = () => signal?.aborted === true;
+  return runPool(
+    targets,
+    FREE_PROBE_LIMITS.concurrency,
+    signal,
+    (entry) => ({
+      id: entry.provider.id,
+      limit: entry.provider.limits?.maxConcurrent ?? FREE_PROBE_LIMITS.concurrency,
+    }),
+    async (entry) => {
+      const provider = lazyProvider(entry, input.createProvider);
+      const results: ProbeResult[] = [];
+      for (const kind of probeKinds(entry)) {
+        if (aborted()) break;
+        if (dailyAllowanceLeft(entry.provider, now()) === 0) break;
+        takeDailyAllowance(entry.provider, now());
+        const result = await probeEntry(entry, provider(), {
+          kind,
+          now,
+          secrets: ownerSecrets(entry.provider, input.env),
+          ...(signal === undefined ? {} : { signal }),
+        });
+        if (aborted() && !result.ok) break;
+        results.push(result);
+      }
+      return results;
+    },
+  );
 }

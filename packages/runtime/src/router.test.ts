@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { dailyAllowanceLeft, takeDailyAllowance } from "./daily-allowance";
 import { type ModelFallbackPayload } from "./events";
 import { type ModelsConfig, parseModelsConfig, type ChainEntry } from "./models";
 import {
@@ -673,6 +674,20 @@ describe("ModelRouter daily allowance", () => {
     );
     second.advance(DAY_MS);
     await expect(second.router.open("worker", request)).resolves.toMatchObject({ provider: "a" });
+  });
+
+  it("counts calls made outside the router, such as health probes, against the allowance", async () => {
+    const limited = dailyLimitedConfig(2);
+    const provider = limited.providers.find((candidate) => candidate.id === "a");
+    if (provider === undefined) throw new Error("a");
+    const { router, providers } = setup(limited);
+    takeDailyAllowance(provider, 1_000_000);
+    await drain((await router.open("worker", request)).events);
+    expect(dailyAllowanceLeft(provider, 1_000_000)).toBe(0);
+    await expect(router.open("worker", request)).rejects.toMatchObject({
+      attempts: [expect.objectContaining({ provider: "a", reason: "rate_limited" })],
+    });
+    expect(providers.a.calls).toHaveLength(1);
   });
 
   it("falls through to the next entry when the allowance is spent", async () => {

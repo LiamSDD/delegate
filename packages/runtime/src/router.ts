@@ -1,3 +1,4 @@
+import { dailyAllowanceWaitMs, resetDailyAllowances, takeDailyAllowance } from "./daily-allowance";
 import {
   type FallbackReason,
   type ModelFallbackPayload,
@@ -166,29 +167,10 @@ class TokenBucket {
 }
 
 const PROCESS_STATES = new Map<string, ProviderState>();
-const DAILY_ALLOWANCES = new Map<string, { day: number; used: number }>();
-const DAY_MS = 24 * 60 * 60_000;
 
 export function resetProcessRouterState(): void {
   PROCESS_STATES.clear();
-  DAILY_ALLOWANCES.clear();
-}
-
-function dailyWaitMs(entry: ChainEntry, now: number): number {
-  const perDay = entry.provider.limits?.requestsPerDay;
-  if (perDay === undefined) return 0;
-  const day = Math.floor(now / DAY_MS);
-  const allowance = DAILY_ALLOWANCES.get(entry.provider.id);
-  if (allowance?.day !== day || allowance.used < perDay) return 0;
-  return (day + 1) * DAY_MS - now;
-}
-
-function takeDaily(entry: ChainEntry, now: number): void {
-  if (entry.provider.limits?.requestsPerDay === undefined) return;
-  const day = Math.floor(now / DAY_MS);
-  const allowance = DAILY_ALLOWANCES.get(entry.provider.id);
-  if (allowance?.day === day) allowance.used += 1;
-  else DAILY_ALLOWANCES.set(entry.provider.id, { day, used: 1 });
+  resetDailyAllowances();
 }
 
 function stateKey(entry: ChainEntry): string {
@@ -510,7 +492,7 @@ export class ModelRouter {
       return { reason: "unhealthy", retryAfterMs: state.unhealthyUntil - now };
     if (state.blockedUntil > now)
       return { reason: "rate_limited", retryAfterMs: state.blockedUntil - now };
-    const dailyWait = dailyWaitMs(entry, now);
+    const dailyWait = dailyAllowanceWaitMs(entry.provider, now);
     if (dailyWait > 0) return { reason: "rate_limited", retryAfterMs: dailyWait };
 
     const tokenCost = promptTokens + request.maxTokens;
@@ -522,7 +504,7 @@ export class ModelRouter {
     if (wait > 0) return { reason: "rate_limited", retryAfterMs: wait };
     state.requests?.take(1);
     state.tokens?.take(tokenCost);
-    takeDaily(entry, now);
+    takeDailyAllowance(entry.provider, now);
     return undefined;
   }
 
