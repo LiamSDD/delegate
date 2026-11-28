@@ -1,4 +1,4 @@
-import { type CredentialFieldName } from "./providers/catalog";
+import { loadProviderCatalog, type CredentialFieldName } from "./providers/catalog";
 import { type ModelRole } from "./events";
 import { type ModelPrice } from "./pricing";
 
@@ -37,11 +37,29 @@ export function hasByokEntries(byok: RunByok | undefined): byok is RunByok {
   return byok !== undefined && Object.values(byok.roles).some((entries) => entries.length > 0);
 }
 
+function serviceAccountSecrets(json: string): string[] {
+  try {
+    const parsed = JSON.parse(json) as unknown;
+    if (typeof parsed !== "object" || parsed === null) return [];
+    const { private_key: key, private_key_id: keyId } = parsed as Record<string, unknown>;
+    return [key, keyId].filter((value): value is string => typeof value === "string");
+  } catch {
+    return [];
+  }
+}
+
 export function byokSecretValues(byok: RunByok | undefined): string[] {
   if (byok === undefined) return [];
-  return byok.credentials.flatMap((credential) =>
-    Object.values(credential.values).filter(
-      (value): value is string => typeof value === "string" && value.length >= 4,
-    ),
-  );
+  const catalog = loadProviderCatalog();
+  return byok.credentials.flatMap((credential) => {
+    const provider = catalog.providers.find((entry) => entry.id === credential.providerId);
+    const secretFields = new Set(
+      (provider?.fields ?? []).filter((field) => field.secret).map((field) => field.name),
+    );
+    return Object.entries(credential.values).flatMap(([name, value]) => {
+      if (typeof value !== "string" || value.length < 4) return [];
+      if (name === "serviceAccountJson") return [value, ...serviceAccountSecrets(value)];
+      return provider === undefined || secretFields.has(name as CredentialFieldName) ? [value] : [];
+    });
+  });
 }

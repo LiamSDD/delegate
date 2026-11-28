@@ -17,6 +17,7 @@ import {
   type RunMissionResult,
   RUNTIME_PROMPT_FILES,
   type RuntimePrompts,
+  byokSecretValues,
   type RunByok,
   type RunEventDraft,
 } from "@delegate/runtime/server";
@@ -78,10 +79,7 @@ export interface RuntimeRunnerOptions {
 }
 
 function byokSecrets(byok: RunByok | null): string[] {
-  if (byok === null) return [];
-  return byok.credentials.flatMap((credential) =>
-    Object.values(credential.values).filter((value) => value.length >= 4),
-  );
+  return byok === null ? [] : byokSecretValues(byok);
 }
 
 function usageTotals(events: readonly { type: string; payload?: unknown }[]) {

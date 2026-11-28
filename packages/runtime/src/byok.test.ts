@@ -238,3 +238,45 @@ describe("byok providers", () => {
     expect(() => createServerProvider(entry, {})).toThrow(/No saved key/);
   });
 });
+
+describe("byok secret values", () => {
+  it("redacts only secret fields, never ordinary words such as a region", async () => {
+    const { byokSecretValues } = await import("./byok");
+    const secrets = byokSecretValues({
+      ...BYOK_OPUS,
+      credentials: [
+        {
+          credentialId: "v",
+          providerId: "vertex",
+          values: {
+            projectId: "acme-prod",
+            location: "global",
+            serviceAccountJson: JSON.stringify({
+              client_email: "runner@acme.iam.gserviceaccount.com",
+              private_key: [
+                "-----BEGIN",
+                "PRIVATE KEY-----\nabc\n-----END",
+                "PRIVATE KEY-----\n",
+              ].join(" "),
+              private_key_id: "0123456789abcdef",
+            }),
+          },
+        },
+        {
+          credentialId: "b",
+          providerId: "bedrock",
+          values: {
+            region: "us-east-1",
+            accessKeyId: "AKIAEXAMPLE",
+            secretAccessKey: "s3cr3t-value",
+          },
+        },
+      ],
+    });
+    expect(secrets).toContain("s3cr3t-value");
+    expect(secrets).toContain("0123456789abcdef");
+    expect(secrets.some((value) => value.includes("BEGIN PRIVATE KEY"))).toBe(true);
+    for (const plain of ["global", "acme-prod", "us-east-1", "AKIAEXAMPLE"])
+      expect(secrets, plain).not.toContain(plain);
+  });
+});
