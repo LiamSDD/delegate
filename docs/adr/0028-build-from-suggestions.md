@@ -26,8 +26,10 @@ The owner asked for a **Build** button on every suggestion Delegate makes and a 
 - Input `BuildBatchInputSchema`: the source run and 1 to 8 items, each a key and a `BuildSource` (`opportunity` or `plan-step`). Children are `studio-code` create runs, started through the same path as a single Build, so every child has its project row, scaffold version, quotas and events exactly as if it had been started alone.
 - A fixed plan, `queue`, `dispatch`, `settle`, on `runPlannedMission`; no planner model is used.
 - **Durable queue.** `build_batch_items (workspace_id, batch_run_id, item_key, status, position, child_run_id, attempts, next_attempt_at, created_at)` with FORCE row-level security and `unique (batch_run_id, item_key)`; `enqueue_build_items` assigns positions 1..n once, and `claim_next_build_item` hands out the lowest due position. Both are `SECURITY DEFINER` with `search_path` pinned. The event log stays the source of truth: `build.item.queued { key, position }`, `build.item.started { key, childRunId, projectId, templateId }` and `build.item.settled { key, status, childRunId? }` rebuild the queue view (`foldBuildBatch`), and the table only makes claiming safe across invocations.
-- **A quota refusal queues; it never fails.** When a child cannot start (sandbox share, the one active build a workspace may run, a busy model chain), the item goes back to the queue with `next_attempt_at` set from the refusal's reset time and the parent yields (ADR 0023 continuation) instead of holding a function. An item still queued 24 hours after it was queued settles `expired`. A started child settles with its own outcome: `verified`, `partial` or `failed`.
-- **Idempotent builds.** `build_sources (workspace_id, source_run_id, source_key)` is unique; a second Build of the same suggestion returns the first run with `reused: true` instead of a second project.
+- **A quota refusal queues; it never fails.** At most two children of one batch build at a time (`BUILD_BATCH_CONCURRENCY`), so a batch of eight does not take the free model chain and the sandbox share at once. When a child cannot start (sandbox share, a busy runner), the item goes back to the queue with `next_attempt_at` set from the refusal's reset time (never sooner than a minute) and the parent ends its invocation instead of holding a function. An item still queued 24 hours after it was queued settles `expired`. A started child settles with its own outcome: `verified`, `partial` or `failed`; an item that can no longer be built (its suggestion is gone, its template is not available) settles `failed` with the reason.
+- **Waiting is its own marker.** The batch ends a waiting invocation with `policy.decided` (`build-batch`, tool `build.wait`), not with the time-limit hand-off marker of ADR 0023, so the hand-off limit never fails a batch that is waiting on running builds or a quota reset. A waiting batch continues when its page is read, when one of its child builds settles (the child wakes its parent) or at the daily sweep; it does not use the continuation queue, which would poll every few seconds for up to a day.
+- **Idempotent builds.** `build_sources (workspace_id, source_run_id, source_key)` is unique; a second Build of the same suggestion returns the first run with `reused: true` instead of a second project. The row is claimed with pre-generated run and project ids before anything is created and released if the build cannot start.
+- **A single Build waits too.** When a single Build meets a spent quota, it becomes a one-item batch and answers `202 { queued: true, position: 1, batchRunId }`.
 - `CHILD_MISSION_IDS` gains `studio-code`; `build-batch` is not a child mission, so batches never nest and Autopilot cannot start one.
 - Policy `build-batch`: artifact writes only, publishing and pull requests denied, zero spend of Delegate's money. Starting a child is a system action recorded as `policy.decided` with tool `build.start_child`; the child runs under its own `studio-code` policy.
 
@@ -46,7 +48,7 @@ The free chain keeps `CODE_BUDGETS` and `CODE_LIMITS` and the kit fallback. The 
 
 - `POST /api/runs/:id/build` with `{ kind: "opportunity", opportunityId }` or `{ kind: "plan-step", stepId }`: `200 { runId, projectId, templateId, reused }`, or `202 { queued: true, position }` when it has to wait.
 - `POST /api/runs/:id/build-all` with optional `{ keys }` (default: every buildable item): `200 { batchRunId, items }`.
-- Both require a same-origin POST, a source run in the caller's workspace that has completed, and the code tier switched on for the caller.
+- Both require a same-origin POST (or an API token), a source run in the caller's workspace that has completed, and the code tier switched on. Both answer 404 while `BUILD.fromSuggestions` in `apps/web/src/flags.ts` is off (`DELEGATE_BUILD_FROM_SUGGESTIONS=1` turns it on outside production; `DELEGATE_STUDIO=0` turns it off everywhere).
 
 ## Alternatives rejected
 
@@ -57,6 +59,7 @@ The free chain keeps `CODE_BUDGETS` and `CODE_LIMITS` and the kit fallback. The 
 
 ## Consequences
 
-- One click can start up to eight code builds, so the sandbox meter and the per-workspace active-build rule decide how fast a batch drains; positions make that visible without saying who the visitor is.
+- One click can start up to eight code builds, so the sandbox meter and the batch's two build slots decide how fast a batch drains; positions make that visible without saying who the visitor is.
+- The code tier's project limit (`CODE_LIMITS.projects`) still applies: items past it settle `failed` with the limit's message until that limit is raised.
 - A batch run stays open until its last item settles or expires, at most a day after its last item was queued; the continuation queue carries it between invocations.
 - New workspace tables `build_batch_items` and `build_sources` are erased by `delete_workspace_data()` with the rest of the workspace.
