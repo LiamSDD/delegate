@@ -23,6 +23,9 @@ export const MODEL_CREDENTIAL_STATUSES = [
 ] as const;
 export type ModelCredentialStatus = (typeof MODEL_CREDENTIAL_STATUSES)[number];
 
+export const MODEL_EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
+export type ModelEffortLevel = (typeof MODEL_EFFORT_LEVELS)[number];
+
 export const modelCredentials = pgTable(
   "model_credentials",
   {
@@ -68,6 +71,7 @@ export const modelRoleAssignments = pgTable(
     model: text("model").notNull(),
     contextWindow: integer("context_window"),
     supportsTools: boolean("supports_tools").notNull().default(true),
+    effort: text("effort").$type<ModelEffortLevel>(),
   },
   (t) => [
     primaryKey({ name: "model_role_assignments_pk", columns: [t.workspaceId, t.role, t.position] }),

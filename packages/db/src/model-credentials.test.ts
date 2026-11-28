@@ -129,6 +129,59 @@ describe("model_credentials", () => {
     expect(await as(ids.ownerA, (tx) => tx.select().from(modelRoleAssignments))).toEqual([]);
   });
 
+  it("keeps an optional effort per assignment and refuses an unknown level", async () => {
+    const [cred] = await as(ids.ownerA, (tx) =>
+      tx.insert(modelCredentials).values(credential(ids.wsA, "Effort")).returning(),
+    );
+    if (cred === undefined) throw new Error("no credential");
+    await as(ids.ownerA, (tx) =>
+      tx.insert(modelRoleAssignments).values([
+        {
+          workspaceId: ids.wsA,
+          role: "planner",
+          position: 0,
+          credentialId: cred.id,
+          model: "claude-opus-5-5",
+          effort: "xhigh",
+        },
+        {
+          workspaceId: ids.wsA,
+          role: "worker",
+          position: 0,
+          credentialId: cred.id,
+          model: "claude-opus-5-5",
+        },
+      ]),
+    );
+    const rows = await as(ids.ownerA, (tx) =>
+      tx
+        .select({ role: modelRoleAssignments.role, effort: modelRoleAssignments.effort })
+        .from(modelRoleAssignments)
+        .where(eq(modelRoleAssignments.credentialId, cred.id))
+        .orderBy(modelRoleAssignments.role),
+    );
+    expect(rows).toEqual([
+      { role: "planner", effort: "xhigh" },
+      { role: "worker", effort: null },
+    ]);
+    for (const effort of ["low", "medium", "high", "max"] as const)
+      await as(ids.ownerA, (tx) =>
+        tx
+          .update(modelRoleAssignments)
+          .set({ effort })
+          .where(eq(modelRoleAssignments.credentialId, cred.id)),
+      );
+    await expectDatabaseError(
+      db.execute(
+        sql`update model_role_assignments set effort = 'turbo' where credential_id = ${cred.id}`,
+      ),
+      /model_role_assignments_effort/,
+    );
+    await as(ids.ownerA, (tx) =>
+      tx.delete(modelCredentials).where(eq(modelCredentials.id, cred.id)),
+    );
+  });
+
   it("refuses an assignment that points at another workspace's credential", async () => {
     const [foreign] = await as(ids.ownerB, (tx) =>
       tx.select({ id: modelCredentials.id }).from(modelCredentials),
