@@ -2,6 +2,8 @@ import { AgentSpecSchema } from "@delegate/runtime";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { INTEROP } from "@/flags";
+
 import { type ApiDeps, handleCreateRun, handleGetRun, handleListRuns } from "./api";
 import { createApiToken, revokeApiToken } from "./api-tokens";
 import { type AppDatabase, createPgliteAppDatabase } from "./db";
@@ -318,7 +320,10 @@ describe("/api/mcp saved agents and the 2026-07-28 revision", () => {
     );
     expect(legacyB).not.toContain("agent_ticket-sorter");
     const offA = await names(
-      await handleMcp(rpc("tools/list", {}, a.token), deps(), limiter, { env: {} }),
+      await handleMcp(rpc("tools/list", {}, a.token), deps(), limiter, {
+        env: {},
+        flags: { ...INTEROP, agentBuilder: false },
+      }),
     );
     expect(offA).not.toContain("agent_ticket-sorter");
     const called = await handleMcp(

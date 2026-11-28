@@ -1,6 +1,8 @@
 import { AgentSpecSchema, type AgentSpec, CustomAgentInputSchema } from "@delegate/runtime";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { INTEROP } from "@/flags";
+
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import type { MissionRunArgs, MissionRunner } from "../mission-runner";
 import { getRunRecord } from "../runs";
@@ -188,6 +190,7 @@ describe("webhook trigger", () => {
     const response = await handleAgentHook(hook(agent.id, token), agent.id, {
       ...hookDeps(),
       env: { NODE_ENV: "test" },
+      flags: { ...INTEROP, agentTriggers: false },
     });
     expect(response.status).toBe(404);
   });
@@ -223,7 +226,12 @@ describe("schedule trigger", () => {
     at.setUTCHours(20, 0, 0, 0);
     const deps = { ...hookDeps().api, now: () => at };
     const report = () => Response.json({ retention: {}, stalled: {} });
-    const off = await withScheduledAgents(report(), deps, { NODE_ENV: "test" });
+    const off = await withScheduledAgents(
+      report(),
+      deps,
+      { NODE_ENV: "test" },
+      { ...INTEROP, agentTriggers: false },
+    );
     expect(Object.keys((await off.json()) as object).sort()).toEqual(["retention", "stalled"]);
     const on = await withScheduledAgents(report(), deps, ON.env);
     const body = (await on.json()) as { agents: { started: number } };

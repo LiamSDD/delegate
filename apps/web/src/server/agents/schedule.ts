@@ -2,7 +2,7 @@ import { claimScheduledAgent, dueScheduledAgents } from "@delegate/db/custom-age
 import type { AgentSpec } from "@delegate/runtime";
 import { z } from "zod";
 
-import { isInteropEnabled, type InteropEnv } from "@/flags";
+import { INTEROP, type InteropEnv, type InteropFeature, isInteropEnabled } from "@/flags";
 
 import { type ApiDeps, NO_STORE } from "../api";
 import type { AppDatabase } from "../db";
@@ -56,8 +56,12 @@ export async function runDueScheduledAgents(
 
 const sweepHolder = globalThis as typeof globalThis & { __delegateAgentScheduleAt?: number };
 
-export function sweepScheduledAgentsOnTraffic(deps: ApiDeps, env: InteropEnv = process.env): void {
-  if (!isInteropEnabled("agentTriggers", env)) return;
+export function sweepScheduledAgentsOnTraffic(
+  deps: ApiDeps,
+  env: InteropEnv = process.env,
+  flags: Readonly<Record<InteropFeature, boolean>> = INTEROP,
+): void {
+  if (!isInteropEnabled("agentTriggers", env, flags)) return;
   const at = (deps.now?.() ?? new Date()).getTime();
   const last = sweepHolder.__delegateAgentScheduleAt ?? 0;
   if (at - last < TRAFFIC_SWEEP_EVERY_MS) return;
@@ -75,8 +79,9 @@ export async function withScheduledAgents(
   response: Response,
   deps: ApiDeps,
   env: InteropEnv = process.env,
+  flags: Readonly<Record<InteropFeature, boolean>> = INTEROP,
 ): Promise<Response> {
-  if (response.status !== 200 || !isInteropEnabled("agentTriggers", env)) return response;
+  if (response.status !== 200 || !isInteropEnabled("agentTriggers", env, flags)) return response;
   const report = z.record(z.string(), z.unknown()).parse(await response.json());
   const started = await runDueScheduledAgents(await deps.app(), deps.now?.() ?? new Date(), deps);
   return Response.json({ ...report, agents: { started } }, { status: 200, headers: NO_STORE });

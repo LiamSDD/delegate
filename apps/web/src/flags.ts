@@ -120,8 +120,8 @@ export type InteropFeature =
   | "integrationsPage";
 
 export const INTEROP: Readonly<Record<InteropFeature, boolean>> = {
-  agentBuilder: false,
-  agentTriggers: false,
+  agentBuilder: true,
+  agentTriggers: true,
   mcp2026: false,
   mcpTasks: false,
   mcpOAuth: false,

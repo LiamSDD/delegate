@@ -9,6 +9,8 @@ import {
 } from "@delegate/sdk/contract";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { INTEROP } from "@/flags";
+
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import type { MissionRunArgs, MissionRunner } from "../mission-runner";
 import { getRunRecord } from "../runs";
@@ -253,7 +255,7 @@ describe("agents API", () => {
 
   it("answers 404 on every agent operation while the agent builder is off", async () => {
     const { token } = await workspaceWithToken(app);
-    const off = v1({}, { env: { NODE_ENV: "test" } });
+    const off = v1({}, { env: { NODE_ENV: "test" }, flags: { ...INTEROP, agentBuilder: false } });
     for (const [method, path] of [
       ["GET", "/agents"],
       ["POST", "/agents"],

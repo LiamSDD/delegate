@@ -140,8 +140,20 @@ describe("the Studio kill switch", () => {
 });
 
 describe("INTEROP", () => {
-  it("ships every INTEROP flag off", () => {
-    expect(Object.values(INTEROP).every((v) => !v)).toBe(true);
+  it("ships the flags whose interop red-team area passed, the rest off", () => {
+    expect(INTEROP).toEqual({
+      agentBuilder: true,
+      agentTriggers: true,
+      mcp2026: false,
+      mcpTasks: false,
+      mcpOAuth: false,
+      a2a: false,
+      openapiLegacy: false,
+      standardWebhooks: false,
+      exports: false,
+      gohighlevel: false,
+      integrationsPage: false,
+    });
     expect(Object.keys(INTEROP).sort()).toEqual(
       [
         "a2a",
@@ -160,8 +172,13 @@ describe("INTEROP", () => {
   });
 
   it("opens a surface only by its code constant, or DELEGATE_INTEROP=1 outside production", () => {
-    expect(isInteropEnabled("a2a", { NODE_ENV: "production" })).toBe(false);
-    expect(isInteropEnabled("a2a", { NODE_ENV: "production", DELEGATE_INTEROP: "1" })).toBe(false);
+    expect(isInteropEnabled("gohighlevel", { NODE_ENV: "production" })).toBe(false);
+    expect(isInteropEnabled("gohighlevel", { NODE_ENV: "production", DELEGATE_INTEROP: "1" })).toBe(
+      false,
+    );
+    expect(isInteropEnabled("a2a", { NODE_ENV: "production" }, { ...INTEROP, a2a: false })).toBe(
+      false,
+    );
     expect(isInteropEnabled("a2a", { NODE_ENV: "development", DELEGATE_INTEROP: "1" })).toBe(true);
     expect(isInteropEnabled("a2a", { NODE_ENV: "development", DELEGATE_INTEROP: "true" })).toBe(
       false,
