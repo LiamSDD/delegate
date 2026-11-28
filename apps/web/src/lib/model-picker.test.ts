@@ -2,6 +2,7 @@ import { catalogProvider, loadProviderCatalog } from "@delegate/runtime";
 import { describe, expect, it } from "vitest";
 
 import {
+  applyBody,
   chooseModelBody,
   credentialForProvider,
   currentChoice,
@@ -9,6 +10,7 @@ import {
   effortOptions,
   freeModelsBody,
   moreModelGroups,
+  PickerOverviewSchema,
   readyGroups,
   triggerLabel,
   type PickerOverview,
@@ -68,15 +70,21 @@ describe("ready models", () => {
     ]);
   });
 
-  it("puts an assigned model the catalogue does not know first, named by its id", () => {
+  it("keeps catalogue order whatever is chosen and adds an unknown assigned id last", () => {
+    const sonnet = readyGroups(
+      overview({ roles: everyRole(CLAUDE, "claude-sonnet-5-5") }),
+      catalog,
+    );
+    expect(sonnet[0]?.models.map((model) => model.shortcut)).toEqual([1, 2, 3, 4]);
+    expect(sonnet[0]?.models[2]?.displayName).toBe("Claude Sonnet 5.5");
     const groups = readyGroups(
       overview({ roles: everyRole(CLAUDE, "claude-next-unreleased") }),
       catalog,
     );
-    expect(groups[0]?.models[0]).toMatchObject({
+    expect(groups[0]?.models[4]).toMatchObject({
       model: "claude-next-unreleased",
       displayName: "claude-next-unreleased",
-      shortcut: 1,
+      shortcut: 5,
     });
     expect(groups[0]?.models).toHaveLength(5);
   });
@@ -283,5 +291,47 @@ describe("more models", () => {
       )?.id,
     ).toBe(CLAUDE);
     expect(catalogProvider(catalog, "anthropic").name).toBe("Anthropic");
+  });
+});
+
+describe("route answers", () => {
+  it("reads the overview the settings route returns and refuses an unknown effort", () => {
+    const answer = {
+      credentials: [
+        {
+          ...credential(CLAUDE, "anthropic"),
+          fieldNames: ["apiKey"],
+          createdAt: "2026-11-28T10:00:00.000Z",
+        },
+      ],
+      roles: everyRole(CLAUDE, "claude-opus-5-5", "high"),
+      settings: null,
+    };
+    expect(PickerOverviewSchema.parse(answer).roles.worker[0]?.effort).toBe("high");
+    expect(
+      PickerOverviewSchema.parse({
+        ...answer,
+        roles: { planner: [], worker: [{ credentialId: CLAUDE, model: "m" }], fast: [] },
+      }).roles.worker[0]?.effort,
+    ).toBeNull();
+    expect(() =>
+      PickerOverviewSchema.parse({ ...answer, roles: everyRole(CLAUDE, "m", "turbo" as never) }),
+    ).toThrow();
+  });
+
+  it("applyBody predicts the overview the PUT returns, so the switch is instant", () => {
+    const before = overview({ settings: null });
+    const body = chooseModelBody(before, catalog, {
+      credentialId: CLAUDE,
+      model: "claude-opus-5-5",
+    });
+    const after = applyBody(before, body);
+    expect(after.roles).toEqual(body.roles);
+    expect(after.settings).toMatchObject({ useFreeModels: false, runCapUsd: 2, monthSpentUsd: 0 });
+    expect(currentChoice(after, catalog)).toMatchObject({
+      kind: "model",
+      model: "claude-opus-5-5",
+    });
+    expect(currentChoice(applyBody(after, freeModelsBody(after)), catalog).kind).toBe("free");
   });
 });

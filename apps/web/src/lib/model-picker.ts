@@ -1,5 +1,6 @@
 import {
   EFFORT_LABELS,
+  EffortLevelSchema,
   MODEL_ROLES,
   modelDisplayName,
   modelParameters,
@@ -9,6 +10,7 @@ import {
   type ModelRole,
   type ProviderCatalog,
 } from "@delegate/runtime";
+import { z } from "zod";
 
 import {
   CREDENTIAL_STATUS_TEXT,
@@ -17,6 +19,48 @@ import {
   type CheckLike,
   type SettingsFields,
 } from "./models-settings";
+
+const CREDENTIAL_STATUSES = [
+  "valid",
+  "invalid",
+  "no_credit",
+  "needs_field",
+  "unreachable",
+] as const;
+
+const AssignmentSchema = z.object({
+  credentialId: z.string(),
+  model: z.string(),
+  effort: EffortLevelSchema.nullable().default(null),
+});
+
+export const PickerOverviewSchema = z.object({
+  credentials: z.array(
+    z.object({
+      id: z.string(),
+      providerId: z.string(),
+      label: z.string(),
+      keyTail: z.string(),
+      expiresAt: z.string().nullable(),
+      lastStatus: z.enum(CREDENTIAL_STATUSES).nullable(),
+    }),
+  ),
+  roles: z.object({
+    planner: z.array(AssignmentSchema),
+    worker: z.array(AssignmentSchema),
+    fast: z.array(AssignmentSchema),
+  }),
+  settings: z
+    .object({
+      fallbackToFree: z.boolean(),
+      useFreeModels: z.boolean(),
+      runCapUsd: z.number(),
+      monthCapUsd: z.number(),
+      unpricedTokenCap: z.number(),
+      monthSpentUsd: z.number(),
+    })
+    .nullable(),
+});
 
 export interface PickerCredential {
   id: string;
@@ -102,7 +146,7 @@ export function readyGroups(overview: PickerOverview, catalog: ProviderCatalog):
       .filter((entry) => entry.credentialId === credential.id)
       .map((entry) => entry.model);
     const ids = [
-      ...new Set([...assigned, ...(provider?.defaultModels ?? []).map((model) => model.id)]),
+      ...new Set([...(provider?.defaultModels ?? []).map((model) => model.id), ...assigned]),
     ];
     const failed = credential.lastStatus !== null && credential.lastStatus !== "valid";
     return {
@@ -270,4 +314,16 @@ export function credentialForProvider(
 
 export function providerName(catalog: ProviderCatalog, providerId: string): string {
   return providerOf(catalog, providerId)?.name ?? providerId;
+}
+
+export function applyBody(overview: PickerOverview, body: PickerRequestBody): PickerOverview {
+  const { roles, ...fields } = body;
+  return {
+    ...overview,
+    roles: copyRoles(roles),
+    settings: {
+      monthSpentUsd: overview.settings?.monthSpentUsd ?? DEFAULT_MODEL_SETTINGS.monthSpentUsd,
+      ...fields,
+    },
+  };
 }
