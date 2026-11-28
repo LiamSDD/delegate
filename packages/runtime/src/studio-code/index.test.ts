@@ -327,6 +327,19 @@ describe("code source guard", () => {
     );
   });
 
+  it("refuses a secret read in a full-stack client component before any version holds it", () => {
+    const fullstack = templates.get("next-fullstack");
+    if (fullstack === null) throw new Error("missing");
+    const client = '"use client";\nexport const key = process.env.STRIPE_SECRET_KEY;\n';
+    expect(checkCodeSource(fullstack, "app/page.tsx", client)).toContain(
+      "reads process (environment, argv or exit)",
+    );
+    const integration = "export const key = process.env.HUBSPOT_CRM_API_KEY;\n";
+    expect(checkCodeSource(fullstack, "lib/features/crm.ts", integration)).toContain(
+      "reads process (environment, argv or exit)",
+    );
+  });
+
   it("refuses a file that carries a literal key", () => {
     const literal = ["sk", "live", "abcdefghijklmnop"].join("_");
     expect(
