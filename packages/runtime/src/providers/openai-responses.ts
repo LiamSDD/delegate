@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { redactSecrets } from "../redact";
-import { ProviderAuthError, type ProviderAuth } from "./auth";
+import { ProviderAuthError, sentSecrets, type ProviderAuth } from "./auth";
 import { SseLimitError, SseTimeoutError, parseSse, readBoundedText } from "./sse";
 import {
   classifyCredit,
@@ -162,7 +162,11 @@ export function createOpenAIResponsesProvider(options: OpenAIResponsesOptions): 
   const totalTimeoutMs = options.totalTimeoutMs ?? 600_000;
   const url = `${options.baseUrl.replace(/\/+$/, "")}/responses`;
 
-  async function open(request: ModelRequest, streamOptions?: StreamOptions): Promise<Response> {
+  async function open(
+    request: ModelRequest,
+    streamOptions: StreamOptions | undefined,
+    sent: Set<string>,
+  ): Promise<Response> {
     const headersTimeoutMs = streamOptions?.timeouts?.firstTokenMs ?? timeoutMs;
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -182,11 +186,17 @@ export function createOpenAIResponsesProvider(options: OpenAIResponsesOptions): 
     if (options.project !== undefined && options.project !== "")
       headers["openai-project"] = options.project;
     try {
-      Object.assign(headers, await options.auth.headers({ method: "POST", url, body }));
+      const signed = await options.auth.headers({ method: "POST", url, body });
+      for (const secret of sentSecrets(Object.values(signed))) sent.add(secret);
+      Object.assign(headers, signed);
       return await fetchImpl(url, { method: "POST", headers, body, redirect: "error", signal });
     } catch (error) {
       if (error instanceof ProviderAuthError)
-        throw new ProviderHttpError(options.id, error.status, error.message);
+        throw new ProviderHttpError(
+          options.id,
+          error.status,
+          redactSecrets(error.message, [...sent]),
+        );
       if (controller.signal.aborted) throw new ProviderTimeoutError(options.id, headersTimeoutMs);
       if (streamOptions?.signal?.aborted === true) throw error;
       throw new ProviderNetworkError(
@@ -203,7 +213,8 @@ export function createOpenAIResponsesProvider(options: OpenAIResponsesOptions): 
     streamOptions?: StreamOptions,
   ): AsyncGenerator<ModelStreamEvent> {
     const startedAt = Date.now();
-    const response = await open(request, streamOptions);
+    const sent = new Set<string>();
+    const response = await open(request, streamOptions, sent);
     if (!response.ok) {
       const text = (
         await readBoundedText(response.body, ERROR_BODY_MAX_BYTES, idleTimeoutMs)
@@ -212,7 +223,7 @@ export function createOpenAIResponsesProvider(options: OpenAIResponsesOptions): 
         throw new CreditExhaustedError(options.id);
       if (response.status === 429)
         throw new RateLimitedError(options.id, parseRetryAfter(response.headers, Date.now()));
-      throw new ProviderHttpError(options.id, response.status, redactSecrets(text));
+      throw new ProviderHttpError(options.id, response.status, redactSecrets(text, [...sent]));
     }
     if (response.body === null)
       throw new ProviderHttpError(options.id, response.status, "empty body");

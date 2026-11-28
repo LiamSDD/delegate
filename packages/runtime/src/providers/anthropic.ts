@@ -12,6 +12,7 @@ import {
   type Tool,
 } from "@anthropic-ai/sdk/resources/messages";
 
+import { redactSecrets } from "../redact";
 import {
   classifyCredit,
   CreditExhaustedError,
@@ -144,11 +145,16 @@ export function toAnthropicParams(request: ModelRequest): MessageCreateParamsStr
   return params;
 }
 
-function mapError(providerId: string, timeoutMs: number, error: unknown): unknown {
+function mapError(
+  providerId: string,
+  timeoutMs: number,
+  error: unknown,
+  secrets: readonly string[],
+): unknown {
   if (error instanceof APIConnectionTimeoutError)
     return new ProviderTimeoutError(providerId, timeoutMs);
   if (error instanceof APIConnectionError)
-    return new ProviderNetworkError(providerId, error.message);
+    return new ProviderNetworkError(providerId, redactSecrets(error.message, secrets));
   if (error instanceof APIError) {
     const status = typeof error.status === "number" ? error.status : 0;
     if (
@@ -160,7 +166,11 @@ function mapError(providerId: string, timeoutMs: number, error: unknown): unknow
       const headers = error.headers instanceof Headers ? error.headers : new Headers();
       return new RateLimitedError(providerId, parseRetryAfter(headers, Date.now()));
     }
-    return new ProviderHttpError(providerId, status, error.message.slice(0, 300));
+    return new ProviderHttpError(
+      providerId,
+      status,
+      redactSecrets(error.message, secrets).slice(0, 300),
+    );
   }
   return error;
 }
@@ -290,7 +300,7 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Mode
         }
       }
     } catch (error) {
-      throw mapError(id, timeoutMs, error);
+      throw mapError(id, timeoutMs, error, [apiKey]);
     }
 
     yield { type: "usage", usage: { ...usage } };

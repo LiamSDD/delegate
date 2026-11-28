@@ -751,6 +751,59 @@ describe("pluggable auth", () => {
     expect(JSON.parse(bodies[0] ?? "{}")).toEqual(seen[0]?.body);
   });
 
+  it("redacts the key from an error body that echoes it, whatever its shape", async () => {
+    const apiKey = ["zz", "custom", "value", "9876"].join("-");
+    const token = ["ya29", "AccessToken", "4321"].join(".");
+    const echo = (secret: string) => () =>
+      new Response(`{"error":{"message":"Invalid credential ${secret} for this project"}}`, {
+        status: 401,
+      });
+    const cases = [
+      createOpenAICompatibleProvider({
+        id: "custom",
+        baseUrl: "https://llm.test/v1",
+        apiKey,
+        fetch: fakeFetch(echo(apiKey)),
+      }),
+      createOpenAICompatibleProvider({
+        id: "azure-openai",
+        baseUrl: "https://r.openai.azure.com/openai/v1",
+        auth: headerAuth("api-key", apiKey),
+        fetch: fakeFetch(echo(apiKey)),
+      }),
+      createOpenAICompatibleProvider({
+        id: "vertex",
+        baseUrl: "https://aiplatform.googleapis.com/v1",
+        auth: { headers: () => Promise.resolve({ authorization: `Bearer ${token}` }) },
+        fetch: fakeFetch(echo(token)),
+      }),
+    ];
+    for (const provider of cases) {
+      const error = await collect(provider.stream(request)).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(ProviderHttpError);
+      const snippet = (error as ProviderHttpError).bodySnippet;
+      expect(snippet).toContain("[redacted]");
+      expect(snippet).not.toContain(apiKey);
+      expect(snippet).not.toContain(token);
+    }
+  });
+
+  it("redacts the key from an auth failure message", async () => {
+    const apiKey = ["zz", "custom", "value", "9876"].join("-");
+    const provider = createOpenAICompatibleProvider({
+      id: "custom",
+      baseUrl: "https://llm.test/v1",
+      apiKey,
+      auth: {
+        headers: () => Promise.reject(new ProviderAuthError(401, `refused ${apiKey}`)),
+      },
+      fetch: fakeFetch(() => sseResponse(fixture("text.sse"))),
+    });
+    const error = await collect(provider.stream(request)).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ProviderHttpError);
+    expect((error as ProviderHttpError).bodySnippet).not.toContain(apiKey);
+  });
+
   it("turns an auth failure into a provider error", async () => {
     const provider = createOpenAICompatibleProvider({
       id: "vertex",
