@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { ConsentForm } from "@/components/oauth/consent-form";
 import { checkAuthorizationRequest } from "@/server/oauth/authorize";
-import { scopeLines } from "@/server/oauth/consent";
+import { type ConsentView, consentView } from "@/server/oauth/consent";
 import { oauthDeps } from "@/server/oauth/deps";
 import { oauthEnabled } from "@/server/oauth/metadata";
 import { siteOrigin } from "@/server/origin";
@@ -30,11 +30,55 @@ async function requestOrigin(): Promise<string> {
   return siteOrigin(new Request(url, { headers: list }));
 }
 
+interface ConsentDetailsProps {
+  view: ConsentView;
+  redirectUri: string;
+  params: Record<string, string>;
+}
+
+function ConsentDetails({ view, redirectUri, params }: ConsentDetailsProps) {
+  return (
+    <section className="flex flex-col gap-6">
+      {view.unverified === null ? null : (
+        <p className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning">
+          {view.unverified}
+        </p>
+      )}
+      <dl className="flex flex-col gap-3 rounded-lg border border-border px-4 py-4 text-sm">
+        <div className="flex flex-col gap-1">
+          <dt className="text-text-subtle">App</dt>
+          <dd className="break-all">{view.app}</dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-text-subtle">Sends you back to</dt>
+          <dd className="font-mono text-xs break-all">{redirectUri}</dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-text-subtle">It may</dt>
+          <dd>
+            <ul className="flex list-disc flex-col gap-1 pl-5">
+              {view.scopes.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      </dl>
+      <p className="text-sm text-text-muted">
+        {view.reach} Side effects such as connector writes and pull requests still wait for your
+        approval here. The access appears under Settings → Connections, where you can revoke it.
+      </p>
+      <ConsentForm params={params} />
+    </section>
+  );
+}
+
 export default async function AuthorizePage({ searchParams }: AuthorizePageProps) {
   const deps = oauthDeps();
   if (!oauthEnabled(deps.interop)) notFound();
   const params = singleValues(await searchParams);
-  const check = await checkAuthorizationRequest(params, await requestOrigin(), deps);
+  const origin = await requestOrigin();
+  const check = await checkAuthorizationRequest(params, origin, deps);
   return (
     <div className="mx-auto flex max-w-prose flex-col gap-8 px-4 pt-16 pb-24 sm:px-6 md:pt-24">
       <header className="flex flex-col gap-3">
@@ -43,39 +87,16 @@ export default async function AuthorizePage({ searchParams }: AuthorizePageProps
         </p>
         <h1 className="font-serif text-display-md tracking-display text-balance break-words">
           {check.kind === "valid"
-            ? `${check.request.client.clientName} wants to use Delegate`
+            ? consentView(check.request, origin).heading
             : "This connection request cannot be used"}
         </h1>
       </header>
       {check.kind === "valid" ? (
-        <section className="flex flex-col gap-6">
-          <dl className="flex flex-col gap-3 rounded-lg border border-border px-4 py-4 text-sm">
-            <div className="flex flex-col gap-1">
-              <dt className="text-text-subtle">App</dt>
-              <dd className="break-all">{check.request.client.host}</dd>
-            </div>
-            <div className="flex flex-col gap-1">
-              <dt className="text-text-subtle">Sends you back to</dt>
-              <dd className="font-mono text-xs break-all">{check.request.redirectUri}</dd>
-            </div>
-            <div className="flex flex-col gap-1">
-              <dt className="text-text-subtle">It may</dt>
-              <dd>
-                <ul className="flex list-disc flex-col gap-1 pl-5">
-                  {scopeLines(check.request.scopes).map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
-              </dd>
-            </div>
-          </dl>
-          <p className="text-sm text-text-muted">
-            Access lasts one hour and only reaches Delegate&apos;s MCP endpoint. Side effects such
-            as connector writes and pull requests still wait for your approval here. The access
-            appears under Settings → Connections, where you can revoke it.
-          </p>
-          <ConsentForm params={params} />
-        </section>
+        <ConsentDetails
+          view={consentView(check.request, origin)}
+          redirectUri={check.request.redirectUri}
+          params={params}
+        />
       ) : (
         <p className="text-sm text-text-muted">
           {check.kind === "refused"

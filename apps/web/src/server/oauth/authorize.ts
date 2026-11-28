@@ -17,7 +17,7 @@ export interface OAuthClientView {
   clientName: string;
   redirectUris: string[];
   kind: "document" | "registered";
-  host: string;
+  host: string | null;
 }
 
 export interface AuthorizationRequest {
@@ -74,7 +74,7 @@ async function resolveClient(clientId: string, deps: OAuthDeps): Promise<OAuthCl
     clientName: registered.clientName,
     redirectUris: registered.redirectUris,
     kind: "registered",
-    host: "registered with Delegate",
+    host: null,
   };
 }
 
