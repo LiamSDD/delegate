@@ -27,21 +27,17 @@ describe("migration journal", () => {
       "0017_studio_public",
     ]);
     const later = tags.slice(studio + 3);
-    expect(later.slice(0, 6)).toEqual([
+    expect(later).toEqual([
       "0019_model_credentials",
       "0020_model_health",
-      "0021_build_batches",
-      "0022_studio_embeds",
-      "0023_custom_agents",
-      "0024_oauth",
+      "0025_model_effort",
+      "0026_open_access_retention",
+      "0027_model_spend_run_owner",
+      "0028_build_batches",
+      "0029_studio_embeds",
+      "0030_custom_agents",
+      "0031_oauth",
     ]);
-    expect(later).toContain("0025_model_effort");
-    expect(later).toContain("0026_open_access_retention");
-    expect(later.indexOf("0025_model_effort")).toBeGreaterThan(later.indexOf("0024_oauth"));
-    expect(later.indexOf("0026_open_access_retention")).toBeGreaterThan(
-      later.indexOf("0025_model_effort"),
-    );
-    expect(later.at(-1)).toBe("0027_model_spend_run_owner");
     const whens = entries.map((e) => e.when);
     expect([...whens].sort((a, b) => a - b)).toEqual(whens);
     expect(new Set(whens).size).toBe(whens.length);

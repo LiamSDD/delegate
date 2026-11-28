@@ -497,6 +497,10 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION run_retention_sweep()
 RETURNS TABLE (purged_runs integer, expired_projects integer, expired_publications integer)
 LANGUAGE plpgsql
@@ -520,6 +524,14 @@ BEGIN
   RETURN QUERY SELECT runs_gone, projects_gone, links_gone;
 END
 $$;
+--> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION delete_workspace_data(p_workspace_id uuid)
 RETURNS jsonb
@@ -620,6 +632,10 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION studio_embed_quota_ok(uuid, uuid) OWNER TO delegate_definer;
@@ -640,9 +656,17 @@ ALTER FUNCTION resolve_studio_embed(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION read_studio_embed_file(uuid, text) OWNER TO delegate_definer;
 --> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION run_retention_sweep() OWNER TO delegate_definer;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION delete_workspace_data(uuid) OWNER TO delegate_definer;
+--> statement-breakpoint
+RESET ROLE;
 --> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM delegate_definer;
 --> statement-breakpoint
@@ -659,6 +683,8 @@ REVOKE ALL ON FUNCTION
   read_studio_embed_file(uuid, text)
 FROM PUBLIC;
 --> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION
   studio_embed_quota_ok(uuid, uuid),
   activate_studio_embed(uuid, uuid, uuid, text, jsonb),
@@ -666,7 +692,13 @@ GRANT EXECUTE ON FUNCTION
   read_studio_embed_file(uuid, text)
 TO delegate_app;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION
   resolve_studio_embed(uuid),
   read_studio_embed_file(uuid, text)
 TO delegate_public_reader;
+--> statement-breakpoint
+RESET ROLE;

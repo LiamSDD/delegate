@@ -263,7 +263,7 @@ async function activate(
   return active.value;
 }
 
-describe("migration 0022: studio_embeds", () => {
+describe("migration 0029: studio_embeds", () => {
   it("refuses a row with 11 origins with a check violation", async () => {
     const { owner, target } = await pendingKitEmbed();
     const eleven = Array.from({ length: 11 }, (_, index) => `https://site${String(index)}.example`);

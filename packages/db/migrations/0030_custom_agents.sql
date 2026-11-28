@@ -128,6 +128,10 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION delete_workspace_data(p_workspace_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -229,6 +233,10 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION custom_agent_defaults() OWNER TO delegate_definer;
@@ -239,9 +247,15 @@ ALTER FUNCTION scheduled_agent_candidates() OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION claim_scheduled_agent(uuid, timestamp with time zone, timestamp with time zone) OWNER TO delegate_definer;
 --> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION delete_workspace_data(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION
   custom_agent_defaults(),
@@ -250,8 +264,14 @@ REVOKE ALL ON FUNCTION
   claim_scheduled_agent(uuid, timestamp with time zone, timestamp with time zone)
 FROM PUBLIC;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION
   resolve_agent_webhook_token(text, text),
   scheduled_agent_candidates(),
   claim_scheduled_agent(uuid, timestamp with time zone, timestamp with time zone)
 TO delegate_app;
+--> statement-breakpoint
+RESET ROLE;

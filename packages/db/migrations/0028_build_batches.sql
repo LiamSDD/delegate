@@ -122,6 +122,10 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION delete_workspace_data(p_workspace_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -220,6 +224,14 @@ BEGIN
   RETURN jsonb_build_object('receipt', receipt, 'counts', counts);
 END
 $$;
+--> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION studio_code_version_guard()
 RETURNS trigger
@@ -339,6 +351,14 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION list_stalled_studio_runs(p_limit integer)
 RETURNS TABLE (run_id uuid, workspace_id uuid, user_id uuid, mission text)
 LANGUAGE plpgsql
@@ -386,19 +406,37 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION enqueue_build_items(uuid, text[]) OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION claim_next_build_item(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION delete_workspace_data(uuid) OWNER TO delegate_definer;
+--> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION studio_code_version_guard() OWNER TO delegate_definer;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION list_stalled_studio_runs(integer) OWNER TO delegate_definer;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION
   enqueue_build_items(uuid, text[]),
@@ -406,4 +444,10 @@ REVOKE ALL ON FUNCTION
   studio_code_version_guard()
 FROM PUBLIC;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION enqueue_build_items(uuid, text[]), claim_next_build_item(uuid) TO delegate_app;
+--> statement-breakpoint
+RESET ROLE;

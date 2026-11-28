@@ -154,6 +154,10 @@ FOR EACH ROW EXECUTE FUNCTION oauth_code_defaults();
 --> statement-breakpoint
 DROP FUNCTION resolve_api_token(text, text);
 --> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 CREATE FUNCTION resolve_api_token(p_prefix text, p_hash text)
 RETURNS TABLE (token_id uuid, workspace_id uuid, user_id uuid, audience text, scopes text[])
 LANGUAGE plpgsql
@@ -189,6 +193,10 @@ BEGIN
   RETURN NEXT;
 END
 $$;
+--> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM delegate_definer;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION consume_oauth_code(p_code_sha256 text)
 RETURNS TABLE (code_id uuid, workspace_id uuid, user_id uuid, client_id text, client_name text, redirect_uri text, code_challenge text, resource text, scopes text[])
@@ -236,6 +244,10 @@ BEGIN
   RETURN NEXT;
 END
 $$;
+--> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION delete_workspace_data(p_workspace_id uuid)
 RETURNS jsonb
@@ -346,17 +358,31 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION oauth_code_defaults() OWNER TO delegate_definer;
 --> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION resolve_api_token(text, text) OWNER TO delegate_definer;
+--> statement-breakpoint
+RESET ROLE;
 --> statement-breakpoint
 ALTER FUNCTION consume_oauth_code(text) OWNER TO delegate_definer;
 --> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION delete_workspace_data(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION
   oauth_code_defaults(),
@@ -364,7 +390,13 @@ REVOKE ALL ON FUNCTION
   consume_oauth_code(text)
 FROM PUBLIC;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION
   resolve_api_token(text, text),
   consume_oauth_code(text)
 TO delegate_app;
+--> statement-breakpoint
+RESET ROLE;
