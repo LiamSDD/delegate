@@ -2,10 +2,13 @@ import { neon } from "@neondatabase/serverless";
 import {
   decodeDatasetTable,
   ProjectSpecSchema,
+  ResolvedEmbedSchema,
+  type BuildFile,
   type DatasetTable,
   type DatasetTables,
   type ProjectSpec,
   type ReportReason,
+  type ResolvedEmbed,
 } from "@delegate/studio";
 import { z } from "zod";
 
@@ -35,6 +38,8 @@ export interface PublicReader {
     reason: ReportReason;
     note?: string;
   }): Promise<ReportOutcome>;
+  resolveEmbed(embedId: string): Promise<ResolvedEmbed | null>;
+  readEmbedFile(embedId: string, path: string): Promise<BuildFile | null>;
 }
 
 export class ReaderMisconfiguredError extends Error {
@@ -58,6 +63,56 @@ const ReportRowSchema = z.object({
 });
 
 const PrivilegeRowSchema = z.object({ wide: z.boolean() });
+
+const EmbedRowSchema = z.object({
+  embed_id: z.uuid(),
+  project_id: z.uuid(),
+  kind: z.string(),
+  deployment_url: z.string().nullable(),
+  origins: z.array(z.string()),
+  output_hash: z.string().nullable(),
+});
+
+const BodySchema = z.union([
+  z.instanceof(Uint8Array),
+  z
+    .string()
+    .regex(/^\\x(?:[0-9a-f]{2})*$/)
+    .transform((hex) => new Uint8Array(Buffer.from(hex.slice(2), "hex"))),
+]);
+
+const EmbedFileRowSchema = z.object({
+  media_type: z.string(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  body: BodySchema,
+});
+
+export function parseEmbedRow(row: unknown): ResolvedEmbed | null {
+  const parsed = EmbedRowSchema.safeParse(row);
+  if (!parsed.success) return null;
+  const embed = ResolvedEmbedSchema.safeParse({
+    embedId: parsed.data.embed_id,
+    projectId: parsed.data.project_id,
+    kind: parsed.data.kind,
+    origins: parsed.data.origins,
+    outputHash: parsed.data.output_hash,
+    deploymentUrl: parsed.data.deployment_url,
+  });
+  return embed.success ? embed.data : null;
+}
+
+export function parseEmbedFileRow(path: string, row: unknown): BuildFile | null {
+  const parsed = EmbedFileRowSchema.safeParse(row);
+  if (!parsed.success) return null;
+  return {
+    path,
+    mediaType: parsed.data.media_type,
+    sha256: parsed.data.sha256,
+    bytes: new Uint8Array(parsed.data.body),
+  };
+}
+
+const isUuid = (value: string) => z.uuid().safeParse(value).success;
 
 export function parseResolvedRow(row: unknown): PublicPage | null {
   const parsed = ResolvedRowSchema.safeParse(row);
@@ -86,7 +141,7 @@ export function createSqlReader(query: Query): PublicReader {
   let checked: Promise<void> | null = null;
   const narrow = () =>
     (checked ??= query(
-      "select (has_table_privilege('public.runs', 'SELECT') or has_table_privilege('public.studio_public_links', 'SELECT')) as wide",
+      "select (has_table_privilege('public.runs', 'SELECT') or has_table_privilege('public.studio_public_links', 'SELECT') or coalesce(has_table_privilege(to_regclass('public.studio_embeds'), 'SELECT'), false)) as wide",
       [],
     ).then((rows) => {
       if (PrivilegeRowSchema.parse(rows[0]).wide)
@@ -111,6 +166,18 @@ export function createSqlReader(query: Query): PublicReader {
       return ReportRowSchema.parse(
         rows[0] ?? { recorded: false, suspended: false, limited: false },
       );
+    },
+    async resolveEmbed(embedId) {
+      if (!isUuid(embedId)) return null;
+      await narrow();
+      const rows = await query("select * from resolve_studio_embed($1)", [embedId]);
+      return rows.length === 0 ? null : parseEmbedRow(rows[0]);
+    },
+    async readEmbedFile(embedId, path) {
+      if (!isUuid(embedId)) return null;
+      await narrow();
+      const rows = await query("select * from read_studio_embed_file($1, $2)", [embedId, path]);
+      return rows.length === 0 ? null : parseEmbedFileRow(path, rows[0]);
     },
   };
 }

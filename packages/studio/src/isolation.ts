@@ -12,16 +12,39 @@ export interface ContentHeaderInput {
   kind: ContentKind;
   mediaType: string;
   hosted: boolean;
+  embed?: boolean;
+  frameAncestors?: readonly string[];
 }
 
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(?::\d{2,5})?$/;
 const BASE_PATH = /^\/api\/studio\/(?:preview|content)\/[A-Za-z0-9._-]+\/$/;
+const EMBED_BASE_PATH = /^\/e\/[A-Za-z0-9-]+\/$/;
+const FRAME_ANCESTOR = /^https:\/\/[a-z0-9](?:[a-z0-9.-]{0,252}[a-z0-9])?(?::\d{1,5})?$/;
+
+export const EMBED_CACHE_CONTROL = "public, max-age=0, s-maxage=60" as const;
+
+function frameAncestors(input: Pick<ContentHeaderInput, "basePath" | "frameAncestors">): string {
+  if (!EMBED_BASE_PATH.test(input.basePath)) {
+    if (input.frameAncestors !== undefined)
+      throw new Error("Only embed content lists its own frame ancestors");
+    return "'self'";
+  }
+  const listed = input.frameAncestors ?? [];
+  if (listed.length === 0 || listed.length > 10)
+    throw new Error("Embed content needs between 1 and 10 frame ancestors");
+  for (const entry of listed)
+    if (!FRAME_ANCESTOR.test(entry))
+      throw new Error("A frame ancestor must be a plain https origin");
+  return listed.join(" ");
+}
 
 export function contentSecurityPolicy(
-  input: Pick<ContentHeaderInput, "origin" | "basePath">,
+  input: Pick<ContentHeaderInput, "origin" | "basePath" | "frameAncestors">,
 ): string {
   if (!ORIGIN.test(input.origin)) throw new Error("Studio content needs a plain origin");
-  if (!BASE_PATH.test(input.basePath)) throw new Error("Studio content needs a content base path");
+  if (!BASE_PATH.test(input.basePath) && !EMBED_BASE_PATH.test(input.basePath))
+    throw new Error("Studio content needs a content base path");
+  const ancestors = frameAncestors(input);
   const assets = `${input.origin}${input.basePath}${ASSETS_DIRECTORY}`;
   return [
     `sandbox ${FRAME_SANDBOX}`,
@@ -35,7 +58,7 @@ export function contentSecurityPolicy(
     "object-src 'none'",
     "frame-src 'none'",
     "worker-src 'none'",
-    "frame-ancestors 'self'",
+    `frame-ancestors ${ancestors}`,
   ].join("; ");
 }
 
@@ -50,7 +73,8 @@ export function studioContentHeaders(input: ContentHeaderInput): Record<string, 
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": CONTENT_PERMISSIONS_POLICY,
     "X-Robots-Tag": "noindex, nofollow, noarchive",
-    "Cache-Control": input.hosted ? "public, max-age=0, s-maxage=60" : "private, no-store",
+    "Cache-Control":
+      input.embed === true || input.hosted ? EMBED_CACHE_CONTROL : "private, no-store",
     "Cross-Origin-Resource-Policy": "cross-origin",
     Vary: "Sec-Fetch-Dest",
   };
