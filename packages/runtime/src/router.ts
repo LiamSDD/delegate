@@ -81,6 +81,7 @@ export interface RouteAttempt {
   model: string;
   reason: FallbackReason;
   retryAfterMs?: number;
+  ownKey?: boolean;
 }
 
 export interface ProviderHealth {
@@ -427,6 +428,7 @@ export class ModelRouter {
         provider: entry.provider.id,
         model: entry.model,
         ...rejection,
+        ...(entry.credentialId === undefined ? {} : { ownKey: true }),
       });
       const next = chain[index + 1];
       this.options.emitFallback({

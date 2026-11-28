@@ -287,7 +287,7 @@ describe("failure copy with the visitor's own key", () => {
     const { NoModelAvailableError } = await import("./router");
     const failure = classifyFailure(
       new NoModelAvailableError("worker", [
-        { provider: "anthropic", model: "m", reason: "no_credit" },
+        { provider: "anthropic", model: "m", reason: "no_credit", ownKey: true },
       ]),
     );
     expect(failure).toEqual({
@@ -298,7 +298,7 @@ describe("failure copy with the visitor's own key", () => {
     expect(
       classifyFailure(
         new NoModelAvailableError("worker", [
-          { provider: "nvidia", model: "m", reason: "timeout" },
+          { provider: "pollinations", model: "m", reason: "no_credit" },
         ]),
       ).message,
     ).toMatch(/^Free model capacity/);

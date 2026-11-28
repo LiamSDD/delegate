@@ -79,7 +79,8 @@ export function classifyFailure(error: unknown): MissionFailureInfo {
   if (error instanceof BudgetExceededError)
     return { code: "budget_exceeded", message: redact(error.message) };
   if (error instanceof NoModelAvailableError) {
-    const lastNoCredit = error.attempts.at(-1)?.reason === "no_credit";
+    const last = error.attempts.at(-1);
+    const lastNoCredit = last?.reason === "no_credit" && last.ownKey === true;
     if (lastNoCredit) {
       const provider = error.attempts.at(-1)?.provider ?? "";
       const name =
