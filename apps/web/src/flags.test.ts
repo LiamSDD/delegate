@@ -148,11 +148,11 @@ describe("INTEROP", () => {
       mcpTasks: true,
       mcpOAuth: false,
       a2a: false,
-      openapiLegacy: false,
-      standardWebhooks: false,
-      exports: false,
+      openapiLegacy: true,
+      standardWebhooks: true,
+      exports: true,
       gohighlevel: false,
-      integrationsPage: false,
+      integrationsPage: true,
     });
     expect(Object.keys(INTEROP).sort()).toEqual(
       [
@@ -186,8 +186,8 @@ describe("INTEROP", () => {
     expect(isInteropEnabled("a2a", { NODE_ENV: "production" }, { ...INTEROP, a2a: true })).toBe(
       true,
     );
-    expect(isInteropEnabled("exports", { NODE_ENV: "production" }, { ...INTEROP, a2a: true })).toBe(
-      false,
-    );
+    expect(
+      isInteropEnabled("gohighlevel", { NODE_ENV: "production" }, { ...INTEROP, a2a: true }),
+    ).toBe(false);
   });
 });

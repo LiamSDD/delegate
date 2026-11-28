@@ -1,7 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { isByokEnabled, isInteropEnabled, type ByokEnv, type InteropEnv } from "@/flags";
+import {
+  INTEROP,
+  type InteropFeature,
+  isByokEnabled,
+  isInteropEnabled,
+  type ByokEnv,
+  type InteropEnv,
+} from "@/flags";
 import { cn } from "@/lib/utils";
 
 export const SETTINGS_PAGES = [
@@ -51,9 +58,10 @@ export const INTEGRATIONS_SETTINGS_PAGE = {
 
 export function visibleSettingsPages(
   env: ByokEnv & InteropEnv = process.env,
+  interop: Readonly<Record<InteropFeature, boolean>> = INTEROP,
 ): readonly { href: string; label: string; summary: string }[] {
   const [overview, connections, ...rest] = SETTINGS_PAGES;
-  const integrations = isInteropEnabled("integrationsPage", env)
+  const integrations = isInteropEnabled("integrationsPage", env, interop)
     ? [INTEGRATIONS_SETTINGS_PAGE]
     : [];
   return [

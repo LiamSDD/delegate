@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { phoneWidthProblems } from "@/components/control/phone-markup";
+import { INTEROP } from "@/flags";
 import { visibleSettingsPages } from "@/components/settings/settings-frame";
 import { exportContext } from "@/lib/integrations/export-context";
 import {
@@ -203,7 +204,12 @@ describe("integrations catalogue", () => {
     );
     expect(phoneWidthProblems(html)).toEqual([]);
     expect(html.replace(/<!-- -->/g, "")).toContain("Saved agent: Support bot");
-    expect(visibleSettingsPages({ NODE_ENV: "production" }).map((page) => page.href)).not.toContain(
+    expect(
+      visibleSettingsPages({ NODE_ENV: "production" }, { ...INTEROP, integrationsPage: false }).map(
+        (page) => page.href,
+      ),
+    ).not.toContain("/settings/integrations");
+    expect(visibleSettingsPages({ NODE_ENV: "production" }).map((page) => page.href)).toContain(
       "/settings/integrations",
     );
     expect(
