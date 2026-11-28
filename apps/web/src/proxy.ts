@@ -9,6 +9,11 @@ import {
   CSP_HEADER,
   NONCE_REQUEST_HEADER,
 } from "@/lib/security-headers";
+import {
+  refreshedSessionCookie,
+  SESSION_COOKIE,
+  sessionCookieOptions,
+} from "@/server/session-cookie";
 
 export function proxy(request: NextRequest): NextResponse {
   const nonce = createNonce();
@@ -28,6 +33,16 @@ export function proxy(request: NextRequest): NextResponse {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(CSP_HEADER, policy);
+  const refreshed = refreshedSessionCookie(
+    request.cookies.get(SESSION_COOKIE)?.value,
+    process.env.DELEGATE_SESSION_SECRET ?? null,
+  );
+  if (refreshed !== null)
+    response.cookies.set(
+      SESSION_COOKIE,
+      refreshed,
+      sessionCookieOptions(process.env.NODE_ENV === "production"),
+    );
   return response;
 }
 

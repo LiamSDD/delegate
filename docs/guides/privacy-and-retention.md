@@ -8,7 +8,7 @@ There are no accounts and no login. The first time you start a run, the server c
 
 | Stored in your browser | Purpose | Lifetime |
 |---|---|---|
-| `delegate_session` cookie | Identifies your workspace. Signed with the server's secret, HTTP-only, `SameSite=Lax`, and `Secure` in production. | 90 days |
+| `delegate_session` cookie | Identifies your workspace. Signed with the server's secret, HTTP-only, `SameSite=Lax`, and `Secure` in production. Re-sent with a fresh 90-day lifetime at most once a day while you use the site. | 90 days from your last visit |
 | `delegate_auto_approve` cookie | Remembers the "Auto-approve plans" switch on the home page. | 180 days |
 | A nonce cookie while you connect GitHub | Binds GitHub's response to your session. | 10 minutes |
 | `delegate-theme` in local storage | Light or dark theme. | Until you clear it |

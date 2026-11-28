@@ -1,6 +1,7 @@
 import { members, withTenant, workspaces } from "@delegate/db";
 import { describe, expect, it, vi } from "vitest";
 
+import { serializeSessionCookie } from "./api";
 import { createPgliteAppDatabase } from "./db";
 import {
   createGuest,
@@ -8,6 +9,7 @@ import {
   resolveGuest,
   resolveSessionSecret,
   SESSION_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
   sessionCookieOptions,
   signSession,
   verifySession,
@@ -135,6 +137,30 @@ describe("guest provisioning", () => {
       const fresh = await resolveGuest(app, forged, secret);
       expect(fresh.issued).toBe(true);
       expect(fresh.session.userId).not.toBe(guest.userId);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe("session cookie refresh", () => {
+  it("re-issues a valid cookie signed more than a day ago with the full 90-day lifetime", async () => {
+    const app = await createPgliteAppDatabase();
+    try {
+      const guest = await createGuest(app);
+      const now = new Date("2026-11-28T12:00:00Z");
+      const old = signSession(guest, secret, new Date(now.getTime() - 3 * 86_400_000));
+      const refreshed = await resolveGuest(app, old, secret, now);
+      expect(refreshed).toEqual({ session: guest, issued: true });
+      const header = serializeSessionCookie(signSession(refreshed.session, secret, now), true);
+      expect(header).toContain(`Max-Age=${String(SESSION_MAX_AGE_SECONDS)}`);
+      expect(SESSION_MAX_AGE_SECONDS).toBe(90 * 86_400);
+
+      const recent = signSession(guest, secret, new Date(now.getTime() - 3_600_000));
+      expect(await resolveGuest(app, recent, secret, now)).toEqual({
+        session: guest,
+        issued: false,
+      });
     } finally {
       await app.close();
     }
