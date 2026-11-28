@@ -56,3 +56,5 @@ export {
 } from "./tools/registry";
 export * from "./connectors";
 export * from "./tools/approvals";
+export { callModel } from "./agent/model-call";
+export { Budget, BudgetExceededError } from "./budget";

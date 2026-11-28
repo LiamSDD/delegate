@@ -44,6 +44,7 @@ function modelsFlags() {
 }
 
 const MODELS_AREAS_BEHIND_FLAG = { byok: ["byok"] };
+const M7_AREAS = Object.values(MODELS_AREAS_BEHIND_FLAG).flat();
 
 export function modelsFlagProblems(flags, countCases, committed) {
   const problems = [];
@@ -366,6 +367,7 @@ describe("the plan, the ADR and the code say the same thing", () => {
     const contract = caseIds("studio-contract").length;
     const total = readdirSync(`${root}${REDTEAM_DIRECTORY}`)
       .filter((file) => file.endsWith(".jsonl"))
+      .filter((file) => !M7_AREAS.includes(file.replace(/\.jsonl$/, "")))
       .reduce((sum, file) => sum + caseIds(file.replace(/\.jsonl$/, "")).length, 0);
     expect(plan.workstreams).toHaveLength(13);
     expect(adr).toContain("defines ten workstreams");

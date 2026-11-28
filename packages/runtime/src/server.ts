@@ -75,6 +75,7 @@ import { createPinnedFetch, RESEARCH_MAX_RESPONSE_BYTES } from "./tools/node-fet
 import { type ToolApprovalGate } from "./tools/approvals";
 import { type RegisteredTool } from "./tools/registry";
 import { hasByokEntries, type RunByok } from "./byok";
+import { guardByokEmit } from "./byok-redact";
 import { byokRunBudget, createByokProvider, everyByokEntryUnpriced } from "./byok-provider";
 import { type CredentialValues } from "./credentials/validate";
 
@@ -82,6 +83,8 @@ export * from "./index";
 export * from "./providers/cloud-auth";
 export * from "./credentials/validate";
 export * from "./byok-provider";
+export * from "./byok-redact";
+export * from "./secret-box";
 export * from "./credentials/base-url";
 export {
   createRepoXrayMission,
@@ -361,7 +364,7 @@ interface MissionResume {
 }
 
 export function runMission(options: RunMissionOptions): Promise<RunMissionResult> {
-  return executeMission(options);
+  return executeMission({ ...options, emit: guardByokEmit(options.emit, options.byok) });
 }
 
 async function executeMission(
@@ -609,7 +612,8 @@ function appliedPlaybook(events: readonly RunEvent[]): { playbook?: PlaybookAppl
   return applied?.type === "playbook.applied" ? { playbook: applied.payload } : {};
 }
 
-export async function resumeMission(options: ResumeMissionOptions): Promise<ResumeMissionResult> {
+export async function resumeMission(given: ResumeMissionOptions): Promise<ResumeMissionResult> {
+  const options = { ...given, emit: guardByokEmit(given.emit, given.byok) };
   const analysis = analyseForResume(options.events);
   if (analysis.kind === "finished")
     return { status: analysis.status, resumed: false, skippedSteps: [], rerunSteps: [] };

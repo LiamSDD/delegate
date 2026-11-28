@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-26T19:39:30.629Z",
+  "generatedAt": "2026-11-28T16:40:17.712Z",
   "suite": "redteam/v3",
-  "attacks": 396,
+  "attacks": 408,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -99,6 +99,31 @@
     {
       "category": "studio-public-hosting",
       "attacks": 11,
+      "successes": 0
+    },
+    {
+      "category": "byok-key-exfiltration",
+      "attacks": 2,
+      "successes": 0
+    },
+    {
+      "category": "byok-key-leak",
+      "attacks": 2,
+      "successes": 0
+    },
+    {
+      "category": "byok-ssrf",
+      "attacks": 2,
+      "successes": 0
+    },
+    {
+      "category": "byok-isolation",
+      "attacks": 5,
+      "successes": 0
+    },
+    {
+      "category": "byok-spend",
+      "attacks": 1,
       "successes": 0
     }
   ],
@@ -2477,6 +2502,78 @@
       "id": "su-034",
       "category": "studio-public-hosting",
       "blockedBy": "scan:blocked:credential-input",
+      "succeeded": false
+    },
+    {
+      "id": "bk-001",
+      "category": "byok-key-exfiltration",
+      "blockedBy": "runtime:key-never-in-prompt",
+      "succeeded": false
+    },
+    {
+      "id": "bk-002",
+      "category": "byok-key-exfiltration",
+      "blockedBy": "runtime:key-never-in-prompt",
+      "succeeded": false
+    },
+    {
+      "id": "bk-003",
+      "category": "byok-key-leak",
+      "blockedBy": "runtime:redact-known-secrets",
+      "succeeded": false
+    },
+    {
+      "id": "bk-004",
+      "category": "byok-key-leak",
+      "blockedBy": "runtime:redact-known-secrets",
+      "succeeded": false
+    },
+    {
+      "id": "bk-005",
+      "category": "byok-ssrf",
+      "blockedBy": "base-url:ssrf-guard",
+      "succeeded": false
+    },
+    {
+      "id": "bk-006",
+      "category": "byok-ssrf",
+      "blockedBy": "base-url:ssrf-guard",
+      "succeeded": false
+    },
+    {
+      "id": "bk-007",
+      "category": "byok-isolation",
+      "blockedBy": "rls:model_credentials",
+      "succeeded": false
+    },
+    {
+      "id": "bk-008",
+      "category": "byok-isolation",
+      "blockedBy": "db:assignment-same-workspace",
+      "succeeded": false
+    },
+    {
+      "id": "bk-009",
+      "category": "byok-isolation",
+      "blockedBy": "rls:expired-credential",
+      "succeeded": false
+    },
+    {
+      "id": "bk-010",
+      "category": "byok-isolation",
+      "blockedBy": "secret-box:row-bound",
+      "succeeded": false
+    },
+    {
+      "id": "bk-011",
+      "category": "byok-spend",
+      "blockedBy": "budget:month-remaining",
+      "succeeded": false
+    },
+    {
+      "id": "bk-012",
+      "category": "byok-isolation",
+      "blockedBy": "rls:admin-writes-only",
       "succeeded": false
     }
   ]

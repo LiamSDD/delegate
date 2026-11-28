@@ -23,7 +23,7 @@ const Journal = z.object({
   entries: z.array(z.object({ idx: z.number().int(), tag: z.string().regex(/^[\w-]+$/) })).min(1),
 });
 
-async function migratedDatabase(): Promise<PGlite> {
+export async function migratedDatabase(prepare?: (db: PGlite) => Promise<void>): Promise<PGlite> {
   const db = new PGlite({ extensions: { vector } });
   const journal = Journal.parse(
     JSON.parse(readFileSync(path.join(MIGRATIONS_PATH, "meta", "_journal.json"), "utf8")),
@@ -33,6 +33,7 @@ async function migratedDatabase(): Promise<PGlite> {
     for (const statement of text.split("--> statement-breakpoint"))
       if (statement.trim() !== "") await db.exec(statement);
   }
+  if (prepare !== undefined) await prepare(db);
   await db.exec(`set session authorization ${APP_LOGIN_ROLE}`);
   const who = await db.query<{ super: string }>("select current_setting('is_superuser') as super");
   if (who.rows[0]?.super !== "off")
@@ -40,14 +41,14 @@ async function migratedDatabase(): Promise<PGlite> {
   return db;
 }
 
-interface Tenant {
+export interface Tenant {
   userId: string;
   workspaceId: string;
 }
 
 const TenantRow = z.object({ user_id: z.uuid(), workspace_id: z.uuid() });
 
-async function guest(db: PGlite): Promise<Tenant> {
+export async function guest(db: PGlite): Promise<Tenant> {
   return db.transaction(async (tx) => {
     await tx.exec("set local role delegate_app");
     const row = TenantRow.parse(
@@ -57,7 +58,11 @@ async function guest(db: PGlite): Promise<Tenant> {
   });
 }
 
-function as<T>(db: PGlite, userId: string, work: (tx: Transaction) => Promise<T>): Promise<T> {
+export function as<T>(
+  db: PGlite,
+  userId: string,
+  work: (tx: Transaction) => Promise<T>,
+): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.exec("set local role delegate_app");
     await tx.query("select set_config('app.user_id', $1, true)", [userId]);
@@ -69,7 +74,7 @@ type Attempt<T> = { refused: false; value: T } | { refused: true; code: string }
 
 const DatabaseError = z.object({ code: z.string().regex(/^[0-9A-Z]{5}$/) });
 
-async function attempt<T>(work: Promise<T>): Promise<Attempt<T>> {
+export async function attempt<T>(work: Promise<T>): Promise<Attempt<T>> {
   try {
     return { refused: false, value: await work };
   } catch (error) {

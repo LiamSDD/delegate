@@ -36,3 +36,12 @@ export const DEFAULT_BYOK_CONTEXT_WINDOW = 128_000;
 export function hasByokEntries(byok: RunByok | undefined): byok is RunByok {
   return byok !== undefined && Object.values(byok.roles).some((entries) => entries.length > 0);
 }
+
+export function byokSecretValues(byok: RunByok | undefined): string[] {
+  if (byok === undefined) return [];
+  return byok.credentials.flatMap((credential) =>
+    Object.values(credential.values).filter(
+      (value): value is string => typeof value === "string" && value.length >= 4,
+    ),
+  );
+}
