@@ -1080,6 +1080,10 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION delete_workspace_data(p_workspace_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -1162,6 +1166,10 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION studio_workspace_tier(uuid) OWNER TO delegate_definer;
@@ -1206,7 +1214,11 @@ ALTER FUNCTION studio_storage_bytes() OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION run_retention_sweep() OWNER TO delegate_definer;
 --> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION delete_workspace_data(uuid) OWNER TO delegate_definer;
+--> statement-breakpoint
+RESET ROLE;
 --> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM delegate_definer;
 --> statement-breakpoint
@@ -1235,6 +1247,8 @@ REVOKE ALL ON FUNCTION
   run_retention_sweep()
 FROM PUBLIC;
 --> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION
   publish_studio_version(uuid, uuid, uuid, text, text, text, text, timestamptz),
   revoke_studio_publication(uuid),
@@ -1250,8 +1264,14 @@ GRANT EXECUTE ON FUNCTION
   run_retention_sweep()
 TO delegate_app;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION
   takedown_studio_publication(text, text, boolean),
   restore_studio_publication(text, boolean),
   run_retention_sweep()
 TO delegate_maintenance;
+--> statement-breakpoint
+RESET ROLE;

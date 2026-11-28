@@ -110,12 +110,20 @@ ALTER FUNCTION claim_model_probe_slot(integer) OWNER TO delegate_definer;
 --> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM delegate_definer;
 --> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 REVOKE ALL ON FUNCTION
   record_model_probes(jsonb),
   claim_model_probe_slot(integer)
 FROM PUBLIC;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION
   record_model_probes(jsonb),
   claim_model_probe_slot(integer)
 TO delegate_app;
+--> statement-breakpoint
+RESET ROLE;

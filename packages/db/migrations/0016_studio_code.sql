@@ -567,6 +567,10 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION delete_workspace_data(p_workspace_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -653,6 +657,10 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION studio_code_tier(uuid) OWNER TO delegate_definer;
@@ -673,9 +681,15 @@ ALTER FUNCTION settle_sandbox_cpu(uuid, integer) OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION sandbox_cpu_usage(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION delete_workspace_data(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM delegate_definer;
+--> statement-breakpoint
+SET ROLE delegate_definer;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION
   studio_code_tier(uuid),
@@ -689,9 +703,15 @@ REVOKE ALL ON FUNCTION
   sandbox_cpu_usage(uuid)
 FROM PUBLIC;
 --> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+SET ROLE delegate_definer;
+--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION
   put_studio_code_build(uuid, uuid, text, jsonb),
   reserve_sandbox_cpu(uuid, uuid, text, integer),
   settle_sandbox_cpu(uuid, integer),
   sandbox_cpu_usage(uuid)
 TO delegate_app;
+--> statement-breakpoint
+RESET ROLE;
