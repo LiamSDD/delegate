@@ -113,6 +113,13 @@
       "when": 1795696844152,
       "tag": "0019_model_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795696844156,
+      "tag": "0023_custom_agents",
+      "breakpoints": true
     }
   ]
 }

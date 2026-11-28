@@ -16,6 +16,7 @@ import {
   assistants,
   auditLog,
   chunks,
+  customAgents,
   documents,
   githubInstallations,
   mcpConnectors,
@@ -71,6 +72,7 @@ const ERASED_DIRECTLY = [
   "model_settings",
   "model_spend",
   "model_spend_runs",
+  "custom_agents",
 ] as const;
 
 const ERASED_BY_CASCADE = [
@@ -142,6 +144,7 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["model_settings", modelSettings, modelSettings.workspaceId],
   ["model_spend", modelSpend, modelSpend.workspaceId],
   ["model_spend_runs", modelSpendRuns, modelSpendRuns.workspaceId],
+  ["custom_agents", customAgents, customAgents.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {
@@ -454,6 +457,12 @@ describe("delete_workspace_data", () => {
     });
     await db.insert(modelSettings).values({ workspaceId: a.workspace.id });
     await db.insert(modelSpend).values({ workspaceId: a.workspace.id, month: "2026-11-01" });
+    await db.insert(customAgents).values({
+      workspaceId: a.workspace.id,
+      slug: "erased",
+      spec: { slug: "erased" },
+      specHash: "e".repeat(64),
+    });
 
     const result = await erase(ids.ownerA, a.workspace.id);
     expect(result.counts).toEqual({
@@ -487,6 +496,7 @@ describe("delete_workspace_data", () => {
       modelSettings: 1,
       modelSpend: 1,
       modelSpendRuns: 0,
+      customAgents: 1,
       auditEntries: 1,
     });
 
