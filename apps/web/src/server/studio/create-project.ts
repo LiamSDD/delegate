@@ -148,7 +148,12 @@ export function refusalFailure(refusal: StoreRefusal): StudioFailure {
       };
 }
 
-function take(scope: QuotaScope, subject: string, guest: boolean, cost?: number): QuotaTake {
+export function quotaTake(
+  scope: QuotaScope,
+  subject: string,
+  guest: boolean,
+  cost?: number,
+): QuotaTake {
   return {
     scope,
     subject,
@@ -189,12 +194,12 @@ export function buildQuotaTakes(
   bytes: number,
 ): QuotaTake[] {
   return [
-    take("build.workspace.hour", session.workspaceId, guest),
+    quotaTake("build.workspace.hour", session.workspaceId, guest),
     ...(address === null
       ? []
       : [
-          take("build.ip.day", address, guest),
-          take("storage.ip.day", address, guest, storageCost(bytes)),
+          quotaTake("build.ip.day", address, guest),
+          quotaTake("storage.ip.day", address, guest, storageCost(bytes)),
         ]),
   ];
 }

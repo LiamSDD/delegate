@@ -4,6 +4,9 @@ import {
   CODE_LIMITS,
   CODE_TIER_LABEL,
   CodeTemplateIdSchema,
+  type QuotaScope,
+  type QuotaStore,
+  retryAfterSeconds,
   SANDBOX_CPU,
   STUDIO_CODE_COPY,
   type CodeStoreRefusal,
@@ -14,16 +17,25 @@ import {
 import { z } from "zod";
 
 import { codeTierGuestFlags, isCodeTierOpenTo } from "@/flags";
+import { busyMessage } from "@/lib/busy";
 
-import type { ApiDeps } from "../api";
+import { type ApiDeps, clientIp, retryAfterSeconds as retryAfterHeader } from "../api";
 import type { AppDatabase } from "../db";
 import { executeRun } from "../execute-run";
 import { createDbLease } from "../leases";
 import { createRunRecord, type RunContext } from "../runs";
 import { studioCodeMissionDeps } from "./code-deps";
 import { isCodeTierReady } from "./code-store";
-import { guardStudio, studioError, studioSession, type StudioSession } from "./http";
+import { quotaTake } from "./create-project";
+import {
+  guardStudio,
+  studioClientAddress,
+  studioError,
+  studioSession,
+  type StudioSession,
+} from "./http";
 import { studioRunnerUnavailable } from "./start-run";
+import { studioQuotas } from "./store";
 
 type Env = Record<string, string | undefined>;
 
@@ -96,7 +108,7 @@ function storeError(refusal: CodeStoreRefusal, headers: Record<string, string>):
 
 function fallbackResponse(
   status: number,
-  code: "sandbox_unavailable" | "sandbox_quota",
+  code: "sandbox_unavailable" | "sandbox_quota" | "rate_limited",
   message: string,
   headers: Record<string, string> = {},
 ): Response {
@@ -123,6 +135,44 @@ export function quotaMessage(usage: SandboxUsage): string | null {
   if (usage.usedMs + SANDBOX_CPU.jobReserveMs > usage.limitMs)
     return usage.tier === "guest" ? STUDIO_CODE_COPY.quotaDay : STUDIO_CODE_COPY.quotaMonth;
   return null;
+}
+
+const BUILD_LIMIT_COPY: Partial<Record<QuotaScope, string>> = {
+  "code.build.workspace.hour": STUDIO_CODE_COPY.busy,
+  "code.build.ip.day": STUDIO_CODE_COPY.quotaDay,
+};
+
+async function takeBuildAllowance(
+  request: Request,
+  deps: ApiDeps,
+  started: { studio: StudioSession; code: StudioCodeMissionDeps },
+  quotas: (app: AppDatabase) => QuotaStore,
+): Promise<Response | null> {
+  const { studio, code } = started;
+  if (code.tier === "owner") return null;
+  const network = deps.ipLimiter.take(clientIp(request));
+  if (!network.ok)
+    return fallbackResponse(429, "rate_limited", busyMessage(network.retryAfterMs), {
+      ...studio.headers,
+      "Retry-After": retryAfterHeader(network.retryAfterMs),
+    });
+  const guest = code.tier === "guest";
+  const decision = await quotas(studio.app).takeAll([
+    quotaTake("code.build.workspace.hour", studio.session.workspaceId, guest),
+    quotaTake("code.build.ip.day", studioClientAddress(request), guest),
+  ]);
+  if (decision.allowed) return null;
+  const refused = decision.refused;
+  const now = deps.now?.() ?? new Date();
+  return fallbackResponse(
+    429,
+    "rate_limited",
+    (refused === null ? undefined : BUILD_LIMIT_COPY[refused.scope]) ?? STUDIO_CODE_COPY.busy,
+    {
+      ...studio.headers,
+      "Retry-After": String(refused === null ? 60 : retryAfterSeconds(refused, now.getTime())),
+    },
+  );
 }
 
 async function body<T extends z.ZodType>(
@@ -217,6 +267,7 @@ export async function handleCreateCodeProject(
   request: Request,
   deps: ApiDeps,
   env: Env = process.env,
+  quotas: (app: AppDatabase) => QuotaStore = studioQuotas,
 ): Promise<Response> {
   const started = await begin(request, deps, env, true);
   if (started instanceof Response) return started;
@@ -234,6 +285,8 @@ export async function handleCreateCodeProject(
   const quota = quotaMessage(usage);
   if (quota !== null) return fallbackResponse(429, "sandbox_quota", quota, studio.headers);
   if (deps.runner().execution !== "live") return studioRunnerUnavailable(studio.headers);
+  const limited = await takeBuildAllowance(request, deps, started, quotas);
+  if (limited !== null) return limited;
 
   const projectId = code.newId();
   const scaffoldVersionId = code.newId();
@@ -341,6 +394,7 @@ export async function handleCodeChange(
   projectId: string,
   deps: ApiDeps,
   env: Env = process.env,
+  quotas: (app: AppDatabase) => QuotaStore = studioQuotas,
 ): Promise<Response> {
   const started = await begin(request, deps, env, true);
   if (started instanceof Response) return started;
@@ -357,6 +411,9 @@ export async function handleCodeChange(
     return fallbackResponse(403, "sandbox_quota", STUDIO_CODE_COPY.codeTierOff, studio.headers);
   const quota = quotaMessage(await code.meter.usage(studio.session.workspaceId, code.tier));
   if (quota !== null) return fallbackResponse(429, "sandbox_quota", quota, studio.headers);
+  if (deps.runner().execution !== "live") return studioRunnerUnavailable(studio.headers);
+  const limited = await takeBuildAllowance(request, deps, started, quotas);
+  if (limited !== null) return limited;
   const run = await startCodeRun(deps, started, {
     mode: "change",
     projectId,
