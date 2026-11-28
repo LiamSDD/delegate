@@ -22,7 +22,7 @@ import {
 
 let harness: Awaited<ReturnType<typeof createTestDb>>;
 let db: TestDb;
-const ids = { ownerA: "", viewerA: "", ownerB: "", wsA: "", wsB: "" };
+const ids = { ownerA: "", viewerA: "", ownerB: "", wsA: "", wsB: "", runA: "", runB: "" };
 
 beforeAll(async () => {
   harness = await createTestDb();
@@ -41,6 +41,8 @@ beforeAll(async () => {
     ownerB: ownerB.id,
     wsA: a.workspace.id,
     wsB: b.workspace.id,
+    runA: a.run.id,
+    runB: b.run.id,
   });
 });
 
@@ -187,6 +189,21 @@ describe("model_settings and model_spend", () => {
       );
     expect((await settle())[0]?.total).toBe(1_200_000);
     expect((await settle())[0]?.total).toBe(1_200_000);
+  });
+
+  it("refuses to settle a run id that belongs to another workspace", async () => {
+    const settle = (userId: string, workspaceId: string, runId: string, micro: number) =>
+      as(userId, (tx) =>
+        rowsOf(
+          z.object({ total: z.coerce.number() }),
+          tx.execute(recordModelSpendSql(workspaceId, "2027-03-02", micro, 10, runId)),
+        ),
+      );
+    await expectDatabaseError(settle(ids.ownerA, ids.wsA, ids.runB, 5), /another workspace/);
+    expect((await settle(ids.ownerB, ids.wsB, ids.runB, 700))[0]?.total).toBe(700);
+    expect((await settle(ids.ownerA, ids.wsA, ids.runA, 300))[0]?.total).toBe(300);
+    const chatAnswer = "7f1c0f9e-2222-4222-8222-000000000002";
+    expect((await settle(ids.ownerA, ids.wsA, chatAnswer, 20))[0]?.total).toBe(320);
   });
 
   it("refuses spend for another workspace, negative spend and direct writes", async () => {
