@@ -156,7 +156,7 @@ export function CompareView({
         </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {[
             { view: a, version: versionA },
             { view: b, version: versionB },
@@ -177,7 +177,7 @@ export function CompareView({
             </figure>
           ))}
         </div>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <section aria-labelledby="compare-blocks" className="flex flex-col gap-2">
             <h3 id="compare-blocks">
               <Eyebrow>Changes by block</Eyebrow>

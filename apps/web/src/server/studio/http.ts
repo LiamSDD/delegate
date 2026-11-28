@@ -6,7 +6,6 @@ import {
   type ApiDeps,
   clientIp,
   isSameOrigin,
-  NO_STORE,
   readCookie,
   serializeSessionCookie,
   unauthorized,
@@ -17,7 +16,7 @@ import { type GuestSession, resolveGuest, SESSION_COOKIE, signSession } from "..
 
 export type StudioErrorCode = StudioApiErrorCode;
 
-const PRIVATE_HEADERS = { ...NO_STORE, "X-Robots-Tag": "noindex, nofollow" };
+const PRIVATE_HEADERS = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" };
 
 export function studioError(
   status: number,

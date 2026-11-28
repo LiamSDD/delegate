@@ -308,3 +308,15 @@ describe("settings at phone width", () => {
     expect(phoneWidthProblems(renderToString(page()))).toEqual([]);
   });
 });
+
+describe("the Models settings page", () => {
+  it("appears in the settings list only when bring-your-own keys are on", async () => {
+    const { visibleSettingsPages } = await import("./settings-frame");
+    expect(visibleSettingsPages({ NODE_ENV: "production" }).map((p) => p.href)).not.toContain(
+      "/settings/models",
+    );
+    expect(visibleSettingsPages({ DELEGATE_BYOK: "1" }).map((p) => p.href)[1]).toBe(
+      "/settings/models",
+    );
+  });
+});

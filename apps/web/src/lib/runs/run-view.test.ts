@@ -221,11 +221,27 @@ describe("selectors", () => {
 
   it("labels cost as free tier when nothing was charged, real dollars otherwise", () => {
     expect(costLabel(0, [])).toEqual({ amount: "$0.00", note: "free tier" });
-    expect(costLabel(1_234_567, [{ provider: "anthropic" }])).toEqual({
+    expect(costLabel(1_234_567, [{ provider: "anthropic", ownKey: true }])).toEqual({
       amount: "$1.23",
-      note: "BYOK",
+      note: "Your Anthropic key",
+    });
+    expect(costLabel(0, [{ provider: "anthropic" }])).toEqual({
+      amount: "$0.00",
+      note: "free tier",
     });
     expect(costLabel(4_000, [{ provider: "groq" }])).toEqual({ amount: "$0.004", note: null });
+  });
+
+  it("cost label comes from the chain, not a hard-coded list", () => {
+    expect(costLabel(10, [{ provider: "openai", ownKey: true }]).note).toBe("Your OpenAI key");
+    expect(costLabel(0, [{ provider: "nvidia" }]).note).toBe("free tier");
+    expect(
+      costLabel(10, [
+        { provider: "openai", ownKey: true },
+        { provider: "anthropic", ownKey: true },
+        { provider: "openai", ownKey: true },
+      ]).note,
+    ).toBe("Your OpenAI and Anthropic key");
   });
 
   it("lists the model mix with call counts and fallback markers", () => {

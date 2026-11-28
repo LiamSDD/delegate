@@ -137,6 +137,7 @@ interface ServedBy {
   model: string;
   role: ModelRole;
   ordering: RoutingOrdering;
+  ownKey?: boolean;
 }
 
 function toUsage(usage: TokenUsage, estimated: boolean, served: ServedBy, cost: number): Usage {
@@ -151,6 +152,7 @@ function toUsage(usage: TokenUsage, estimated: boolean, served: ServedBy, cost: 
     ...(estimated ? { estimated: true } : {}),
     role: served.role,
     ordering: served.ordering,
+    ...(served.ownKey === true ? { ownKey: true } : {}),
   };
 }
 
@@ -230,6 +232,7 @@ async function streamCall(ctx: RunContext, options: ModelCallOptions): Promise<M
       model: routed.model,
       role: options.role,
       ordering: routed.ordering,
+      ...(routed.entry.credentialId === undefined ? {} : { ownKey: true }),
     },
     cost,
   );

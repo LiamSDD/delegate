@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { isByokEnabled, type ByokEnv } from "@/flags";
 import { cn } from "@/lib/utils";
 
 export const SETTINGS_PAGES = [
@@ -35,6 +36,20 @@ export const SETTINGS_PAGES = [
     summary: "What may be approved without asking: mission plans and chosen connector tools.",
   },
 ] as const;
+
+export const MODELS_SETTINGS_PAGE = {
+  href: "/settings/models",
+  label: "Models",
+  summary: "Your own API keys for any provider, which model each role uses, and spend limits.",
+} as const;
+
+export function visibleSettingsPages(
+  env: ByokEnv = process.env,
+): readonly { href: string; label: string; summary: string }[] {
+  if (!isByokEnabled(env)) return SETTINGS_PAGES;
+  const [overview, ...rest] = SETTINGS_PAGES;
+  return [overview, MODELS_SETTINGS_PAGE, ...rest];
+}
 
 export type SettingsHref = (typeof SETTINGS_PAGES)[number]["href"];
 
@@ -76,7 +91,7 @@ export function SettingsFrame({
         <p className="max-w-2xl text-md text-text-muted text-pretty">{summary}</p>
         <nav aria-label="Settings sections" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <ul className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
-            {SETTINGS_PAGES.map((entry) => (
+            {visibleSettingsPages().map((entry) => (
               <li key={entry.href}>
                 <Link
                   href={entry.href}

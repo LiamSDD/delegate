@@ -158,6 +158,7 @@ export const UsageSchema = z.object({
   estimated: z.boolean().optional(),
   role: ModelRoleSchema.optional(),
   ordering: RoutingOrderingSchema.optional(),
+  ownKey: z.boolean().optional(),
 });
 export type Usage = z.infer<typeof UsageSchema>;
 

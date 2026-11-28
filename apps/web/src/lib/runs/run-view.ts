@@ -1,3 +1,4 @@
+import { providerDisplayName } from "@/lib/fallback-copy";
 import {
   AUTOMATION_AUDIT_KIND,
   GOAL_BRIEF_KIND,
@@ -171,7 +172,7 @@ export type RunView =
       stepsDone: number;
       activity: ActivityItem[];
       usage: UsageView;
-      providers: { provider: string }[];
+      providers: { provider: string; ownKey?: boolean }[];
       modelMix: ModelMixEntry[];
       outcome: Outcome | null;
       brief: BriefArtifact | null;
@@ -213,18 +214,20 @@ export function cacheHitRate(totals: {
   return prompt === 0 ? null : totals.cacheReadTokens / prompt;
 }
 
-const BYOK_PROVIDERS = new Set(["anthropic"]);
-
 export function costLabel(
   microUsd: number,
-  providers: readonly { provider: string }[],
-): { amount: string; note: "free tier" | "BYOK" | null } {
-  const byok = providers.some((entry) => BYOK_PROVIDERS.has(entry.provider));
+  providers: readonly { provider: string; ownKey?: boolean }[],
+): { amount: string; note: string | null } {
+  const own = [
+    ...new Set(providers.flatMap((entry) => (entry.ownKey === true ? [entry.provider] : []))),
+  ];
   const dollars = microUsd / 1_000_000;
   const amount =
     dollars === 0 || dollars >= 0.01 ? `$${dollars.toFixed(2)}` : `$${dollars.toFixed(3)}`;
-  if (microUsd === 0 && !byok) return { amount, note: "free tier" };
-  return { amount, note: byok ? "BYOK" : null };
+  if (own.length > 0)
+    return { amount, note: `Your ${own.map(providerDisplayName).join(" and ")} key` };
+  if (microUsd === 0) return { amount, note: "free tier" };
+  return { amount, note: null };
 }
 
 export function modelMix(events: readonly RunEvent[]): ModelMixEntry[] {
@@ -564,7 +567,14 @@ export function buildRunView(events: readonly RunEvent[]): RunView {
   const goal = latestArtifact(events, state, (kind) => kind === GOAL_BRIEF_KIND);
   const brief = audit === null ? latestBrief(events, state) : null;
   const providers = events.flatMap((event) =>
-    event.type === "usage.updated" ? [{ provider: event.payload.provider }] : [],
+    event.type === "usage.updated"
+      ? [
+          {
+            provider: event.payload.provider,
+            ...(event.payload.ownKey === true ? { ownKey: true } : {}),
+          },
+        ]
+      : [],
   );
 
   return {
