@@ -59,3 +59,22 @@ export function isStudioEnabled(
   if (env.DELEGATE_STUDIO === "1" && env.NODE_ENV !== "production") return true;
   return flags.enabled && flags[feature];
 }
+
+export type ModelsFeature = "byok";
+
+export const MODELS: Readonly<Record<ModelsFeature, boolean>> = {
+  byok: false,
+};
+
+export interface ByokEnv {
+  NODE_ENV?: string | undefined;
+  DELEGATE_BYOK?: string | undefined;
+}
+
+export function isByokEnabled(
+  env: ByokEnv,
+  flags: Readonly<Record<ModelsFeature, boolean>> = MODELS,
+): boolean {
+  if (env.DELEGATE_BYOK === "1" && env.NODE_ENV !== "production") return true;
+  return flags.byok;
+}

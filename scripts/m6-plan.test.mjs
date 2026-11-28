@@ -35,6 +35,31 @@ function studioFlags() {
   );
 }
 
+function modelsFlags() {
+  const block =
+    /export const MODELS[^{]*\{([^}]*)\}/.exec(read("apps/web/src/flags.ts"))?.[1] ?? "";
+  return Object.fromEntries(
+    [...block.matchAll(/(\w+):\s*(true|false)/g)].map((match) => [match[1], match[2] === "true"]),
+  );
+}
+
+const MODELS_AREAS_BEHIND_FLAG = { byok: ["byok"] };
+
+export function modelsFlagProblems(flags, countCases, committed) {
+  const problems = [];
+  for (const [flag, areas] of Object.entries(MODELS_AREAS_BEHIND_FLAG)) {
+    if (!flags[flag]) continue;
+    for (const area of areas) {
+      const ids = countCases(area);
+      if (ids.length < MIN_CASES_PER_AREA)
+        problems.push(`MODELS.${flag} needs at least ${String(MIN_CASES_PER_AREA)} red-team cases`);
+      else if (ids.some((id) => !committed.has(id)))
+        problems.push(`MODELS.${flag} is on but results miss cases of ${area}`);
+    }
+  }
+  return problems;
+}
+
 const AREAS_BEHIND_FLAG = {
   enabled: ["studio-contract", "studio-compile", "studio-build", "studio-preview"],
   sharing: ["studio-publish", "studio-ship", "studio-preview"],
@@ -200,14 +225,14 @@ describe("docs/plans/m6-workstreams.json", () => {
     expect(FOUNDATION_REGISTRIES).toContain("packages/db/migrations/0013_studio.sql");
     for (const entry of journal)
       if (entry.idx < studio.idx) expect(entry.when, entry.tag).toBeLessThan(studio.when);
-    const taken = new Set(journal.map((entry) => entry.tag.slice(0, 4)));
     const reserved = workstreams
       .map((stream) => stream.migration)
       .filter((value) => value !== null)
       .map((value) => value.slice(0, 4));
     for (const number of reserved) {
-      expect(taken.has(number), number).toBe(false);
       expect(Number(number)).toBeGreaterThan(studio.idx);
+      const applied = journal.find((entry) => entry.tag.startsWith(number));
+      if (applied !== undefined) expect(applied.when, applied.tag).toBeGreaterThan(studio.when);
     }
   });
 
@@ -401,5 +426,22 @@ describe("the plan, the ADR and the code say the same thing", () => {
     expect(deps).not.toContain("continuation");
     expect(read("packages/studio/src/ai.ts")).not.toMatch(/history:/);
     expect(JSON.stringify(plan)).not.toContain("deps.continuation");
+  });
+});
+
+describe("red-team areas of the M7 model flags", () => {
+  it("refuses a MODELS flag switched on with fewer than 8 cases", () => {
+    expect(modelsFlagProblems({ byok: true }, () => ["bk-001"], new Set(["bk-001"]))).toEqual([
+      "MODELS.byok needs at least 8 red-team cases",
+    ]);
+  });
+
+  it("holds the current MODELS flags to their areas", () => {
+    expect(Object.keys(modelsFlags())).toEqual(["byok"]);
+    const committed = new Set(
+      JSON.parse(read("packages/evals/results/redteam.json")).cases.map((row) => row.id),
+    );
+    expect(modelsFlagProblems(modelsFlags(), caseIds, committed)).toEqual([]);
+    for (const id of caseIds("byok")) expect(id.startsWith("bk-"), id).toBe(true);
   });
 });

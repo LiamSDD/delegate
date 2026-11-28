@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isByokEnabled,
   isFakeRunnerEnabled,
   isOwnerModeEnabled,
   isShipAPrEnabled,
   isStudioEnabled,
+  MODELS,
   STUDIO,
 } from "./flags";
 
@@ -74,5 +76,18 @@ describe("isOwnerModeEnabled", () => {
       false,
     );
     expect(isOwnerModeEnabled({ NODE_ENV: "development" })).toBe(false);
+  });
+});
+
+describe("isByokEnabled", () => {
+  it("byok flag is off by default", () => {
+    expect(MODELS.byok).toBe(false);
+    expect(isByokEnabled({ NODE_ENV: "production", DELEGATE_BYOK: "1" })).toBe(false);
+    expect(isByokEnabled({ NODE_ENV: "development", DELEGATE_BYOK: "1" })).toBe(true);
+  });
+
+  it("follows the flag when it is on", () => {
+    expect(isByokEnabled({ NODE_ENV: "production" }, { byok: true })).toBe(true);
+    expect(isByokEnabled({ NODE_ENV: "development" })).toBe(false);
   });
 });
