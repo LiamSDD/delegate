@@ -46,9 +46,9 @@ ln -s "$PWD/packages/cli/bin/delegate.mjs" ~/.local/bin/delegate
 
 The examples below assume that.
 
-## Log in
+## Store an API token
 
-Create an API token in the web app under **Settings → Connections**, then:
+Delegate has no accounts; the CLI uses an API token from your browser's workspace. Create one in the web app under **Settings → Connections**, then:
 
 ```bash
 delegate login --api-url https://delegate.example
@@ -67,7 +67,7 @@ export DELEGATE_TOKEN=dlg_...      # overrides the stored token
 
 Two guards worth knowing:
 
-- A stored token is only ever sent to the deployment it was stored for. `--api-url` or `DELEGATE_URL` pointing somewhere else makes the command fail (exit 3) instead of sending the token there; log in to that deployment or set `DELEGATE_TOKEN`.
+- A stored token is only ever sent to the deployment it was stored for. `--api-url` or `DELEGATE_URL` pointing somewhere else makes the command fail (exit 3) instead of sending the token there; run `delegate login` for that deployment or set `DELEGATE_TOKEN`.
 - Plain `http://` is accepted for `localhost` only.
 
 `delegate logout` removes the file. To revoke the token itself, use **Settings → Connections**.
