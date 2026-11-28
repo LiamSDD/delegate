@@ -142,20 +142,28 @@ describe("the Studio kill switch", () => {
 });
 
 describe("building from suggestions", () => {
-  it("stays off until its flip, with a development-only override and the Studio kill switch", () => {
-    expect(BUILD).toEqual({ fromSuggestions: false });
-    expect(isBuildFromSuggestionsEnabled({ NODE_ENV: "production" })).toBe(false);
+  it("ships on, with the Studio kill switch still turning it off", () => {
+    expect(BUILD).toEqual({ fromSuggestions: true });
+    expect(isBuildFromSuggestionsEnabled({ NODE_ENV: "production" })).toBe(true);
+    expect(isBuildFromSuggestionsEnabled({ NODE_ENV: "production", DELEGATE_STUDIO: "0" })).toBe(
+      false,
+    );
+  });
+
+  it("stays off behind its constant, with a development-only override", () => {
+    const off = { fromSuggestions: false };
+    expect(isBuildFromSuggestionsEnabled({ NODE_ENV: "production" }, off)).toBe(false);
     expect(
-      isBuildFromSuggestionsEnabled({
-        NODE_ENV: "production",
-        DELEGATE_BUILD_FROM_SUGGESTIONS: "1",
-      }),
+      isBuildFromSuggestionsEnabled(
+        { NODE_ENV: "production", DELEGATE_BUILD_FROM_SUGGESTIONS: "1" },
+        off,
+      ),
     ).toBe(false);
     expect(
-      isBuildFromSuggestionsEnabled({
-        NODE_ENV: "development",
-        DELEGATE_BUILD_FROM_SUGGESTIONS: "1",
-      }),
+      isBuildFromSuggestionsEnabled(
+        { NODE_ENV: "development", DELEGATE_BUILD_FROM_SUGGESTIONS: "1" },
+        off,
+      ),
     ).toBe(true);
     expect(
       isBuildFromSuggestionsEnabled({ NODE_ENV: "production" }, { fromSuggestions: true }),

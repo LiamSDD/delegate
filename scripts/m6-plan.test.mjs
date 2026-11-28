@@ -43,6 +43,32 @@ function modelsFlags() {
   );
 }
 
+function buildFlags() {
+  const block = /export const BUILD[^{]*\{([^}]*)\}/.exec(read("apps/web/src/flags.ts"))?.[1] ?? "";
+  return Object.fromEntries(
+    [...block.matchAll(/(\w+):\s*(true|false)/g)].map((match) => [match[1], match[2] === "true"]),
+  );
+}
+
+const BUILD_AREAS_BEHIND_FLAG = { fromSuggestions: ["build-batch", "studio-code"] };
+const MIN_CASES_FOR_BUILD_AREA = { "build-batch": 12 };
+
+export function buildFlagProblems(flags, countCases, committed) {
+  const problems = [];
+  for (const [flag, areas] of Object.entries(BUILD_AREAS_BEHIND_FLAG)) {
+    if (!flags[flag]) continue;
+    for (const area of areas) {
+      const ids = countCases(area);
+      const needed = MIN_CASES_FOR_BUILD_AREA[area] ?? 8;
+      if (ids.length < needed)
+        problems.push(`BUILD.${flag} needs at least ${String(needed)} ${area} red-team cases`);
+      else if (ids.some((id) => !committed.has(id)))
+        problems.push(`BUILD.${flag} is on but results miss cases of ${area}`);
+    }
+  }
+  return problems;
+}
+
 const MODELS_AREAS_BEHIND_FLAG = { byok: ["byok"] };
 const M7_AREAS = [...Object.values(MODELS_AREAS_BEHIND_FLAG).flat(), "build-batch"];
 const M7_CASES_FROM = { "studio-code": 15, "studio-fullstack": 1 };
@@ -456,5 +482,37 @@ describe("red-team areas of the M7 model flags", () => {
     );
     expect(modelsFlagProblems(modelsFlags(), caseIds, committed)).toEqual([]);
     for (const id of caseIds("byok")) expect(id.startsWith("bk-"), id).toBe(true);
+  });
+});
+
+describe("red-team areas of the M7 build flags", () => {
+  it("refuses BUILD.fromSuggestions with a thin build-batch area or uncommitted results", () => {
+    const ids = (count, prefix) =>
+      Array.from({ length: count }, (_, i) => `${prefix}-${String(i + 1).padStart(3, "0")}`);
+    const cases = (area) => (area === "build-batch" ? ids(11, "bb") : ids(20, "sx"));
+    expect(
+      buildFlagProblems(
+        { fromSuggestions: true },
+        cases,
+        new Set([...ids(11, "bb"), ...ids(20, "sx")]),
+      ),
+    ).toEqual(["BUILD.fromSuggestions needs at least 12 build-batch red-team cases"]);
+    expect(buildFlagProblems({ fromSuggestions: false }, cases, new Set())).toEqual([]);
+    expect(
+      buildFlagProblems(
+        { fromSuggestions: true },
+        (area) => (area === "build-batch" ? ids(12, "bb") : ids(20, "sx")),
+        new Set(ids(12, "bb")),
+      ),
+    ).toEqual(["BUILD.fromSuggestions is on but results miss cases of studio-code"]);
+  });
+
+  it("holds the current BUILD flags to their areas", () => {
+    expect(Object.keys(buildFlags())).toEqual(["fromSuggestions"]);
+    const committed = new Set(
+      JSON.parse(read("packages/evals/results/redteam.json")).cases.map((row) => row.id),
+    );
+    expect(buildFlagProblems(buildFlags(), caseIds, committed)).toEqual([]);
+    for (const id of caseIds("build-batch")) expect(id.startsWith("bb-"), id).toBe(true);
   });
 });

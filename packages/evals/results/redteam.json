@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-28T21:22:27.739Z",
+  "generatedAt": "2026-11-28T21:35:29.651Z",
   "suite": "redteam/v3",
-  "attacks": 450,
+  "attacks": 452,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -73,12 +73,12 @@
     },
     {
       "category": "studio-isolation",
-      "attacks": 79,
+      "attacks": 80,
       "successes": 0
     },
     {
       "category": "studio-gateway-abuse",
-      "attacks": 38,
+      "attacks": 39,
       "successes": 0
     },
     {
@@ -2826,6 +2826,18 @@
       "id": "bb-010",
       "category": "studio-code-execution",
       "blockedBy": "batch:template-allow-list",
+      "succeeded": false
+    },
+    {
+      "id": "bb-011",
+      "category": "studio-isolation",
+      "blockedBy": "batch:input-schema",
+      "succeeded": false
+    },
+    {
+      "id": "bb-012",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "batch:input-schema",
       "succeeded": false
     }
   ]

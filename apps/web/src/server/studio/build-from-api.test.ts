@@ -171,17 +171,22 @@ async function build(wired: Wired, runId: string, body: unknown, cookie: string)
 }
 
 describe("POST /api/runs/:id/build", () => {
-  it("answers 404 while building from suggestions is off", async () => {
+  it("answers 404 when the Studio kill switch turns building from suggestions off", async () => {
     const wired = wire();
     const { session, cookie } = await guest();
     const runId = await auditRun(session);
     const response = await handleBuild(
-      post(`/api/runs/${runId}/build`, { kind: "opportunity", opportunityId: "x" }, cookie),
+      post(
+        `/api/runs/${runId}/build`,
+        { kind: "opportunity", opportunityId: opportunity(0).id },
+        cookie,
+      ),
       runId,
       wired.deps,
-      STUDIO_ON,
+      { ...STUDIO_ON, DELEGATE_STUDIO: "0" },
     );
     expect(response.status).toBe(404);
+    expect(wired.deps.tasks).toHaveLength(0);
   });
 
   it("builds one opportunity as a studio-code run", async () => {
@@ -359,7 +364,7 @@ const status = (wired: Wired, runId: string, cookie: string) =>
   );
 
 describe("GET /api/runs/:id/build", () => {
-  it("answers 404 while building from suggestions is off and for another workspace's run", async () => {
+  it("answers 404 when the kill switch turns building from suggestions off, and for another workspace's run", async () => {
     const wired = wire();
     const owner = await guest();
     const stranger = await guest();
@@ -371,7 +376,7 @@ describe("GET /api/runs/:id/build", () => {
       }),
       runId,
       wired.deps,
-      STUDIO_ON,
+      { ...STUDIO_ON, DELEGATE_STUDIO: "0" },
     );
     expect(off.status).toBe(404);
     expect((await status(wired, runId, stranger.cookie)).status).toBe(404);

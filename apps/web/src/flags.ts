@@ -111,7 +111,7 @@ export function isCodeTierOpenTo(
 export type BuildFeature = "fromSuggestions";
 
 export const BUILD: Readonly<Record<BuildFeature, boolean>> = {
-  fromSuggestions: false,
+  fromSuggestions: true,
 };
 
 export interface BuildEnv extends StudioEnv {
