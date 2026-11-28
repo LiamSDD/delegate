@@ -114,6 +114,8 @@ function collector(limit: number) {
   };
 }
 
+const EXIT_GRACE_MS = 2_000;
+
 class LocalProcessSandbox implements Sandbox {
   readonly kind = "local" as const;
   readonly repoDir: string;
@@ -183,8 +185,14 @@ class LocalProcessSandbox implements Sandbox {
       child.on("error", (error: NodeJS.ErrnoException) => {
         finish(error.code === "ENOENT" ? 127 : 126, `${request.cmd}: ${error.code ?? "failed"}`);
       });
-      child.on("exit", () => {
+      child.on("exit", (code) => {
         kill();
+        const grace = setTimeout(() => {
+          child.stdout.destroy();
+          child.stderr.destroy();
+          finish(code);
+        }, EXIT_GRACE_MS);
+        grace.unref();
       });
       child.on("close", (code) => {
         finish(code);
