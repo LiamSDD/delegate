@@ -88,6 +88,9 @@ Two guards worth knowing:
 | `delegate reject-plan <run-id> [--reason <text>]` | Reject it |
 | `delegate artifacts list <run-id>` | List a run's artifacts |
 | `delegate artifacts get <run-id> <artifact-id> [--output <file>]` | Print or save one artifact's content |
+| `delegate studio build "<prompt>" [--tier kit\|code] [--template <id>] [--wait]` | Start a Studio build; `--wait` follows its run to the end |
+| `delegate studio status <project-id>` | A Studio project: its head version and the build running now |
+| `delegate studio embed <project-id> --origin <url>... [--deployment <url>]` | Create an embed and print its snippet |
 
 Every command that talks to the API takes `--api-url <url>` and `--json`.
 
@@ -127,6 +130,19 @@ Options:
 Ctrl-C stops watching (exit 130) and does **not** cancel the run. Pick it up again with `delegate runs events <run-id> --follow`.
 
 Text that comes from a run (step summaries, titles, error messages) may quote web pages. The CLI strips control characters and escape sequences from it before printing, so a page cannot repaint or reprogram your terminal.
+
+### `delegate studio`
+
+```bash
+delegate studio build "A landing page for a dog-walking business in Leeds" --wait
+delegate studio build "A habit tracker" --tier code --template vite-react
+delegate studio status 3f2c1b0a-9e8d-4c7b-8a6f-5e4d3c2b1a09
+delegate studio embed 3f2c1b0a-9e8d-4c7b-8a6f-5e4d3c2b1a09 --origin https://www.example.com > snippet.html
+```
+
+`studio embed` prints exactly one line, the script tag to paste into the listed sites, and writes what happens next to standard error. An embed of a static build shows nothing until you approve the scanned files in Studio. `--deployment <url>` embeds your own https deployment of a server build instead; giving the flag confirms that the deployment is yours and that Delegate does not check what it serves. Repeat `--origin` for up to ten sites.
+
+With `--wait`, the exit code follows the build's run: 0 when it completed, 10 when it failed, 12 when `--timeout` elapsed first.
 
 ### Scripting
 

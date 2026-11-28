@@ -61,6 +61,18 @@ function studioBackend(fileChars = 40) {
             }
           : null,
       ),
+    embed: (request) => {
+      calls.push(["embed", request]);
+      const embedId = "66666666-6666-4666-8666-666666666666";
+      return Promise.resolve({
+        embedId,
+        kind: request.deploymentUrl === undefined ? "static" : "deployment",
+        status: request.deploymentUrl === undefined ? "pending" : "active",
+        snippet: `<script src="https://embed.example/embed.js" data-embed="${embedId}" async></script>`,
+        origins: request.origins,
+        studioUrl: started.studioUrl,
+      });
+    },
     getFiles: (projectId) =>
       Promise.resolve(
         projectId === PROJECT
@@ -178,5 +190,76 @@ describe("studio MCP tools", () => {
       await client.callTool({ name: "studio_build", arguments: { brief: "x" } }),
     );
     expect(invalid.isError).toBe(true);
+  });
+});
+
+describe("studio_embed", () => {
+  it("stays hidden while the backend offers Studio without embeds", async () => {
+    const { studio } = studioBackend();
+    const { embed: _embed, ...withoutEmbeds } = studio;
+    const client = await connected({ ...core, studio: withoutEmbeds });
+    const names = (await client.listTools()).tools.map((tool) => tool.name);
+    expect(names).toContain("studio_build");
+    expect(names).not.toContain("studio_embed");
+  });
+
+  it("is listed next to studio_build and returns the embed id, status, snippet and next step", async () => {
+    const { studio, calls } = studioBackend();
+    const client = await connected({ ...core, studio });
+    const names = (await client.listTools()).tools.map((tool) => tool.name);
+    expect(names).toContain("studio_build");
+    expect(names).toContain("studio_embed");
+    const result = body(
+      await client.callTool({
+        name: "studio_embed",
+        arguments: { projectId: PROJECT, origins: ["https://a.com"] },
+      }),
+    );
+    expect(result.isError).toBe(false);
+    const parsed = z
+      .strictObject({
+        embedId: z.uuid(),
+        status: z.string(),
+        snippet: z.string(),
+        next: z.string(),
+      })
+      .parse(JSON.parse(result.text));
+    expect(parsed.status).toBe("pending");
+    expect(parsed.snippet).toContain(`data-embed="${parsed.embedId}"`);
+    expect(parsed.next).toContain("approve");
+    expect(parsed.next).toContain(`https://delegate.example/studio/${PROJECT}`);
+    expect(calls).toEqual([["embed", { projectId: PROJECT, origins: ["https://a.com"] }]]);
+  });
+
+  it("passes a deployment address and refuses bad origin lists before the backend", async () => {
+    const { studio, calls } = studioBackend();
+    const client = await connected({ ...core, studio });
+    const deployed = body(
+      await client.callTool({
+        name: "studio_embed",
+        arguments: {
+          projectId: PROJECT,
+          origins: ["https://a.com"],
+          deploymentUrl: "https://app.example.com",
+        },
+      }),
+    );
+    expect(JSON.parse(deployed.text)).toMatchObject({ status: "active" });
+    for (const origins of [[], Array.from({ length: 11 }, (_, i) => `https://s${String(i)}.com`)]) {
+      const refused = body(
+        await client.callTool({ name: "studio_embed", arguments: { projectId: PROJECT, origins } }),
+      );
+      expect(refused.isError).toBe(true);
+    }
+    expect(calls).toEqual([
+      [
+        "embed",
+        {
+          projectId: PROJECT,
+          origins: ["https://a.com"],
+          deploymentUrl: "https://app.example.com",
+        },
+      ],
+    ]);
   });
 });

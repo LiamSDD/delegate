@@ -140,6 +140,9 @@ describe("delegate: usage", () => {
       "delegate reject-plan <run-id>",
       "delegate artifacts list <run-id>",
       "delegate artifacts get <run-id> <artifact-id>",
+      'delegate studio build "<prompt>"',
+      "delegate studio status <project-id>",
+      "delegate studio embed <project-id> --origin <url>",
     ]) {
       expect(guide, command).toContain(command);
       expect(HELP, command).toContain(command);
@@ -166,6 +169,14 @@ describe("delegate: usage", () => {
       ["approve-plan"],
       ["approve-plan", "x", "--reason", "no"],
       ["artifacts", "get", "only-one"],
+      ["studio"],
+      ["studio", "build"],
+      ["studio", "build", "x", "--tier", "server"],
+      ["studio", "build", "x", "--template", "vite-react"],
+      ["studio", "status"],
+      ["studio", "embed"],
+      ["studio", "embed", "p1"],
+      ["studio", "launch", "p1"],
     ]) {
       const api = createFakeApi();
       const io = session(api);
@@ -831,5 +842,115 @@ describe("delegate runs, plans and artifacts", () => {
     expect(JSON.parse(written ?? "null")).toMatchObject({ artifactId: "brief", version: 3 });
     const missing = session(api);
     expect(await runCli(["artifacts", "get", run.id, "nope"], missing)).toBe(EXIT.notFound);
+  });
+});
+
+describe("delegate studio", () => {
+  const PROJECT = "3f2c1b0a-9e8d-4c7b-8a6f-5e4d3c2b1a09";
+
+  it("embeds a project and prints exactly the snippet line", async () => {
+    const api = createFakeApi();
+    const project = api.addProject({ id: PROJECT });
+    const io = session(api);
+    expect(await runCli(["studio", "embed", project.id, "--origin", "https://a.com"], io)).toBe(
+      EXIT.ok,
+    );
+    const embed = [...api.embeds.values()][0];
+    expect(embed).toBeDefined();
+    expect(io.text()).toBe(
+      `<script src="https://embed.delegate.example/embed.js" data-embed="${embed?.id ?? ""}" async></script>\n`,
+    );
+    expect(io.errors()).toContain("approve");
+    const request = api.requests.at(-1);
+    expect(request?.method).toBe("POST");
+    expect(request?.path).toBe(`/studio/projects/${PROJECT}/embeds`);
+    expect(request?.body).toEqual({ origins: ["https://a.com"] });
+    expect(request?.headers[IDEMPOTENCY_KEY_HEADER.toLowerCase()]).toBeDefined();
+  });
+
+  it("sends every --origin and a confirmed deployment address", async () => {
+    const api = createFakeApi();
+    api.addProject({ id: PROJECT });
+    const io = session(api);
+    const argv = [
+      "studio",
+      "embed",
+      PROJECT,
+      "--origin",
+      "https://a.com",
+      "--origin",
+      "https://b.com",
+      "--deployment",
+      "https://app.example.com",
+    ];
+    expect(await runCli(argv, io)).toBe(EXIT.ok);
+    expect(api.requests.at(-1)?.body).toEqual({
+      kind: "deployment",
+      deploymentUrl: "https://app.example.com",
+      origins: ["https://a.com", "https://b.com"],
+      confirm: true,
+    });
+  });
+
+  it("asks for an origin with the usage exit code before calling the API", async () => {
+    const api = createFakeApi();
+    const io = session(api);
+    expect(await runCli(["studio", "embed", PROJECT], io)).toBe(EXIT.usage);
+    expect(io.errors()).toContain("Give at least one --origin");
+    expect(api.requests).toEqual([]);
+  });
+
+  it("starts a build, waits for its run to finish and shows the project", async () => {
+    const api = createFakeApi();
+    let polls = 0;
+    api.onRunPoll = (run) => {
+      polls += 1;
+      if (polls === 2) {
+        api.setRun(run.id, {
+          status: "completed",
+          terminal: true,
+          finishedAt: "2026-11-25T12:03:00.000Z",
+          summary: "Version 1 passed its checks.",
+        });
+        api.setProject(run.target ?? "", { activeRunId: null });
+      }
+    };
+    const io = session(api, { sleep: () => Promise.resolve() });
+    expect(await runCli(["studio", "build", "A landing page for a bakery", "--wait"], io)).toBe(
+      EXIT.ok,
+    );
+    expect(polls).toBeGreaterThanOrEqual(2);
+    const build = api.requests.find((request) => request.path === "/studio/projects");
+    expect(build?.body).toEqual({ prompt: "A landing page for a bakery", tier: "kit" });
+    expect(io.text()).toContain("Started a kit build");
+    expect(io.text()).toContain("completed");
+  });
+
+  it("exits 10 when the waited build fails, and prints status for a project", async () => {
+    const api = createFakeApi();
+    api.onRunPoll = (run) => {
+      api.setRun(run.id, {
+        status: "failed",
+        terminal: true,
+        error: { code: "studio_failed", message: "The checks did not pass." },
+      });
+    };
+    const io = session(api, { sleep: () => Promise.resolve() });
+    expect(
+      await runCli(
+        ["studio", "build", "A tracker", "--tier", "code", "--template", "vite-react", "--wait"],
+        io,
+      ),
+    ).toBe(EXIT.runFailed);
+    expect(api.requests.find((request) => request.path === "/studio/projects")?.body).toEqual({
+      prompt: "A tracker",
+      tier: "code",
+      templateId: "vite-react",
+    });
+    const project = [...api.projects.values()][0];
+    const status = session(api);
+    expect(await runCli(["studio", "status", project?.id ?? ""], status)).toBe(EXIT.ok);
+    expect(status.text()).toContain(project?.name ?? "missing");
+    expect(status.text()).toContain(`${FAKE_ORIGIN}/studio/${project?.id ?? ""}`);
   });
 });

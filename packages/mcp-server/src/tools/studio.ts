@@ -3,6 +3,7 @@ import { type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import {
   ArchetypeSchema,
   CsvUploadSchema,
+  EMBED_LIMITS,
   STUDIO_COPY,
   STUDIO_LIMITS,
   type CheckSummary,
@@ -40,11 +41,27 @@ export interface StudioFilesView {
   files: (FileEntry & { content: string })[];
 }
 
+export interface StudioEmbedRequest {
+  projectId: string;
+  origins: string[];
+  deploymentUrl?: string;
+}
+
+export interface StudioEmbedCreated {
+  embedId: string;
+  kind: "static" | "deployment";
+  status: "pending" | "active" | "revoked" | "blocked";
+  snippet: string;
+  origins: string[];
+  studioUrl: string;
+}
+
 export interface StudioBackend {
   build(request: { brief: string; archetype?: string; csv?: CsvUpload }): Promise<StudioStarted>;
   change(request: { projectId: string; request: string }): Promise<StudioStarted>;
   getProject(projectId: string): Promise<StudioProjectView | null>;
   getFiles(projectId: string, versionId?: string): Promise<StudioFilesView | null>;
+  embed?: (request: StudioEmbedRequest) => Promise<StudioEmbedCreated>;
 }
 
 export const STUDIO_TOOL_NAMES = [
@@ -52,6 +69,7 @@ export const STUDIO_TOOL_NAMES = [
   "studio_change",
   "studio_get",
   "studio_files",
+  "studio_embed",
 ] as const;
 
 const FILES_MAX_CHARS = 200_000;
@@ -62,6 +80,12 @@ function json(value: unknown): CallToolResult {
 
 function failure(message: string): CallToolResult {
   return { content: [{ type: "text", text: message }], isError: true };
+}
+
+function embedNext(created: StudioEmbedCreated): string {
+  if (created.kind === "deployment")
+    return `Paste the snippet into each listed site. It frames your deployment on ${String(created.origins.length)} site(s); Delegate does not check what the deployment serves.`;
+  return `Delegate is scanning the exact files. The owner must approve them in Studio (${created.studioUrl}); nothing shows on the listed sites until then. Paste the snippet into each listed site now or later.`;
 }
 
 const ProjectIdShape = {
@@ -142,6 +166,47 @@ export function registerStudioTools(
           : json(view);
       }),
   );
+
+  const embed = studio.embed;
+  if (embed !== undefined)
+    server.registerTool(
+      "studio_embed",
+      {
+        title: "Embed a Studio build on your sites",
+        description: `Creates an embed of a Studio project for up to ${String(EMBED_LIMITS.maxOrigins)} https sites and returns the one script tag to paste into them. A static build is pinned to its head version, scanned, and shown only after the owner approves the exact files in Studio. With deploymentUrl it frames the owner's own https deployment of a server build instead; passing it confirms the deployment is theirs and that Delegate does not check what it serves.`,
+        inputSchema: {
+          ...ProjectIdShape,
+          origins: z
+            .array(z.string().max(300))
+            .min(1)
+            .max(EMBED_LIMITS.maxOrigins)
+            .describe(
+              "The sites that may show the embed, as https origins such as https://www.example.com",
+            ),
+          deploymentUrl: z
+            .url({ protocol: /^https$/ })
+            .max(2048)
+            .optional()
+            .describe(
+              "Optional: the https address of the owner's own deployment of a server build",
+            ),
+        },
+      },
+      ({ projectId, origins, deploymentUrl }) =>
+        guarded(async () => {
+          const created = await embed({
+            projectId,
+            origins,
+            ...(deploymentUrl === undefined ? {} : { deploymentUrl }),
+          });
+          return json({
+            embedId: created.embedId,
+            status: created.status,
+            snippet: created.snippet,
+            next: embedNext(created),
+          });
+        }),
+    );
 
   server.registerTool(
     "studio_files",

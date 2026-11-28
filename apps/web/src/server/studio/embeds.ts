@@ -256,11 +256,8 @@ async function viewOf(
   };
 }
 
-function limited(request: Request, studio: StudioSession, deps: ApiDeps): Response | null {
-  for (const taken of [
-    deps.guestLimiter.take(studio.session.userId),
-    deps.ipLimiter.take(studioClientAddress(request)),
-  ])
+function limited(address: string, studio: StudioSession, deps: ApiDeps): Response | null {
+  for (const taken of [deps.guestLimiter.take(studio.session.userId), deps.ipLimiter.take(address)])
     if (!taken.ok)
       return studioError(429, "rate_limited", EMBED_COPY.busy, {
         headers: { "Retry-After": retryAfterSeconds(taken.retryAfterMs), ...studio.headers },
@@ -295,6 +292,11 @@ async function scheduleActivation(
   return true;
 }
 
+export interface EmbedRequestMeta {
+  appOrigin: string;
+  address: string;
+}
+
 export async function handleCreateEmbed(
   request: Request,
   projectId: string,
@@ -306,21 +308,41 @@ export async function handleCreateEmbed(
   if (off !== null) return off;
   const studio = await embedSession(request, deps, true);
   if (studio instanceof Response) return studio;
-  const origin = publicOriginOf(request, env);
-  if (!origin.enabled) return originUnset(studio);
+  const meta = { appOrigin: requestOrigin(request), address: studioClientAddress(request) };
+  if (!studioPublicOrigin(meta.appOrigin, env).enabled) return originUnset(studio);
   if (!z.uuid().safeParse(projectId).success)
     return studioError(404, "not_found", EMBED_API_COPY.projectNotFound, {
       headers: studio.headers,
     });
   const body = await readJson(request);
   if (body instanceof Response) return body;
-  const parsed = CreateEmbedRequestSchema.safeParse(body.value);
+  return createEmbedForSession(studio, projectId, body.value, deps, env, options, meta);
+}
+
+export async function createEmbedForSession(
+  studio: StudioSession,
+  projectId: string,
+  value: unknown,
+  deps: ApiDeps,
+  env: Env,
+  options: EmbedApiOptions,
+  meta: EmbedRequestMeta,
+): Promise<Response> {
+  const off = guardStudio(env, "embeds");
+  if (off !== null) return off;
+  const origin = studioPublicOrigin(meta.appOrigin, env);
+  if (!origin.enabled) return originUnset(studio);
+  if (!z.uuid().safeParse(projectId).success)
+    return studioError(404, "not_found", EMBED_API_COPY.projectNotFound, {
+      headers: studio.headers,
+    });
+  const parsed = CreateEmbedRequestSchema.safeParse(value);
   if (!parsed.success)
     return studioError(422, "invalid_request", "The embed request is not valid.", {
       issues: issuesOf(parsed.error),
       headers: studio.headers,
     });
-  const tooMany = limited(request, studio, deps);
+  const tooMany = limited(meta.address, studio, deps);
   if (tooMany !== null) return tooMany;
   const wanted = parsed.data;
   let deploymentUrl: string | null = null;

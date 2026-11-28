@@ -1,4 +1,11 @@
-import type { Run, RunEvent, RunStep, RunSummary } from "@delegate/sdk";
+import type {
+  EmbedResource,
+  Run,
+  RunEvent,
+  RunStep,
+  RunSummary,
+  StudioProject,
+} from "@delegate/sdk";
 import { z } from "zod";
 
 const ONE_LINE_MAX_CHARS = 200;
@@ -348,4 +355,39 @@ export function renderRunList(runs: readonly RunSummary[]): string[] {
       .join("  ")
       .trimEnd(),
   );
+}
+
+export function renderStudioProject(project: StudioProject): string[] {
+  const kind =
+    project.tier === "code"
+      ? `code, ${plain(project.templateId ?? "unknown template", 40)}`
+      : `kit, ${plain(project.archetype ?? "page", 40)}`;
+  const head =
+    project.head === null
+      ? "no version yet"
+      : `version ${project.head.number}, ${plain(project.head.status, 40)}`;
+  return [
+    `${plain(project.name, 80)} (${kind})`,
+    `Project:  ${project.id}`,
+    `Head:     ${head}`,
+    ...(project.activeRunId === null
+      ? []
+      : [
+          `Building: run ${project.activeRunId}`,
+          `Follow:   delegate runs events ${project.activeRunId} --follow`,
+        ]),
+    `Open:     ${project.studioUrl}`,
+  ];
+}
+
+export function renderEmbedNote(embed: EmbedResource): string[] {
+  if (embed.kind === "deployment")
+    return [
+      `Embed ${embed.id} frames ${plain(embed.deploymentUrl ?? "", 200)} on ${embed.origins.length} site(s).`,
+    ];
+  return [
+    `Embed ${embed.id} is ${embed.status}: Delegate scans the files, then you approve them in Studio.`,
+    "Nothing shows on your site until you approve.",
+    `Approve: ${embed.studioUrl}`,
+  ];
 }

@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 
+import { createDbStudioStore } from "@delegate/db";
+import { createEmbedFileCollector } from "@delegate/runtime";
+import { createFakeCompiler, createFakeEmbedScanner } from "@delegate/studio/testing";
+
 import { STUDIO_TOOL_NAMES } from "@delegate/mcp-server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -11,7 +15,9 @@ import type { MissionRunner } from "../mission-runner";
 import { appendEvent } from "../runs";
 import { resolveGuest } from "../session";
 import { studioMissionDeps } from "./deps";
+import { embedApprovalDesk, embedStore } from "./embed-store";
 import { studioMcpBackend } from "./mcp-backend";
+import { studioPublicOrigin } from "./public-origin";
 import { compileVersion, studioParts } from "./projects-api";
 import {
   STUDIO_OFF,
@@ -186,6 +192,87 @@ describe("the Studio MCP backend", () => {
     expect(await theirs?.getFiles(started.projectId)).toBeNull();
     await expect(theirs?.change({ projectId: started.projectId, request: "Blue" })).rejects.toThrow(
       /No Studio project/,
+    );
+  });
+});
+
+describe("studio_embed through the MCP backend", () => {
+  const EMBED_ENV = { ...STUDIO_ON, STUDIO_PUBLIC_ORIGIN: "http://127.0.0.1:3100" };
+
+  function embedDeps() {
+    return studioTestDeps(app, completes, {
+      studio: (target, ctx) => studioMissionDeps(target, ctx, STUDIO_ON),
+      studioEmbed: (target, ctx) => {
+        const scoped = { userId: ctx.userId, workspaceId: ctx.workspaceId };
+        return Promise.resolve({
+          origin: studioPublicOrigin(STUDIO_TEST_ORIGIN, EMBED_ENV),
+          embeds: embedStore(target, scoped),
+          scanner: createFakeEmbedScanner(),
+          files: createEmbedFileCollector({
+            studio: createDbStudioStore(target.db, scoped),
+            compiler: createFakeCompiler(),
+          }),
+          approvals: embedApprovalDesk(target, ctx),
+        });
+      },
+    });
+  }
+
+  it("is offered only while embeds are switched on", async () => {
+    const { session } = await tokenSession();
+    const context = {
+      app,
+      session,
+      deps: embedDeps(),
+      origin: STUDIO_TEST_ORIGIN,
+      ip: "203.0.113.8",
+    };
+    expect(studioMcpBackend({ ...context, env: EMBED_ENV })?.embed).toBeTypeOf("function");
+    const kitOnly = studioMcpBackend({
+      ...context,
+      env: { NODE_ENV: "production", STUDIO_PUBLIC_ORIGIN: "https://embed.example" },
+    });
+    expect(kitOnly?.embed).toBeUndefined();
+  });
+
+  it("refuses a scaffold head and frames a confirmed public deployment", async () => {
+    const { session } = await tokenSession();
+    const wired = embedDeps();
+    const backend = studioMcpBackend({
+      app,
+      session,
+      deps: wired,
+      origin: STUDIO_TEST_ORIGIN,
+      ip: "203.0.113.9",
+      env: EMBED_ENV,
+      resolveDns: (host) =>
+        Promise.resolve(host === "app.example.com" ? ["93.184.216.34"] : ["10.0.0.1"]),
+    });
+    if (backend?.embed === undefined) throw new Error("expected the embed method");
+    const started = await backend.build({ brief: "A landing page for my bakery" });
+    await expect(
+      backend.embed({ projectId: started.projectId, origins: ["https://shop.example.com"] }),
+    ).rejects.toThrow(/no finished version/);
+    await expect(
+      backend.embed({
+        projectId: started.projectId,
+        origins: ["https://shop.example.com"],
+        deploymentUrl: "https://internal.example.com",
+      }),
+    ).rejects.toThrow(/private/);
+    const created = await backend.embed({
+      projectId: started.projectId,
+      origins: ["HTTPS://Shop.Example.com/"],
+      deploymentUrl: "https://app.example.com",
+    });
+    expect(created).toMatchObject({
+      kind: "deployment",
+      status: "active",
+      origins: ["https://shop.example.com"],
+      studioUrl: `${STUDIO_TEST_ORIGIN}/studio/${started.projectId}`,
+    });
+    expect(created.snippet).toBe(
+      `<script src="http://127.0.0.1:3100/embed.js" data-embed="${created.embedId}" async></script>`,
     );
   });
 });

@@ -20,6 +20,8 @@ export {
   registerStudioTools,
   STUDIO_TOOL_NAMES,
   type StudioBackend,
+  type StudioEmbedCreated,
+  type StudioEmbedRequest,
   type StudioFilesView,
   type StudioProjectView,
   type StudioStarted,
