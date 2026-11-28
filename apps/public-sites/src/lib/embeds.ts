@@ -3,6 +3,7 @@ import {
   decideContentRequest,
   EMBED_COPY,
   embedBasePath,
+  EmbedMetaSchema,
   PUBLIC_ORIGIN_HEADERS,
   studioContentHeaders,
 } from "@delegate/studio";
@@ -14,6 +15,43 @@ import { CDN_CACHE, textResponse } from "./site";
 
 const gone = () => textResponse(EMBED_COPY.revoked, 404);
 
+export const EMBED_META_PATH = "meta.json";
+
+function metaResponse(request: Request, status: number, body: unknown, cache: string): Response {
+  return new Response(request.method === "HEAD" ? null : JSON.stringify(body), {
+    status,
+    headers: {
+      ...PUBLIC_ORIGIN_HEADERS,
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": cache,
+      "Access-Control-Allow-Origin": "*",
+      "Cross-Origin-Resource-Policy": "cross-origin",
+    },
+  });
+}
+
+async function handleEmbedMeta(
+  request: Request,
+  embedId: string,
+  deps: SiteDeps,
+): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD")
+    return metaResponse(request, 405, { error: "method" }, "no-store");
+  const missing = () => metaResponse(request, 404, { error: "not_available" }, "no-store");
+  if (!z.uuid().safeParse(embedId).success) return missing();
+  const embed = await deps.reader().resolveEmbed(embedId);
+  if (embed === null) return missing();
+  const src =
+    embed.kind === "static"
+      ? embed.outputHash === null
+        ? null
+        : `${originOf(request)}${embedBasePath(embedId)}`
+      : embed.deploymentUrl;
+  const meta = EmbedMetaSchema.safeParse({ kind: embed.kind, src, origins: embed.origins });
+  if (!meta.success) return missing();
+  return metaResponse(request, 200, meta.data, CDN_CACHE);
+}
+
 export function handleEmbedContent(
   request: Request,
   embedId: string,
@@ -21,6 +59,8 @@ export function handleEmbedContent(
   deps: SiteDeps,
 ): Promise<Response> {
   return guarded(async () => {
+    if (segments?.length === 1 && segments[0] === EMBED_META_PATH)
+      return handleEmbedMeta(request, embedId, deps);
     if (!z.uuid().safeParse(embedId).success) return gone();
     const path = contentPath(segments);
     const decision = decideContentRequest({

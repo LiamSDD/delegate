@@ -1,5 +1,6 @@
 import {
   EMBED_COPY,
+  EmbedMetaSchema,
   FORBIDDEN_CONTENT_HEADERS,
   PUBLIC_ORIGIN_HEADERS,
   REQUIRED_CONTENT_HEADERS,
@@ -233,5 +234,88 @@ describe("handleEmbedContent", () => {
       unconfigured,
     );
     expect(response.status).toBe(503);
+  });
+});
+
+describe("GET /e/<id>/meta.json", () => {
+  const meta = (
+    id: string,
+    source: PublicReader,
+    headers: Record<string, string> = {},
+    method = "GET",
+  ) =>
+    handleEmbedContent(
+      request(`/e/${id}/meta.json`, headers, method),
+      id,
+      ["meta.json"],
+      deps(source),
+    );
+
+  it("describes an active static embed to the loader from any site, cached for 60 s at most", async () => {
+    const source = reader();
+    const response = await meta(EMBED, source, {
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=60");
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    expect(response.headers.get("cross-origin-resource-policy")).toBe("cross-origin");
+    for (const [name, value] of Object.entries(PUBLIC_ORIGIN_HEADERS))
+      expect(response.headers.get(name), name).toBe(value);
+    const body: unknown = await response.json();
+    expect(EmbedMetaSchema.parse(body)).toEqual({
+      kind: "static",
+      src: `${ORIGIN}/e/${EMBED}/`,
+      origins: LISTED,
+    });
+    expect(source.reads).toEqual([]);
+  });
+
+  it("gives a deployment embed's own address and contains no content", async () => {
+    const source = reader([
+      {
+        ...ACTIVE,
+        embedId: DEPLOYED,
+        kind: "deployment",
+        outputHash: null,
+        deploymentUrl: "https://app.example.com/widget",
+      },
+    ]);
+    const response = await meta(DEPLOYED, source);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      kind: "deployment",
+      src: "https://app.example.com/widget",
+      origins: LISTED,
+    });
+    expect(source.reads).toEqual([]);
+  });
+
+  it("answers 404 without caching for unknown, inactive and malformed ids, still readable cross-origin", async () => {
+    for (const id of ["33333333-3333-4333-8333-000000000000", "not-a-uuid"]) {
+      const response = await meta(id, reader());
+      expect(response.status, id).toBe(404);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
+      expect(await response.json()).toEqual({ error: "not_available" });
+    }
+  });
+
+  it("answers HEAD without a body and refuses other methods", async () => {
+    const head = await meta(EMBED, reader(), {}, "HEAD");
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe("");
+    const post = await meta(EMBED, reader(), {}, "POST");
+    expect(post.status).toBe(405);
+  });
+
+  it("is reserved: a build file at the same path is never served there", async () => {
+    const shadow = file("meta.json", '{"secret":true}', "application/json");
+    const source = reader([ACTIVE], [...FILES, shadow]);
+    const response = await meta(EMBED, source, framed);
+    expect(await response.json()).not.toHaveProperty("secret");
+    expect(source.reads).toEqual([]);
   });
 });

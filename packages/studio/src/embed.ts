@@ -30,6 +30,7 @@ export const EMBED_COPY = {
   notAllowed: "This embed is not allowed on this site",
   originUnset: "Embeds need a public address that is not set up yet",
   revoked: "This embed was removed by its owner",
+  unavailable: "This embed is not available",
   frameTitle: "Embedded app made with Delegate",
   staticOnly:
     "Only static builds (kit pages and Vite apps) can be served as embeds. Embed a server build from your own deployment's address.",
@@ -176,6 +177,13 @@ export function embedBasePath(embedId: string): string {
   if (!EMBED_ID_PATTERN.test(embedId)) throw new Error("Not an embed id");
   return `/e/${embedId}/`;
 }
+
+export const EmbedMetaSchema = z.strictObject({
+  kind: EmbedKindSchema,
+  src: EmbedDeploymentUrlSchema,
+  origins: EmbedOriginListSchema,
+});
+export type EmbedMeta = z.infer<typeof EmbedMetaSchema>;
 
 export const EMBED_MESSAGE_TYPES = ["delegate-embed:ready", "delegate-embed:resize"] as const;
 

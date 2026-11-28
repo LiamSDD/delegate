@@ -7,6 +7,7 @@ import {
   EMBED_LIMITS,
   embedBasePath,
   EmbedFrameMessageSchema,
+  EmbedMetaSchema,
   EmbedOriginListSchema,
   EmbedOriginSchema,
   EmbedSchema,
@@ -222,6 +223,21 @@ describe("embed paths and frame messages", () => {
     expect(EMBED_COPY.notAllowed).toBe("This embed is not allowed on this site");
     expect(EMBED_COPY.originUnset).toBe("Embeds need a public address that is not set up yet");
     expect(EMBED_COPY.revoked).toBe("This embed was removed by its owner");
+    expect(EMBED_COPY.unavailable).toBe("This embed is not available");
+  });
+
+  it("describes an active embed to the loader with its kind, frame address and origins only", () => {
+    const meta = {
+      kind: "static",
+      src: `https://sites.example/e/${EMBED}/`,
+      origins: ["https://shop.example.com"],
+    };
+    expect(EmbedMetaSchema.parse(meta)).toEqual(meta);
+    expect(EmbedMetaSchema.safeParse({ ...meta, src: "http://app.example.com/" }).success).toBe(
+      false,
+    );
+    expect(EmbedMetaSchema.safeParse({ ...meta, outputHash: "a".repeat(64) }).success).toBe(false);
+    expect(EmbedMetaSchema.safeParse({ ...meta, origins: [] }).success).toBe(false);
   });
 });
 
