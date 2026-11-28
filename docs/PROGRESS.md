@@ -106,3 +106,16 @@ Append one entry per completed task: date, shipped, next, known issues, metrics.
 - **No more false "worker lost"** for Autopilot children and long runs: scheduled work starts at once instead of after the response (a run page's event stream delayed it by up to 300 s); a run waiting for plan approval parks without a worker and continues when the decision is recorded; runs hand off to a new invocation 25 s before the 300 s limit; one failed lease renewal is tolerated. ADR 0007 amendment.
 - **Autopilot briefs are flagged** when citation accuracy is under 70%, more than 5 claims are weak, or goal coverage is not "answered": the child still completes and feeds the next mission, and the report lists what to check.
 - No migration.
+
+## 2026-11-28 · M7 Plan 1: any model, any key (ADR 0027)
+
+- **Provider catalogue** `config/providers.json`: 21 providers with their exact fields, auth styles, key-format hints (warnings only), validation calls and default models. Any model id is accepted, including ones released later; unknown ids run with a default context window, "cost unknown" and a token cap.
+- **Adapters**: Anthropic on API 2026-10-21 (Bearer, workspace header, no sampling parameters), a new OpenAI Responses adapter (GPT-6.2 tool calls), pluggable auth on the OpenAI-compatible adapter (Azure `api-key`, Vertex service-account OAuth, Bedrock SigV4 matching the AWS test vector). Credit errors (402, spend-limit 429s) fall back with "Your <provider> account has no credit."
+- **Keys**: sealed per row (migration 0019), FORCE RLS, admin writes, guest keys expire with the guest workspace; loaded on the server for every run, resume and chat; redacted from every event; custom endpoints SSRF-guarded and pinned.
+- **Your model everywhere**: once a key and a model are set they serve every run, chat and build; no silent fallback to free models unless turned on; one switch puts the workspace back on the free models.
+- **Spend**: per-run and per-month caps set by the visitor, settled once per run in `model_spend`.
+- **Settings → Models**, REST v1 `/model-credentials` and SDK `client.modelCredentials`. Verified in the browser against a local fake provider (save, test, assign, reload, delete, 375 px).
+- **Red team**: area `byok`, 12 cases, 0 succeeded; full suite 408 attacks, 0.0%.
+- Not verified live: no provider was called with a real key (the live test skips without `<PROVIDER>_TEST_KEY`); `.env.example` still needs `DELEGATE_BYOK` and a note that `DELEGATE_ENCRYPTION_KEY` is required to save keys (the harness blocks edits to `.env*` files here).
+- Migration: `0019_model_credentials` (run `sh scripts/neon-migrate.sh` before deploying).
+

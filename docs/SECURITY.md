@@ -71,6 +71,22 @@ Studio turns a description into a website or browser-only app. Its surface is be
 
 Residual risk: text-only lures on a shared page pass every structural control (T15); a new GitHub account is cheap, so the denylist slows a repeat publisher rather than ending them; and distributed callers can spend the gateway's capped share of the free model budget (T16), which then shows "AI is at capacity" on every site until the window ends.
 
+## Bring your own model keys (ADR 0027)
+
+A visitor can save an API key for any provider in `config/providers.json` (Anthropic, OpenAI, Gemini, Vertex AI, Azure OpenAI, AWS Bedrock, Mistral, Groq, Together, Fireworks, DeepSeek, xAI, OpenRouter, Cohere, Perplexity, Cerebras, NVIDIA, Hugging Face, or any OpenAI-compatible server). Once a key and a model are set, every run, chat and build in the workspace uses them; one switch puts the workspace back on the free models. Behind `MODELS.byok` in `apps/web/src/flags.ts`.
+
+| Control | Where | Tested by |
+|---|---|---|
+| **Keys sealed per row.** AES-256-GCM with `DELEGATE_ENCRYPTION_KEY`, the credential row id as additional data, so a ciphertext copied to another row does not open. Without the key, saving is refused. | `packages/runtime/src/secret-box.ts`, `apps/web/src/server/model-credentials.ts` | `model-credentials.test.ts`; red-team `bk-010` |
+| **Tenant isolation.** FORCE RLS on `model_credentials`, `model_role_assignments`, `model_settings`, `model_spend`, `model_spend_runs`; owner and admin writes only; a role assignment must point at a credential of the same workspace; guest keys expire with the 7-day guest workspace and are hidden once expired. | migration `0019_model_credentials.sql` | `packages/db/src/model-credentials.test.ts`; `bk-007`, `bk-008`, `bk-009`, `bk-012` |
+| **Keys never reach a model or the log.** Keys are opened on the server when a run starts or resumes, only inside the provider adapter's request; every event a run emits is redacted against the run's key values (runtime and web), and provider error bodies are redacted before storage. | `packages/runtime/src/byok-redact.ts`, `apps/web/src/server/runtime-emit.ts`, `packages/runtime/src/redact.ts` | `runtime-runner.test.ts`; `bk-001` to `bk-004` |
+| **SSRF guard for custom endpoints.** A custom base URL must be https and resolve only to public addresses, checked when saved, tested and loaded for each run; requests are pinned to the checked addresses. Loopback only for a self-hosted owner. | `packages/runtime/src/credentials/base-url.ts` | `base-url.test.ts`; `bk-005`, `bk-006` |
+| **Spend caps set by the visitor.** Per run (default 2 USD) and per month (default 20 USD), enforced by the run budget with catalogue prices and a durable ledger settled once per run; models without a known price run under a token cap (default 300,000) and show "cost unknown". | `packages/runtime/src/byok-provider.ts`, `apps/web/src/server/model-spend.ts` | `byok.test.ts`, `model-spend.test.ts`; `bk-011` |
+
+Known limit: the month cap is checked when a run starts and settled when it ends, so runs that start at the same time can each spend up to the run cap before the ledger catches up. The guest run limits bound how many can start at once.
+
+Not verified live yet: no provider has been called with a real key from this repository (the live test `packages/runtime/src/live/byok-providers.live.test.ts` skips without `<PROVIDER>_TEST_KEY`). Bedrock API key format, Vertex express keys and tool calls through xAI chat completions are unconfirmed (ADR 0027).
+
 ## Threats
 
 | ID | Threat | Example | Primary controls | Residual risk |

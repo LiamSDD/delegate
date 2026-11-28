@@ -13,6 +13,7 @@
 - **Risky actions wait for approval**; every tool call passes a policy engine and is audited.
 - **Every run is an event log** you can replay, fork from any step and compare.
 - **Runs for $0** on free models, with no keys and no sign-up.
+- **Or on your own model**: paste a key for Anthropic, OpenAI, Gemini, Bedrock, Azure, Vertex or any OpenAI-compatible server, pick a model per role (any id, including new releases), and set your own spend limits.
 
 ## Quick start
 

@@ -297,7 +297,7 @@ Every milestone ends deployed and demoable. `main` is always shippable; unfinish
 ### M7 · Enterprise
 - [ ] RBAC + SSO, policy editor with dry-run, Mission Control (Mission Control and a policy dry run shipped, ADR 0019; member roles are enforced in row-level security; SSO and policy editing not started)
 - [ ] Standing missions and triggers, Competitive Intel monitor, Doc Intelligence, Data Analyst
-- [ ] BYOK and the provider interface (Bedrock/Vertex), Docker Compose self-hosting
+- [ ] BYOK and the provider interface (Bedrock/Vertex), Docker Compose self-hosting — BYOK for every provider in `config/providers.json` built in M7 Plan 1 (ADR 0027); Docker Compose self-hosting not started
 - [ ] *Done when:* **Demo B works end to end**
 
 ### M8 · Launch polish
