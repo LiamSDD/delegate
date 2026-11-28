@@ -1,11 +1,18 @@
 import { randomUUID } from "node:crypto";
 
+import {
+  createCodeSandboxRunner,
+  createSandboxProvider,
+  createVercelSandboxProvider,
+} from "@delegate/runtime/server";
 import { StudioNotImplementedError, type StudioCodeMissionDeps } from "@delegate/studio";
 
 import { isStudioEnabled } from "@/flags";
 
 import type { AppDatabase } from "../db";
+import { loadSandboxCredential } from "../model-credentials";
 import type { RunContext } from "../runs";
+import { secretBoxFromEnv } from "../secrets";
 import {
   codeProjectStore,
   codeSandboxRunner,
@@ -13,6 +20,7 @@ import {
   isCodeTierReady,
   sandboxMeter,
 } from "./code-store";
+import { chooseSandbox } from "./sandbox-choice";
 import { connectedGithubLogin } from "./store";
 
 export async function studioCodeMissionDeps(
@@ -29,11 +37,25 @@ export async function studioCodeMissionDeps(
       if (error instanceof StudioNotImplementedError) return undefined;
       throw error;
     });
+    const choice = await chooseSandbox({
+      enabled: isStudioEnabled(env, "ownSandbox"),
+      workspaceId: ctx.workspaceId,
+      subject: ctx.userId,
+      tier: usage.tier,
+      meter,
+      loadCredential: () =>
+        loadSandboxCredential({ app, box: secretBoxFromEnv(env) }, session, new Date()),
+      own: (credential) => createVercelSandboxProvider(credential),
+      delegate: () => createSandboxProvider(env),
+    });
     return {
       templates: codeTemplates(),
       store: codeProjectStore(app, session),
-      sandbox: codeSandboxRunner(env),
-      meter,
+      sandbox:
+        choice.source === "own" ? createCodeSandboxRunner(choice.provider) : codeSandboxRunner(env),
+      meter: choice.meter,
+      sandboxSource: choice.source,
+      sandboxNotices: choice.notices,
       tier: usage.tier,
       workspaceId: ctx.workspaceId,
       subject: ctx.userId,

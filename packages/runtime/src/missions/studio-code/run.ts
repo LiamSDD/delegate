@@ -299,6 +299,11 @@ export function createStudioCodeMission(
     return asCodeFile(options.path, written.content, written.source);
   }
 
+  async function tellSandboxNotices(stepId: CodeStepId): Promise<void> {
+    for (const text of mission.sandboxNotices?.() ?? [])
+      await emit({ runId, type: "agent.message", stepId, agentId: "sandbox", payload: { text } });
+  }
+
   async function verify(round: number, stepId: CodeStepId): Promise<SandboxJobReport | null> {
     const manifestNow = template();
     if (reservation === undefined) {
@@ -358,12 +363,14 @@ export function createStudioCodeMission(
       });
     } catch (error) {
       if (error instanceof RunAbortedError) throw error;
+      await tellSandboxNotices(stepId);
       refusal = refusal ?? {
         code: "sandbox_unavailable",
         message: `${STUDIO_CODE_COPY.sandboxUnavailable} ${STUDIO_CODE_COPY.fallbackToKit}`,
       };
       return null;
     }
+    await tellSandboxNotices(stepId);
     const report = outcome.report;
     chargedMs += report.cpuMsCharged;
     await emit({ runId, type: "studio.sandbox.reported", stepId, payload: report });

@@ -1,9 +1,14 @@
 "use client";
 
-import { loadProviderCatalog } from "@delegate/runtime";
+import {
+  catalogProvider,
+  loadCredentialCatalog,
+  loadProviderCatalog,
+  SANDBOX_PROVIDER_ID,
+} from "@delegate/runtime";
 import { useState } from "react";
 
-import { orderedProviders, settingsRequest } from "@/lib/models-settings";
+import { BUILD_SANDBOX_COPY, orderedProviders, settingsRequest } from "@/lib/models-settings";
 
 import { CapsForm, type CapsValue } from "./caps-form";
 import { CredentialForm, type SavedCredential } from "./credential-form";
@@ -54,8 +59,15 @@ function Section({
   );
 }
 
-export function ModelsPanel({ initial }: { initial: ModelsPanelInitial }) {
+export function ModelsPanel({
+  initial,
+  ownSandbox = false,
+}: {
+  initial: ModelsPanelInitial;
+  ownSandbox?: boolean;
+}) {
   const providers = orderedProviders(loadProviderCatalog());
+  const sandboxProvider = catalogProvider(loadCredentialCatalog(), SANDBOX_PROVIDER_ID);
   const [providerId, setProviderId] = useState(providers[0]?.id ?? "anthropic");
   const [credentials, setCredentials] = useState(initial.credentials);
   const [roles, setRoles] = useState<RoleChoice>(initial.roles);
@@ -68,6 +80,8 @@ export function ModelsPanel({ initial }: { initial: ModelsPanelInitial }) {
   const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const provider = providers.find((candidate) => candidate.id === providerId);
   const monthSpentUsd = initial.settings?.monthSpentUsd ?? 0;
+  const modelCredentials = credentials.filter((row) => row.providerId !== SANDBOX_PROVIDER_ID);
+  const sandboxCredentials = credentials.filter((row) => row.providerId === SANDBOX_PROVIDER_ID);
 
   async function refresh() {
     const overview = await send<ModelsPanelInitial>("/api/settings/models", "GET");
@@ -118,7 +132,7 @@ export function ModelsPanel({ initial }: { initial: ModelsPanelInitial }) {
         title="Saved keys"
         lede="Only the last four characters are ever shown."
       >
-        <CredentialList credentials={credentials} onChanged={() => void refresh()} />
+        <CredentialList credentials={modelCredentials} onChanged={() => void refresh()} />
       </Section>
       <Section
         id="roles"
@@ -126,12 +140,26 @@ export function ModelsPanel({ initial }: { initial: ModelsPanelInitial }) {
         lede="Your choice applies to every run, chat and build in this workspace."
       >
         <RolePicker
-          credentials={credentials}
+          credentials={modelCredentials}
           roles={roles}
           liveModels={liveModels}
           onChange={setRoles}
         />
       </Section>
+      {ownSandbox ? (
+        <Section id="build-sandbox" title={BUILD_SANDBOX_COPY.title} lede={BUILD_SANDBOX_COPY.lede}>
+          <div className="flex max-w-xl flex-col gap-6">
+            <CredentialList
+              credentials={sandboxCredentials}
+              emptyText={BUILD_SANDBOX_COPY.empty}
+              onChanged={() => void refresh()}
+            />
+            {sandboxCredentials.length > 0 ? null : (
+              <CredentialForm provider={sandboxProvider} onSaved={saved} />
+            )}
+          </div>
+        </Section>
+      ) : null}
       <Section
         id="caps"
         title="Free models and limits"

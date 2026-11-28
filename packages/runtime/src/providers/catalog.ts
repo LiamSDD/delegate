@@ -21,6 +21,7 @@ export const CREDENTIAL_FIELD_NAMES = [
   "accessToken",
   "baseUrl",
   "billTo",
+  "teamId",
 ] as const;
 export const CredentialFieldNameSchema = z.enum(CREDENTIAL_FIELD_NAMES);
 export type CredentialFieldName = z.infer<typeof CredentialFieldNameSchema>;
@@ -35,7 +36,7 @@ export const AUTH_STYLES = [
 ] as const;
 export type AuthStyle = (typeof AUTH_STYLES)[number];
 
-export const ADAPTERS = ["openai-compatible", "openai-responses", "anthropic"] as const;
+export const ADAPTERS = ["openai-compatible", "openai-responses", "anthropic", "sandbox"] as const;
 export type AdapterKind = (typeof ADAPTERS)[number];
 
 export const VALIDATION_KINDS = [
@@ -122,6 +123,14 @@ export const CatalogProviderSchema = z
           code: "custom",
           message: `${provider.id} base URL uses {${String(placeholder[1])}} with no such field`,
         });
+    if (
+      provider.adapter === "sandbox" &&
+      (provider.defaultModels.length > 0 || provider.validation.kind !== "none")
+    )
+      context.addIssue({
+        code: "custom",
+        message: `${provider.id} is a sandbox entry and lists no models or key check`,
+      });
     const { kind, path } = provider.validation;
     if (kind !== "none" && !path.startsWith("/") && !path.startsWith("https://"))
       context.addIssue({ code: "custom", message: `${provider.id} validation path` });
@@ -150,11 +159,29 @@ export function parseProviderCatalog(input: unknown): ProviderCatalog {
   return ProviderCatalogSchema.parse(input);
 }
 
-let cached: ProviderCatalog | undefined;
+export const SANDBOX_PROVIDER_ID = "vercel-sandbox" as const;
+
+export function isSandboxProvider(provider: Pick<CatalogProvider, "adapter">): boolean {
+  return provider.adapter === "sandbox";
+}
+
+let everything: ProviderCatalog | undefined;
+let models: ProviderCatalog | undefined;
+
+export function loadCredentialCatalog(): ProviderCatalog {
+  everything ??= parseProviderCatalog(providersJson);
+  return everything;
+}
 
 export function loadProviderCatalog(): ProviderCatalog {
-  cached ??= parseProviderCatalog(providersJson);
-  return cached;
+  if (models === undefined) {
+    const catalog = loadCredentialCatalog();
+    models = {
+      ...catalog,
+      providers: catalog.providers.filter((provider) => !isSandboxProvider(provider)),
+    };
+  }
+  return models;
 }
 
 export function endpointFromFields(provider: CatalogProvider): boolean {

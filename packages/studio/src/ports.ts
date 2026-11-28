@@ -389,6 +389,8 @@ export interface StudioCodeMissionDeps {
   subject: string;
   newId(): string;
   connectedGithubLogin?: string;
+  sandboxSource?: "own" | "delegate";
+  sandboxNotices?: () => readonly string[];
 }
 
 export type PublicLinkRefusal =

@@ -202,6 +202,36 @@ describe("code tier API", () => {
     expect(deps.tasks).toHaveLength(0);
   });
 
+  it("starts a build on the visitor's own sandbox when Delegate's shared time is used up", async () => {
+    const fake = createFakeStudioCodeDeps();
+    const deps = studioTestDeps(app, () => Promise.resolve({ status: "completed" as const }), {
+      studioCode: (database, ctx) =>
+        fake.meter
+          .reserve({
+            workspaceId: ctx.workspaceId,
+            subject: ctx.userId,
+            tier: "guest",
+            ms: SANDBOX_CPU.guestDailyMs,
+          })
+          .then(() => ({
+            ...fake,
+            templates: codeTemplates(),
+            newId: () => crypto.randomUUID(),
+            store: codeProjectStore(database, ctx),
+            workspaceId: ctx.workspaceId,
+            subject: ctx.userId,
+            sandboxSource: "own" as const,
+          })),
+    });
+    const response = await handleCreateCodeProject(
+      studioTestRequest("/api/studio/code/projects", json({ brief: "A counter" })),
+      deps,
+      STUDIO_ON,
+    );
+    expect(response.status).toBe(202);
+    expect(deps.tasks).toHaveLength(1);
+  });
+
   it("keeps server previews for connected workspaces and validates the request", async () => {
     const wired = wire();
     const next = await create(wired, { brief: "A booking app", templateId: "next-app" });

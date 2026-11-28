@@ -943,6 +943,46 @@
       "docsUrl": "https://platform.openai.com/docs/api-reference/chat",
       "defaultModels": [],
       "custom": true
+    },
+    {
+      "id": "vercel-sandbox",
+      "name": "Vercel Sandbox (your own)",
+      "adapter": "sandbox",
+      "auth": "bearer",
+      "baseUrl": "https://api.vercel.com",
+      "fields": [
+        {
+          "name": "accessToken",
+          "label": "Access token",
+          "secret": true,
+          "required": true,
+          "help": "Create one under Account settings, Tokens, scoped to the team below."
+        },
+        {
+          "name": "teamId",
+          "label": "Team ID",
+          "secret": false,
+          "required": true,
+          "help": "Team settings, General, Team ID."
+        },
+        {
+          "name": "projectId",
+          "label": "Project ID",
+          "secret": false,
+          "required": true,
+          "help": "Any project of that team: Project settings, General, Project ID."
+        }
+      ],
+      "keyHints": [],
+      "validation": {
+        "kind": "none",
+        "path": ""
+      },
+      "freeTier": {
+        "summary": "Builds run on your own Vercel Sandbox allowance instead of Delegate's shared one."
+      },
+      "docsUrl": "https://vercel.com/docs/vercel-sandbox",
+      "defaultModels": []
     }
   ]
 }

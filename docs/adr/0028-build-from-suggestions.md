@@ -53,6 +53,14 @@ The free chain keeps `CODE_BUDGETS` and `CODE_LIMITS` and the kit fallback. The 
 - `GET /api/runs/:id/build`: `200 { builds: [{ key, state, position?, runId?, projectId? }], batchRunId }`, where `state` is `queued`, `building`, `verified`, `partial`, `failed` or `expired`, read from `build_sources`, each child run and the latest batch's events. Reading it continues a waiting batch, like opening the batch's page.
 - Both POSTs require a same-origin request (or an API token), a source run in the caller's workspace and the code tier switched on. An audit must have completed; a plan step can be built as soon as the plan is proposed, so **Build** and **Build all** work beside **Approve plan** before the plan is approved. All three answer 404 while `BUILD.fromSuggestions` in `apps/web/src/flags.ts` is off (`DELEGATE_BUILD_FROM_SUGGESTIONS=1` turns it on outside production; `DELEGATE_STUDIO=0` turns it off everywhere).
 
+## Builds on the visitor's own Vercel Sandbox
+
+Behind `STUDIO.ownSandbox` (off until its flip), a visitor can store a Vercel access token, team ID and project ID in the same encrypted credential table as model keys, as the non-model catalogue entry `vercel-sandbox` (`adapter: "sandbox"`, fields `accessToken`, `teamId`, `projectId`). The model catalogue (`loadProviderCatalog`) never lists it, so no role, chain or model picker can use it; `loadCredentialCatalog` holds every entry for the credential store. Saving or testing it starts a 10-second sandbox on the visitor's account and stops it.
+
+`chooseSandbox` picks the provider per workspace for each code build: with a usable credential (unexpired, not last refused) the build runs on the visitor's sandbox and is not charged to Delegate's meter; without one it draws on Delegate's metered share as ADR 0024 sets. If Vercel refuses the token (401 or 403) or the visitor's sandbox does not start, the build reserves from Delegate's meter and runs there, and the run says "Your Vercel token was refused" (or that the sandbox did not start); if the meter refuses too, the build stops with that message and the kit fallback. The token is passed only to `Sandbox.create` and `Sandbox.get`, and every error that could echo it goes through `redactSecrets` with the token as a known value before it reaches an event or an exception.
+
+The option names were checked against the `@vercel/sandbox` 4.1.0 README ("Access token": `Sandbox.create({ teamId, projectId, token })`, the same credentials accepted by `Sandbox.get`), https://vercel.com/docs/vercel-sandbox. Not verified live: a real token, a revoked token and the 10-second test sandbox have not been run against Vercel; the unit tests use a recorded SDK double.
+
 ## Alternatives rejected
 
 - **Build buttons on the plan card before an audit.** There are no opportunities yet; a button would build a guess.

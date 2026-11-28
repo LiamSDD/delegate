@@ -33,4 +33,9 @@ export function createSandboxProvider(env: SandboxEnv): SandboxProvider {
 export * from "./types";
 export * from "./paths";
 export { createLocalSandboxProvider, scrubbedEnv } from "./local";
-export { NETWORK_POLICIES, createVercelSandboxProvider, sanitiseProviderError } from "./vercel";
+export {
+  NETWORK_POLICIES,
+  createVercelSandboxProvider,
+  sanitiseProviderError,
+  type VercelSandboxCredentials,
+} from "./vercel";

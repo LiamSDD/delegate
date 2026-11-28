@@ -347,6 +347,21 @@ describe("studio-code mission", () => {
     expect(deps.runner.jobs[0]?.smoke).toEqual(fullstack.smoke);
   });
 
+  it("tells the visitor in the run when their own sandbox was not used", async () => {
+    const notices = ["Your Vercel token was refused, so this build ran on shared time."];
+    const deps = await setup([(job) => passing(job)]);
+    const { ctx, events } = context(models(PLAN));
+    await runStudioCode({
+      ctx,
+      input,
+      deps: { ...deps, sandboxNotices: () => notices.splice(0, notices.length) },
+    });
+    const told = types(events, "agent.message").filter((event) => event.agentId === "sandbox");
+    expect(told.map((event) => (event.payload as { text: string }).text)).toEqual([
+      "Your Vercel token was refused, so this build ran on shared time.",
+    ]);
+  });
+
   it("refuses a guest's job before any sandbox is created once the day's allowance is used, and offers the kit", async () => {
     const deps = await setup([]);
     const first = await deps.meter.reserve({

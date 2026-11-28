@@ -23,6 +23,12 @@ export const MODELS_COPY = {
     "Type any model id the provider serves, including ones released after this page was written.",
 } as const;
 
+export const BUILD_SANDBOX_COPY = {
+  title: "Build sandbox",
+  lede: "Code builds run on Delegate's shared Vercel Sandbox time. Add your own Vercel access token, team and project to run them on your own Vercel account instead. If Vercel refuses the token, the build says so and uses the shared time while it lasts.",
+  empty: "No sandbox saved. Builds use Delegate's shared sandbox time.",
+} as const;
+
 export const POPULAR_PROVIDERS = ["anthropic", "openai", "gemini", "openrouter", "groq", "mistral"];
 
 export function orderedProviders(catalog = loadProviderCatalog()): CatalogProvider[] {

@@ -788,7 +788,16 @@ export {
 } from "./tools/node-fetch";
 export { type FindInstallation } from "./missions/ship-a-pr/run";
 export { readGitHubAppConfig, type GitHubAppClient } from "./github/app";
-export { createSandboxProvider, sandboxKindFor } from "./sandbox";
+export {
+  SandboxCredentialRefusedError,
+  SandboxUnavailableError,
+  createSandboxProvider,
+  createVercelSandboxProvider,
+  sandboxKindFor,
+  type Sandbox,
+  type SandboxProvider,
+  type VercelSandboxCredentials,
+} from "./sandbox";
 export {
   LEARNED_ROUTING_FILE,
   checkLearnedRouting,

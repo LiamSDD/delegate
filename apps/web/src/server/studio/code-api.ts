@@ -288,7 +288,7 @@ export async function startCodeBuild(
       ),
     );
   const usage = await code.meter.usage(studio.session.workspaceId, code.tier);
-  const quota = quotaMessage(usage);
+  const quota = code.sandboxSource === "own" ? null : quotaMessage(usage);
   if (quota !== null)
     return refuse(
       "quota",

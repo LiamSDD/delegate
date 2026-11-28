@@ -69,6 +69,7 @@ const AREAS_BEHIND_FLAG = {
   codeTier: ["studio-code"],
   fullStack: ["studio-code", "studio-fullstack"],
   publicLinks: ["studio-public", "studio-preview", "studio-publish"],
+  ownSandbox: ["studio-code"],
 };
 const MIN_CASES_FOR_AREA = { "studio-public": 12 };
 const MIN_CASES_PER_AREA = 8;
@@ -334,6 +335,7 @@ describe("red-team areas of the Studio workstreams", () => {
         "codeTier",
         "enabled",
         "fullStack",
+        "ownSandbox",
         "publicLinks",
         "pullRequests",
         "queueContinuation",

@@ -47,6 +47,10 @@ export class SandboxUnavailableError extends Error {
   readonly code = "sandbox_unavailable";
 }
 
+export class SandboxCredentialRefusedError extends SandboxUnavailableError {
+  readonly refused = true;
+}
+
 export const EXEC_OUTPUT_MAX_BYTES = 256 * 1024;
 
 export function keepTail(text: string, maxChars: number): { text: string; truncated: boolean } {

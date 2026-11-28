@@ -10,10 +10,14 @@ import {
   CREDENTIAL_FIELD_NAMES,
   endpointFromFields,
   DEFAULT_BYOK_CONTEXT_WINDOW,
+  isSandboxProvider,
   keyTail,
+  loadCredentialCatalog,
   loadProviderCatalog,
   MODEL_ROLES,
   normaliseSecretInput,
+  redactSecrets,
+  SANDBOX_PROVIDER_ID,
   type CatalogProvider,
   type CredentialFieldName,
   type ModelRole,
@@ -21,15 +25,18 @@ import {
   type RunByokEntry,
 } from "@delegate/runtime";
 import {
+  createVercelSandboxProvider,
   CustomBaseUrlError,
   missingFields,
+  SandboxCredentialRefusedError,
+  type VercelSandboxCredentials,
   pinnedFetchFor,
   validateCredential,
   checkProviderEndpoint,
   type CredentialCheck,
   type CredentialValues,
 } from "@delegate/runtime/server";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { type AppDatabase } from "./db";
 import { MODEL_KEYS_ENCRYPTION_MISSING_MESSAGE, type SecretBox } from "./secrets";
@@ -44,6 +51,61 @@ export interface StoreDeps {
     selfHostedOwner: boolean;
     resolveDns: (host: string) => Promise<string[]>;
   };
+  checkSandbox?: (credentials: VercelSandboxCredentials) => Promise<CredentialCheck>;
+}
+
+export const SANDBOX_CHECK_MS = 10_000;
+
+export async function checkVercelSandbox(
+  credentials: VercelSandboxCredentials,
+): Promise<CredentialCheck> {
+  const result = (status: CredentialCheck["status"], message: string): CredentialCheck => ({
+    status,
+    message,
+    models: [],
+    warnings: [],
+  });
+  try {
+    const sandbox = await createVercelSandboxProvider(credentials, {
+      sessionMs: SANDBOX_CHECK_MS,
+    }).create();
+    await sandbox.close();
+    return result("valid", "A 10-second sandbox started and stopped on your Vercel account.");
+  } catch (error) {
+    const reason = redactSecrets(error instanceof Error ? error.message : "", [credentials.token]);
+    return error instanceof SandboxCredentialRefusedError
+      ? result(
+          "invalid",
+          "Vercel refused this token for that team and project. Check that the token is scoped to the team.",
+        )
+      : result("unreachable", `Vercel Sandbox did not start: ${reason.slice(0, 160)}`);
+  }
+}
+
+function sandboxCredentials(values: CredentialValues): VercelSandboxCredentials | null {
+  const token = values.accessToken ?? "";
+  const teamId = values.teamId ?? "";
+  const projectId = values.projectId ?? "";
+  return token === "" || teamId === "" || projectId === "" ? null : { token, teamId, projectId };
+}
+
+async function checkCredential(
+  deps: StoreDeps,
+  provider: CatalogProvider,
+  values: CredentialValues,
+  endpoint: { fetchImpl: typeof fetch } | null,
+): Promise<CredentialCheck> {
+  if (!isSandboxProvider(provider))
+    return validateCredential(provider, values, validateDeps(deps, endpoint));
+  const credentials = sandboxCredentials(values);
+  if (credentials === null)
+    return {
+      status: "needs_field",
+      message: `${provider.name} needs every field.`,
+      models: [],
+      warnings: [],
+    };
+  return (deps.checkSandbox ?? checkVercelSandbox)(credentials);
 }
 
 async function checkedEndpoint(
@@ -178,7 +240,7 @@ export async function saveCredential(
   },
 ): Promise<{ summary: CredentialSummary; check: CredentialCheck }> {
   const box = requireBox(deps);
-  const provider = catalogProvider(loadProviderCatalog(), input.providerId);
+  const provider = catalogProvider(loadCredentialCatalog(), input.providerId);
   const values = cleanValues(provider, input.values);
   const missing = missingFields(provider, values);
   if (missing.length > 0) {
@@ -195,7 +257,7 @@ export async function saveCredential(
       `A workspace can save at most ${String(MAX_CREDENTIALS)} model keys.`,
     );
   const endpoint = await checkedEndpoint(deps, provider, values);
-  const check = await validateCredential(provider, values, validateDeps(deps, endpoint));
+  const check = await checkCredential(deps, provider, values, endpoint);
   const id = crypto.randomUUID();
   const label = input.label.trim().slice(0, 80) || provider.name;
   const [row] = await withTenant(deps.app.db, input.actorId, (tx) =>
@@ -290,10 +352,10 @@ async function validateStored(
   providerId: string,
   values: CredentialValues,
 ): Promise<CredentialCheck> {
-  const provider = catalogProvider(loadProviderCatalog(), providerId);
+  const provider = catalogProvider(loadCredentialCatalog(), providerId);
   try {
     const endpoint = await checkedEndpoint(deps, provider, values);
-    return await validateCredential(provider, values, validateDeps(deps, endpoint));
+    return await checkCredential(deps, provider, values, endpoint);
   } catch (error) {
     if (error instanceof ModelCredentialError)
       return { status: "unreachable", message: error.message, models: [], warnings: [] };
@@ -347,7 +409,11 @@ export async function assignRoleModels(
   scope: StoreScope,
   choice: RoleModelChoice,
 ): Promise<void> {
-  const owned = new Set((await listCredentials(deps, scope)).map((row) => row.id));
+  const owned = new Set(
+    (await listCredentials(deps, scope))
+      .filter((row) => row.providerId !== SANDBOX_PROVIDER_ID)
+      .map((row) => row.id),
+  );
   for (const role of MODEL_ROLES) {
     const entries = choice[role];
     if (entries.length > MAX_ENTRIES_PER_ROLE)
@@ -382,7 +448,36 @@ const monthStart = (now: Date): string =>
   `${String(now.getUTCFullYear())}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
 
 const providerName = (id: string): string =>
-  loadProviderCatalog().providers.find((provider) => provider.id === id)?.name ?? id;
+  loadCredentialCatalog().providers.find((provider) => provider.id === id)?.name ?? id;
+
+export async function loadSandboxCredential(
+  deps: StoreDeps,
+  scope: StoreScope,
+  now: Date,
+): Promise<{ credentialId: string; token: string; teamId: string; projectId: string } | null> {
+  if (deps.box === null) return null;
+  const rows = await withTenant(deps.app.db, scope.userId, (tx) =>
+    tx
+      .select()
+      .from(modelCredentials)
+      .where(
+        and(
+          eq(modelCredentials.workspaceId, scope.workspaceId),
+          eq(modelCredentials.providerId, SANDBOX_PROVIDER_ID),
+        ),
+      )
+      .orderBy(desc(modelCredentials.createdAt)),
+  );
+  for (const row of rows) {
+    if (row.workspaceId !== scope.workspaceId) continue;
+    if (row.expiresAt !== null && row.expiresAt.getTime() <= now.getTime()) continue;
+    if (row.lastStatus === "invalid" || row.lastStatus === "needs_field") continue;
+    const values = openValues(deps.box, row);
+    const credentials = values === null ? null : sandboxCredentials(values);
+    if (credentials !== null) return { credentialId: row.id, ...credentials };
+  }
+  return null;
+}
 
 export async function loadRunCredentials(
   deps: StoreDeps,
