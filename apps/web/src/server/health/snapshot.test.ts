@@ -45,11 +45,15 @@ function failedProbe(minutesAgo: number) {
 }
 
 describe("createHealthSnapshotLoader", () => {
-  it("reads nothing while the HEALTH flag is off", async () => {
+  it("reads nothing while health is switched off", async () => {
     const appGetter = vi.fn(() => Promise.resolve(app));
     const load = createHealthSnapshotLoader({
       app: appGetter,
-      env: { DATABASE_URL: "postgres://health.test/db", NODE_ENV: "production" },
+      env: {
+        DATABASE_URL: "postgres://health.test/db",
+        NODE_ENV: "production",
+        DELEGATE_HEALTH: "0",
+      },
     });
     expect(await load()).toBeUndefined();
     expect(appGetter).not.toHaveBeenCalled();

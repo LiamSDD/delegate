@@ -24,15 +24,13 @@ function terms(providerId: string): string {
 }
 
 describe("documentation claims follow the code", () => {
-  it("does not promise sharing to every visitor while public links are off", () => {
-    expect(STUDIO.publicLinks).toBe(false);
+  it("promises sharing to every visitor through public links now that they are on", () => {
+    expect(STUDIO.publicLinks).toBe(true);
     for (const path of DOCS)
       expect(readRepoText(path), path).not.toMatch(
-        /Studio sharing included|sharing through public links\) open|public links on the separate origin are offered to every visitor/i,
+        /Studio sharing waits on public links|off on the hosted site until the separate origin exists/i,
       );
-    expect(readRepoText("README.md")).toMatch(
-      /without GitHub: Studio sharing waits on public links/i,
-    );
+    expect(readRepoText("README.md")).toMatch(/shared with everyone through 72-hour public links/i);
     expect(readRepoText("docs/SECURITY.md")).toMatch(/owner question/i);
   });
 

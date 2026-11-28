@@ -47,7 +47,7 @@ import { STUDIO_ON, STUDIO_TEST_ORIGIN, STUDIO_TEST_SECRET, studioTestDeps } fro
 
 const PUBLIC_ORIGIN = "http://127.0.0.1:3100";
 const ENV = { ...STUDIO_ON, STUDIO_PUBLIC_ORIGIN: PUBLIC_ORIGIN };
-const OFF = { NODE_ENV: "production", STUDIO_PUBLIC_ORIGIN: PUBLIC_ORIGIN };
+const OFF = { NODE_ENV: "production", DELEGATE_STUDIO: "0", STUDIO_PUBLIC_ORIGIN: PUBLIC_ORIGIN };
 const SITE = "https://shop.example.com";
 const PUBLIC_IP = "93.184.216.34";
 const compiler = createFakeCompiler();

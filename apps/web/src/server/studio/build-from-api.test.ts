@@ -778,7 +778,7 @@ describe("building with the flags this deployment ships", () => {
     expect(wired.deps.tasks).toHaveLength(1);
   });
 
-  it("builds a suggestion that asks for sign-in on next-app while full-stack builds are off", async () => {
+  it("builds a suggestion that asks for sign-in on the full-stack template now that it ships", async () => {
     const wired = wire({ tier: "connected" });
     const { session, cookie } = await guest();
     const signIn = {
@@ -793,7 +793,7 @@ describe("building with the flags this deployment ships", () => {
       SHIPPED,
     );
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ templateId: "next-app" });
+    expect(await response.json()).toMatchObject({ templateId: "next-fullstack" });
   });
 
   it("queues every item of a visitor's Build all when the build quota is spent", async () => {

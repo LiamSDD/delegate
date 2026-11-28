@@ -63,9 +63,10 @@ function manualTimers() {
 
 describe("choosing the continuation driver", () => {
   it("keeps read-triggered resume while STUDIO.queueContinuation is off", () => {
-    expect(STUDIO.queueContinuation).toBe(false);
     expect(continuationDriverName(STUDIO_OFF)).toBe(READ_TRIGGERED_DRIVER);
-    expect(continuationDriverName(ON_VERCEL)).toBe(READ_TRIGGERED_DRIVER);
+    expect(continuationDriverName(ON_VERCEL)).toBe(
+      STUDIO.queueContinuation ? QUEUE_DRIVER : READ_TRIGGERED_DRIVER,
+    );
     expect(continuationDriverName(ON_VERCEL, { ...ALL_ON, queueContinuation: false })).toBe(
       READ_TRIGGERED_DRIVER,
     );

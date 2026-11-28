@@ -28,13 +28,13 @@ export function isShipAPrEnabled(env: ShipEnv): boolean {
 export const STUDIO: Readonly<Record<StudioFeature, boolean>> = {
   enabled: true,
   sharing: true,
-  pullRequests: false,
+  pullRequests: true,
   aiGateway: true,
-  queueContinuation: false,
+  queueContinuation: true,
   codeTier: true,
-  fullStack: false,
-  publicLinks: false,
-  embeds: false,
+  fullStack: true,
+  publicLinks: true,
+  embeds: true,
   ownSandbox: true,
 };
 
@@ -87,8 +87,8 @@ export function isByokEnabled(
 export type HealthFeature = "probes" | "statusPage";
 
 export const HEALTH: Readonly<Record<HealthFeature, boolean>> = {
-  probes: false,
-  statusPage: false,
+  probes: true,
+  statusPage: true,
 };
 
 export interface HealthEnv {

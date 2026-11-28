@@ -31,7 +31,7 @@ Needs Node 26 and pnpm 12. No keys needed.
 
 - M0–M5 shipped; M6 platform interfaces shipped except Ops Pulse; M7 in progress.
 - Five missions and Autopilot run live end to end. Ship-a-PR is built and off on the hosted site.
-- Open access: no login and no guest tier; every feature is open to every visitor, with two gaps for visitors without GitHub: Studio sharing waits on public links (their separate origin is not set up yet), and a code project with a server is built, tested and downloadable but not previewed in place. Abuse limits stay on the server, and a browser's workspace keeps its data for 90 days.
+- Open access: no login and no guest tier; every feature is open to every visitor, and Studio pages are shared with everyone through 72-hour public links on a separate address. One gap remains for visitors without GitHub: a code project with a server is built, tested and downloadable but not previewed in place. Abuse limits stay on the server, and a browser's workspace keeps its data for 90 days.
 - Latest live X-ray eval: 81% pass (95% CI 57–93%, n=16), p50 62 s, $0.
 - 2,700 tests. Every number here comes from code or committed result files; see [`/evals`](https://trydelegate.app/evals) and [`docs/PROGRESS.md`](docs/PROGRESS.md).
 

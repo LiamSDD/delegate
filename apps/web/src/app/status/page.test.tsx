@@ -17,9 +17,9 @@ afterEach(() => {
 });
 
 describe("/status", () => {
-  it("is not found while the HEALTH flag is off", async () => {
+  it("is not found while health is switched off", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("DELEGATE_HEALTH", "1");
+    vi.stubEnv("DELEGATE_HEALTH", "0");
     await expect(StatusPage()).rejects.toThrow("NOT_FOUND");
   });
 
@@ -45,10 +45,9 @@ describe("/status", () => {
 
   it("the footer links to Model status only while the page is on", () => {
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("DELEGATE_HEALTH", "");
+    vi.stubEnv("DELEGATE_HEALTH", "0");
     expect(renderToString(<SiteFooter />)).not.toContain("Model status");
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("DELEGATE_HEALTH", "1");
+    vi.stubEnv("DELEGATE_HEALTH", "");
     const html = renderToString(<SiteFooter />);
     expect(html).toContain("Model status");
     expect(html).toContain('href="/status"');
