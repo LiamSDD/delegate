@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import modelsConfig from "@config/models.json";
 import { answerQuestion } from "@delegate/runtime/server";
 
@@ -7,6 +9,7 @@ import { readCookie } from "./api";
 import { assistantStores, ensureLoaded, findAssistant, workspaceKnowledge } from "./assistants";
 import type { ChatDeps } from "./chat";
 import { getAppDatabase } from "./db";
+import { settleRunSpend } from "./model-spend";
 import { modelEndpointPolicy } from "./deps";
 import { loadRunCredentials } from "./model-credentials";
 import { loadRepoPrompts } from "./runtime-runner";
@@ -69,8 +72,17 @@ export function chatDeps(): ChatDeps {
         yield { type: "refusal", reason: "unavailable", message: byok.unavailable };
         return;
       }
+      const spend = { microUsd: 0, tokens: 0 };
       yield* answerQuestion({
-        ...(byok === null ? {} : { byok }),
+        ...(byok === null
+          ? {}
+          : {
+              byok,
+              onOwnKeyUsage: (used: { microUsd: number; tokens: number }) => {
+                spend.microUsd += used.microUsd;
+                spend.tokens += used.tokens;
+              },
+            }),
         assistantId,
         question,
         history,
@@ -84,6 +96,19 @@ export function chatDeps(): ChatDeps {
         prompts,
         latency: "interactive",
       });
+      if (byok !== null && scope !== undefined && (spend.microUsd > 0 || spend.tokens > 0))
+        await getAppDatabase().then((app) =>
+          settleRunSpend(
+            { app },
+            {
+              ...scope,
+              runId: randomUUID(),
+              microUsd: spend.microUsd,
+              tokens: spend.tokens,
+              at: new Date(),
+            },
+          ),
+        );
     },
   };
 }

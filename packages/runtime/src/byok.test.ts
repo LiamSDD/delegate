@@ -304,3 +304,23 @@ describe("failure copy with the visitor's own key", () => {
     ).toMatch(/^Free model capacity/);
   });
 });
+
+describe("own-key usage outside the event log", () => {
+  it("reports only usage served by the visitor's key", async () => {
+    const { reportOwnKeyUsage } = await import("./server");
+    const seen: { microUsd: number; tokens: number }[] = [];
+    const emit = reportOwnKeyUsage((spend) => seen.push(spend));
+    const usage = {
+      inputTokens: 100,
+      outputTokens: 20,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costMicroUsd: 700,
+      provider: "anthropic",
+      model: "m",
+    };
+    await emit({ runId: "r", type: "usage.updated", payload: { ...usage, ownKey: true } });
+    await emit({ runId: "r", type: "usage.updated", payload: usage });
+    expect(seen).toEqual([{ microUsd: 700, tokens: 120 }]);
+  });
+});

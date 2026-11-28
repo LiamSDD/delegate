@@ -277,4 +277,14 @@ describe("bring your own key runs", () => {
     const { settled } = await byokRun({ DELEGATE_BYOK: "1" }, usageThenFail([]), seed);
     expect(settled).toEqual([{ runId: "run-1", microUsd: 1_200_000, tokens: 1200 }]);
   });
+
+  it("settles own-key spend reported outside the event log, such as reflection", async () => {
+    const reporting = async (options: RunMissionOptions): Promise<RunMissionResult> => {
+      await usageThenFail([])(options);
+      options.onOwnKeyUsage?.({ microUsd: 50_000, tokens: 300 });
+      return { status: "completed" };
+    };
+    const { settled } = await byokRun({ DELEGATE_BYOK: "1" }, reporting);
+    expect(settled).toEqual([{ runId: "run-1", microUsd: 1_250_000, tokens: 1500 }]);
+  });
 });

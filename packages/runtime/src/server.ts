@@ -102,6 +102,7 @@ export interface RunMissionOptions {
   input: unknown;
   context: { audience: Audience; classification: "public" };
   byok?: RunByok;
+  onOwnKeyUsage?: (spend: { microUsd: number; tokens: number }) => void;
   env: Record<string, string | undefined>;
   emit: (event: RunEventDraft) => Promise<void>;
   signal?: AbortSignal;
@@ -287,6 +288,19 @@ export function loadCompanyXrayPrompts(): Pick<
 > {
   const prompts = loadRuntimePrompts();
   return { reader: prompts.reader, researcher: prompts.researcher, synthesis: prompts.synthesis };
+}
+
+export function reportOwnKeyUsage(
+  report: ((spend: { microUsd: number; tokens: number }) => void) | undefined,
+): (event: RunEventDraft) => Promise<void> {
+  return (event) => {
+    if (report !== undefined && event.type === "usage.updated" && event.payload.ownKey === true)
+      report({
+        microUsd: event.payload.costMicroUsd,
+        tokens: event.payload.inputTokens + event.payload.outputTokens,
+      });
+    return Promise.resolve();
+  };
 }
 
 export function byokCredentialFor(
@@ -555,7 +569,7 @@ async function learnFromRun(
     classification: options.context.classification,
     config: run.config,
     env: options.env,
-    emitter: createRunEmitter(() => Promise.resolve()),
+    emitter: createRunEmitter(reportOwnKeyUsage(options.onOwnKeyUsage)),
     budget: new Budget({
       run: hasByokEntries(options.byok)
         ? {
@@ -654,6 +668,7 @@ export const CHAT_BUDGETS: Record<Audience, RunBudgetLimits> = {
 };
 
 export interface AnswerQuestionOptions extends AnswerQuestionInput {
+  onOwnKeyUsage?: (spend: { microUsd: number; tokens: number }) => void;
   byok?: RunByok;
   env: Record<string, string | undefined>;
   audience: Audience;
@@ -699,7 +714,7 @@ export function answerQuestion(options: AnswerQuestionOptions): AsyncGenerator<A
           classification: "public",
           config,
           env: options.env,
-          emitter: createRunEmitter(() => Promise.resolve()),
+          emitter: createRunEmitter(reportOwnKeyUsage(options.onOwnKeyUsage)),
           budget: new Budget({
             run: hasByokEntries(options.byok)
               ? byokRunBudget(options.byok.caps, everyByokEntryUnpriced(options.byok))

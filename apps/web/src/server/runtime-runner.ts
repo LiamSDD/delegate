@@ -155,10 +155,15 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       seen.push(draft);
       return adapted(draft);
     };
+    const extra = { microUsd: 0, tokens: 0 };
     const settle = async (status: string) => {
       if (byok === null || scope === undefined || options.settleSpend === undefined) return;
       if (status !== "completed" && status !== "failed") return;
-      const totals = usageTotals(seen);
+      const logged = usageTotals(seen);
+      const totals = {
+        microUsd: logged.microUsd + extra.microUsd,
+        tokens: logged.tokens + extra.tokens,
+      };
       if (totals.microUsd <= 0 && totals.tokens <= 0) return;
       await options.settleSpend(scope, { runId, ...totals });
     };
@@ -175,7 +180,15 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       context: { audience, classification: "public" as const },
       env: options.env,
       emit: record,
-      ...(byok === null ? {} : { byok }),
+      ...(byok === null
+        ? {}
+        : {
+            byok,
+            onOwnKeyUsage: (spend: { microUsd: number; tokens: number }) => {
+              extra.microUsd += spend.microUsd;
+              extra.tokens += spend.tokens;
+            },
+          }),
       signal,
       modelsConfig,
       latency: "interactive" as const,
