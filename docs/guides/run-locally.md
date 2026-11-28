@@ -22,7 +22,7 @@ The web app is at http://localhost:3000. `pnpm install` also installs two git ho
 
 **The database.** With no `DATABASE_URL`, the app opens an embedded PGlite database and keeps it under `.data/` at the repository root. That directory writes its own `.gitignore`. On start-up the app applies the real migrations from `packages/db/migrations`, then switches to the same non-owner login role that production uses. Row-level security, column grants and the append-only triggers therefore behave as they do on a hosted database. To start from an empty database, stop the server and delete `.data/`.
 
-**Sessions.** Without `DELEGATE_SESSION_SECRET` the server signs session cookies with a random secret and prints a warning. Guest sessions then reset whenever the server restarts.
+**Sessions.** Without `DELEGATE_SESSION_SECRET` the server signs session cookies with a random secret and prints a warning. Sessions then reset whenever the server restarts.
 
 **Models.** With no provider keys, every role resolves to the keyless community endpoint in `config/models.json`. It needs nothing from you, and it is slow: the router limits it to 1.5 requests a minute with one in flight, so a mission takes minutes.
 
@@ -34,7 +34,7 @@ Everything is configured through environment variables, and `.env.example` at th
 |---|---|
 | `NVIDIA_API_KEY`, `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` with `CLOUDFLARE_API_TOKEN` | Adds that provider's free-tier models to the chains. Entries whose key is missing are skipped. |
 | `ANTHROPIC_API_KEY` | Adds Claude as the last entry of each chain. |
-| `DELEGATE_SESSION_SECRET` | Keeps guest sessions across restarts. At least 32 characters. |
+| `DELEGATE_SESSION_SECRET` | Keeps sessions across restarts. At least 32 characters. |
 | `DELEGATE_FAKE_RUNNER=1` | Replaces the runtime with a scripted runner, so the run page can be exercised without any model. Its runs are labelled "Simulated · no research, no model calls". Ignored in production. |
 | `DELEGATE_OWNER_MODE=1` | Runs web missions with the owner audience. Ignored in production. |
 | `DELEGATE_SHIP_A_PR=1` | Turns Ship-a-PR on. Locally the Engineer runs in a process sandbox, which is not an isolation boundary: use it only on repositories you trust. |

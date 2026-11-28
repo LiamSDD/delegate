@@ -68,7 +68,7 @@ describe("MCP client guide", () => {
     expect(text).toContain(`${number.format(MCP_REQUESTS_PER_HOUR)} MCP requests an hour`);
     expect(text).toContain(`${LIST_RUNS_MAX} at most`);
     expect(text).toContain(
-      `${GUEST_RUNS_PER_HOUR} an hour per user and ${NETWORK_RUNS_PER_HOUR} an hour per network address`,
+      `${GUEST_RUNS_PER_HOUR} an hour per workspace and ${NETWORK_RUNS_PER_HOUR} an hour per network address`,
     );
   });
 

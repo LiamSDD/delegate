@@ -71,3 +71,7 @@ One planner call per run and one worker call per file, through the roles of the 
 - Measure one live job's CPU and duration before the flag flips and tighten `SANDBOX_CPU` (the free 5 hours are shared with Ship-a-PR).
 - Verify that a background server survives `runCommand` on Vercel; if not, use the SDK's detached command mode in a later change.
 - The structured-call exclusion of a named model (ADR 0020 or the generation workstream) would make the second rung "the next model of the same chain"; until then it is the other role's chain.
+
+## Amendment (2026-11-28): open access
+
+The owner decided that Delegate has no login and no guest tier: every visitor may use the code tier. `CODE_TIER.guests` is on, server templates and server previews are open to every tier (`CODE_PREVIEW_KINDS`), and refusals read as "busy" instead of naming a tier. The CPU rules above are unchanged and still enforced in `reserve_sandbox_cpu()`; only the copy and the entry gate changed. `STUDIO.fullStack` stays off until it is reviewed for anonymous server previews.

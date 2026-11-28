@@ -18,7 +18,7 @@ pnpm build
 DELEGATE_SESSION_SECRET="$(openssl rand -base64 32)" pnpm --filter @delegate/web start
 ```
 
-The server listens on port 3000. Keep the session secret stable between restarts, or every guest session is lost when the process restarts. In production the server refuses to sign sessions without one.
+The server listens on port 3000. Keep the session secret stable between restarts, or every visitor's session is lost when the process restarts. In production the server refuses to sign sessions without one.
 
 With no `DATABASE_URL`, data lives in an embedded PGlite database under `.data/` in the checkout. That has consequences:
 
@@ -65,7 +65,7 @@ ALTER ROLE delegate_app_login PASSWORD '<from your secret manager>';
 
 | Variable | Needed | Purpose |
 |---|---|---|
-| `DELEGATE_SESSION_SECRET` | Always in production | Signs the guest session cookie. At least 32 characters. |
+| `DELEGATE_SESSION_SECRET` | Always in production | Signs the session cookie. At least 32 characters. |
 | `DATABASE_URL` | For a hosted database | The app login's pooled connection string. Unset means the embedded database. |
 | `NVIDIA_API_KEY` and the other provider keys | Optional | Adds faster models to the chains. With no key at all the app uses the keyless endpoint, which is slow. |
 | `DELEGATE_SHIP_A_PR`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_SLUG` | For Ship-a-PR | See [Connect GitHub and Ship-a-PR](github-and-ship-a-pr.md). |
@@ -76,8 +76,8 @@ ALTER ROLE delegate_app_login PASSWORD '<from your secret manager>';
 ## What to know before you rely on it
 
 - **Run length.** The route that starts runs declares a maximum duration of 300 seconds. A run that needs longer is checkpointed in the event log and resumes from its last finished step when its page, or its Autopilot parent, is next read. On Vercel a run hands off to a new invocation 25 s before the limit and continues on the next read; set `DELEGATE_FUNCTION_MAX_MS` if your platform has a different limit. There is no job service and no cron in this repository, so a run nobody reads again waits. ADR 0007 explains the design.
-- **Rate limits.** The per-guest and per-address run limits and the MCP request limit are counted in memory by each server process. With several instances they are per instance.
-- **Retention.** Demo workspaces are limited to 7 days of retention by a database constraint, and the function `purge_expired_demo_runs()` deletes what has expired. Nothing in this repository schedules that function. Call it from your own scheduler with a login that has the `delegate_maintenance` role. See [privacy and retention](privacy-and-retention.md).
+- **Rate limits.** The per-browser and per-address run limits and the MCP request limit are counted in memory by each server process. With several instances they are per instance. Visitors never see them as a tier: a refused request answers `429 rate_limited` with "Busy right now. Try again in N minutes." and a `Retry-After` header.
+- **Retention.** Workspaces kept in a browser are limited to 90 days of retention by a database constraint (migration `0026`), and the function `purge_expired_demo_runs()` deletes what has expired. Nothing in this repository schedules that function. Call it from your own scheduler with a login that has the `delegate_maintenance` role. See [privacy and retention](privacy-and-retention.md).
 - **Where prompts go.** Model calls leave your server for the providers in `config/models.json`. Each entry records the provider's terms and the highest data classification it may receive.
 - **Sandbox.** Ship-a-PR defaults to Vercel Sandbox in production and fails with a clear error if it is unavailable. The local process sandbox refuses to start in production.
-- **Owner mode is off in production.** Every visitor is an anonymous guest in a demo workspace. Member accounts with roles and sign-in are not built yet.
+- **Owner mode is off in production.** Every visitor gets a workspace kept in their browser, with every feature open and no login. Member accounts with roles are not built.

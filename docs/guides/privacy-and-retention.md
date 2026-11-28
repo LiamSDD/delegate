@@ -4,11 +4,11 @@ This page says what Delegate stores, what it redacts, who can read it and when i
 
 ## Who you are to the system
 
-There are no accounts. The first time you start a run, the server creates an anonymous guest user and a demo workspace, and gives your browser a session cookie.
+There are no accounts and no login. The first time you start a run, the server creates a workspace for your browser and gives it a session cookie. Every feature is open to every visitor. (Internally the workspace is still flagged `is_demo` and its user has kind `guest`; those names predate the open-access decision and are not shown anywhere.)
 
 | Stored in your browser | Purpose | Lifetime |
 |---|---|---|
-| `delegate_session` cookie | Identifies your guest workspace. Signed with the server's secret, HTTP-only, `SameSite=Lax`, and `Secure` in production. | 7 days |
+| `delegate_session` cookie | Identifies your workspace. Signed with the server's secret, HTTP-only, `SameSite=Lax`, and `Secure` in production. | 90 days |
 | `delegate_auto_approve` cookie | Remembers the "Auto-approve plans" switch on the home page. | 180 days |
 | A nonce cookie while you connect GitHub | Binds GitHub's response to your session. | 10 minutes |
 | `delegate-theme` in local storage | Light or dark theme. | Until you clear it |
@@ -38,7 +38,7 @@ Tenant isolation is enforced by Postgres, not only by application code.
 - The app connects as a role that owns nothing and cannot bypass row-level security. It refuses to start with a login that can.
 - `run_events` and `audit_log` are append-only: the app's role has no `UPDATE` or `DELETE` on them.
 
-Runs in a guest workspace are visible to the browser holding that session cookie, and to API tokens that guest created.
+Runs in a workspace kept in a browser are visible to the browser holding that session cookie, and to API tokens created from it.
 
 ## What is redacted
 
@@ -59,9 +59,9 @@ So a deliverable can contain personal data that a company published about itself
 
 ## Where prompts go
 
-Model calls leave the server for a hosted provider. `config/models.json` lists the providers, and each entry records the provider's terms and the highest data classification it may receive. The guest policy allows only providers whose terms cover the public demo, and it forbids sending confidential or restricted data to any tool.
+Model calls leave the server for a hosted provider. `config/models.json` lists the providers, and each entry records the provider's terms and the highest data classification it may receive. The hosted policy (`guest-demo`) allows only providers whose terms permit serving the public, local providers, or your own key, and it forbids sending confidential or restricted data to any tool. Providers whose free tier is for evaluation only stay off the hosted site because their terms require it; with your own key and model set, your provider serves instead.
 
-On the public demo, what is sent to a model is content fetched from public sources plus the goal or URL you typed. If you add connectors, the facts extracted from their output are sent too. Do not put secrets in a goal.
+On the hosted site, what is sent to a model is content fetched from public sources plus the goal or URL you typed. If you add connectors, the facts extracted from their output are sent too. Do not put secrets in a goal.
 
 ## Secrets
 
@@ -72,12 +72,12 @@ On the public demo, what is sent to a model is content fetched from public sourc
 
 ## Retention
 
-Demo workspaces keep data for at most 7 days. The database enforces the limit with a constraint: a demo workspace cannot have a longer retention period.
+Workspaces kept in a browser keep data for 90 days. The database enforces the limit with a constraint (`workspaces_demo_retention_max_90_days`, migration `0026`): such a workspace cannot have a longer retention period, and new ones get 90 days. Migration `0026` moved workspaces created under the earlier 7-day rule to 90 days and extended their live Studio projects and saved model keys to 90 days from creation; anything already past its old expiry stayed expired. Saved model keys expire with their workspace, 90 days after it was created.
 
-Deletion is done by the database function `purge_expired_demo_runs()`:
+Deletion is done by the database function `purge_expired_demo_runs()`, which `run_retention_sweep()` calls:
 
-1. It collects demo runs older than the workspace's retention period, and every fork of them, since a fork cannot be replayed without its parent's events.
-2. It deletes the matching demo audit rows.
+1. It collects runs of those workspaces older than the workspace's retention period, and every fork of them, since a fork cannot be replayed without its parent's events.
+2. It deletes the matching audit rows.
 3. It deletes the runs. Their events, artifacts, approvals and memories go with them.
 
 Only the database owner and logins with the `delegate_maintenance` role may call it. The append-only tables accept a delete only from inside that function, so nothing else can remove history, not even the owner in a normal session.
@@ -86,8 +86,8 @@ Only the database owner and logins with the `delegate_maintenance` role may call
 
 Two more limits to know:
 
-- There is no path yet to delete a whole workspace on request. Demo workspaces shed their data through the purge.
-- Audit rows in workspaces that are not demo workspaces are never purged.
+- Settings, Data deletes a workspace's data on request; otherwise workspaces kept in a browser shed their data through the purge.
+- Audit rows in workspaces that are not kept in a browser (self-hosted member workspaces) are never purged.
 
 ## Other people's sites
 
