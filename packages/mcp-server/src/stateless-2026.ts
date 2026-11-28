@@ -110,7 +110,7 @@ export function rpcError(
   );
 }
 
-export function rpcResult(id: JsonRpcId, result: Record<string, unknown>): Response {
+export function rpcResult(id: JsonRpcId, result: object): Response {
   return new Response(
     JSON.stringify({
       jsonrpc: "2.0",
@@ -278,8 +278,9 @@ export async function handleStateless2026(
         requested: version,
       },
     );
-  const handler = extraMethods[message.method] ?? CORE_METHODS[message.method];
-  if (handler === undefined)
+  const extra = extraMethods[message.method];
+  const core = CORE_METHODS[message.method];
+  if (extra === undefined && core === undefined)
     return rpcError(
       404,
       message.id,
@@ -297,9 +298,12 @@ export async function handleStateless2026(
     params: message.params ?? {},
     capabilities: meta.data[MCP_2026_META.clientCapabilities],
   };
+  const context = { backend, options, tools };
   try {
+    const answered = extra === undefined ? null : await extra(request, context);
+    if (answered !== null) return answered;
     return (
-      (await handler(request, { backend, options, tools })) ??
+      (core === undefined ? null : await core(request, context)) ??
       rpcError(500, message.id, MCP_2026_ERRORS.internalError, "Internal error")
     );
   } catch (error) {

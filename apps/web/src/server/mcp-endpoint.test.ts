@@ -246,7 +246,12 @@ describe("/api/mcp autopilot", () => {
 describe("/api/mcp saved agents and the 2026-07-28 revision", () => {
   const ON = { env: { DELEGATE_INTEROP: "1", NODE_ENV: "test" } };
 
-  function modern(method: string, params: Record<string, unknown>, token: string) {
+  function modern(
+    method: string,
+    params: Record<string, unknown>,
+    token: string,
+    capabilities: Record<string, unknown> = {},
+  ) {
     rpcId += 1;
     return new Request(`${ORIGIN}/api/mcp`, {
       method: "POST",
@@ -266,7 +271,7 @@ describe("/api/mcp saved agents and the 2026-07-28 revision", () => {
           ...params,
           _meta: {
             "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-            "io.modelcontextprotocol/clientCapabilities": {},
+            "io.modelcontextprotocol/clientCapabilities": capabilities,
           },
         },
       }),
@@ -331,5 +336,55 @@ describe("/api/mcp saved agents and the 2026-07-28 revision", () => {
       .parse(await called.json());
     const started = JSON.parse(result.result.content[0]?.text ?? "{}") as { runId?: string };
     expect(started.runId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("runs a mission as an MCP task: the task id is the run id, and tasks/cancel cancels it", async () => {
+    const { token } = await workspaceToken();
+    const limiter = createRateLimiter({ limit: 100, windowMs: 3_600_000 });
+    const using = deps();
+    const tasks = { extensions: { "io.modelcontextprotocol/tasks": {} } };
+    const Result = z.object({ result: z.record(z.string(), z.unknown()) });
+    const created = Result.parse(
+      await (
+        await handleMcp(
+          modern(
+            "tools/call",
+            {
+              name: "start_mission",
+              arguments: { missionId: "automation-audit", input: { url: "acme.example" } },
+            },
+            token,
+            tasks,
+          ),
+          using,
+          limiter,
+          ON,
+        )
+      ).json(),
+    ).result;
+    expect(created.resultType).toBe("task");
+    const runId = String(created.taskId);
+    const read = Result.parse(
+      await (
+        await handleMcp(modern("tasks/get", { taskId: runId }, token, tasks), using, limiter, ON)
+      ).json(),
+    ).result;
+    expect(read.taskId).toBe(runId);
+    expect(["working", "input_required"]).toContain(read.status);
+    const cancelled = Result.parse(
+      await (
+        await handleMcp(modern("tasks/cancel", { taskId: runId }, token, tasks), using, limiter, ON)
+      ).json(),
+    ).result;
+    expect(cancelled).toMatchObject({ taskId: runId, status: "cancelled" });
+    const other = await workspaceToken();
+    const elsewhere = await handleMcp(
+      modern("tasks/get", { taskId: runId }, other.token, tasks),
+      using,
+      limiter,
+      ON,
+    );
+    const body = z.object({ error: z.object({ code: z.number() }) }).parse(await elsewhere.json());
+    expect(body.error.code).toBe(-32602);
   });
 });

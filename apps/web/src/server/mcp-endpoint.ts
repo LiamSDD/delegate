@@ -13,6 +13,7 @@ import { RUNNABLE_MISSION_IDS } from "@/lib/m2-contract";
 
 import {
   type ApiDeps,
+  cancelRun,
   clientIp,
   CreateRunRequestSchema,
   runSummary,
@@ -169,6 +170,15 @@ export function inProcessBackend(
       }
       deps.schedule(() => wakeRun(app, session.userId, runId, deps));
       return { decision: decision.decision };
+    },
+    async cancelRun(runId) {
+      const found = await record(runId);
+      if (found === null) return null;
+      const cancelled = await cancelRun(app, session, found, deps);
+      if (!cancelled.ok)
+        throw new BackendError(`This run has already finished (${runSummary(found).status}).`);
+      const after = await getRunRecord(app, session.userId, runId);
+      return buildRunView(app, session.userId, after ?? found);
     },
     async getArtifact(runId, artifactId) {
       if ((await record(runId)) === null) return null;

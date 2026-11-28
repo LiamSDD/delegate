@@ -22,6 +22,15 @@ export {
   type ModernMethod,
 } from "./stateless-2026";
 export { agentToolName, delegateTools } from "./tools/registry";
+export {
+  detailedTask,
+  MCP_TASK_STATUSES,
+  MCP_TASKS_EXTENSION,
+  type McpTask,
+  type McpTaskStatus,
+  TASK_METHODS,
+  taskFromRun,
+} from "./tasks";
 export { type DelegateTool } from "./tools/define";
 export {
   handleMcpHttpRequest,

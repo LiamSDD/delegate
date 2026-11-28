@@ -7,6 +7,7 @@ import {
   mcpRevisionOf,
   type ModernMethod,
 } from "./stateless-2026";
+import { TASK_METHODS } from "./tasks";
 import { listAgentSummaries } from "./tools/registry";
 
 export const MCP_MAX_BODY_BYTES = 256 * 1024;
@@ -73,7 +74,10 @@ export async function handleMcpHttpRequest(
     options.revisions?.stateless2026 === true &&
     mcpRevisionOf(request, body) === MCP_REVISION_2026
   )
-    return handleStateless2026(body, request.headers, backend, options, modernMethods);
+    return handleStateless2026(body, request.headers, backend, options, {
+      ...(options.revisions.tasks === true ? TASK_METHODS : {}),
+      ...modernMethods,
+    });
   const server = createDelegateMcpServer(backend, options, await listAgentSummaries(backend));
   const transport = new WebStandardStreamableHTTPServerTransport({
     enableJsonResponse: true,

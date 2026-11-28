@@ -36,6 +36,7 @@ export function restBackend(client: DelegateClient): DelegateBackend {
     decidePlan: (runId, decision) => client.decidePlan(runId, decision),
     getArtifact: (runId, artifactId) => nullOn404(client.getArtifact(runId, artifactId)),
     runUrl: (runId) => client.runUrl(runId),
+    cancelRun: (runId) => nullOn404(client.runs.cancel(runId)),
     async listAgents() {
       const agents = (await nullOn404(client.agents.list())) ?? [];
       return agents.map((agent) => ({

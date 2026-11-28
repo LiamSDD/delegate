@@ -299,6 +299,24 @@ function coreTools(backend: DelegateBackend, options: ServerOptions): DelegateTo
         }),
     }),
   ];
+  const cancel = backend.cancelRun?.bind(backend);
+  if (cancel !== undefined)
+    tools.push(
+      defineTool({
+        name: "cancel_run",
+        title: "Cancel a run",
+        description:
+          "Cancel a run that has not finished. Work already done stays in its event log; a run that already finished is left as it is.",
+        shape: RunIdShape,
+        annotations: { destructiveHint: true, idempotentHint: true },
+        handler: ({ runId }) =>
+          guarded(async () => {
+            const view = await cancel(runId);
+            if (view === null) return errorResult("No run with that id is visible to this token.");
+            return textResult(present(view, runId));
+          }),
+      }),
+    );
   return tools;
 }
 

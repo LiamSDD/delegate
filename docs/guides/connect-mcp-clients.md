@@ -112,10 +112,20 @@ The stdio server offers the same tools. Its `start_mission` starts `company-xray
 | `reject_plan` | Rejects it, with an optional reason. The run stops. |
 | `list_runs` | The most recent runs in the workspace, 50 at most. |
 | `get_artifact` | Reads one artifact of a run: a deliverable, a source snapshot or a connector output. |
+| `cancel_run` | Cancels a run that has not finished. A run that already finished stays as it is. |
+| `agent_<slug>` | One tool per saved agent of the token's workspace, with `message` and an optional `contextId`. It starts a run of the agent's saved definition; its deliverable is the reply. Listed only where saved agents are switched on. |
 
 Finished deliverables are also MCP resources at `delegate://runs/{runId}/deliverable`.
 
 A typical exchange is `start_mission`, then `wait_for_run` in a loop. If the workspace does not approve plans automatically, `wait_for_run` returns as soon as the plan needs a decision, and your agent calls `approve_plan` or `reject_plan`. Ship-a-PR is not a tool here: a pull request is approved on the run page, where the diff is.
+
+## Protocol revisions
+
+Clients that send `initialize` (revisions 2025-03-26 to 2025-11-25) get the SDK transport described above. Where the 2026-07-28 revision is switched on, a request that carries `MCP-Protocol-Version: 2026-07-28` and the per-request `_meta` is answered statelessly by hand-written code: `server/discover`, `tools/list`, `tools/call` and `ping`. Both revisions list the same tools. A mismatch between the `MCP-Protocol-Version`, `Mcp-Method` or `Mcp-Name` header and the body answers 400 with `HeaderMismatch` (`-32020`).
+
+Where MCP Tasks are switched on too, a client that declares the `io.modelcontextprotocol/tasks` extension gets a task back from `start_mission`, `start_autopilot` and the agent tools. The task id is the run id. `tasks/get` maps the run's state to `working`, `input_required` (a plan or an approval is waiting), `completed`, `failed` or `cancelled`; `tasks/update` accepts a plan decision; `tasks/cancel` cancels the run.
+
+Both are off by default while their red-team area is open.
 
 ## Limits
 
