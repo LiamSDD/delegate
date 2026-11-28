@@ -3,6 +3,7 @@ import { z } from "zod";
 import providersJson from "../../../../config/providers.json";
 import { ModelRoleSchema } from "../events";
 import { ModelPriceSchema } from "../pricing";
+import { EFFORT_LEVELS, type EffortLevel } from "./types";
 
 export const CREDENTIAL_FIELD_NAMES = [
   "apiKey",
@@ -57,6 +58,28 @@ export const CatalogFieldSchema = z.strictObject({
 });
 export type CatalogField = z.infer<typeof CatalogFieldSchema>;
 
+export const EffortLevelSchema = z.enum(EFFORT_LEVELS);
+
+export const EffortParameterSchema = z
+  .strictObject({
+    levels: z.array(EffortLevelSchema).min(1),
+    default: EffortLevelSchema,
+    unverified: z.boolean().optional(),
+  })
+  .refine((effort) => new Set(effort.levels).size === effort.levels.length, {
+    error: "effort levels must not repeat",
+  })
+  .refine((effort) => effort.levels.includes(effort.default), {
+    error: "the default effort must be one of the levels",
+  });
+export type EffortParameter = z.infer<typeof EffortParameterSchema>;
+
+export const ModelParametersSchema = z.strictObject({
+  effort: EffortParameterSchema.optional(),
+  maxOutputTokens: z.number().int().positive().optional(),
+});
+export type ModelParameters = z.infer<typeof ModelParametersSchema>;
+
 export const CatalogModelSchema = z.strictObject({
   id: z.string().min(1),
   displayName: z.string().min(1),
@@ -65,6 +88,7 @@ export const CatalogModelSchema = z.strictObject({
   roles: z.array(ModelRoleSchema).min(1),
   price: ModelPriceSchema.optional(),
   unverified: z.boolean().optional(),
+  parameters: ModelParametersSchema,
 });
 export type CatalogModel = z.infer<typeof CatalogModelSchema>;
 
@@ -104,6 +128,7 @@ export const CatalogProviderSchema = z
       .optional(),
     docsUrl: z.url(),
     defaultModels: z.array(CatalogModelSchema),
+    modelDefaults: ModelParametersSchema.optional(),
   })
   .superRefine((provider, context) => {
     const names = new Set(provider.fields.map((field) => field.name));
@@ -165,4 +190,20 @@ export function catalogProvider(catalog: ProviderCatalog, id: string): CatalogPr
   const provider = catalog.providers.find((candidate) => candidate.id === id);
   if (provider === undefined) throw new Error(`Unknown provider ${id}`);
   return provider;
+}
+
+export function modelParameters(provider: CatalogProvider, modelId: string): ModelParameters {
+  const known = provider.defaultModels.find((model) => model.id === modelId);
+  return known?.parameters ?? provider.modelDefaults ?? {};
+}
+
+export function modelEffort(
+  provider: CatalogProvider,
+  modelId: string,
+  requested: EffortLevel | null | undefined,
+): EffortLevel | undefined {
+  if (requested === null || requested === undefined) return undefined;
+  return modelParameters(provider, modelId).effort?.levels.includes(requested) === true
+    ? requested
+    : undefined;
 }

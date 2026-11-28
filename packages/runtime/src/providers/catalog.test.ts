@@ -3,7 +3,14 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { catalogProvider, loadProviderCatalog, parseProviderCatalog } from "./catalog";
+import {
+  catalogProvider,
+  loadProviderCatalog,
+  modelEffort,
+  modelParameters,
+  parseProviderCatalog,
+} from "./catalog";
+import { EFFORT_LEVELS } from "./types";
 
 const catalog = loadProviderCatalog();
 const repo = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -150,5 +157,80 @@ describe("provider catalogue", () => {
       return ids.filter((id) => text.includes(`"${id}"`)).map((id) => `${file}: ${id}`);
     });
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("model parameters", () => {
+  const anthropic = catalogProvider(catalog, "anthropic");
+  const openai = catalogProvider(catalog, "openai");
+
+  it("Claude models take all five effort levels with the documented defaults and 128K output", () => {
+    const defaults = Object.fromEntries(
+      anthropic.defaultModels.map((model) => [model.id, model.parameters.effort?.default]),
+    );
+    expect(defaults).toEqual({
+      "claude-fable-5-2": "high",
+      "claude-opus-5-5": "medium",
+      "claude-sonnet-5-5": "high",
+      "claude-haiku-5-5": "medium",
+    });
+    for (const model of anthropic.defaultModels) {
+      expect(model.parameters.effort?.levels, model.id).toEqual([...EFFORT_LEVELS]);
+      expect(model.parameters.effort?.unverified, model.id).toBeUndefined();
+      expect(model.parameters.maxOutputTokens, model.id).toBe(128_000);
+    }
+  });
+
+  it("OpenAI models take the Responses levels low, medium and high, marked unverified", () => {
+    for (const model of openai.defaultModels)
+      expect(model.parameters.effort, model.id).toEqual({
+        levels: ["low", "medium", "high"],
+        default: "medium",
+        unverified: true,
+      });
+  });
+
+  it("only gpt-oss models get effort among the OpenAI-compatible providers", () => {
+    const withEffort = catalog.providers
+      .filter((provider) => provider.adapter === "openai-compatible")
+      .flatMap((provider) =>
+        provider.defaultModels
+          .filter((model) => model.parameters.effort !== undefined)
+          .map((model) => `${provider.id}:${model.id}`),
+      );
+    expect(withEffort).toEqual(["groq:openai/gpt-oss-120b", "cerebras:gpt-oss-120b"]);
+  });
+
+  it("an unknown id gets the provider default, and none where the provider declares none", () => {
+    expect(modelParameters(anthropic, "claude-next-unreleased").effort).toEqual({
+      levels: [...EFFORT_LEVELS],
+      default: "high",
+      unverified: true,
+    });
+    expect(modelParameters(openai, "gpt-next").effort?.levels).toEqual(["low", "medium", "high"]);
+    expect(modelParameters(catalogProvider(catalog, "mistral"), "anything")).toEqual({});
+    expect(
+      modelParameters(catalogProvider(catalog, "groq"), "openai/gpt-oss-120b").effort?.default,
+    ).toBe("medium");
+  });
+
+  it("modelEffort keeps a level only when the model accepts it", () => {
+    expect(modelEffort(anthropic, "claude-opus-5-5", "max")).toBe("max");
+    expect(modelEffort(openai, "gpt-6.2-astra", "max")).toBeUndefined();
+    expect(
+      modelEffort(catalogProvider(catalog, "mistral"), "mistral-large-latest", "high"),
+    ).toBeUndefined();
+    expect(modelEffort(anthropic, "claude-opus-5-5", undefined)).toBeUndefined();
+  });
+
+  it("rejects a default outside the levels and a repeated level", () => {
+    const broken = structuredClone(catalog) as unknown as {
+      providers: { defaultModels: { parameters: { effort?: unknown } }[] }[];
+    };
+    const first = broken.providers[0]?.defaultModels[0];
+    if (first) first.parameters.effort = { levels: ["low"], default: "high" };
+    expect(() => parseProviderCatalog(broken)).toThrow(/default effort/);
+    if (first) first.parameters.effort = { levels: ["low", "low"], default: "low" };
+    expect(() => parseProviderCatalog(broken)).toThrow(/repeat/);
   });
 });

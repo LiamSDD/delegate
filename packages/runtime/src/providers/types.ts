@@ -25,6 +25,9 @@ export interface ToolDefinition {
 
 export const QUIRK_JSON_OBJECT = "json-object";
 
+export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
+export type EffortLevel = (typeof EFFORT_LEVELS)[number];
+
 export type ResponseFormat =
   | { type: "text" }
   | { type: "json_object" }
@@ -39,7 +42,7 @@ export interface ModelRequest {
   responseFormat?: ResponseFormat;
   temperature?: number;
   quirks?: readonly string[];
-  reasoningEffort?: "low" | "medium" | "high";
+  reasoningEffort?: EffortLevel;
 }
 
 export interface TokenUsage {
