@@ -22,6 +22,7 @@ export * from "./isolation";
 export * from "./copy";
 export * from "./fullstack";
 export * from "./code";
+export * from "./build-from";
 export * from "./public";
 export * from "./ports";
 export * from "./api";
