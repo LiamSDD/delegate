@@ -82,7 +82,7 @@ describe("model_credentials", () => {
     );
   });
 
-  it("guest credentials expire with the guest workspace", async () => {
+  it("credentials in a no-login workspace expire with it, 90 days after it was created", async () => {
     const guest: GuestWorkspace = await asAppLogin(db, () => createGuestWorkspace(db));
     await db
       .update(workspaces)
@@ -94,7 +94,7 @@ describe("model_credentials", () => {
         .values({ ...credential(guest.workspaceId), expiresAt: null })
         .returning(),
     );
-    expect(row?.expiresAt?.toISOString()).toBe("2026-12-05T09:00:00.000Z");
+    expect(row?.expiresAt?.toISOString()).toBe("2027-02-26T09:00:00.000Z");
   });
 
   it("hides an expired guest credential", async () => {

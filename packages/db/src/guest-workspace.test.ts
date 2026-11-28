@@ -25,7 +25,7 @@ describe("create_guest_workspace()", () => {
     await harness.client.close();
   });
 
-  it("creates a guest user, org, demo workspace and owner membership for the app login", async () => {
+  it("creates a visitor, org, 90-day workspace and owner membership for the app login", async () => {
     const guest = await asAppLogin(db, () => createGuestWorkspace(db));
     const seen = await asAppLogin(db, () =>
       withTenant(db, guest.userId, async (tx) => ({
@@ -47,8 +47,8 @@ describe("create_guest_workspace()", () => {
           .where(eq(members.workspaceId, guest.workspaceId)),
       })),
     );
-    expect(seen.user).toEqual([{ kind: "guest", displayName: "Guest" }]);
-    expect(seen.workspace).toEqual([{ isDemo: true, retentionDays: 7, slug: "demo" }]);
+    expect(seen.user).toEqual([{ kind: "guest", displayName: "Visitor" }]);
+    expect(seen.workspace).toEqual([{ isDemo: true, retentionDays: 90, slug: "demo" }]);
     expect(seen.membership).toEqual([{ role: "owner" }]);
   });
 

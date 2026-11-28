@@ -642,8 +642,8 @@ describe("publishing a share link", () => {
     const { target, slug, publication } = await published(tenant);
     expect(publication).toMatchObject({ slug, status: "live", github_login: "octocat" });
     const days = (publication.expires_at.getTime() - Date.now()) / DAY_MS;
-    expect(days).toBeLessThanOrEqual(STUDIO_RETENTION.guest.projectDays);
-    expect(days).toBeGreaterThan(STUDIO_RETENTION.guest.projectDays - 0.01);
+    expect(days).toBeLessThanOrEqual(STUDIO_RETENTION.publication.maxDays);
+    expect(days).toBeGreaterThan(STUDIO_RETENTION.publication.maxDays - 0.01);
 
     const [row] = await db
       .select()
@@ -653,6 +653,18 @@ describe("publishing a share link", () => {
       as(tenant, (tx) => tx.execute(publishSql(target, row?.runId ?? "", publicationSlug()))),
       /this approval was already used/,
     );
+  });
+
+  it("never outlives a project that expires sooner than the link would", async () => {
+    const tenant = await guest();
+    await db
+      .update(workspaces)
+      .set({ retentionDays: 2 })
+      .where(eq(workspaces.id, tenant.workspaceId));
+    const { publication } = await published(tenant);
+    const days = (publication.expires_at.getTime() - Date.now()) / DAY_MS;
+    expect(days).toBeLessThanOrEqual(2);
+    expect(days).toBeGreaterThan(1.99);
   });
 
   it("cannot be written or re-opened by the app outside the functions", async () => {
@@ -897,7 +909,7 @@ describe("retention sweep", () => {
         workspaceId: tenant.workspaceId,
         mission: "company-xray",
         input: {},
-        createdAt: new Date(Date.now() - 9 * DAY_MS),
+        createdAt: new Date(Date.now() - 91 * DAY_MS),
       })
       .returning();
     await db.insert(runEvents).values({
@@ -945,7 +957,7 @@ describe("retention sweep", () => {
         workspaceId: tenant.workspaceId,
         mission: "studio",
         input: {},
-        createdAt: new Date(Date.now() - 9 * DAY_MS),
+        createdAt: new Date(Date.now() - 91 * DAY_MS),
       })
       .returning();
     await newVersion(tenant, project.id, oldRun?.id ?? "");

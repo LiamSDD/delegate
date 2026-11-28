@@ -24,12 +24,12 @@ describe("workspace retention", () => {
     await harness.client.close();
   });
 
-  it("defaults demo workspaces to 7 days", async () => {
+  it("defaults demo workspaces to 90 days", async () => {
     const [row] = await db
       .insert(workspaces)
       .values({ orgId, name: "Demo", slug: "demo", isDemo: true })
       .returning();
-    expect(row?.retentionDays).toBe(7);
+    expect(row?.retentionDays).toBe(90);
   });
 
   it("leaves non-demo workspaces without retention", async () => {
@@ -59,15 +59,23 @@ describe("workspace retention", () => {
       .set({ isDemo: true })
       .where(eq(workspaces.id, created.id))
       .returning();
-    expect(updated?.retentionDays).toBe(7);
+    expect(updated?.retentionDays).toBe(90);
   });
 
-  it("refuses a demo workspace that keeps data longer than 7 days", async () => {
+  it("accepts a demo workspace that keeps data for 90 days", async () => {
+    const [row] = await db
+      .insert(workspaces)
+      .values({ orgId, name: "Full demo", slug: "full-demo", isDemo: true, retentionDays: 90 })
+      .returning();
+    expect(row?.retentionDays).toBe(90);
+  });
+
+  it("refuses a demo workspace that keeps data longer than 90 days", async () => {
     await expectDatabaseError(
       db
         .insert(workspaces)
-        .values({ orgId, name: "Long demo", slug: "long-demo", isDemo: true, retentionDays: 30 }),
-      /workspaces_demo_retention_max_7_days/,
+        .values({ orgId, name: "Long demo", slug: "long-demo", isDemo: true, retentionDays: 91 }),
+      /workspaces_demo_retention_max_90_days/,
     );
   });
 
@@ -79,7 +87,7 @@ describe("workspace retention", () => {
     if (!created) throw new Error("workspace not created");
     await expectDatabaseError(
       db.update(workspaces).set({ isDemo: true }).where(eq(workspaces.id, created.id)),
-      /workspaces_demo_retention_max_7_days/,
+      /workspaces_demo_retention_max_90_days/,
     );
   });
 });

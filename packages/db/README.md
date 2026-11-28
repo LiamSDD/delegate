@@ -57,10 +57,10 @@ The migration owner needs `CREATEROLE` (Neon's owner role has it). Migration `00
 
 ## Retention
 
-Demo workspaces keep data for at most 7 days. `CHECK (NOT is_demo OR retention_days <= 7)` holds, and the trigger defaults demo workspaces to 7. `purge_expired_demo_runs()`:
+No-login workspaces (`is_demo`, the kind `create_guest_workspace()` makes for every visitor; the column and function names predate the open-access decision and stay) keep data for at most 90 days. `CHECK (NOT is_demo OR retention_days <= 90)` (`workspaces_demo_retention_max_90_days`, migration `0026`) holds, and the trigger defaults them to 90. Migration `0026` moved existing workspaces still on 7 days to 90 and recomputed the expiry of their live Studio and code projects and saved model keys from their creation time; anything already past its old expiry stays expired. `purge_expired_demo_runs()`:
 
 1. Collects demo runs older than `retention_days`, plus every fork of them. A fork cannot be replayed without its parent's events, so `runs_parent_run_fk` cascades.
-2. Deletes demo-workspace `audit_log` rows older than `retention_days`, and rows tied to approvals of the doomed runs. **Decision:** demo audit rows follow the same 7-day retention as the demo data, because the UI promises demo runs are deleted after 7 days. Non-demo audit rows are never purged.
+2. Deletes demo-workspace `audit_log` rows older than `retention_days`, and rows tied to approvals of the doomed runs. **Decision:** these audit rows follow the same retention as the workspace's data, because the UI promises runs are kept for 90 days and then deleted. Non-demo audit rows are never purged.
 3. Deletes the runs. `run_events`, `artifacts`, `approvals` and `memories` go by `ON DELETE CASCADE`.
 
 The append-only triggers on `run_events` and `audit_log` allow a `DELETE` only when the transaction-local setting `delegate.retention_purge = on` is set **and** the call stack (`PG_CONTEXT`) is inside `purge_expired_demo_runs()`. A session that sets the setting itself, owner included, is still rejected. `UPDATE` and `TRUNCATE` are never allowed. Deleting a workspace that still has run events or audit rows is therefore refused by the append-only triggers. There is no workspace-deletion path yet; demo workspaces shed their data through the purge.
