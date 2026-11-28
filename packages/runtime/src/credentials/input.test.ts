@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { catalogProvider, loadProviderCatalog } from "../providers/catalog";
-import { keyHintsFor, keyTail, normaliseSecretInput } from "./input";
+import { keyHintsFor, keyTail, normaliseSecretInput, secretTail } from "./input";
 
 describe("normaliseSecretInput", () => {
   it("normalises pasted keys", () => {
@@ -53,5 +53,21 @@ describe("keyHintsFor", () => {
       { severity: "info", message: "Looks like a Groq key." },
     ]);
     expect(keyTail("abc")).toBe("abc");
+  });
+});
+
+describe("secretTail", () => {
+  it("shows the end of the key, or of a service account's key id instead of its JSON", () => {
+    expect(secretTail("apiKey", " sk-proj-abcd1234 ")).toBe("1234");
+    const account = JSON.stringify({
+      type: "service_account",
+      private_key_id: "0f3e9a7c5b21d4e8",
+      private_key: "placeholder, not a key",
+      client_email: "delegate@acme-prod.iam.gserviceaccount.com",
+    });
+    expect(secretTail("serviceAccountJson", account)).toBe("d4e8");
+    expect(secretTail("accessToken", ["ya29", "token", "wxyz"].join("."))).toBe("wxyz");
+    expect(secretTail("serviceAccountJson", "{ not json")).toBe("");
+    expect(secretTail("serviceAccountJson", JSON.stringify({ client_email: "x" }))).toBe("");
   });
 });

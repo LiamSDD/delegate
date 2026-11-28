@@ -12,10 +12,10 @@ import {
   CREDENTIAL_FIELD_NAMES,
   endpointFromFields,
   DEFAULT_BYOK_CONTEXT_WINDOW,
-  keyTail,
   loadProviderCatalog,
   MODEL_ROLES,
   normaliseSecretInput,
+  secretTail,
   type CatalogProvider,
   type CredentialFieldName,
   type ModelRole,
@@ -143,11 +143,8 @@ function cleanValues(
 }
 
 function tailOf(provider: CatalogProvider, values: CredentialValues): string {
-  const secretValue = provider.fields
-    .filter((field) => field.secret)
-    .map((field) => values[field.name] ?? "")
-    .find((value) => value !== "");
-  return secretValue === undefined ? "" : keyTail(secretValue.trim());
+  const secret = provider.fields.find((field) => field.secret && (values[field.name] ?? "") !== "");
+  return secret === undefined ? "" : secretTail(secret.name, values[secret.name] ?? "");
 }
 
 type CredentialRow = typeof modelCredentials.$inferSelect;

@@ -535,4 +535,33 @@ describe("model credential store", () => {
       used.summary.id,
     ]);
   });
+
+  it("labels a Vertex key by its service account key id, not the JSON's last characters", async () => {
+    const session = await guest();
+    const store = deps({
+      fetchImpl: () => Promise.resolve(new Response("{}", { status: 401 })),
+    });
+    const account = JSON.stringify({
+      type: "service_account",
+      private_key_id: "0f3e9a7c5b21d4e8",
+      private_key: "placeholder, not a key",
+      client_email: "delegate@acme-prod.iam.gserviceaccount.com",
+    });
+    const base = {
+      workspaceId: session.workspaceId,
+      actorId: session.userId,
+      providerId: "vertex",
+      label: "Vertex",
+    };
+    const json = await saveCredential(store, {
+      ...base,
+      values: { projectId: "acme-prod", location: "global", serviceAccountJson: account },
+    });
+    expect(json.summary.keyTail).toBe("d4e8");
+    const token = await saveCredential(store, {
+      ...base,
+      values: { projectId: "acme-prod", location: "global", accessToken: "ya29.token.wxyz" },
+    });
+    expect(token.summary.keyTail).toBe("wxyz");
+  });
 });

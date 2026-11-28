@@ -1,4 +1,8 @@
-import { type CatalogProvider, loadProviderCatalog } from "../providers/catalog";
+import {
+  type CatalogProvider,
+  type CredentialFieldName,
+  loadProviderCatalog,
+} from "../providers/catalog";
 
 export interface KeyHint {
   severity: "info" | "warn";
@@ -51,4 +55,19 @@ export function keyHintsFor(provider: CatalogProvider, key: string): KeyHint[] {
 
 export function keyTail(key: string): string {
   return key.slice(-4);
+}
+
+function serviceAccountKeyId(json: string): string {
+  try {
+    const parsed = JSON.parse(json) as unknown;
+    if (typeof parsed !== "object" || parsed === null) return "";
+    const id = (parsed as Record<string, unknown>).private_key_id;
+    return typeof id === "string" ? id.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+export function secretTail(field: CredentialFieldName, value: string): string {
+  return keyTail(field === "serviceAccountJson" ? serviceAccountKeyId(value) : value.trim());
 }
