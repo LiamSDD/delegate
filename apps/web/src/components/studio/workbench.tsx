@@ -504,7 +504,7 @@ export function Workbench({
                 setArea("panel");
               }}
               className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-text"
-              title="Guest projects expire; download to keep yours"
+              title="Projects expire; download to keep yours"
             >
               <Chip tone={expiry.urgent ? "warning" : "neutral"}>{expiry.text}</Chip>
               <span className="hidden underline underline-offset-4 sm:inline">

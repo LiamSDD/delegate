@@ -9,7 +9,7 @@ export const STUDIO_PUBLIC_CAPABILITIES = [
 ] as const;
 
 export const STUDIO_PUBLIC_PLANNING_HINTS =
-  "A fixed chain: recompile a kit version, run the checks, the publish gate and the public safety scan in code, ask the guest to approve the exact bytes, then publish a 72-hour link on the separate public origin.";
+  "A fixed chain: recompile a kit version, run the checks, the publish gate and the public safety scan in code, ask the author to approve the exact bytes, then publish a 72-hour link on the separate public origin.";
 
 export function studioPublicPlan(): PlanStep[] {
   const ids = STUDIO_PUBLIC_STEP_IDS;
@@ -28,7 +28,7 @@ export function studioPublicPlan(): PlanStep[] {
       id: ids.approve,
       role: "editor",
       objective:
-        "Show the pages, the expiry and the banner, and wait for the guest's decision bound to the output hash.",
+        "Show the pages, the expiry and the banner, and wait for the author's decision bound to the output hash.",
       inputs: [ids.scan],
       capabilities: [CAPABILITIES.artifactWrite],
       acceptance: ["Nothing is published without the author's approval of these exact bytes"],

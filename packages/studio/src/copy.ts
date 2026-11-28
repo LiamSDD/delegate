@@ -34,11 +34,12 @@ export const STUDIO_COPY = {
   aiAtCapacity: "AI is at capacity. Free model capacity is shared; try again in a minute.",
   aiQuota: "This project has used its AI allowance for today.",
   storageFull:
-    "Studio storage is full today. Existing projects still open; new guest projects are paused.",
+    "Studio is busy right now. Existing projects still open; try a new project again later.",
   modelCapacity: "Free model capacity is used up for now. Your project and its scaffold are saved.",
   shareNeedsGithub:
-    "Share links need a connected GitHub account, so that every public page has an accountable author. Download and Open in StackBlitz work for everyone.",
-  guestRetention: "Guest projects are deleted after 7 days. Download the project to keep it.",
+    "A share link on this site is tied to a GitHub account, so every page here has an accountable author. Connect GitHub to create one; Download and Open in StackBlitz work without it.",
+  retention:
+    "Projects are kept for 90 days in this browser's workspace. Download a project to keep it longer.",
   buildQuota: "You have started as many builds as one hour allows. Your projects are saved.",
   changeQuota: "This project has had as many changes as one hour allows. Try again shortly.",
   versionLimit:

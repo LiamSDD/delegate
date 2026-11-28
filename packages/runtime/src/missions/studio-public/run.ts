@@ -29,7 +29,7 @@ import { studioPublicPlan } from "./plan";
 
 export const STUDIO_PUBLIC_NOT_AVAILABLE = {
   code: "studio_public_not_available",
-  message: "Public links for guests are not available on this deployment.",
+  message: "Public links are not available on this deployment.",
 } as const;
 
 export const STUDIO_PUBLIC_APPROVAL_TTL_MS = 30 * 60_000;

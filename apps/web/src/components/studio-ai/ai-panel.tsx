@@ -67,8 +67,7 @@ export function UsageSummary({ usage }: { usage: AiKeysView["usage"] }) {
         label="AI calls this project made today"
       />
       <p className="text-2xs text-text-subtle text-pretty">
-        Counted across the preview, share links and exported copies
-        {usage.guest ? "; guest projects get half" : ""}. Each visitor address may make{" "}
+        Counted across the preview, share links and exported copies. Each visitor address may make{" "}
         {usage.perAddress.minute} calls a minute and {usage.perAddress.hour} an hour. Every Studio
         site shares {usage.shared.minute} calls a minute and {usage.shared.day.toLocaleString("en")}{" "}
         a day, a quarter of the free model budget, so embedded sites cannot starve builds.

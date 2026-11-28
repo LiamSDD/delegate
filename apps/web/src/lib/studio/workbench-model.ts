@@ -89,7 +89,7 @@ export type ListState =
 
 export function listState(list: ProjectList): { create: ListState; empty: boolean } {
   const empty = list.projects.length === 0;
-  if (list.allowance.storageFull && list.allowance.tier === "guest")
+  if (list.allowance.storageFull && list.allowance.tier !== "member")
     return { create: { kind: "storage_full" }, empty };
   if (list.allowance.projects.used >= list.allowance.projects.limit)
     return {

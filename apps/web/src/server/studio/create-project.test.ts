@@ -262,9 +262,12 @@ describe("the create flow's parts", () => {
   });
 
   it("names copy honestly", () => {
-    expect(projectLimitMessage("guest", 3)).toContain("3 of 3 projects");
+    expect(projectLimitMessage("guest", 3)).toBe(
+      "This workspace has 3 of 3 projects, the most it can keep at a time. Download or delete one to start another.",
+    );
+    expect(projectLimitMessage("guest", 3)).not.toMatch(/guest|GitHub/i);
     expect(projectLimitMessage("member", 50)).toBe(
-      "This workspace has 50 of 50 projects, the most it can keep at a time.",
+      "This workspace has 50 of 50 projects, the most it can keep at a time. Download or delete one to start another.",
     );
     expect(branchName("A".repeat(80))).toHaveLength(80);
     expect(branchName("Paws")).toBe("Paws (branch)");

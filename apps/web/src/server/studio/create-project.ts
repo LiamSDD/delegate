@@ -114,9 +114,7 @@ export const STUDIO_CREATE_COPY = {
 export function projectLimitMessage(tier: StudioTier, used: number): string {
   const limit = tierLimits(tier).projects;
   const count = `${String(Math.min(used, limit))} of ${String(limit)} projects`;
-  if (tier === "guest")
-    return `Guest workspaces keep up to ${String(limit)} projects at a time, and you have ${count}. ${STUDIO_COPY.guestRetention} Connecting GitHub raises the limit to ${String(tierLimits("connected").projects)}.`;
-  return `This workspace has ${count}, the most it can keep at a time.`;
+  return `This workspace has ${count}, the most it can keep at a time. Download or delete one to start another.`;
 }
 
 const REFUSAL_FAILURES: Partial<
@@ -132,8 +130,7 @@ const REFUSAL_FAILURES: Partial<
   spec_too_large: {
     status: 413,
     code: "limit_reached",
-    message:
-      "This project is larger than a guest project may be. Download it, or connect GitHub for a larger allowance.",
+    message: "This project is larger than Studio can keep. Download it to keep working on it.",
   },
   run_active: { status: 409, code: "run_active", message: STUDIO_CREATE_COPY.runActive },
   not_found: { status: 404, code: "not_found", message: "No such project in this workspace." },

@@ -37,7 +37,7 @@ test.afterAll(() => {
   server?.kill();
 });
 
-test.describe("the public origin for guest pages", () => {
+test.describe("the public origin for visitor pages", () => {
   test("sets no cookie, carries noindex everywhere and disallows crawlers", async ({ request }) => {
     for (const route of ["/", `/p/${SLUG}`, "/robots.txt", "/no-such-page"]) {
       const response = await request.get(`${PUBLIC}${route}`);
@@ -100,7 +100,7 @@ test.describe("the public origin for guest pages", () => {
     const response = await page.goto(`${PUBLIC}/`);
     expect(response?.headers()["content-security-policy"]).toContain("script-src 'none'");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Guest pages made with Delegate",
+      "User pages made with Delegate",
     );
     expect(await page.locator("script").count()).toBe(0);
   });

@@ -170,9 +170,9 @@ export const STUDIO_PUBLIC_COPY = {
   banner:
     "User-generated page, made with Delegate. Delegate did not write or check what it says. Do not enter passwords or payment details.",
   report: "Report this page",
-  expiry: "This page was published by a guest and is deleted 72 hours after it went up.",
+  expiry: "This page is deleted 72 hours after it went up.",
   originUnset:
-    "Public links for guests are switched off on this deployment: they need a separate site address, which is not configured. Download the project or connect GitHub to share it.",
+    "Public links are switched off on this deployment: they need a separate site address, which is not configured. Download the project to share it.",
   scanBlocked:
     "This page cannot be published as a public link because the safety scan found something public pages may not contain. The findings are listed; the private preview and the download still work.",
   scanPrivateOnly:
