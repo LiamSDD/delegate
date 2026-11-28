@@ -226,6 +226,7 @@ Accounts, payments and server-side data for generated sites; custom domains; ind
 ## Amendment: the three cuts restored
 
 - Date: 2026-11-26. Decided by the owner; not negotiable. This section adds scope; it removes none of the decisions above, and where it conflicts with "Cut from M6", "Out of scope" or the table of alternatives, this section wins.
+- Embeds amend A3: static builds (kit and `vite-react`) may be served on the public origin as embeds, under the rules of [ADR 0029](0029-embeds.md).
 
 The owner put back three things the decision above cut: **a code tier** that lets a model write any app as real code, **full-stack apps** (sign-in, payments, servers, databases) on that tier, and **public links for anonymous guests**. The non-negotiables stay: zero cost, no secret held for anyone, generated code never runs inside a Delegate function, and everything is a run with typed events. The kit tier stays the default and the fallback; the code tier is labelled **Experimental**.
 
