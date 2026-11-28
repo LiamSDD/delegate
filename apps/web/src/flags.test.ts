@@ -80,14 +80,19 @@ describe("isOwnerModeEnabled", () => {
 });
 
 describe("isByokEnabled", () => {
-  it("byok flag is off by default", () => {
-    expect(MODELS.byok).toBe(false);
-    expect(isByokEnabled({ NODE_ENV: "production", DELEGATE_BYOK: "1" })).toBe(false);
-    expect(isByokEnabled({ NODE_ENV: "development", DELEGATE_BYOK: "1" })).toBe(true);
+  it("byok is on, and the env switch cannot turn it on in production by itself", () => {
+    expect(MODELS.byok).toBe(true);
+    expect(isByokEnabled({ NODE_ENV: "production" })).toBe(true);
+    expect(isByokEnabled({ NODE_ENV: "production", DELEGATE_BYOK: "1" }, { byok: false })).toBe(
+      false,
+    );
+    expect(isByokEnabled({ NODE_ENV: "development", DELEGATE_BYOK: "1" }, { byok: false })).toBe(
+      true,
+    );
   });
 
   it("follows the flag when it is on", () => {
     expect(isByokEnabled({ NODE_ENV: "production" }, { byok: true })).toBe(true);
-    expect(isByokEnabled({ NODE_ENV: "development" })).toBe(false);
+    expect(isByokEnabled({ NODE_ENV: "development" }, { byok: false })).toBe(false);
   });
 });

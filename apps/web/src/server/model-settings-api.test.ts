@@ -71,7 +71,7 @@ const roles = (credentialId: string) => ({
 describe("model settings API", () => {
   it("404 while the flag is off", async () => {
     const { cookie } = await cookieFor();
-    const off = deps({ NODE_ENV: "production" });
+    const off = { ...deps({ NODE_ENV: "production" }), flags: { byok: false } };
     expect(
       (await handleModelsOverview(request("/api/settings/models", "GET", cookie), off)).status,
     ).toBe(404);

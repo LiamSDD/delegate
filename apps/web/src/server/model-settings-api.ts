@@ -1,7 +1,7 @@
 import { CREDENTIAL_FIELD_NAMES, MODEL_ROLES, type ModelRole } from "@delegate/runtime";
 import { z } from "zod";
 
-import { isByokEnabled } from "@/flags";
+import { isByokEnabled, type ModelsFeature } from "@/flags";
 
 import { type ApiDeps, apiError } from "./api";
 import {
@@ -29,6 +29,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
 export interface ModelSettingsDeps {
   api: Pick<ApiDeps, "app" | "secret" | "production">;
   env: Record<string, string | undefined>;
+  flags?: Readonly<Record<ModelsFeature, boolean>>;
   store: (app: AppDatabase) => StoreDeps;
   now?: () => Date;
 }
@@ -96,7 +97,7 @@ function storeError(failure: unknown): Response {
 }
 
 export async function handleModelsOverview(request: Request, deps: ModelSettingsDeps) {
-  if (!isByokEnabled(deps.env)) return off();
+  if (!isByokEnabled(deps.env, deps.flags)) return off();
   const { app, session } = await existingSession(request, deps);
   if (session === null)
     return Response.json(
@@ -113,7 +114,7 @@ export async function handleModelsOverview(request: Request, deps: ModelSettings
 }
 
 export async function handleSaveCredential(request: Request, deps: ModelSettingsDeps) {
-  if (!isByokEnabled(deps.env)) return off();
+  if (!isByokEnabled(deps.env, deps.flags)) return off();
   const guard = guardMutation(request);
   if (guard !== null) return guard;
   const body = await readBody(request);
@@ -149,7 +150,7 @@ export async function handleDeleteCredential(
   credentialId: string,
   deps: ModelSettingsDeps,
 ) {
-  if (!isByokEnabled(deps.env)) return off();
+  if (!isByokEnabled(deps.env, deps.flags)) return off();
   const guard = guardMutation(request);
   if (guard !== null) return guard;
   const { app, session } = await existingSession(request, deps);
@@ -163,7 +164,7 @@ export async function handleTestCredential(
   credentialId: string,
   deps: ModelSettingsDeps,
 ) {
-  if (!isByokEnabled(deps.env)) return off();
+  if (!isByokEnabled(deps.env, deps.flags)) return off();
   const guard = guardMutation(request);
   if (guard !== null) return guard;
   const { app, session } = await existingSession(request, deps);
@@ -179,7 +180,7 @@ export async function handleTestCredential(
 }
 
 export async function handleSetRoles(request: Request, deps: ModelSettingsDeps) {
-  if (!isByokEnabled(deps.env)) return off();
+  if (!isByokEnabled(deps.env, deps.flags)) return off();
   const guard = guardMutation(request);
   if (guard !== null) return guard;
   const body = await readBody(request);

@@ -37,7 +37,7 @@ import {
 } from "../runs";
 import type { RateLimiter } from "../session";
 import { createRunEventStream, parseResumeSeq, SSE_HEADERS } from "../sse";
-import { isByokEnabled } from "@/flags";
+import { isByokEnabled, type ModelsFeature } from "@/flags";
 
 import {
   assignRoleModels,
@@ -55,7 +55,11 @@ import { listRunsPage } from "./run-list";
 
 export interface V1Deps {
   api: ApiDeps;
-  models?: { env: Record<string, string | undefined>; store: (app: AppDatabase) => StoreDeps };
+  models?: {
+    env: Record<string, string | undefined>;
+    flags?: Readonly<Record<ModelsFeature, boolean>>;
+    store: (app: AppDatabase) => StoreDeps;
+  };
   limiter: RequestLimiter;
   chat: {
     limiter: RateLimiter;
@@ -379,7 +383,7 @@ const chatWithAssistant: Handler<"chatWithAssistant"> = async (ctx) => {
 
 function modelStore(ctx: AnyContext): StoreDeps {
   const models = ctx.deps.models;
-  if (models === undefined || !isByokEnabled(models.env))
+  if (models === undefined || !isByokEnabled(models.env, models.flags))
     throw new V1Error("not_found", "Model keys are not available on this deployment.");
   return models.store(ctx.app);
 }

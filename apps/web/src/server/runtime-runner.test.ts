@@ -99,12 +99,14 @@ describe("bring your own key runs", () => {
     env: Record<string, string | undefined>,
     runMission: (options: RunMissionOptions) => Promise<RunMissionResult>,
     resumeFrom?: readonly RunEvent[],
+    flags = { byok: env.NODE_ENV !== "production" },
   ) {
     const loads: { workspaceId: string; userId: string }[] = [];
     const settled: unknown[] = [];
     const emitted: EventDraft[] = [];
     const runner = createRuntimeRunner({
       env,
+      flags,
       runMission,
       resumeMission: async (options) => {
         await runMission({ ...options, missionId: "company-xray", input: {} });

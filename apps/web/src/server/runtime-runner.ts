@@ -21,7 +21,7 @@ import {
   type RunEventDraft,
 } from "@delegate/runtime/server";
 
-import { isByokEnabled, isOwnerModeEnabled } from "@/flags";
+import { isByokEnabled, isOwnerModeEnabled, type ModelsFeature } from "@/flags";
 
 import { assistantStores } from "./assistants";
 import { resolveRepoRoot } from "./db";
@@ -67,6 +67,7 @@ export interface RuntimeRunnerOptions {
   resumeMission?: (options: ResumeMissionOptions) => Promise<ResumeMissionResult>;
   loadPrompts?: () => RuntimePrompts;
   byok?: (scope: { workspaceId: string; userId: string }) => Promise<RunByok | null>;
+  flags?: Readonly<Record<ModelsFeature, boolean>>;
   settleSpend?: (
     scope: { workspaceId: string; userId: string },
     spend: { runId: string; microUsd: number; tokens: number },
@@ -125,7 +126,7 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
   }) => {
     prompts ??= loadPrompts();
     const byok =
-      scope !== undefined && options.byok !== undefined && isByokEnabled(options.env)
+      scope !== undefined && options.byok !== undefined && isByokEnabled(options.env, options.flags)
         ? await options.byok(scope)
         : null;
     const seen: { type: string; payload?: unknown }[] = [...(resumeFrom ?? [])];

@@ -63,7 +63,7 @@ export function isStudioEnabled(
 export type ModelsFeature = "byok";
 
 export const MODELS: Readonly<Record<ModelsFeature, boolean>> = {
-  byok: false,
+  byok: true,
 };
 
 export interface ByokEnv {

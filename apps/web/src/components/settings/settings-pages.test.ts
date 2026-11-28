@@ -310,9 +310,9 @@ describe("settings at phone width", () => {
 });
 
 describe("the Models settings page", () => {
-  it("appears in the settings list only when bring-your-own keys are on", async () => {
+  it("appears in the settings list while bring-your-own keys are on", async () => {
     const { visibleSettingsPages } = await import("./settings-frame");
-    expect(visibleSettingsPages({ NODE_ENV: "production" }).map((p) => p.href)).not.toContain(
+    expect(visibleSettingsPages({ NODE_ENV: "production" }).map((p) => p.href)).toContain(
       "/settings/models",
     );
     expect(visibleSettingsPages({ DELEGATE_BYOK: "1" }).map((p) => p.href)[1]).toBe(

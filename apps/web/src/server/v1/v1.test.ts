@@ -924,10 +924,14 @@ describe("the unversioned routes", () => {
 
 describe("v1 model credentials", () => {
   const KEY = ["sk-proj-", "abcd1234"].join("");
-  const modelDeps = (env: Record<string, string | undefined> = { DELEGATE_BYOK: "1" }) => ({
+  const modelDeps = (
+    env: Record<string, string | undefined> = { DELEGATE_BYOK: "1" },
+    flags = { byok: true },
+  ) => ({
     ...deps(),
     models: {
       env,
+      flags,
       store: (database: typeof app) => ({
         app: database,
         box: createSecretBox(randomBytes(32)),
@@ -989,7 +993,7 @@ describe("v1 model credentials", () => {
       "GET",
       "/model-credentials",
       { token },
-      modelDeps({ NODE_ENV: "production" }),
+      modelDeps({ NODE_ENV: "production" }, { byok: false }),
     );
     expect(response.status).toBe(404);
   });
