@@ -21,6 +21,8 @@ import { guestRunLimiter, networkRunLimiter, sessionSecret } from "./session";
 import { studioCodeMissionDeps } from "./studio/code-deps";
 import { studioMissionDeps } from "./studio/deps";
 import { studioPublicMissionDeps } from "./studio/public-deps";
+import { loadRunCredentials } from "./model-credentials";
+import { settleRunSpend } from "./model-spend";
 import { createToolApprovalGate } from "./tool-approval";
 
 export function selectRunner(env: Record<string, string | undefined>): {
@@ -35,6 +37,14 @@ export function selectRunner(env: Record<string, string | undefined>): {
       playbooks: dbPlaybooks,
       knowledge: (scope) =>
         mirroredKnowledge(workspaceKnowledge(getAppDatabase, scope), assistantStores().knowledge),
+      byok: (scope) =>
+        getAppDatabase().then((app) =>
+          loadRunCredentials({ app, box: secretBoxFromEnv(env) }, scope, new Date()),
+        ),
+      settleSpend: (scope, spend) =>
+        getAppDatabase().then((app) =>
+          settleRunSpend({ app }, { ...scope, ...spend, at: new Date() }),
+        ),
     }),
   };
 }

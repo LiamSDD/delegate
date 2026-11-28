@@ -16,20 +16,9 @@ import type { ReactNode } from "react";
 import { type ActivityItem, formatDuration } from "@/lib/runs/run-view";
 import { cn } from "@/lib/utils";
 
-import { Chip, Eyebrow } from "./primitives";
+import { fallbackReasonText } from "@/lib/fallback-copy";
 
-const FALLBACK_REASONS: Record<string, string> = {
-  rate_limited: "rate limited",
-  server_error: "server error",
-  timeout: "timed out",
-  network_error: "network error",
-  context_too_small: "context too small",
-  tools_unsupported: "tools unsupported",
-  unhealthy: "unhealthy",
-  client_error: "request rejected",
-  model_unavailable: "model unavailable",
-  exceeds_provider_capacity: "over provider capacity",
-};
+import { Chip, Eyebrow } from "./primitives";
 
 function Card({
   tone = "neutral",
@@ -237,7 +226,7 @@ function FallbackCard({
         {item.to === null ? "no model left in the chain" : `${item.to.provider} · ${item.to.model}`}
       </p>
       <p className="text-xs text-text-muted">
-        {FALLBACK_REASONS[item.reason] ?? item.reason}
+        {fallbackReasonText(item.reason, item.from.provider)}
         {item.retryAfterMs === null ? null : `, retry after ${formatDuration(item.retryAfterMs)}`}
       </p>
     </Card>

@@ -1,15 +1,7 @@
-import { byokRunBudget, createByokProvider, everyByokEntryUnpriced } from "./byok-provider";
-import { hasByokEntries, type RunByok } from "./byok";
-import { type CredentialValues } from "./credentials/validate";
 import { readFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 
-import {
-  defaultPolicy,
-  ownerDefaultPolicy,
-  withByokSpendCap,
-  withConnectorAccess,
-} from "@delegate/policy";
+import { defaultPolicy, ownerDefaultPolicy, withConnectorAccess } from "@delegate/policy";
 import {
   type StudioCodeMissionDeps,
   type StudioMissionDeps,
@@ -82,6 +74,9 @@ import { createFetcher, type ResolveDns } from "./tools/fetch";
 import { createPinnedFetch, RESEARCH_MAX_RESPONSE_BYTES } from "./tools/node-fetch";
 import { type ToolApprovalGate } from "./tools/approvals";
 import { type RegisteredTool } from "./tools/registry";
+import { hasByokEntries, type RunByok } from "./byok";
+import { byokRunBudget, createByokProvider, everyByokEntryUnpriced } from "./byok-provider";
+import { type CredentialValues } from "./credentials/validate";
 
 export * from "./index";
 export * from "./providers/cloud-auth";
@@ -423,13 +418,9 @@ async function executeMission(
     ...(learnedRouting === undefined ? {} : { learnedRouting }),
     emitter: createRunEmitter(emit, resume?.events),
     budget: new Budget({ run: runBudgetFor(audience, options.byok) }),
-    policies: (hasByokEntries(options.byok)
-      ? withByokSpendCap(
-          missionPolicies(mission.id, audience, options),
-          runBudgetFor(audience, options.byok).maxMicroUsd,
-        )
-      : missionPolicies(mission.id, audience, options)
-    ).map((policy) => withConnectorAccess(policy, options.connections?.hosts ?? [])),
+    policies: missionPolicies(mission.id, audience, options).map((policy) =>
+      withConnectorAccess(policy, options.connections?.hosts ?? []),
+    ),
     ...(options.connections === undefined
       ? {}
       : {

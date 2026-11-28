@@ -10,9 +10,12 @@ import {
   studioPublicPolicies,
   studioShipPolicies,
   type Policy,
+  withByokSpendCap,
 } from "@delegate/policy";
 
 import { type Audience, type RunContext } from "./agent/context";
+import { hasByokEntries } from "./byok";
+import { byokRunBudget, everyByokEntryUnpriced } from "./byok-provider";
 import { type PlannedRunOptions } from "./agent/mission-runner";
 import { type ExistingArtifact } from "./durable/checkpoints";
 import { type RunEvent } from "./events";
@@ -358,7 +361,10 @@ export function missionPolicies(
 ): Policy[] {
   const runtime = MISSION_RUNTIMES[missionId];
   const connected = runtime.connected?.(options) ?? options.findInstallation !== undefined;
-  return runtime.policies(audience, connected);
+  const policies = runtime.policies(audience, connected);
+  if (!hasByokEntries(options.byok)) return policies;
+  const budget = byokRunBudget(options.byok.caps, everyByokEntryUnpriced(options.byok));
+  return withByokSpendCap(policies, budget.maxMicroUsd);
 }
 
 export function missionRuntime(missionId: string): MissionRuntime | undefined {

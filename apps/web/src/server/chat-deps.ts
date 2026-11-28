@@ -1,13 +1,15 @@
 import modelsConfig from "@config/models.json";
 import { answerQuestion } from "@delegate/runtime/server";
 
-import { isOwnerModeEnabled } from "@/flags";
+import { isByokEnabled, isOwnerModeEnabled } from "@/flags";
 
 import { readCookie } from "./api";
 import { assistantStores, ensureLoaded, findAssistant, workspaceKnowledge } from "./assistants";
 import type { ChatDeps } from "./chat";
 import { getAppDatabase } from "./db";
+import { loadRunCredentials } from "./model-credentials";
 import { loadRepoPrompts } from "./runtime-runner";
+import { secretBoxFromEnv } from "./secrets";
 import {
   createRateLimiter,
   type RateLimiter,
@@ -50,9 +52,16 @@ export function chatDeps(): ChatDeps {
         scope: { userId: session.userId, workspaceId: view.workspaceId },
       };
     },
-    answer: ({ assistantId, question, history, signal, scope }) => {
+    answer: async function* ({ assistantId, question, history, signal, scope }) {
       prompts ??= loadRepoPrompts();
-      return answerQuestion({
+      const byok =
+        scope !== undefined && isByokEnabled(env)
+          ? await getAppDatabase().then((app) =>
+              loadRunCredentials({ app, box: secretBoxFromEnv(env) }, scope, new Date()),
+            )
+          : null;
+      yield* answerQuestion({
+        ...(byok === null ? {} : { byok }),
         assistantId,
         question,
         history,

@@ -1,4 +1,9 @@
-import type { RunMissionOptions, RunMissionResult } from "@delegate/runtime/server";
+import type {
+  RunByok,
+  RunEvent,
+  RunMissionOptions,
+  RunMissionResult,
+} from "@delegate/runtime/server";
 import { describe, expect, it } from "vitest";
 
 import { createRuntimeRunner, loadRepoPrompts } from "./runtime-runner";
@@ -65,5 +70,129 @@ describe("createRuntimeRunner", () => {
     expect(
       (await run({ NODE_ENV: "production", DELEGATE_OWNER_MODE: "1" })).call?.context.audience,
     ).toBe("public-demo");
+  });
+});
+
+describe("bring your own key runs", () => {
+  const KEY = ["sk-proj-", "abcd1234"].join("");
+  const BYOK: RunByok = {
+    credentials: [{ credentialId: "cred-1", providerId: "anthropic", values: { apiKey: KEY } }],
+    roles: {
+      planner: [],
+      worker: [
+        {
+          credentialId: "cred-1",
+          model: "claude-opus-5-5",
+          contextWindow: 1_000_000,
+          supportsTools: true,
+          price: null,
+        },
+      ],
+      fast: [],
+    },
+    fallbackToFree: false,
+    caps: { runMicroUsd: 2_000_000, monthRemainingMicroUsd: 20_000_000, unpricedTokens: 300_000 },
+  };
+  const scope = { workspaceId: "ws-1", userId: "u-1" };
+
+  async function byokRun(
+    env: Record<string, string | undefined>,
+    runMission: (options: RunMissionOptions) => Promise<RunMissionResult>,
+    resumeFrom?: readonly RunEvent[],
+  ) {
+    const loads: { workspaceId: string; userId: string }[] = [];
+    const settled: unknown[] = [];
+    const emitted: EventDraft[] = [];
+    const runner = createRuntimeRunner({
+      env,
+      runMission,
+      resumeMission: async (options) => {
+        await runMission({ ...options, missionId: "company-xray", input: {} });
+        return { status: "completed", resumed: true, skippedSteps: [], rerunSteps: [] };
+      },
+      loadPrompts: loadRepoPrompts,
+      byok: (loaded) => {
+        loads.push(loaded);
+        return Promise.resolve(BYOK);
+      },
+      settleSpend: (_scope, spend) => {
+        settled.push(spend);
+        return Promise.resolve();
+      },
+    });
+    const result = await runner({
+      runId: "run-1",
+      missionId: "company-xray",
+      input: { url: "https://example.com/" },
+      emit: (draft) => {
+        emitted.push(draft);
+        return Promise.resolve();
+      },
+      signal: new AbortController().signal,
+      awaitPlanApproval,
+      planApprover: { type: "guest", id: "g-1" },
+      scope,
+      ...(resumeFrom === undefined ? {} : { resumeFrom }),
+    });
+    return { result, loads, settled, emitted };
+  }
+
+  const usageThenFail =
+    (calls: RunMissionOptions[]) =>
+    async (options: RunMissionOptions): Promise<RunMissionResult> => {
+      calls.push(options);
+      await options.emit({
+        runId: options.runId,
+        type: "usage.updated",
+        payload: {
+          inputTokens: 1000,
+          outputTokens: 200,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          costMicroUsd: 1_200_000,
+          provider: "anthropic",
+          model: "claude-opus-5-5",
+          role: "worker",
+          ordering: "configured",
+        },
+      });
+      await options.emit({
+        runId: options.runId,
+        type: "run.failed",
+        payload: { error: { code: "provider", message: `Incorrect API key provided: ${KEY}` } },
+      });
+      return { status: "completed" };
+    };
+
+  it("a run in a workspace with a credential runs with the visitor's models", async () => {
+    const calls: RunMissionOptions[] = [];
+    const { loads } = await byokRun({ DELEGATE_BYOK: "1" }, usageThenFail(calls));
+    expect(loads).toEqual([scope]);
+    expect(calls[0]?.byok?.roles.worker[0]?.model).toBe("claude-opus-5-5");
+  });
+
+  it("ignores saved keys while the flag is off", async () => {
+    const calls: RunMissionOptions[] = [];
+    const { loads } = await byokRun({ NODE_ENV: "production" }, usageThenFail(calls));
+    expect(loads).toEqual([]);
+    expect(calls[0]?.byok).toBeUndefined();
+  });
+
+  it("a resumed run reloads credentials on the server", async () => {
+    const calls: RunMissionOptions[] = [];
+    const { loads } = await byokRun({ DELEGATE_BYOK: "1" }, usageThenFail(calls), []);
+    expect(loads).toEqual([scope]);
+    expect(calls[0]?.byok).toEqual(BYOK);
+  });
+
+  it("redacts echoed keys in fallback events", async () => {
+    const { emitted } = await byokRun({ DELEGATE_BYOK: "1" }, usageThenFail([]));
+    expect(JSON.stringify(emitted)).not.toContain(KEY);
+    expect(JSON.stringify(emitted)).toContain("[redacted]");
+  });
+
+  it("settles the run's spend once at the end", async () => {
+    const { settled } = await byokRun({ DELEGATE_BYOK: "1" }, usageThenFail([]));
+    expect(settled).toEqual([{ runId: "run-1", microUsd: 1_200_000, tokens: 1200 }]);
   });
 });

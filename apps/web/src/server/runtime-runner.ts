@@ -17,9 +17,11 @@ import {
   type RunMissionResult,
   RUNTIME_PROMPT_FILES,
   type RuntimePrompts,
+  type RunByok,
+  type RunEventDraft,
 } from "@delegate/runtime/server";
 
-import { isOwnerModeEnabled } from "@/flags";
+import { isByokEnabled, isOwnerModeEnabled } from "@/flags";
 
 import { assistantStores } from "./assistants";
 import { resolveRepoRoot } from "./db";
@@ -64,6 +66,35 @@ export interface RuntimeRunnerOptions {
   runMission?: (options: RunMissionOptions) => Promise<RunMissionResult>;
   resumeMission?: (options: ResumeMissionOptions) => Promise<ResumeMissionResult>;
   loadPrompts?: () => RuntimePrompts;
+  byok?: (scope: { workspaceId: string; userId: string }) => Promise<RunByok | null>;
+  settleSpend?: (
+    scope: { workspaceId: string; userId: string },
+    spend: { runId: string; microUsd: number; tokens: number },
+  ) => Promise<unknown>;
+}
+
+function byokSecrets(byok: RunByok | null): string[] {
+  if (byok === null) return [];
+  return byok.credentials.flatMap((credential) =>
+    Object.values(credential.values).filter((value) => value.length >= 4),
+  );
+}
+
+function usageTotals(events: readonly { type: string; payload?: unknown }[]) {
+  let microUsd = 0;
+  let tokens = 0;
+  for (const event of events) {
+    if (event.type !== "usage.updated") continue;
+    const usage = event.payload as {
+      costMicroUsd?: unknown;
+      inputTokens?: unknown;
+      outputTokens?: unknown;
+    };
+    if (typeof usage.costMicroUsd === "number") microUsd += usage.costMicroUsd;
+    if (typeof usage.inputTokens === "number") tokens += usage.inputTokens;
+    if (typeof usage.outputTokens === "number") tokens += usage.outputTokens;
+  }
+  return { microUsd, tokens };
 }
 
 export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunner {
@@ -93,6 +124,23 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
     studioPublic,
   }) => {
     prompts ??= loadPrompts();
+    const byok =
+      scope !== undefined && options.byok !== undefined && isByokEnabled(options.env)
+        ? await options.byok(scope)
+        : null;
+    const seen: { type: string; payload?: unknown }[] = [...(resumeFrom ?? [])];
+    const adapted = adaptRuntimeEmit(runId, emit, byokSecrets(byok));
+    const record = (draft: RunEventDraft) => {
+      seen.push(draft);
+      return adapted(draft);
+    };
+    const settle = async (status: string) => {
+      if (byok === null || scope === undefined || options.settleSpend === undefined) return;
+      if (status !== "completed" && status !== "failed") return;
+      const totals = usageTotals(seen);
+      if (totals.microUsd <= 0 && totals.tokens <= 0) return;
+      await options.settleSpend(scope, { runId, ...totals });
+    };
     const learning =
       scope === undefined || options.playbooks === undefined
         ? {}
@@ -105,7 +153,8 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       runId,
       context: { audience, classification: "public" as const },
       env: options.env,
-      emit: adaptRuntimeEmit(runId, emit),
+      emit: record,
+      ...(byok === null ? {} : { byok }),
       signal,
       modelsConfig,
       latency: "interactive" as const,
@@ -127,11 +176,13 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
     };
     if (resumeFrom !== undefined) {
       const result = await resumeMission({ ...shared, events: resumeFrom });
-      return {
-        status:
-          result.status === "completed" || result.status === "yielded" ? result.status : "failed",
-      };
+      const status =
+        result.status === "completed" || result.status === "yielded" ? result.status : "failed";
+      await settle(status);
+      return { status };
     }
-    return runMission({ ...shared, missionId, input });
+    const result = await runMission({ ...shared, missionId, input });
+    await settle(result.status);
+    return result;
   };
 }
