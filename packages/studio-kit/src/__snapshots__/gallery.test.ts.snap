@@ -2,12 +2,12 @@
 
 exports[`the block gallery > renders every block in every variant in every theme 1`] = `
 {
-  "forest": "9cdd1b4cb17d37b507a8ca09a6d63dad7f0f876d8b169f0426825685dc46758e",
-  "harbor": "9305d40eb5197e31aa6d27c35033affcfcd22a717ad0609b32977ea9aa7e1e8e",
-  "linen": "acab605bb648bfd83e193f3251c924364d4828903995327123e0c8fe84e64ca6",
-  "mono": "122c99a54d934027a87a6194ac2e1cb68e9da25a6c9e449b8ad25a1d483e6c7a",
-  "night": "df4be03144f80f59cdd44ed57a15ac3fd85e40b1d7816628e3589623251ce3de",
-  "paper": "cf03a9e43991533fb83875018cb9d4b2c7b72d353bf12bb9d6bff1d23eb5d08f",
-  "studio": "284c0db008f0c3bea310994ea19f202f6105cbafcc7ae6323d430d51fea84daa",
+  "forest": "b3de212cd37fda53e51aaee9b1405eadb9012228e51514cb46e5d39779cf9ff5",
+  "harbor": "06a4d28d4a0b8e4958f803f867a52349d9e7e5b752f7e9d2beefe30f47691f73",
+  "linen": "56f8dc6cf710ce7d01d1e1fc01fbc4e50e9167173baae0f6312ec2b407b39896",
+  "mono": "cf08e7f90a68be9c1d4c16f158a58bcc347b5b05329c886e5dd0b39aee77fc9d",
+  "night": "4f64766c7e97353f5e1fa4cd15feb145e05fefb8256381a921b46f2676f65e10",
+  "paper": "a76a5c02c485eb3f175545cacaddbc575d024121228ca58ec699262cd3119c0b",
+  "studio": "4b6f3fd71fc5b87c93fbb57efbd97c8a99a19e8c1ed5bf9bf2d64259caa01aba",
 }
 `;

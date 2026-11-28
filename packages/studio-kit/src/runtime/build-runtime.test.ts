@@ -12,6 +12,7 @@ const SOURCES = [
   "render/numbers.ts",
   "expr/expression.ts",
   "app/core.ts",
+  "runtime/embed-resize.ts",
   "runtime/browser.ts",
 ];
 const GENERATED = fileURLToPath(new URL("./kit-js.generated.ts", import.meta.url));
