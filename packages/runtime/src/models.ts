@@ -37,6 +37,7 @@ export const ProviderConfigSchema = z.strictObject({
     .strictObject({
       requestsPerMinute: z.number().positive().optional(),
       modelRequestsPerMinute: z.number().positive().optional(),
+      requestsPerDay: z.number().int().positive().optional(),
       tokensPerMinute: z.number().positive().optional(),
       maxConcurrent: z.number().int().positive().optional(),
       scope: z.enum(["run", "process"]).optional(),

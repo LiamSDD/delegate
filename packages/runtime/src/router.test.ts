@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { type ModelFallbackPayload } from "./events";
@@ -18,6 +18,7 @@ import {
   ModelRouter,
   NoModelAvailableError,
   estimatePromptTokens,
+  resetProcessRouterState,
   type RouterRequest,
 } from "./router";
 
@@ -616,6 +617,70 @@ describe("ModelRouter with a health snapshot", () => {
         to: { provider: "primary", model: "primary-model" },
         reason: "server_error",
       }),
+    ]);
+  });
+});
+
+const DAY_MS = 24 * 60 * 60_000;
+
+function dailyLimitedConfig(requestsPerDay: number, withFallback = false): ModelsConfig {
+  return parseModelsConfig({
+    ...config,
+    providers: config.providers.map((provider) =>
+      provider.id === "a" ? { ...provider, limits: { requestsPerDay } } : provider,
+    ),
+    roles: {
+      ...config.roles,
+      worker: [
+        { provider: "a", model: "a-1", contextWindow: 8000, supportsTools: true },
+        ...(withFallback
+          ? [{ provider: "c", model: "c-1", contextWindow: 128000, supportsTools: true }]
+          : []),
+      ],
+    },
+  });
+}
+
+describe("ModelRouter daily allowance", () => {
+  afterEach(() => {
+    resetProcessRouterState();
+  });
+
+  it("the router stops calling a provider after its daily allowance and returns rate_limited", async () => {
+    const { router, providers } = setup(dailyLimitedConfig(2));
+    await drain((await router.open("worker", request)).events);
+    await drain((await router.open("worker", request)).events);
+    await expect(router.open("worker", request)).rejects.toMatchObject({
+      attempts: [expect.objectContaining({ provider: "a", reason: "rate_limited" })],
+    });
+    expect(providers.a.calls).toHaveLength(2);
+  });
+
+  it("waits for the next UTC day once the allowance is spent", async () => {
+    const { router } = setup(dailyLimitedConfig(1));
+    await drain((await router.open("worker", request)).events);
+    const error: unknown = await router.open("worker", request).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(NoModelAvailableError);
+    expect((error as NoModelAvailableError).attempts[0]?.retryAfterMs).toBe(DAY_MS - 1_000_000);
+  });
+
+  it("shares the allowance across routers in the process and refills on the next UTC day", async () => {
+    const first = setup(dailyLimitedConfig(1));
+    const second = setup(dailyLimitedConfig(1));
+    await drain((await first.router.open("worker", request)).events);
+    await expect(second.router.open("worker", request)).rejects.toBeInstanceOf(
+      NoModelAvailableError,
+    );
+    second.advance(DAY_MS);
+    await expect(second.router.open("worker", request)).resolves.toMatchObject({ provider: "a" });
+  });
+
+  it("falls through to the next entry when the allowance is spent", async () => {
+    const { router, fallbacks } = setup(dailyLimitedConfig(1, true));
+    await drain((await router.open("worker", request)).events);
+    await expect(router.open("worker", request)).resolves.toMatchObject({ provider: "c" });
+    expect(fallbacks).toEqual([
+      expect.objectContaining({ from: { provider: "a", model: "a-1" }, reason: "rate_limited" }),
     ]);
   });
 });
