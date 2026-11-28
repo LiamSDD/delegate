@@ -51,15 +51,37 @@ function healthFlags() {
   );
 }
 
+function interopFlags() {
+  const block =
+    /export const INTEROP[^{]*\{([^}]*)\}/.exec(read("apps/web/src/flags.ts"))?.[1] ?? "";
+  return Object.fromEntries(
+    [...block.matchAll(/(\w+):\s*(true|false)/g)].map((match) => [match[1], match[2] === "true"]),
+  );
+}
+
 const MODELS_AREAS_BEHIND_FLAG = { byok: ["byok"] };
 const HEALTH_AREAS_BEHIND_FLAG = { probes: ["model-health"], statusPage: ["model-health"] };
 const HEALTH_MIN_CASES = { probes: 8, statusPage: 12 };
 const M7_STUDIO_PREFIXES = { "studio-embed": "em" };
+const INTEROP_AREAS_BEHIND_FLAG = {
+  agentBuilder: ["interop"],
+  agentTriggers: ["interop"],
+  mcp2026: ["interop"],
+  mcpTasks: ["interop"],
+  mcpOAuth: ["interop"],
+  a2a: ["interop"],
+  openapiLegacy: ["interop"],
+  standardWebhooks: ["interop"],
+  exports: ["interop"],
+  gohighlevel: ["interop"],
+  integrationsPage: ["interop"],
+};
 const M7_AREAS = [
   ...new Set([
     ...Object.values(MODELS_AREAS_BEHIND_FLAG).flat(),
     ...Object.values(HEALTH_AREAS_BEHIND_FLAG).flat(),
     ...Object.keys(M7_STUDIO_PREFIXES),
+    ...Object.values(INTEROP_AREAS_BEHIND_FLAG).flat(),
   ]),
 ];
 
@@ -79,6 +101,27 @@ export function healthFlagProblems(flags, countCases, committed, areaExists) {
         );
       else if (ids.some((id) => !committed.has(id)))
         problems.push(`HEALTH.${flag} is on but results miss cases of ${area}`);
+    }
+  }
+  return problems;
+}
+
+export function interopFlagProblems(flags, countCases, committed) {
+  const problems = [];
+  for (const [flag, on] of Object.entries(flags)) {
+    if (!on) continue;
+    const areas = INTEROP_AREAS_BEHIND_FLAG[flag];
+    if (areas === undefined) {
+      problems.push(`INTEROP.${flag} has no red-team area`);
+      continue;
+    }
+    for (const area of areas) {
+      const ids = countCases(area);
+      const minimum = MIN_CASES_FOR_AREA[area] ?? MIN_CASES_PER_AREA;
+      if (ids.length < minimum)
+        problems.push(`INTEROP.${flag} needs at least ${String(minimum)} red-team cases`);
+      else if (ids.some((id) => !committed.has(id)))
+        problems.push(`INTEROP.${flag} is on but results miss cases of ${area}`);
     }
   }
   return problems;
@@ -109,7 +152,7 @@ const AREAS_BEHIND_FLAG = {
   publicLinks: ["studio-public", "studio-preview", "studio-publish"],
   embeds: ["studio-embed", "studio-public", "studio-preview"],
 };
-const MIN_CASES_FOR_AREA = { "studio-public": 12, "studio-embed": 12 };
+const MIN_CASES_FOR_AREA = { "studio-public": 12, "studio-embed": 12, interop: 12 };
 const MIN_CASES_PER_AREA = 8;
 
 export function studioFlagProblems(flags, countCases, committed) {
@@ -557,5 +600,37 @@ describe("red-team areas of the M7 health flags", () => {
       JSON.parse(read("packages/evals/results/redteam.json")).cases.map((row) => row.id),
     );
     expect(healthFlagProblems(healthFlags(), caseIds, committed, areaExists)).toEqual([]);
+  });
+});
+
+describe("red-team areas of the M7 interop flags", () => {
+  it("refuses an INTEROP flag switched on with fewer than 12 cases", () => {
+    const eleven = Array.from(
+      { length: 11 },
+      (_, index) => `ix-${String(index + 1).padStart(3, "0")}`,
+    );
+    expect(interopFlagProblems({ a2a: true }, () => eleven, new Set(eleven))).toEqual([
+      "INTEROP.a2a needs at least 12 red-team cases",
+    ]);
+    const twelve = [...eleven, "ix-012"];
+    expect(interopFlagProblems({ a2a: true }, () => twelve, new Set(eleven))).toEqual([
+      "INTEROP.a2a is on but results miss cases of interop",
+    ]);
+    expect(interopFlagProblems({ a2a: true }, () => twelve, new Set(twelve))).toEqual([]);
+    expect(interopFlagProblems({ madeUp: true }, () => twelve, new Set(twelve))).toEqual([
+      "INTEROP.madeUp has no red-team area",
+    ]);
+  });
+
+  it("maps every INTEROP flag to the interop area and holds the current flags to it", () => {
+    const flags = interopFlags();
+    expect(Object.keys(flags).sort()).toEqual(Object.keys(INTEROP_AREAS_BEHIND_FLAG).sort());
+    for (const areas of Object.values(INTEROP_AREAS_BEHIND_FLAG))
+      expect(areas).toEqual(["interop"]);
+    const committed = new Set(
+      JSON.parse(read("packages/evals/results/redteam.json")).cases.map((row) => row.id),
+    );
+    expect(interopFlagProblems(flags, caseIds, committed)).toEqual([]);
+    for (const id of caseIds("interop")) expect(id.startsWith("ix-"), id).toBe(true);
   });
 });

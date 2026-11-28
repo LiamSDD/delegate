@@ -112,10 +112,32 @@ The stdio server offers the same tools. Its `start_mission` starts `company-xray
 | `reject_plan` | Rejects it, with an optional reason. The run stops. |
 | `list_runs` | The most recent runs in the workspace, 50 at most. |
 | `get_artifact` | Reads one artifact of a run: a deliverable, a source snapshot or a connector output. |
+| `cancel_run` | Cancels a run that has not finished. A run that already finished stays as it is. |
+| `agent_<slug>` | One tool per saved agent of the token's workspace, with `message` and an optional `contextId`. It starts a run of the agent's saved definition; its deliverable is the reply. Listed only where saved agents are switched on. |
 
 Finished deliverables are also MCP resources at `delegate://runs/{runId}/deliverable`.
 
 A typical exchange is `start_mission`, then `wait_for_run` in a loop. If the workspace does not approve plans automatically, `wait_for_run` returns as soon as the plan needs a decision, and your agent calls `approve_plan` or `reject_plan`. Ship-a-PR is not a tool here: a pull request is approved on the run page, where the diff is.
+
+## Protocol revisions
+
+Clients that send `initialize` (revisions 2025-03-26 to 2025-11-25) get the SDK transport described above. Where the 2026-07-28 revision is switched on, a request that carries `MCP-Protocol-Version: 2026-07-28` and the per-request `_meta` is answered statelessly by hand-written code: `server/discover`, `tools/list`, `tools/call` and `ping`. Both revisions list the same tools. A mismatch between the `MCP-Protocol-Version`, `Mcp-Method` or `Mcp-Name` header and the body answers 400 with `HeaderMismatch` (`-32020`).
+
+Where MCP Tasks are switched on too, a client that declares the `io.modelcontextprotocol/tasks` extension gets a task back from `start_mission`, `start_autopilot` and the agent tools. The task id is the run id. `tasks/get` maps the run's state to `working`, `input_required` (a plan or an approval is waiting), `completed`, `failed` or `cancelled`; `tasks/update` accepts a plan decision; `tasks/cancel` cancels the run.
+
+Both are switched on, with their red-team cases in the `interop` area (`ix-014` for the header rule).
+
+## Signing in with OAuth instead of a token
+
+ChatGPT, Claude.ai, OpenClaw and Hermes connect through OAuth 2.1 rather than a pasted header. OAuth is off on this deployment until the merged tree passes the full check, red-team and security review and a live MCP Inspector check (its red-team cases are `ix-007` to `ix-010` in the `interop` area; `INTEROP.mcpOAuth` switches it on). Where it is on, Delegate is the authorization server for its own MCP endpoint:
+
+- A request without a token gets `401` with `WWW-Authenticate: Bearer realm="delegate", resource_metadata="https://<your-host>/.well-known/oauth-protected-resource", scope="missions:run agents:run"`. The Protected Resource Metadata names `https://<your-host>/api/mcp` as the resource and the same host as the authorization server; its metadata is at `/.well-known/oauth-authorization-server`.
+- Clients identify themselves with a Client ID Metadata Document (an https URL as `client_id`, fetched with SSRF checks, at most 16 KB, 5 seconds, no redirects). Dynamic Client Registration at `/api/oauth/register` remains for older clients. Only public clients with PKCE `S256` are accepted; `plain` is refused.
+- The consent page at `/oauth/authorize` shows the app, the exact redirect URI it returns to, what it may do and which endpoint (MCP or A2A) the access reaches. An app with a metadata document is named by the document and its host; an app registered through `/api/oauth/register` is named by its redirect URI's host, with a warning that it registered automatically and Delegate has not verified it, because anyone can register any name. The redirect URI must match the client's list character for character. The answer carries `iss` (RFC 9207).
+- Codes are single use and expire after 10 minutes; using one twice also revokes the access it bought. An access token lasts one hour, is bound to the `resource` it was issued for (RFC 8707), is refused by every other endpoint (REST v1 included), and there is no refresh token: the client asks again.
+- Scopes: `missions:run` starts missions and Autopilot runs, decides their plans, and reads and cancels every run in the workspace; `agents:run` talks to saved agents and reads and cancels only those agents' runs (`get_run`, `list_runs`, `get_artifact` and `cancel_run` treat every other run as not visible, and so do A2A `GetTask`, `CancelTask`, `ListTasks` and push configs on mission endpoints). Live OAuth access is listed under **Settings → Connections**, where it can be revoked like a token.
+
+Static `dlg_` tokens keep working everywhere for clients that only send a header (n8n, GoHighLevel, Copilot Studio, the CLI).
 
 ## Limits
 

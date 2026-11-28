@@ -1,0 +1,5 @@
+mcp_servers:
+  delegate:
+    url: "https://delegate.example/api/mcp"
+    headers:
+      Authorization: "Bearer <DELEGATE_TOKEN>"

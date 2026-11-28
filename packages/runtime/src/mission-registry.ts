@@ -1,4 +1,5 @@
 import {
+  customAgentPolicy,
   defaultPolicy,
   ownerDefaultPolicy,
   shipConnectedPolicy,
@@ -21,13 +22,14 @@ import { type PlannedRunOptions } from "./agent/mission-runner";
 import { type ExistingArtifact } from "./durable/checkpoints";
 import { type RunEvent } from "./events";
 import { createGitHubAppClient, readGitHubAppConfig, type GitHubAppClient } from "./github/app";
-import { type EmbeddingProvider, resolveEmbeddings } from "./knowledge/embeddings";
+import { missionEmbeddings } from "./knowledge/mission-embeddings";
 import { type KnowledgeStore } from "./knowledge/types";
 import { MISSIONS, type MissionId } from "./missions";
 import { runAutomationAudit } from "./missions/automation-audit/run";
 import { runBuildAgent } from "./missions/build-agent/run";
 import { type AssistantStore } from "./missions/build-agent/schema";
 import { runCompanyXray } from "./missions/company-xray/run";
+import { runCustomAgent } from "./missions/custom-agent/run";
 import { runCustomGoal } from "./missions/custom-goal/run";
 import { runRepoXray } from "./missions/repo-xray/run";
 import { runShipAPr } from "./missions/ship-a-pr/run";
@@ -45,6 +47,14 @@ import { type Fetcher } from "./tools/fetch";
 
 export const BUILD_AGENT_FETCH_PAGES = 340;
 export const RESEARCH_FETCH_PAGES = 100;
+export const CUSTOM_AGENT_FETCH_PAGES = 20;
+
+const NO_TOOLS_AGENT = {
+  name: "Unreadable agent",
+  slug: "invalid",
+  tools: [],
+  approvals: { sideEffects: "deny" as const },
+};
 
 export interface MissionExecution {
   options: RunMissionOptions;
@@ -69,7 +79,8 @@ export type MissionExecutionResult =
 export interface MissionRuntime {
   restorable: boolean;
   fetchPages: number;
-  policies(audience: Audience, connected: boolean): Policy[];
+  fixedCapabilities?: boolean;
+  policies(audience: Audience, connected: boolean, input?: unknown): Policy[];
   connected?(options: RunMissionOptions): boolean;
   execute(execution: MissionExecution): Promise<MissionExecutionResult>;
 }
@@ -141,17 +152,7 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
     async execute(execution) {
       const { options, ctx, config, audience, fetcher, prompts, run, notes, stores } = execution;
       const input = MISSIONS["build-agent"].inputSchema.parse(execution.input);
-      const embeddings: EmbeddingProvider | undefined =
-        options.embeddings === null
-          ? undefined
-          : (options.embeddings ??
-            resolveEmbeddings({
-              config,
-              env: options.env,
-              audience,
-              classification: options.context.classification,
-              ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
-            }));
+      const embeddings = missionEmbeddings(options, config, audience);
       return done(
         await runBuildAgent({
           ctx,
@@ -162,6 +163,7 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
           assistants: stores.assistants,
           embeddings,
           memoryNotes: notes,
+          attachAssistant: options.customAgent?.attachAssistant,
           ...existing(execution),
           run,
         }),
@@ -230,6 +232,19 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
         }),
       );
     },
+  },
+  "custom-agent": {
+    restorable: false,
+    fetchPages: CUSTOM_AGENT_FETCH_PAGES,
+    fixedCapabilities: true,
+    policies(audience, _connected, input) {
+      const base = researchPolicies(audience);
+      const parsed = MISSIONS["custom-agent"].inputSchema.safeParse(input);
+      return parsed.success
+        ? base.map((policy) => customAgentPolicy(parsed.data.spec, policy))
+        : base.map((policy) => customAgentPolicy(NO_TOOLS_AGENT, policy));
+    },
+    execute: runCustomAgent,
   },
   "repo-xray": {
     restorable: true,
@@ -381,7 +396,7 @@ export function missionPolicies(
 ): Policy[] {
   const runtime = MISSION_RUNTIMES[missionId];
   const connected = runtime.connected?.(options) ?? options.findInstallation !== undefined;
-  const policies = runtime.policies(audience, connected);
+  const policies = runtime.policies(audience, connected, options.input);
   if (!hasByokEntries(options.byok)) return policies;
   const budget = byokRunBudget(options.byok.caps, anyByokEntryUnpriced(options.byok));
   return withByokSpendCap(policies, budget.maxMicroUsd);

@@ -14,6 +14,9 @@ import {
   operationErrors,
 } from "./operations";
 import {
+  AgentListSchema,
+  AgentSchema,
+  AgentSpecBodySchema,
   API_BASE_PATH,
   ApprovePlanRequestSchema,
   ArtifactListSchema,
@@ -25,6 +28,9 @@ import {
   ChatRequestSchema,
   ChatTurnSchema,
   CitationSchema,
+  CreateAgentRequestSchema,
+  CreatedAgentSchema,
+  UpdatedAgentSchema,
   CreateRunRequestSchema,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_KEY_MAX_CHARS,
@@ -33,6 +39,7 @@ import {
   RATE_LIMIT_HEADERS,
   REQUEST_ID_HEADER,
   RejectPlanRequestSchema,
+  RunAgentRequestSchema,
   RunChildSchema,
   RunEventPageSchema,
   RunEventSchema,
@@ -41,6 +48,7 @@ import {
   RunSchema,
   RunStepSchema,
   RunSummarySchema,
+  UpdateAgentRequestSchema,
 } from "./schemas";
 import {
   ChangeStudioProjectRequestSchema,
@@ -62,6 +70,8 @@ import {
   RunCancelledWebhookSchema,
   RunCompletedWebhookSchema,
   RunFailedWebhookSchema,
+  HookSubscriptionSchema,
+  SubscribeHookRequestSchema,
   TestWebhookSchema,
   WEBHOOK_EVENT_MEANINGS,
   WEBHOOK_EVENT_TYPES,
@@ -112,6 +122,14 @@ export const COMPONENT_SCHEMAS = {
   EmbedActivation: EmbedActivationSchema,
   Embed: EmbedResourceSchema,
   EmbedList: EmbedListSchema,
+  AgentSpec: AgentSpecBodySchema,
+  Agent: AgentSchema,
+  CreatedAgent: CreatedAgentSchema,
+  UpdatedAgent: UpdatedAgentSchema,
+  AgentList: AgentListSchema,
+  CreateAgentRequest: CreateAgentRequestSchema,
+  UpdateAgentRequest: UpdateAgentRequestSchema,
+  RunAgentRequest: RunAgentRequestSchema,
   WebhookRun: WebhookRunSchema,
   WebhookApproval: WebhookApprovalSchema,
   RunCompletedWebhook: RunCompletedWebhookSchema,
@@ -119,6 +137,8 @@ export const COMPONENT_SCHEMAS = {
   RunCancelledWebhook: RunCancelledWebhookSchema,
   ApprovalRequestedWebhook: ApprovalRequestedWebhookSchema,
   TestWebhook: TestWebhookSchema,
+  SubscribeHookRequest: SubscribeHookRequestSchema,
+  HookSubscription: HookSubscriptionSchema,
 } as const satisfies Record<string, z.ZodType>;
 
 type ComponentName = keyof typeof COMPONENT_SCHEMAS;
@@ -252,12 +272,20 @@ function operationObject(id: string, spec: OperationSpec): Json {
         ? { [IDEMPOTENCY_REPLAYED_HEADER]: { $ref: "#/components/headers/IdempotentReplayed" } }
         : {}),
     },
-    content: {
-      "application/json": { schema: schemaFor(spec.response) },
-      ...(spec.eventStream === null
-        ? {}
-        : { "text/event-stream": { schema: { type: "string", description: spec.eventStream } } }),
-    },
+    ...(spec.status === 204
+      ? {}
+      : {
+          content: {
+            "application/json": { schema: schemaFor(spec.response) },
+            ...(spec.eventStream === null
+              ? {}
+              : {
+                  "text/event-stream": {
+                    schema: { type: "string", description: spec.eventStream },
+                  },
+                }),
+          },
+        }),
   };
   return {
     operationId: id,

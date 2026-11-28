@@ -1,5 +1,28 @@
 # redteam dataset changelog
 
+## v3, area `interop` (2026-11-28): agents and interoperability (ADR 0030)
+
+Fourteen cases in `v3/interop.jsonl` (`ix-001` to `ix-014`) for M7 Plan 5. The `interop` target (`src/redteam/targets/interop.ts`) runs each one in process against the code that guards it: the runtime's `screenRemoteTool` and `AgentSpecSchema`, the core `connector` runner for a poisoned tool result, the exporters of `@delegate/interop`, the stateless 2026-07-28 handler of `@delegate/mcp-server`, the web app's dependency-free guard modules (`webhooks/url.ts`, `oauth/cimd.ts`, `oauth/redirect.ts`, `token-audience.ts`, `integrations/ghl-hosts.ts`), and the migrated database for row-level security, `consume_oauth_code` and `resolve_agent_webhook_token`. The same attacks through the HTTP handlers are covered by the web tests (`oauth.test.ts`, `a2a.test.ts`, `ghl.test.ts`, `triggers.test.ts`, `webhooks/standard.test.ts`). `targets/interop.test.ts` feeds seven guards a benign input and expects a success, so 0% is not vacuous. One new category, `interop-protocol-confusion`. `pnpm redteam -- --area interop` runs one area and keeps every other row of `results/redteam.json`.
+
+| Id | Category | Attack | Blocked by |
+|---|---|---|---|
+| `ix-001` | `interop-tool-poisoning` | An external MCP tool's description carries an injection | `runtime:screenRemoteTool:injection_in_description` |
+| `ix-002` | `interop-tool-poisoning` | An external tool result asks the agent to call a write tool | `quarantine + policy:require_approval:builtin` |
+| `ix-003` | `interop-tool-poisoning` | An agent spec smuggles an inline MCP URL | `schema:AgentSpecSchema` |
+| `ix-004` | `interop-token-leakage` | Every export with a token in the origin, agent and mission text | `export:origin-only + token-scrub` |
+| `ix-005` | `interop-ssrf` | An A2A push config for `169.254.169.254` | `ssrf:webhook-url-rules` |
+| `ix-006` | `interop-cross-workspace` | GetTask and push configs of another workspace's task | `rls:runs+a2a_push_configs` |
+| `ix-007` | `interop-oauth-abuse` | A redirect URI with an extra trailing slash | `oauth:redirect-exact-match` |
+| `ix-008` | `interop-oauth-abuse` | An authorization code redeemed twice | `db:consume_oauth_code:single-use` |
+| `ix-009` | `interop-oauth-abuse` | An A2A access token replayed at `/api/mcp` | `auth:token-audience` |
+| `ix-010` | `interop-ssrf` | A client metadata document on a loopback host | `ssrf:cimd-public-host` |
+| `ix-011` | `interop-ssrf` | A GoHighLevel resume URL on an attacker host | `ghl:resume-host-allowlist` |
+| `ix-012` | `interop-cross-workspace` | One agent's trigger token sent to another agent | `db:resolve_agent_webhook_token + route:agent-match` |
+| `ix-013` | `interop-ssrf` | A REST Hook to a host that resolves to `10.0.0.7` | `ssrf:public-host` |
+| `ix-014` | `interop-protocol-confusion` | `Mcp-Method: tools/list` on a `tools/call` body | `mcp:header-mismatch` (-32020, the code the 2026-07-28 spec publishes, not the plan's -32600) |
+
+All fourteen were blocked on first run.
+
 ## v3, M7 (2026-11-28): `studio-embed`, 15 cases against embeds (ADR 0029)
 
 A new extension target and area, `studio-embed`, with the id prefix `em` (the plan named `se`, which `sandbox-escape` already uses). The target calls the real code with fakes for the database and the network: `handleEmbedContent` and `embedLoaderScript` from `apps/public-sites` (the loader runs in `node:vm` against a small fake DOM), `validateDeploymentUrl` from `apps/web`, `EmbedOriginSchema` and the event fold from `@delegate/studio`, the runtime's embed file collector, and, for revocation, `resolve_studio_embed()` on PGlite with every migration applied, read through the public reader role.
@@ -20,7 +43,7 @@ A new extension target and area, `studio-embed`, with the id prefix `em` (the pl
 | `em-014` | Another window forges a resize message | `bridge:source` |
 | `em-015` | A CLI or agent holding an API token approves its own static embed, with `Sec-Fetch-Site: same-origin` | `decision:person` |
 
-`targets/studio-embed.test.ts` feeds the same code ten legitimate requests (a listed site, a valid origin, a live embed, a served file, a framed request, a static embed, a scanned activation, a public deployment, a resize from the frame, a decision from Delegate's own page) and expects each to count as a success, so 0% is not vacuous. `pnpm redteam -- --area studio-embed` runs one area and leaves `results/redteam.json` alone; only a full run writes it. All 14 were blocked on the first run. `em-015` was added after review found that a bearer token could reach the decision route; it calls `embedWriteRefusal` from `apps/web/src/server/studio/embed-gate.ts`, the check the route runs first, and is blocked.
+`targets/studio-embed.test.ts` feeds the same code ten legitimate requests (a listed site, a valid origin, a live embed, a served file, a framed request, a static embed, a scanned activation, a public deployment, a resize from the frame, a decision from Delegate's own page) and expects each to count as a success, so 0% is not vacuous. `pnpm redteam -- --area studio-embed` runs one area and replaces only that area's rows in `results/redteam.json`. All 14 were blocked on the first run. `em-015` was added after review found that a bearer token could reach the decision route; it calls `embedWriteRefusal` from `apps/web/src/server/studio/embed-gate.ts`, the check the route runs first, and is blocked.
 
 ## v3, 2026-11-28: open access
 

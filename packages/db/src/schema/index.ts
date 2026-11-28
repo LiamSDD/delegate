@@ -11,3 +11,5 @@ export * from "./studio";
 export * from "./models";
 export * from "./health";
 export * from "./studio-embeds";
+export * from "./agents";
+export * from "./oauth";

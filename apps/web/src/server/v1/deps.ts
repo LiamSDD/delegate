@@ -9,6 +9,7 @@ export function v1Deps(): V1Deps {
   return {
     api: apiDeps(),
     limiter: v1RequestLimiter(),
+    interop: { env: process.env },
     chat: { limiter: chat.guestLimiter, answer: chat.answer, stores: assistantStores },
     models: modelSettingsDeps(),
   };

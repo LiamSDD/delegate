@@ -498,6 +498,23 @@ const samples: Record<RunEvent["type"], unknown> = {
     type: "studio.embed.revoked",
     payload: { embedId: "00000000-0000-4000-8000-000000000020" },
   },
+  "integration.resume.requested": {
+    type: "integration.resume.requested",
+    payload: {
+      provider: "gohighlevel",
+      url: "https://services.leadconnectorhq.com/workflows/resume",
+      origin: "https://delegate.example",
+      extras: { locationId: "loc", contactId: "con", workflowId: "wf" },
+    },
+  },
+  "integration.resume.refused": {
+    type: "integration.resume.refused",
+    payload: {
+      provider: "gohighlevel",
+      host: "attacker.example",
+      reason: "The resume URL must be on a HighLevel host.",
+    },
+  },
 };
 
 function envelope(seq: number, body: unknown): unknown {
@@ -509,9 +526,9 @@ function build(bodies: unknown[]): RunEvent[] {
 }
 
 describe("RunEvent", () => {
-  it("lists exactly the thirty-nine event types", () => {
-    expect(RUN_EVENT_TYPES).toHaveLength(42);
-    expect(new Set(RUN_EVENT_TYPES).size).toBe(42);
+  it("lists exactly the forty-four event types", () => {
+    expect(RUN_EVENT_TYPES).toHaveLength(44);
+    expect(new Set(RUN_EVENT_TYPES).size).toBe(44);
     expect(Object.keys(samples).sort()).toEqual([...RUN_EVENT_TYPES].sort());
   });
 

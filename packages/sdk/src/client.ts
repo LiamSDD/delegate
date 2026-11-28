@@ -18,6 +18,7 @@ import {
   operationPath,
 } from "./contract/operations";
 import {
+  type Agent,
   type Artifact,
   type ArtifactRef,
   type AssistantSummary,
@@ -26,6 +27,8 @@ import {
   type ChatRequest,
   type ChatStreamEvent,
   ChatStreamEventSchema,
+  type CreateAgentRequest,
+  type CreatedAgent,
   type CreateRunRequest,
   IDEMPOTENCY_KEY_HEADER,
   type ListAssistantsQuery,
@@ -35,10 +38,12 @@ import {
   MISSION_INPUT_RULES,
   type MissionId,
   type PlanDecisionResult,
+  type UpdatedAgent,
   RATE_LIMIT_HEADERS,
   REQUEST_ID_HEADER,
   type Run,
   type RunEvent,
+  type RunAgentRequest,
   type RunEventPage,
   RunEventSchema,
   type RunList,
@@ -50,6 +55,7 @@ import {
   type ModelSettingsRequest,
   type ModelsOverview,
   type SaveModelCredentialRequest,
+  type UpdateAgentRequest,
 } from "./contract/schemas";
 import {
   type ChangeStudioProjectRequest,
@@ -208,6 +214,19 @@ export interface EmbedsApi {
   ): Promise<EmbedResource>;
 }
 
+export interface AgentsApi {
+  list(options?: Pick<RequestOptions, "signal">): Promise<Agent[]>;
+  create(body: CreateAgentRequest, options?: RequestOptions): Promise<CreatedAgent>;
+  get(agentId: string, options?: Pick<RequestOptions, "signal">): Promise<Agent>;
+  update(
+    agentId: string,
+    body: UpdateAgentRequest,
+    options?: Pick<RequestOptions, "signal">,
+  ): Promise<UpdatedAgent>;
+  archive(agentId: string, options?: Pick<RequestOptions, "signal">): Promise<void>;
+  run(agentId: string, body: RunAgentRequest, options?: RequestOptions): Promise<Run>;
+}
+
 export interface DelegateClient {
   readonly baseUrl: string;
   readonly runs: RunsApi;
@@ -216,6 +235,7 @@ export interface DelegateClient {
   readonly modelCredentials: ModelCredentialsApi;
   readonly studio: StudioApi;
   readonly embeds: EmbedsApi;
+  readonly agents: AgentsApi;
   waitForRun(runId: string, options?: WaitForRunOptions): Promise<Run>;
   openapi(options?: Pick<RequestOptions, "signal">): Promise<Record<string, unknown>>;
   rateLimit(): RateLimitState | null;
@@ -473,12 +493,13 @@ export function createDelegateClient(options: DelegateClientOptions): DelegateCl
     const spec: OperationSpec = OPERATIONS[id];
     const response = await send(spec, init, "json");
     const requestId = response.headers.get(REQUEST_ID_HEADER);
-    let json: unknown;
-    try {
-      json = JSON.parse(await response.text());
-    } catch {
-      throw new DelegateResponseError(id, ["the body is not JSON"], requestId);
-    }
+    let json: unknown = null;
+    if (response.status !== 204)
+      try {
+        json = JSON.parse(await response.text());
+      } catch {
+        throw new DelegateResponseError(id, ["the body is not JSON"], requestId);
+      }
     const parsed = spec.response.safeParse(json);
     if (!parsed.success)
       throw new DelegateResponseError(
@@ -691,6 +712,19 @@ export function createDelegateClient(options: DelegateClientOptions): DelegateCl
       }),
   };
 
+  const agents: AgentsApi = {
+    list: async (options) => (await call("listAgents", { signal: options?.signal })).data,
+    create: (body, options) => call("createAgent", { body, ...withOptions(options) }),
+    get: (agentId, options) => call("getAgent", { params: { agentId }, signal: options?.signal }),
+    update: (agentId, body, options) =>
+      call("updateAgent", { params: { agentId }, body, signal: options?.signal }),
+    async archive(agentId, options) {
+      await call("archiveAgent", { params: { agentId }, signal: options?.signal });
+    },
+    run: (agentId, body, options) =>
+      call("runAgent", { params: { agentId }, body, ...withOptions(options) }),
+  };
+
   return {
     baseUrl,
     runs,
@@ -699,6 +733,7 @@ export function createDelegateClient(options: DelegateClientOptions): DelegateCl
     modelCredentials,
     studio,
     embeds,
+    agents,
     waitForRun,
     openapi: (options) => call("getOpenApi", { signal: options?.signal }),
     rateLimit: () => lastRateLimit,

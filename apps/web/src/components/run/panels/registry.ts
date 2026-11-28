@@ -1,4 +1,7 @@
+import { AGENT_REPLY_KIND } from "@delegate/runtime";
+
 import { StudioShipRunPanel } from "../../studio-ship/ship-run-panel";
+import { AgentReplyPanel } from "../agent-reply-panel";
 import { StudioRunPanel } from "../studio-run-panel";
 import type { MissionPanel } from "./types";
 
@@ -16,9 +19,17 @@ const studioShip: MissionPanel = {
   Panel: StudioShipRunPanel,
 };
 
+const customAgent: MissionPanel = {
+  tabLabel: () => "Reply",
+  hasDeliverable: (state) =>
+    Object.values(state?.artifacts ?? {}).some((artifact) => artifact.kind === AGENT_REPLY_KIND),
+  Panel: AgentReplyPanel,
+};
+
 export const MISSION_PANELS: Readonly<Record<string, MissionPanel>> = {
   studio,
   "studio-ship": studioShip,
+  "custom-agent": customAgent,
 };
 
 export function missionPanel(missionId: string): MissionPanel | undefined {

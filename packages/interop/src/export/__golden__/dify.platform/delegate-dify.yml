@@ -1,0 +1,140 @@
+app:
+  description: "Starts a Delegate Autopilot run for a goal and returns the run, with its webUrl for the plan approval."
+  icon: "🤖"
+  icon_background: "#E4F0EC"
+  mode: "workflow"
+  name: "Delegate: Delegate"
+  use_icon_as_answer_icon: false
+dependencies: []
+kind: "app"
+version: "0.7.0"
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features: {}
+  graph:
+    edges:
+      - data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: "start"
+          targetType: "http-request"
+        id: "start-to-delegate"
+        source: "start"
+        sourceHandle: "source"
+        target: "delegate"
+        targetHandle: "target"
+        type: "custom"
+        zIndex: 0
+      - data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: "http-request"
+          targetType: "end"
+        id: "delegate-to-end"
+        source: "delegate"
+        sourceHandle: "source"
+        target: "end"
+        targetHandle: "target"
+        type: "custom"
+        zIndex: 0
+    nodes:
+      - data:
+          desc: ""
+          selected: false
+          title: "Start"
+          type: "start"
+          variables:
+            - label: "Goal"
+              max_length: 8000
+              options: []
+              required: true
+              type: "paragraph"
+              variable: "goal"
+        height: 90
+        id: "start"
+        position:
+          x: 30
+          y: 200
+        positionAbsolute:
+          x: 30
+          y: 200
+        selected: false
+        sourcePosition: "right"
+        targetPosition: "left"
+        type: "custom"
+        width: 244
+      - data:
+          desc: "Replace <DELEGATE_TOKEN> with a Delegate API token."
+          title: "Start a Delegate run"
+          type: "http-request"
+          method: "post"
+          url: "https://delegate.example/api/v1/runs"
+          authorization:
+            type: "api-key"
+            config:
+              type: "bearer"
+              api_key: "<DELEGATE_TOKEN>"
+              header: ""
+          headers: "Content-Type:application/json"
+          params: ""
+          body:
+            type: "json"
+            data:
+              - key: ""
+                type: "text"
+                value: "{\"missionId\": \"autopilot\", \"input\": {\"goal\": \"{{#start.goal#}}\"}}"
+          timeout:
+            connect: 10
+            read: 30
+            write: 30
+          retry_config:
+            enabled: false
+            max_retries: 1
+            retry_interval: 1000
+        height: 90
+        id: "delegate"
+        position:
+          x: 334
+          y: 200
+        positionAbsolute:
+          x: 334
+          y: 200
+        selected: false
+        sourcePosition: "right"
+        targetPosition: "left"
+        type: "custom"
+        width: 244
+      - data:
+          desc: ""
+          outputs:
+            - value_selector:
+                - "delegate"
+                - "status_code"
+              value_type: "number"
+              variable: "status_code"
+            - value_selector:
+                - "delegate"
+                - "body"
+              value_type: "string"
+              variable: "run"
+          selected: false
+          title: "End"
+          type: "end"
+        height: 90
+        id: "end"
+        position:
+          x: 638
+          y: 200
+        positionAbsolute:
+          x: 638
+          y: 200
+        selected: false
+        sourcePosition: "right"
+        targetPosition: "left"
+        type: "custom"
+        width: 244
+    viewport:
+      x: 0
+      y: 0
+      zoom: 0.8

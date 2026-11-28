@@ -132,7 +132,7 @@ describe("which policy set a run gets", () => {
       "const connected = runtime.connected?.(options) ?? options.findInstallation !== undefined;",
     );
     expect(runtime("server.ts")).toContain(
-      "policies: missionPolicies(mission.id, audience, options).map((policy) =>\n      withConnectorAccess(policy, options.connections?.hosts ?? []),\n    ),",
+      "policies: missionPolicies(mission.id, audience, options).map((policy) =>\n      withConnectorAccess(policy, options.connections?.hosts ?? [], {\n        capabilities: MISSION_RUNTIMES[mission.id].fixedCapabilities !== true,\n      }),\n    ),",
     );
     for (const missionId of SIMULATED_MISSION_IDS) {
       const entry = new RegExp(`\\n  "?${missionId}"?: \\{[\\s\\S]*?\\n    policies: (\\w+),`).exec(

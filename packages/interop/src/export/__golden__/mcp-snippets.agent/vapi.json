@@ -1,0 +1,12 @@
+{
+  "type": "mcp",
+  "server": {
+    "url": "https://delegate.example/api/mcp",
+    "headers": {
+      "Authorization": "Bearer <DELEGATE_TOKEN>"
+    }
+  },
+  "metadata": {
+    "protocol": "shttp"
+  }
+}

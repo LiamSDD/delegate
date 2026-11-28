@@ -142,6 +142,7 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
     studioCode,
     studioPublic,
     studioEmbed,
+    customAgent,
   }) => {
     prompts ??= loadPrompts();
     const loaded =
@@ -223,6 +224,7 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       ...(studioCode === undefined ? {} : { studioCode }),
       ...(studioPublic === undefined ? {} : { studioPublic }),
       ...(studioEmbed === undefined ? {} : { studioEmbed }),
+      ...(customAgent === undefined ? {} : { customAgent }),
       ...learning,
     };
     try {

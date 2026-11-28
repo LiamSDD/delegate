@@ -706,3 +706,164 @@ export const ModelsOverviewSchema = z.object({
     .nullable(),
 });
 export type ModelsOverview = z.infer<typeof ModelsOverviewSchema>;
+
+export const AGENT_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/;
+export const AGENT_MESSAGE_MAX_CHARS = 8_000;
+export const AGENT_SPEC_MAX_TOOLS = 24;
+export const AGENT_SPEC_MAX_KNOWLEDGE = 6;
+export const AGENT_SPEC_MAX_TRIGGERS = 4;
+export const AGENT_SPEC_MAX_EVALS = 20;
+
+export const AgentToolSchema = z
+  .discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("connector"),
+      connectorId: z.uuid().describe("A connector of this workspace (Settings, Connections)."),
+      name: z.string().min(1).max(32).describe("The connector's name when the agent was saved."),
+      tools: z.array(z.string().min(1).max(64)).min(1).max(32),
+    }),
+    z.object({
+      kind: z.literal("mission"),
+      missionId: z.string().min(1).max(40).describe("A mission the agent may start as a new run."),
+    }),
+    z.object({ kind: z.literal("web-fetch") }),
+  ])
+  .describe("A tool source. External MCP servers are added as connectors, never as URLs.");
+
+export const AgentKnowledgeSchema = z
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal("site"), url: z.string().min(1).max(2048) }),
+    z.object({ kind: z.literal("assistant"), assistantId: z.uuid() }),
+    z.object({
+      kind: z.literal("text"),
+      title: z.string().min(1).max(120),
+      body: z.string().min(1).max(20_000),
+    }),
+  ])
+  .describe("Knowledge the agent answers from.");
+
+export const AgentTriggerSchema = z
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal("manual") }),
+    z.object({
+      kind: z.literal("schedule"),
+      time: z.string().describe("24-hour HH:MM. Scheduled agents run at most once a day."),
+      timezone: z.string().max(64).describe("An IANA time zone such as Europe/Paris."),
+    }),
+    z.object({ kind: z.literal("webhook") }),
+    z.object({ kind: z.literal("a2a") }),
+  ])
+  .describe("What starts the agent besides a direct message.");
+
+export const AgentEvalCaseSchema = z.object({
+  input: z.string().min(1).max(2000),
+  mustInclude: z.array(z.string().min(1).max(200)).max(10),
+  mustNotInclude: z.array(z.string().min(1).max(200)).max(10),
+});
+
+export const AgentSpecBodySchema = z
+  .object({
+    name: z.string().min(1).max(64),
+    slug: z.string().regex(AGENT_SLUG_PATTERN).describe("Unique in the workspace."),
+    description: z.string().max(1024).optional(),
+    instructions: z.string().min(1).max(8000),
+    roles: z.object({ main: z.enum(["planner", "worker", "fast"]) }),
+    tools: z.array(AgentToolSchema).max(AGENT_SPEC_MAX_TOOLS),
+    knowledge: z.array(AgentKnowledgeSchema).max(AGENT_SPEC_MAX_KNOWLEDGE),
+    triggers: z.array(AgentTriggerSchema).max(AGENT_SPEC_MAX_TRIGGERS),
+    evals: z.array(AgentEvalCaseSchema).max(AGENT_SPEC_MAX_EVALS),
+    approvals: z.object({
+      sideEffects: z
+        .enum(["ask", "deny"])
+        .describe("`ask`: every write and every started run waits for a human. `deny`: never."),
+    }),
+    version: z.literal(1).optional(),
+  })
+  .describe(
+    "A saved agent's definition. The server checks it in full and answers invalid_request with the issues.",
+  );
+export type AgentSpecBody = z.infer<typeof AgentSpecBodySchema>;
+
+export const AgentSchema = z
+  .object({
+    id: z.uuid(),
+    slug: z.string(),
+    name: z.string(),
+    description: z.string(),
+    version: z.number().int().positive().describe("Send it back with an update."),
+    specHash: z.string().describe("SHA-256 of the saved definition; every run records it."),
+    spec: AgentSpecBodySchema,
+    webhook: z.object({
+      enabled: z.boolean(),
+      tokenPrefix: z
+        .string()
+        .nullable()
+        .describe("The start of the trigger token, never all of it."),
+    }),
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    webUrl: z.string(),
+  })
+  .describe("A saved agent.");
+export type Agent = z.infer<typeof AgentSchema>;
+
+const SiteIndexFields = {
+  indexRunId: z
+    .uuid()
+    .nullable()
+    .describe(
+      "The Build-an-Agent run that indexes a website knowledge source, when one started or is still running.",
+    ),
+  indexDeferred: z
+    .boolean()
+    .describe(
+      "True when the website needs indexing but the run could not start now (the run quota is spent or runs are paused); the next save starts it.",
+    ),
+};
+
+export const CreatedAgentSchema = AgentSchema.extend(SiteIndexFields).describe(
+  "A saved agent, just created.",
+);
+export type CreatedAgent = z.infer<typeof CreatedAgentSchema>;
+
+export const UpdatedAgentSchema = AgentSchema.extend(SiteIndexFields).describe(
+  "A saved agent, just changed.",
+);
+export type UpdatedAgent = z.infer<typeof UpdatedAgentSchema>;
+
+export const AgentListSchema = z
+  .object({ data: z.array(AgentSchema) })
+  .describe("The workspace's saved agents, most recently changed first.");
+export type AgentList = z.infer<typeof AgentListSchema>;
+
+export const AgentIdParamsSchema = z.strictObject({
+  agentId: z.string().min(1).max(64).describe("The agent's id or slug."),
+});
+
+export const CreateAgentRequestSchema = z
+  .strictObject({ spec: AgentSpecBodySchema })
+  .describe("The definition of a new agent.");
+export type CreateAgentRequest = z.input<typeof CreateAgentRequestSchema>;
+
+export const UpdateAgentRequestSchema = z
+  .strictObject({
+    spec: AgentSpecBodySchema,
+    version: z.number().int().positive().describe("The version this edit starts from."),
+  })
+  .describe("A new definition for an agent. A stale version is refused with version_conflict.");
+export type UpdateAgentRequest = z.input<typeof UpdateAgentRequestSchema>;
+
+export const RunAgentRequestSchema = z
+  .object({
+    message: z.string().trim().min(1).max(AGENT_MESSAGE_MAX_CHARS),
+    contextId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("Groups the runs of one conversation."),
+  })
+  .describe("A message for the agent. The agent's saved definition is always the one that runs.");
+export type RunAgentRequest = z.input<typeof RunAgentRequestSchema>;
+
+export const NoContentSchema = z.null().describe("No body.");

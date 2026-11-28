@@ -5,8 +5,8 @@ import {
   type SettleWebhookDelivery,
   withTenant,
 } from "@delegate/db";
-import { signWebhookPayload } from "@delegate/sdk/webhooks";
-import { WEBHOOK_HEADERS } from "@delegate/sdk/contract";
+import { signWebhookPayload, standardWebhookSignature } from "@delegate/sdk/webhooks";
+import { STANDARD_WEBHOOK_HEADERS, WEBHOOK_HEADERS } from "@delegate/sdk/contract";
 
 import { REPO_URL } from "@/lib/site";
 
@@ -108,6 +108,18 @@ async function attempt(
     return failure("invalid_payload", true);
   }
   const timestamp = Math.floor(runtime.now().getTime() / 1000);
+  const standard = runtime.standardHeaders()
+    ? {
+        [STANDARD_WEBHOOK_HEADERS.id]: delivery.deliveryId,
+        [STANDARD_WEBHOOK_HEADERS.timestamp]: String(timestamp),
+        [STANDARD_WEBHOOK_HEADERS.signature]: await standardWebhookSignature(
+          secret,
+          delivery.deliveryId,
+          timestamp,
+          body,
+        ),
+      }
+    : {};
   return fromOutcome(
     await runtime.transport({
       url: delivery.url,
@@ -119,6 +131,7 @@ async function attempt(
         [WEBHOOK_HEADERS.delivery]: delivery.deliveryId,
         [WEBHOOK_HEADERS.timestamp]: String(timestamp),
         [WEBHOOK_HEADERS.signature]: await signWebhookPayload(secret, timestamp, body),
+        ...standard,
       },
     }),
   );

@@ -92,6 +92,8 @@ Two guards worth knowing:
 | `delegate studio status <project-id>` | A Studio project: its head version and the build running now |
 | `delegate studio embed <project-id> --origin <url>... [--deployment <url>]` | Create an embed and print its snippet |
 | `delegate studio update-embed <embed-id>` | Point a static embed at the project's head version, keeping its snippet |
+| `delegate agents list` | The workspace's saved agents, by slug |
+| `delegate agents run <slug> <message> [--wait]` | Send a saved agent a message; `--wait` prints its reply |
 
 Every command that talks to the API takes `--api-url <url>` and `--json`.
 

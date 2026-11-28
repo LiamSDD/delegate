@@ -15,6 +15,7 @@
   "dependencies": {
     "@delegate/db": "workspace:*",
     "@delegate/evals": "workspace:*",
+    "@delegate/interop": "workspace:*",
     "@delegate/mcp-server": "workspace:*",
     "@delegate/policy": "workspace:*",
     "@delegate/runtime": "workspace:*",

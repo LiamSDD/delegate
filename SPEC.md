@@ -297,7 +297,7 @@ Every milestone ends deployed and demoable. `main` is always shippable; unfinish
 ### M7 · Enterprise
 - [x] Open access (owner decision 2026-11-28): no login, no guest tier, guest mode or demo wording anywhere a visitor looks; every feature (code builds, max quality) open to every visitor for free, while Studio sharing without GitHub waits on public links (`STUDIO.publicLinks` stays off until their origin is set up); abuse limits stay server-side with neutral copy; workspaces kept in a browser keep data for 90 days (migration `0026`, session cookie 90 days). Connect GitHub stays for what needs repository access or an accountable author.
 - [ ] RBAC + SSO, policy editor with dry-run, Mission Control (Mission Control and a policy dry run shipped, ADR 0019; member roles are enforced in row-level security; SSO and policy editing not started)
-- [ ] Standing missions and triggers, Competitive Intel monitor, Doc Intelligence, Data Analyst
+- [ ] Standing missions and triggers, Competitive Intel monitor, Doc Intelligence, Data Analyst — saved agents with webhook and daily schedule triggers, MCP 2026-07-28 with Tasks and OAuth 2.1, A2A 1.0, OpenAPI 3.0/Swagger 2.0, Standard Webhooks and exports for 36 agent builders built in M7 Plan 5 (ADR 0030); the monitor, Doc Intelligence and Data Analyst not started
 - [ ] BYOK and the provider interface (Bedrock/Vertex), Docker Compose self-hosting — BYOK for every provider in `config/providers.json` built in M7 Plan 1 (ADR 0027); Docker Compose self-hosting not started
 - [ ] *Done when:* **Demo B works end to end**
 

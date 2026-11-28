@@ -5,6 +5,8 @@ import { after } from "next/server";
 
 import { isFakeRunnerEnabled, isOwnerModeEnabled, isShipAPrEnabled } from "@/flags";
 
+import type { AgentsDeps } from "./agents/api";
+import { agentLimits } from "./agents/limits";
 import type { ApiDeps } from "./api";
 import type { ConnectionsDeps } from "./connections-api";
 import { defaultOpenEndpoint, loadMissionConnections } from "./connectors";
@@ -103,6 +105,7 @@ export function apiDeps(): ApiDeps {
     runner: () => selectRunner(process.env),
     schedule: scheduleInRequest,
     production: process.env.NODE_ENV === "production",
+    agentLimits: agentLimits(),
     shipEnabled: isShipAPrEnabled(process.env),
     shipInstallations: connectedInstallations(getAppDatabase),
     studio: (app, ctx) => studioMissionDeps(app, ctx),
@@ -115,6 +118,10 @@ export function apiDeps(): ApiDeps {
         fallback: createToolApprovalGate({ app, ctx }),
       }),
   };
+}
+
+export function agentsDeps(): AgentsDeps {
+  return { api: apiDeps(), env: process.env };
 }
 
 export function connectorDeps(env: Record<string, string | undefined>) {

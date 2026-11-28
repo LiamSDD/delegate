@@ -6,9 +6,32 @@ export {
   SERVER_INFO,
   WAIT_DEFAULT_SECONDS,
   WAIT_MAX_SECONDS,
+  type AgentToolSummary,
   type DelegateBackend,
   type ServerOptions,
 } from "./server";
+export {
+  handleStateless2026,
+  MCP_2026_ERRORS,
+  MCP_2026_HEADERS,
+  MCP_2026_META,
+  MCP_REVISION_2026,
+  MCP_SUPPORTED_VERSIONS,
+  mcpRevisionOf,
+  type McpRevision,
+  type ModernMethod,
+} from "./stateless-2026";
+export { agentToolName, delegateTools } from "./tools/registry";
+export {
+  detailedTask,
+  MCP_TASK_STATUSES,
+  MCP_TASKS_EXTENSION,
+  type McpTask,
+  type McpTaskStatus,
+  TASK_METHODS,
+  taskFromRun,
+} from "./tasks";
+export { type DelegateTool } from "./tools/define";
 export {
   handleMcpHttpRequest,
   MCP_MAX_BODY_BYTES,

@@ -67,6 +67,8 @@ import { STUDIO_PROMPT_FILES } from "./missions/studio/prompt-files";
 import { STUDIO_CODE_PROMPT_FILES } from "./missions/studio-code/prompt-files";
 import { STUDIO_CODE_SHIP_PROMPT_FILES } from "./missions/studio-code-ship/prompt-files";
 import { STUDIO_PUBLIC_PROMPT_FILES } from "./missions/studio-public/prompt-files";
+import { CUSTOM_AGENT_PROMPT_FILES } from "./missions/custom-agent/prompt-files";
+import { type CustomAgentMissionDeps } from "./missions/custom-agent/run";
 import { type GitHubAppClient, type RepoRef } from "./github/app";
 import { type SandboxProvider } from "./sandbox/types";
 import { type AwaitPlanApproval } from "./plan-approval";
@@ -88,6 +90,7 @@ import { byokRunBudget, createByokProvider, anyByokEntryUnpriced } from "./byok-
 import { type CredentialValues } from "./credentials/validate";
 
 export * from "./index";
+export { agentSpecHash } from "./agents/hash";
 export * from "./providers/cloud-auth";
 export * from "./credentials/validate";
 export * from "./byok-provider";
@@ -150,6 +153,7 @@ export interface RunMissionOptions {
   studioCode?: StudioCodeMissionDeps;
   studioPublic?: StudioPublicMissionDeps;
   studioEmbed?: StudioEmbedMissionDeps;
+  customAgent?: CustomAgentMissionDeps;
 }
 
 export interface MissionConnections {
@@ -204,6 +208,7 @@ export const FEATURE_PROMPT_FILES = {
   ...STUDIO_CODE_PROMPT_FILES,
   ...STUDIO_CODE_SHIP_PROMPT_FILES,
   ...STUDIO_PUBLIC_PROMPT_FILES,
+  ...CUSTOM_AGENT_PROMPT_FILES,
 } as const;
 
 export const RUNTIME_PROMPT_FILES = { ...CORE_PROMPT_FILES, ...FEATURE_PROMPT_FILES } as const;
@@ -460,7 +465,9 @@ async function executeMission(
     emitter: createRunEmitter(emit, resume?.events),
     budget: new Budget({ run: runBudgetFor(audience, options.byok) }),
     policies: missionPolicies(mission.id, audience, options).map((policy) =>
-      withConnectorAccess(policy, options.connections?.hosts ?? []),
+      withConnectorAccess(policy, options.connections?.hosts ?? [], {
+        capabilities: MISSION_RUNTIMES[mission.id].fixedCapabilities !== true,
+      }),
     ),
     ...(options.connections === undefined
       ? {}
@@ -793,7 +800,11 @@ export {
 } from "./knowledge/memory-store";
 export { reciprocalRankFusion, retrieve, RETRIEVAL_DEFAULTS } from "./knowledge/retrieve";
 export { memoryNotes, recordRunMemory, MEMORY_KEYS } from "./knowledge/workspace-memory";
-export { assistantIdForRun } from "./missions/build-agent/run";
+export { assistantIdForRun, type AgentAssistantLink } from "./missions/build-agent/run";
+export {
+  type AgentChildRunRequest,
+  type CustomAgentMissionDeps,
+} from "./missions/custom-agent/run";
 export * from "./connectors";
 export * from "./tools/approvals";
 export {

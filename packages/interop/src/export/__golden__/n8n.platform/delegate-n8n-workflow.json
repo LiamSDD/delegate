@@ -1,0 +1,103 @@
+{
+  "name": "Delegate: Delegate",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "delegate-delegate",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "notes": "POST {\"message\": \"...\"} to this webhook to start a Delegate run."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://delegate.example/a2a/missions/autopilot",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "A2A-Version",
+              "value": "1.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ jsonrpc: '2.0', id: $execution.id, method: 'SendMessage', params: { message: { messageId: $execution.id, role: 'ROLE_USER', parts: [{ text: String($json.body.message) }] }, configuration: { returnImmediately: true, taskPushNotificationConfig: { url: $execution.resumeUrl } } } }) }}",
+        "options": {}
+      },
+      "name": "Send to Delegate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Delegate"
+        }
+      },
+      "notes": "Header Auth credential named Delegate: name Authorization, value Bearer <DELEGATE_TOKEN>."
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 1,
+        "resumeUnit": "days",
+        "options": {}
+      },
+      "name": "Wait for the reply",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "notes": "Delegate calls this node's resume URL with {task} when the run finishes. The reply is in body.task.status.message."
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Send to Delegate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Delegate": {
+      "main": [
+        [
+          {
+            "node": "Wait for the reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

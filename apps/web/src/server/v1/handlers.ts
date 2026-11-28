@@ -3,6 +3,7 @@ import {
   API_BASE_PATH,
   type ArtifactRef,
   type ChatAnswer,
+  type MetaOperationId,
   type OperationBody,
   type OperationId,
   type OperationParams,
@@ -40,6 +41,20 @@ import { createRunEventStream, parseResumeSeq, SSE_HEADERS } from "../sse";
 import { isByokEnabled, type ModelsFeature } from "@/flags";
 
 import {
+  AgentApiError,
+  agentResource,
+  agentsEnabled,
+  archiveAgent,
+  createAgent,
+  type InteropSwitch,
+  listAgents as listSavedAgents,
+  readAgent,
+  runAgent as startSavedAgentRun,
+  takeAgentChange,
+  updateAgent as updateSavedAgent,
+} from "../agents/api";
+
+import {
   deleteCredential,
   ModelCredentialError,
   modelsOverview,
@@ -49,6 +64,7 @@ import {
   type StoreDeps,
 } from "../model-credentials";
 import { fromLegacyResponse, V1Error, zodIssues } from "./errors";
+import { subscribeHook, unsubscribeHook } from "./hooks";
 import type { RequestLimiter } from "./rate-limit";
 import { listRunsPage } from "./run-list";
 import { STUDIO_HANDLERS, type V1StudioDeps } from "./studio";
@@ -62,6 +78,7 @@ export interface V1Deps {
   };
   limiter: RequestLimiter;
   studio?: V1StudioDeps;
+  interop?: InteropSwitch;
   chat: {
     limiter: RateLimiter;
     answer: ChatDeps["answer"];
@@ -69,7 +86,7 @@ export interface V1Deps {
   };
 }
 
-export type AuthenticatedOperationId = Exclude<OperationId, "getOpenApi">;
+export type AuthenticatedOperationId = Exclude<OperationId, MetaOperationId>;
 
 export interface V1Context<Id extends AuthenticatedOperationId> {
   request: Request;
@@ -453,6 +470,85 @@ const setModelSettings: Handler<"setModelSettings"> = async (ctx) => {
   return { body: await modelsOverview(store, ctx.session, new Date()) };
 };
 
+function agentsOn(ctx: AnyContext): void {
+  if (!agentsEnabled(ctx.deps.interop))
+    throw new V1Error("not_found", "Saved agents are not available on this deployment.");
+}
+
+async function agentCall<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof AgentApiError)
+      throw new V1Error(error.code, error.message, {
+        ...(error.extra.issues === undefined ? {} : { issues: error.extra.issues }),
+        ...(error.extra.headers === undefined ? {} : { headers: error.extra.headers }),
+      });
+    throw error;
+  }
+}
+
+const listAgentsHandler: Handler<"listAgents"> = async (ctx) => {
+  agentsOn(ctx);
+  const agents = await listSavedAgents(ctx.app, ctx.session);
+  return { body: { data: agents.map((agent) => agentResource(agent, ctx.origin)) } };
+};
+
+const createAgentHandler: Handler<"createAgent"> = async (ctx) => {
+  agentsOn(ctx);
+  const change = takeAgentChange(ctx.deps.api, ctx.request);
+  if (!change.ok)
+    throw new V1Error("rate_limited", "Busy right now, try again in a minute.", {
+      headers: { "Retry-After": retryAfterSeconds(change.retryAfterMs) },
+    });
+  const { agent, indexRunId, indexDeferred } = await agentCall(() =>
+    createAgent(ctx.app, ctx.session, ctx.body, ctx.deps.api),
+  );
+  return {
+    body: { ...agentResource(agent, ctx.origin), indexRunId, indexDeferred },
+    headers: { Location: `${API_BASE_PATH}/agents/${agent.id}` },
+  };
+};
+
+const getAgentHandler: Handler<"getAgent"> = async (ctx) => {
+  agentsOn(ctx);
+  const agent = await agentCall(() => readAgent(ctx.app, ctx.session, ctx.params.agentId));
+  return { body: agentResource(agent, ctx.origin) };
+};
+
+const updateAgentHandler: Handler<"updateAgent"> = async (ctx) => {
+  agentsOn(ctx);
+  const { agent, indexRunId, indexDeferred } = await agentCall(() =>
+    updateSavedAgent(ctx.app, ctx.session, ctx.params.agentId, ctx.body, ctx.deps.api),
+  );
+  return { body: { ...agentResource(agent, ctx.origin), indexRunId, indexDeferred } };
+};
+
+const archiveAgentHandler: Handler<"archiveAgent"> = async (ctx) => {
+  agentsOn(ctx);
+  await agentCall(() => archiveAgent(ctx.app, ctx.session, ctx.params.agentId));
+  return { body: null };
+};
+
+const runAgentHandler: Handler<"runAgent"> = async (ctx) => {
+  agentsOn(ctx);
+  const network = ctx.deps.api.ipLimiter.take(clientIp(ctx.request));
+  if (!network.ok)
+    throw new V1Error("rate_limited", "Busy right now, try again in a minute.", {
+      headers: { "Retry-After": retryAfterSeconds(network.retryAfterMs) },
+    });
+  const started = await agentCall(() =>
+    startSavedAgentRun(ctx.app, ctx.session, ctx.params.agentId, ctx.body, ctx.deps.api),
+  );
+  if (!started.ok) throw await fromLegacyResponse(started.response);
+  const record = await getRunRecord(ctx.app, ctx.session.userId, started.runId);
+  if (record === null) throw new Error(`run ${started.runId} was created but is not readable`);
+  return {
+    body: await runResource(ctx, record),
+    headers: { Location: `${API_BASE_PATH}/runs/${record.id}` },
+  };
+};
+
 export const HANDLERS: { [Id in AuthenticatedOperationId]: Handler<Id> } = {
   createRun,
   listRuns,
@@ -471,4 +567,12 @@ export const HANDLERS: { [Id in AuthenticatedOperationId]: Handler<Id> } = {
   deleteModelCredential,
   setModelSettings,
   ...STUDIO_HANDLERS,
+  listAgents: listAgentsHandler,
+  createAgent: createAgentHandler,
+  getAgent: getAgentHandler,
+  updateAgent: updateAgentHandler,
+  archiveAgent: archiveAgentHandler,
+  runAgent: runAgentHandler,
+  subscribeHook,
+  unsubscribeHook,
 };

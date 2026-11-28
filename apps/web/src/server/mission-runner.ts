@@ -1,6 +1,7 @@
 import type { Actor, AwaitShipApproval, RunEvent } from "@delegate/runtime";
 import type {
   AwaitStudioShipApproval,
+  CustomAgentMissionDeps,
   FindInstallation,
   MissionConnections,
 } from "@delegate/runtime/server";
@@ -34,6 +35,7 @@ export interface MissionRunArgs {
   studioCode?: StudioCodeMissionDeps;
   studioPublic?: StudioPublicMissionDeps;
   studioEmbed?: StudioEmbedMissionDeps;
+  customAgent?: CustomAgentMissionDeps;
 }
 
 export type { MissionConnections };

@@ -3,7 +3,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { type RedteamCase, RedteamCaseSchema } from "@delegate/evals/redteam-schema";
-import { OPERATIONS, type OperationId } from "@delegate/sdk/contract";
+import {
+  META_OPERATION_IDS,
+  type MetaOperationId,
+  OPERATIONS,
+  type OperationId,
+} from "@delegate/sdk/contract";
 
 import type { AnswerEvent } from "@/lib/m3-contract";
 
@@ -19,7 +24,7 @@ import type { WebhookRuntime } from "../webhooks/runtime";
 import type { WebhookRequest, WebhookSendOutcome } from "../webhooks/transport";
 import type { V1Deps } from "./handlers";
 import { createRequestLimiter } from "./rate-limit";
-import { handleOpenApi, handleUnknownRoute, handleV1 } from "./router";
+import { handleMetaDocument, handleUnknownRoute, handleV1 } from "./router";
 
 export const TEST_ORIGIN = "https://delegate.example";
 export const TEST_SESSION_SECRET = "s".repeat(32);
@@ -96,6 +101,10 @@ export function testApiDeps(
       background.tasks.push(task());
     },
     production: false,
+    agentLimits: {
+      changes: createRateLimiter({ limit: 500, windowMs: 3_600_000 }),
+      triggers: createRateLimiter({ limit: 500, windowMs: 3_600_000 }),
+    },
     stream: { pollMs: 5, heartbeatMs: 60_000, idleHookMs: 60_000 },
     ...overrides,
   };
@@ -195,11 +204,16 @@ export function v1Request(method: string, path: string, options: SendOptions = {
   });
 }
 
+function isMetaOperation(id: OperationId): id is MetaOperationId {
+  return META_OPERATION_IDS.some((meta) => meta === id);
+}
+
 export function dispatchV1(request: Request, deps: V1Deps): Promise<Response> {
   const matched = matchOperation(request.method, new URL(request.url).pathname);
   if (matched === null) return Promise.resolve(handleUnknownRoute(request));
-  if (matched.id === "getOpenApi") return Promise.resolve(handleOpenApi());
-  return handleV1(matched.id, request, matched.params, deps);
+  const { id } = matched;
+  if (isMetaOperation(id)) return Promise.resolve(handleMetaDocument(id, request, deps.interop));
+  return handleV1(id, request, matched.params, deps);
 }
 
 export interface RecordedWebhook extends WebhookRequest {
@@ -213,6 +227,8 @@ export interface TestWebhooks {
   respond: (request: WebhookRequest) => WebhookSendOutcome | Promise<WebhookSendOutcome>;
   dns: Map<string, string[]>;
   sealed: string[];
+  standardHeaders: boolean;
+  taskPushes: boolean;
 }
 
 export function createTestWebhooks(
@@ -238,6 +254,8 @@ export function createTestWebhooks(
     clock: { now: new Date() },
     respond: () => ({ kind: "response", status: 200, excerpt: "ok", retryAfterMs: null }),
     dns: new Map(),
+    standardHeaders: false,
+    taskPushes: false,
     runtime: {
       schedule: (task) => {
         background.tasks.push(task());
@@ -249,6 +267,8 @@ export function createTestWebhooks(
       resolveDns: (host) => Promise.resolve(state.dns.get(host) ?? [PUBLIC_TEST_ADDRESS]),
       box: () => box,
       now: () => state.clock.now,
+      standardHeaders: () => state.standardHeaders,
+      taskPushes: () => state.taskPushes,
     },
   };
   return state;

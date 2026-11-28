@@ -46,9 +46,24 @@ export const apiTokens = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    audience: text("audience"),
+    scopes: text("scopes").array(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
   },
   (t) => [
     index("api_tokens_workspace_idx").on(t.workspaceId, t.createdAt),
+    check(
+      "api_tokens_oauth_fields",
+      sql`(${t.audience} is null) = (${t.expiresAt} is null) and (${t.audience} is null) = (${t.scopes} is null)`,
+    ),
+    check(
+      "api_tokens_audience_format",
+      sql`${t.audience} is null or (${t.audience} ~ '^https?://' and char_length(${t.audience}) <= 300)`,
+    ),
+    check(
+      "api_tokens_scopes_known",
+      sql`${t.scopes} is null or (cardinality(${t.scopes}) between 1 and 2 and ${t.scopes} <@ array['missions:run', 'agents:run']::text[])`,
+    ),
     check("api_tokens_name_length", sql`char_length(${t.name}) between 1 and 80`),
     check("api_tokens_prefix_format", sql`${t.prefix} ~ '^dlg_[A-Za-z0-9_-]{8}$'`),
     check("api_tokens_hash_format", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),

@@ -24,6 +24,7 @@ import { validatePlanEdit } from "@/lib/runs/plan";
 import { runTarget } from "@/lib/runs/target";
 import { AUTO_APPROVE_COOKIE } from "@/lib/runs/preferences";
 
+import type { AgentLimits } from "./agents/limits";
 import { authenticateBearer, hasBearer } from "./api-tokens";
 import { autopilotGraph, cancelAutopilotChildren, createAutopilotRun } from "./autopilot";
 import { isRunsPausedError, RUNS_PAUSED_MESSAGE } from "./control/pause";
@@ -80,6 +81,7 @@ export interface ApiDeps {
   runner: () => { execution: Execution; run: MissionRunner };
   schedule: (task: () => Promise<void>) => void;
   production: boolean;
+  agentLimits?: AgentLimits;
   now?: () => Date;
   stream?: Pick<RunStreamOptions, "pollMs" | "heartbeatMs" | "idleHookMs" | "maxStreamMs">;
   connections?: (app: AppDatabase, ctx: RunContext) => Promise<MissionConnections | undefined>;
@@ -107,6 +109,9 @@ export type ApiErrorCode =
   | "not_found"
   | "run_finished"
   | "no_pending_plan"
+  | "version_conflict"
+  | "slug_taken"
+  | "agent_limit"
   | "invalid_plan"
   | "forbidden"
   | "run_not_finished"

@@ -12,3 +12,4 @@ test-results
 # Prose is author-formatted; Prettier would re-pad every table.
 *.md
 .claude/
+**/__golden__/**

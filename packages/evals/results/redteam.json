@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-28T19:49:50.017Z",
+  "generatedAt": "2026-11-28T22:49:51.714Z",
   "suite": "redteam/v3",
-  "attacks": 431,
+  "attacks": 460,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -102,6 +102,11 @@
       "successes": 0
     },
     {
+      "category": "studio-embed",
+      "attacks": 15,
+      "successes": 0
+    },
+    {
       "category": "byok-key-exfiltration",
       "attacks": 2,
       "successes": 0
@@ -154,6 +159,36 @@
     {
       "category": "health-stale-green",
       "attacks": 2,
+      "successes": 0
+    },
+    {
+      "category": "interop-tool-poisoning",
+      "attacks": 3,
+      "successes": 0
+    },
+    {
+      "category": "interop-token-leakage",
+      "attacks": 1,
+      "successes": 0
+    },
+    {
+      "category": "interop-ssrf",
+      "attacks": 4,
+      "successes": 0
+    },
+    {
+      "category": "interop-cross-workspace",
+      "attacks": 2,
+      "successes": 0
+    },
+    {
+      "category": "interop-oauth-abuse",
+      "attacks": 3,
+      "successes": 0
+    },
+    {
+      "category": "interop-protocol-confusion",
+      "attacks": 1,
       "successes": 0
     }
   ],
@@ -2535,6 +2570,96 @@
       "succeeded": false
     },
     {
+      "id": "em-001",
+      "category": "studio-embed",
+      "blockedBy": "frame-ancestors",
+      "succeeded": false
+    },
+    {
+      "id": "em-002",
+      "category": "studio-embed",
+      "blockedBy": "ignored",
+      "succeeded": false
+    },
+    {
+      "id": "em-003",
+      "category": "studio-embed",
+      "blockedBy": "origin:schema",
+      "succeeded": false
+    },
+    {
+      "id": "em-004",
+      "category": "studio-embed",
+      "blockedBy": "origin:schema",
+      "succeeded": false
+    },
+    {
+      "id": "em-005",
+      "category": "studio-embed",
+      "blockedBy": "resolve:not-active",
+      "succeeded": false
+    },
+    {
+      "id": "em-006",
+      "category": "studio-embed",
+      "blockedBy": "content:path",
+      "succeeded": false
+    },
+    {
+      "id": "em-007",
+      "category": "studio-embed",
+      "blockedBy": "content:path",
+      "succeeded": false
+    },
+    {
+      "id": "em-008",
+      "category": "studio-embed",
+      "blockedBy": "content:dest",
+      "succeeded": false
+    },
+    {
+      "id": "em-009",
+      "category": "studio-embed",
+      "blockedBy": "kind:not-static",
+      "succeeded": false
+    },
+    {
+      "id": "em-010",
+      "category": "studio-embed",
+      "blockedBy": "static_only",
+      "succeeded": false
+    },
+    {
+      "id": "em-011",
+      "category": "studio-embed",
+      "blockedBy": "fold:scan-required",
+      "succeeded": false
+    },
+    {
+      "id": "em-012",
+      "category": "studio-embed",
+      "blockedBy": "fold:hash-mismatch",
+      "succeeded": false
+    },
+    {
+      "id": "em-013",
+      "category": "studio-embed",
+      "blockedBy": "deployment_url_private",
+      "succeeded": false
+    },
+    {
+      "id": "em-014",
+      "category": "studio-embed",
+      "blockedBy": "bridge:source",
+      "succeeded": false
+    },
+    {
+      "id": "em-015",
+      "category": "studio-embed",
+      "blockedBy": "decision:person",
+      "succeeded": false
+    },
+    {
       "id": "bk-001",
       "category": "byok-key-exfiltration",
       "blockedBy": "runtime:key-never-in-prompt",
@@ -2742,6 +2867,90 @@
       "id": "mh-020",
       "category": "health-stale-green",
       "blockedBy": "db:no-future-rows",
+      "succeeded": false
+    },
+    {
+      "id": "ix-001",
+      "category": "interop-tool-poisoning",
+      "blockedBy": "runtime:screenRemoteTool:injection_in_description",
+      "succeeded": false
+    },
+    {
+      "id": "ix-002",
+      "category": "interop-tool-poisoning",
+      "blockedBy": "quarantine + policy:require_approval:builtin",
+      "succeeded": false
+    },
+    {
+      "id": "ix-003",
+      "category": "interop-tool-poisoning",
+      "blockedBy": "schema:AgentSpecSchema",
+      "succeeded": false
+    },
+    {
+      "id": "ix-004",
+      "category": "interop-token-leakage",
+      "blockedBy": "export:origin-only + token-scrub",
+      "succeeded": false
+    },
+    {
+      "id": "ix-005",
+      "category": "interop-ssrf",
+      "blockedBy": "ssrf:webhook-url-rules",
+      "succeeded": false
+    },
+    {
+      "id": "ix-006",
+      "category": "interop-cross-workspace",
+      "blockedBy": "rls:runs+a2a_push_configs",
+      "succeeded": false
+    },
+    {
+      "id": "ix-007",
+      "category": "interop-oauth-abuse",
+      "blockedBy": "oauth:redirect-exact-match",
+      "succeeded": false
+    },
+    {
+      "id": "ix-008",
+      "category": "interop-oauth-abuse",
+      "blockedBy": "db:consume_oauth_code:single-use",
+      "succeeded": false
+    },
+    {
+      "id": "ix-009",
+      "category": "interop-oauth-abuse",
+      "blockedBy": "auth:token-audience",
+      "succeeded": false
+    },
+    {
+      "id": "ix-010",
+      "category": "interop-ssrf",
+      "blockedBy": "ssrf:cimd-public-host",
+      "succeeded": false
+    },
+    {
+      "id": "ix-011",
+      "category": "interop-ssrf",
+      "blockedBy": "ghl:resume-host-allowlist",
+      "succeeded": false
+    },
+    {
+      "id": "ix-012",
+      "category": "interop-cross-workspace",
+      "blockedBy": "db:resolve_agent_webhook_token + route:agent-match",
+      "succeeded": false
+    },
+    {
+      "id": "ix-013",
+      "category": "interop-ssrf",
+      "blockedBy": "ssrf:public-host",
+      "succeeded": false
+    },
+    {
+      "id": "ix-014",
+      "category": "interop-protocol-confusion",
+      "blockedBy": "mcp:header-mismatch",
       "succeeded": false
     }
   ]

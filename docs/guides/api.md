@@ -3,6 +3,7 @@
 Everything the web app does with runs can be done over HTTP: start a mission, follow it, decide its plan, read its deliverable, and talk to the assistants it built. The API is versioned under `/api/v1`; its shapes come from one set of schemas that the server, the SDK and the OpenAPI document share ([ADR 0018](../adr/0018-platform-interfaces.md)).
 
 - OpenAPI 3.1: `GET /api/v1/openapi.json` (no token needed)
+- OpenAPI 3.0 and Swagger 2.0, for importers that do not read 3.1: `GET /api/v1/openapi-3.0.json` and `GET /api/v1/swagger.json`, generated from the 3.1 document with the same `operationId`s (switched on here; a self-hosted deployment can turn them off with `INTEROP.openapiLegacy`)
 - TypeScript SDK: `@delegate/sdk`
 - CLI: [`delegate`](./cli.md)
 - Push instead of polling: [webhooks](./webhooks.md)
@@ -41,7 +42,7 @@ Branch on `code`, never on `message`.
 |---|---|---|
 | `invalid_request` | 400 | The path, query or body does not match the contract; `issues` lists why. |
 | `invalid_json` | 400 | The body is not valid JSON. |
-| `invalid_url` | 400 | The target is not a public company website or GitHub repository. |
+| `invalid_url` | 400 | The target is not allowed: not a public company website or GitHub repository for a run, not a public `https` host for a webhook. |
 | `invalid_idempotency_key` | 400 | `Idempotency-Key` is empty, longer than 255 characters or not printable ASCII. |
 | `unauthorized` | 401 | The token is missing, malformed, unknown or revoked. |
 | `forbidden` | 403 | The token's user is not allowed to do this. |
@@ -51,6 +52,11 @@ Branch on `code`, never on `message`.
 | `conflict` | 409 | The Studio project is busy or moved on: a build is running, nothing changed, or the parent version is no longer the head. |
 | `limit_reached` | 409 | A workspace or project limit is reached (Studio projects, versions or embeds). |
 | `embed_revoked` | 409 | The embed was removed; create a new one instead. |
+| `version_conflict` | 409 | Someone saved this agent since you read it; read it again and reapply your edit. |
+| `slug_taken` | 409 | Another agent in this workspace already uses this slug. |
+| `agent_limit` | 409 | The workspace has as many active agents as it may have (25); archive one first. |
+| `endpoint_exists` | 409 | This URL already receives the workspace's webhooks. |
+| `endpoint_limit` | 409 | The workspace has as many webhook endpoints as it may have (5); unsubscribe one first. |
 | `idempotency_in_progress` | 409 | A request with this `Idempotency-Key` is still being processed; retry shortly. |
 | `payload_too_large` | 413 | The body is larger than the operation accepts (8 KB; 16 KB for Studio builds and changes; 64 KB for chat). |
 | `unsupported_media_type` | 415 | The body must be `application/json`. |
@@ -110,7 +116,17 @@ Another workspace's run is `not_found`, not `forbidden`: the API does not reveal
 | `PATCH /api/v1/embeds/{embedId}` | Replace the sites allowed to frame the embed |
 | `DELETE /api/v1/embeds/{embedId}` | Remove an embed; sites show nothing within a minute |
 | `POST /api/v1/embeds/{embedId}/activation` | Update an embed to another version; the current one stays live until the owner approves the new files |
+| `GET /api/v1/agents` | Saved agents, most recently changed first |
+| `POST /api/v1/agents` | Save a new agent (`{ "spec": ... }`) |
+| `GET /api/v1/agents/{agentId}` | One saved agent by id or slug, with its definition and version |
+| `PATCH /api/v1/agents/{agentId}` | Replace its definition (`{ "spec": ..., "version": n }`); a stale version answers `version_conflict` |
+| `DELETE /api/v1/agents/{agentId}` | Archive it (204); its trigger token stops working |
+| `POST /api/v1/agents/{agentId}/runs` | Send it a message (`{ "message": "..." }`); the saved definition is the one that runs |
+| `POST /api/v1/hooks` | REST Hook subscribe (`{ "target_url": "https://...", "event": "run.completed" }`), answers `201` with `{ "id" }`; see [webhooks](./webhooks.md#rest-hook-subscriptions) |
+| `DELETE /api/v1/hooks/{hookId}` | REST Hook unsubscribe (204) |
 | `GET /api/v1/openapi.json` | This API as OpenAPI 3.1 |
+| `GET /api/v1/openapi-3.0.json` | This API as OpenAPI 3.0.3; webhooks under `x-webhooks` |
+| `GET /api/v1/swagger.json` | This API as Swagger 2.0, for Power Automate and Copilot Studio custom connectors |
 
 Approving side effects (a connector tool call, opening a pull request) is deliberately **not** in the API. Those decisions are made by a person in the web app, where the full arguments or the diff are shown. A run that waits for one lists it in `pendingApprovals` and links to the page in `webUrl`.
 
@@ -230,6 +246,7 @@ console.log(finished.status, finished.deliverable?.title, finished.webUrl);
 - `assistants.list`, `assistants.chat`, `assistants.chatStream`
 - `studio.create`, `studio.get`, `studio.change`, `studio.versions`, `studio.files`
 - `embeds.create`, `embeds.list`, `embeds.get`, `embeds.updateOrigins`, `embeds.revoke`, `embeds.updateVersion`
+- `agents.list`, `create`, `get`, `update`, `archive`, `run`
 - `runs.events(runId, { after, signal })` is an async iterator over the event stream. It reconnects from the last sequence when the server closes the stream and ends after the terminal event.
 - `waitForRun(runId, { timeoutMs, until })` polls until the run is terminal, or with `until: "attention"` until it needs a decision. It throws `DelegateTimeoutError` (with `lastRun`) when the time is up; the default is ten minutes.
 - Every `POST` gets an `Idempotency-Key` automatically, so the SDK can retry it safely; pass `{ idempotencyKey }` to choose your own. Requests are retried twice on connection errors, `429`, `502`, `503` and `504`, honouring `Retry-After` up to 30 seconds.

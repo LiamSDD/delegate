@@ -1,6 +1,8 @@
 import type { ResolveDns } from "@delegate/runtime/security";
 import { systemResolveDns } from "@delegate/runtime/server";
 
+import { isInteropEnabled } from "@/flags";
+
 import { type SecretBox, secretBoxFromEnv, SecretStoreError } from "../secrets";
 import { createWebhookTransport, type WebhookTransport } from "./transport";
 
@@ -10,6 +12,8 @@ export interface WebhookRuntime {
   resolveDns: ResolveDns;
   box: () => SecretBox | null;
   now: () => Date;
+  standardHeaders: () => boolean;
+  taskPushes: () => boolean;
 }
 
 function logFailure(error: unknown): void {
@@ -56,6 +60,8 @@ function defaultRuntime(): WebhookRuntime {
     resolveDns: systemResolveDns,
     box: boxFromEnvironment,
     now: () => new Date(),
+    standardHeaders: () => isInteropEnabled("standardWebhooks", process.env),
+    taskPushes: () => isInteropEnabled("a2a", process.env),
   };
   return holder.__delegateWebhookRuntime;
 }

@@ -14,6 +14,7 @@ export const CAPABILITIES = {
   sandboxWrite: "sandbox.write",
   sandboxExec: "sandbox.exec",
   sitePublish: "site.publish",
+  runChild: "run.child",
 } as const;
 
 export type Capability = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
@@ -25,6 +26,7 @@ export const SIDE_EFFECT_CAPABILITIES: readonly Capability[] = [
   CAPABILITIES.webhookSend,
   CAPABILITIES.connectorWrite,
   CAPABILITIES.sitePublish,
+  CAPABILITIES.runChild,
 ];
 
 export const EGRESS_CAPABILITIES: readonly Capability[] = [
@@ -41,14 +43,20 @@ export const CONNECTOR_CAPABILITIES: readonly Capability[] = [
   CAPABILITIES.connectorWrite,
 ];
 
-export function withConnectorAccess(base: Policy, connectorHosts: readonly string[]): Policy {
+export function withConnectorAccess(
+  base: Policy,
+  connectorHosts: readonly string[],
+  options: { capabilities?: boolean } = {},
+): Policy {
   if (connectorHosts.length === 0) return base;
+  const widenCapabilities = options.capabilities ?? true;
   return PolicySchema.parse({
     ...base,
     id: `${base.id}+connectors`,
     rules: [
       ...base.rules.map((rule) =>
-        rule.kind === "capability_allowlist" || rule.kind === "egress_allowlist"
+        rule.kind === "egress_allowlist" ||
+        (widenCapabilities && rule.kind === "capability_allowlist")
           ? {
               ...rule,
               capabilities: [...new Set([...rule.capabilities, ...CONNECTOR_CAPABILITIES])],

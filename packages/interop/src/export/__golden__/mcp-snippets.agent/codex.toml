@@ -1,0 +1,3 @@
+[mcp_servers.delegate]
+url = "https://delegate.example/api/mcp"
+http_headers = { "Authorization" = "Bearer <DELEGATE_TOKEN>" }

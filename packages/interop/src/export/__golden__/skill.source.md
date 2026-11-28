@@ -1,0 +1,6 @@
+# Skill folder: sources (read 2026-11-28)
+
+- Agent Skills, https://agentskills.io/specification: folder with `SKILL.md` and optional `scripts/`, `references/`, `assets/`. Frontmatter `name` (required, 1-64 characters, `a-z`, `0-9` and `-`, no leading, trailing or doubled hyphen, equal to the folder name), `description` (required, 1-1,024 characters), optional `license`, `compatibility` (1-500 characters), `metadata` (string map), `allowed-tools`. Validator: `skills-ref validate <folder>` (not available offline here, so the rules are asserted in `export.test.ts`).
+- OpenClaw, https://docs.openclaw.ai/tools/skills: `metadata.openclaw` keys `requires.env`, `requires.bins`, `primaryEnv`, `homepage` and others; nested YAML metadata is flattened to JSON and parsed as JSON5, so block YAML is accepted.
+- Hermes Agent, https://hermes-agent.nousresearch.com/docs/user-guide/features/skills: `metadata.hermes.tags`, `metadata.hermes.category`, `requires_tools`; `required_environment_variables` is top level, a list of objects with `name`, `prompt`, `help`, `required_for`.
+- Conflict: agentskills.io describes `metadata` as a string map, while OpenClaw and Hermes document nested objects. The export follows OpenClaw and Hermes, which read these keys; `skills-ref validate` may warn about it.

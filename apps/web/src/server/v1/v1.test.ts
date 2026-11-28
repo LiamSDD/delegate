@@ -10,6 +10,7 @@ import {
   ErrorEnvelopeSchema,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_REPLAYED_HEADER,
+  META_OPERATION_IDS,
   MISSION_IDS,
   OPERATIONS,
   PlanDecisionResultSchema,
@@ -169,8 +170,16 @@ describe("v1 authentication", () => {
       ["PATCH", `/embeds/${run.id}`, { origins: ["https://a.example"] }],
       ["DELETE", `/embeds/${run.id}`],
       ["POST", `/embeds/${run.id}/activation`, {}],
+      ["GET", "/agents"],
+      ["POST", "/agents", { spec: {} }],
+      ["GET", `/agents/${run.id}`],
+      ["PATCH", `/agents/${run.id}`, { spec: {}, version: 1 }],
+      ["DELETE", `/agents/${run.id}`],
+      ["POST", `/agents/${run.id}/runs`, { message: "hi" }],
+      ["POST", "/hooks", { target_url: "https://hooks.example.com/x", event: "run.completed" }],
+      ["DELETE", `/hooks/${run.id}`],
     ];
-    expect(calls).toHaveLength(Object.keys(OPERATIONS).length - 1);
+    expect(calls).toHaveLength(Object.keys(OPERATIONS).length - META_OPERATION_IDS.length);
     for (const bad of ["nope", `${token.slice(0, -2)}xx`, ""]) {
       for (const [method, path, body] of calls) {
         const response = await send(method, path, { token: bad, body });

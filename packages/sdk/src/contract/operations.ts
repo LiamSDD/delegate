@@ -2,6 +2,9 @@ import { z } from "zod";
 
 import { type ApiErrorCode } from "./errors";
 import {
+  AgentIdParamsSchema,
+  AgentListSchema,
+  AgentSchema,
   API_BASE_PATH,
   ApprovePlanRequestSchema,
   ArtifactListSchema,
@@ -11,8 +14,14 @@ import {
   AssistantListSchema,
   ChatAnswerSchema,
   ChatRequestSchema,
+  CreateAgentRequestSchema,
+  CreatedAgentSchema,
+  UpdatedAgentSchema,
   CreateRunRequestSchema,
   DeletedSchema,
+  NoContentSchema,
+  RunAgentRequestSchema,
+  UpdateAgentRequestSchema,
   ModelCredentialIdParamsSchema,
   ModelCredentialTestSchema,
   ModelSettingsRequestSchema,
@@ -47,6 +56,7 @@ import {
   StudioVersionListSchema,
   UpdateEmbedOriginsRequestSchema,
 } from "./studio";
+import { HookIdParamsSchema, HookSubscriptionSchema, SubscribeHookRequestSchema } from "./webhooks";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -56,6 +66,11 @@ export const OPERATION_TAGS = [
   { name: "Plans", description: "Decide the plan a run proposes before it starts working." },
   { name: "Artifacts", description: "Deliverables, source snapshots and intermediate results." },
   { name: "Assistants", description: "Assistants built by build-agent runs." },
+  {
+    name: "Agents",
+    description:
+      "Saved agents: instructions, tools, knowledge and triggers, run as a mission under their own policy.",
+  },
   {
     name: "Models",
     description: "Saved model keys for any provider, which model each role uses, and spend caps.",
@@ -68,6 +83,11 @@ export const OPERATION_TAGS = [
     name: "Embeds",
     description:
       "Put a Studio build on sites you list with one script tag. Static builds are scanned and approved by the owner first.",
+  },
+  {
+    name: "Hooks",
+    description:
+      "REST Hook subscriptions: Zapier, Make and Activepieces subscribe a URL to one event and unsubscribe it later.",
   },
   { name: "Meta", description: "This document." },
 ] as const;
@@ -90,7 +110,7 @@ export interface OperationSpec<
   bodyRequired: boolean;
   maxBodyBytes: number;
   response: Result;
-  status: 200 | 201 | 202;
+  status: 200 | 201 | 202 | 204;
   errors: readonly ApiErrorCode[];
   authenticated: boolean;
   idempotencyKey: boolean;
@@ -109,6 +129,8 @@ function operation<
 const SMALL_BODY_BYTES = 8 * 1024;
 const CHAT_BODY_BYTES = 64 * 1024;
 const STUDIO_BODY_BYTES = 16 * 1024;
+const AGENT_BODY_BYTES = 256 * 1024;
+const AGENT_RUN_BODY_BYTES = 40 * 1024;
 
 const missionTable = MISSION_IDS.map((id) => {
   const rule = MISSION_INPUT_RULES[id];
@@ -120,6 +142,14 @@ const missionTable = MISSION_IDS.map((id) => {
 export const OpenApiDocumentSchema = z
   .record(z.string(), z.unknown())
   .describe("An OpenAPI 3.1 document.");
+
+export const OpenApi30DocumentSchema = z
+  .record(z.string(), z.unknown())
+  .describe("An OpenAPI 3.0 document.");
+
+export const Swagger2DocumentSchema = z
+  .record(z.string(), z.unknown())
+  .describe("A Swagger 2.0 document.");
 
 export const OPERATIONS = {
   createRun: operation({
@@ -706,6 +736,180 @@ export const OPERATIONS = {
     idempotencyKey: true,
     eventStream: null,
   }),
+  listAgents: operation({
+    method: "GET",
+    path: "/agents",
+    tag: "Agents",
+    summary: "List saved agents",
+    description:
+      "The workspace's saved agents, most recently changed first. Archived agents are left out.",
+    params: undefined,
+    query: undefined,
+    body: undefined,
+    bodyRequired: false,
+    maxBodyBytes: 0,
+    response: AgentListSchema,
+    status: 200,
+    errors: ["not_found"],
+    authenticated: true,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
+  createAgent: operation({
+    method: "POST",
+    path: "/agents",
+    tag: "Agents",
+    summary: "Save a new agent",
+    description:
+      "Saves an agent definition. An agent with a website knowledge source also starts a Build-an-Agent run that indexes the site; its id is `indexRunId`.",
+    params: undefined,
+    query: undefined,
+    body: CreateAgentRequestSchema,
+    bodyRequired: true,
+    maxBodyBytes: AGENT_BODY_BYTES,
+    response: CreatedAgentSchema,
+    status: 201,
+    errors: [
+      "invalid_request",
+      "invalid_json",
+      "unsupported_media_type",
+      "slug_taken",
+      "agent_limit",
+      "not_found",
+    ],
+    authenticated: true,
+    idempotencyKey: true,
+    eventStream: null,
+  }),
+  getAgent: operation({
+    method: "GET",
+    path: "/agents/{agentId}",
+    tag: "Agents",
+    summary: "Get a saved agent",
+    description: "One saved agent by id or slug, with its full definition and current version.",
+    params: AgentIdParamsSchema,
+    query: undefined,
+    body: undefined,
+    bodyRequired: false,
+    maxBodyBytes: 0,
+    response: AgentSchema,
+    status: 200,
+    errors: ["not_found", "invalid_request"],
+    authenticated: true,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
+  updateAgent: operation({
+    method: "PATCH",
+    path: "/agents/{agentId}",
+    tag: "Agents",
+    summary: "Change a saved agent",
+    description:
+      "Replaces the definition. Send the version you read: when someone saved the agent since, the answer is 409 `version_conflict` and nothing changes. A website knowledge source that is not indexed yet starts a Build-an-Agent run that indexes it; its id is `indexRunId`.",
+    params: AgentIdParamsSchema,
+    query: undefined,
+    body: UpdateAgentRequestSchema,
+    bodyRequired: true,
+    maxBodyBytes: AGENT_BODY_BYTES,
+    response: UpdatedAgentSchema,
+    status: 200,
+    errors: [
+      "invalid_request",
+      "invalid_json",
+      "unsupported_media_type",
+      "not_found",
+      "version_conflict",
+      "slug_taken",
+    ],
+    authenticated: true,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
+  archiveAgent: operation({
+    method: "DELETE",
+    path: "/agents/{agentId}",
+    tag: "Agents",
+    summary: "Archive a saved agent",
+    description:
+      "Archives the agent: it leaves the list, its trigger token stops working, and its past runs stay readable.",
+    params: AgentIdParamsSchema,
+    query: undefined,
+    body: undefined,
+    bodyRequired: false,
+    maxBodyBytes: 0,
+    response: NoContentSchema,
+    status: 204,
+    errors: ["not_found"],
+    authenticated: true,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
+  runAgent: operation({
+    method: "POST",
+    path: "/agents/{agentId}/runs",
+    tag: "Agents",
+    summary: "Send a saved agent a message",
+    description:
+      "Starts a run of the agent's saved definition with this message. The definition always comes from the server, never from the request. Follow the run like any other; its deliverable is the reply.",
+    params: AgentIdParamsSchema,
+    query: undefined,
+    body: RunAgentRequestSchema,
+    bodyRequired: true,
+    maxBodyBytes: AGENT_RUN_BODY_BYTES,
+    response: RunSchema,
+    status: 201,
+    errors: ["invalid_request", "invalid_json", "unsupported_media_type", "not_found"],
+    authenticated: true,
+    idempotencyKey: true,
+    eventStream: null,
+  }),
+  subscribeHook: operation({
+    method: "POST",
+    path: "/hooks",
+    tag: "Hooks",
+    summary: "Subscribe a URL to an event",
+    description:
+      "Adds a webhook endpoint for one event, the REST Hook pattern of Zapier, Make and Activepieces. The URL rules and the limit of 5 endpoints per workspace are those of Settings → Webhooks, and deliveries are signed the same way. Answers `not_found` while this deployment has it switched off.",
+    params: undefined,
+    query: undefined,
+    body: SubscribeHookRequestSchema,
+    bodyRequired: true,
+    maxBodyBytes: SMALL_BODY_BYTES,
+    response: HookSubscriptionSchema,
+    status: 201,
+    errors: [
+      "invalid_request",
+      "invalid_json",
+      "invalid_url",
+      "unsupported_media_type",
+      "endpoint_exists",
+      "endpoint_limit",
+      "not_found",
+      "unavailable",
+    ],
+    authenticated: true,
+    idempotencyKey: true,
+    eventStream: null,
+  }),
+  unsubscribeHook: operation({
+    method: "DELETE",
+    path: "/hooks/{hookId}",
+    tag: "Hooks",
+    summary: "Unsubscribe",
+    description:
+      "Deletes the endpoint subscribe created, with its delivery history. Another workspace's id answers `not_found`.",
+    params: HookIdParamsSchema,
+    query: undefined,
+    body: undefined,
+    bodyRequired: false,
+    maxBodyBytes: 0,
+    response: NoContentSchema,
+    status: 204,
+    errors: ["not_found"],
+    authenticated: true,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
   getOpenApi: operation({
     method: "GET",
     path: "/openapi.json",
@@ -724,7 +928,48 @@ export const OPERATIONS = {
     idempotencyKey: false,
     eventStream: null,
   }),
+  getOpenApi30: operation({
+    method: "GET",
+    path: "/openapi-3.0.json",
+    tag: "Meta",
+    summary: "This API as OpenAPI 3.0",
+    description:
+      "The same operations converted to OpenAPI 3.0.3, for importers that do not read 3.1, such as Azure AI Foundry and older code generators. Webhooks are under `x-webhooks`. No token needed. Answers `not_found` while this deployment has it switched off.",
+    params: undefined,
+    query: undefined,
+    body: undefined,
+    bodyRequired: false,
+    maxBodyBytes: 0,
+    response: OpenApi30DocumentSchema,
+    status: 200,
+    errors: ["not_found"],
+    authenticated: false,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
+  getSwagger2: operation({
+    method: "GET",
+    path: "/swagger.json",
+    tag: "Meta",
+    summary: "This API as Swagger 2.0",
+    description:
+      "The same operations converted to Swagger 2.0, for Power Automate and Copilot Studio custom connectors. The bearer token is an `Authorization` header holding `Bearer dlg_…`. No token needed. Answers `not_found` while this deployment has it switched off.",
+    params: undefined,
+    query: undefined,
+    body: undefined,
+    bodyRequired: false,
+    maxBodyBytes: 0,
+    response: Swagger2DocumentSchema,
+    status: 200,
+    errors: ["not_found"],
+    authenticated: false,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
 } as const;
+
+export const META_OPERATION_IDS = ["getOpenApi", "getOpenApi30", "getSwagger2"] as const;
+export type MetaOperationId = (typeof META_OPERATION_IDS)[number];
 
 export type OperationId = keyof typeof OPERATIONS;
 export const OPERATION_IDS = Object.keys(OPERATIONS) as OperationId[];

@@ -7,6 +7,7 @@ import {
   DelegateApiError,
   DelegateConnectionError,
   DelegateResponseError,
+  DelegateTimeoutError,
   isCancelled,
   MISSION_IDS,
   MISSION_INPUT_RULES,
@@ -19,7 +20,6 @@ import {
   STUDIO_CODE_TEMPLATE_IDS,
   STUDIO_TIERS,
   type StudioTier,
-  DelegateTimeoutError,
   type CreateEmbedRequest,
 } from "@delegate/sdk";
 
@@ -91,12 +91,15 @@ Usage
   delegate studio status <project-id> [--json]
   delegate studio embed <project-id> --origin <url>... [--deployment <url>] [--json]
   delegate studio update-embed <embed-id> [--json]
+  delegate agents list [--json]
+  delegate agents run <slug> <message> [--wait] [--timeout <seconds>] [--json]
 
 Missions and their input
 ${missionLines.join("\n")}
 
 Options
   --watch, -w            Stream the run until it finishes (run)
+  --wait                 Wait for the agent's reply and print it (agents run)
   --follow, -f           Keep streaming until the run finishes (runs events)
   --json                 Machine-readable output; with --watch or --follow, one JSON object per line
   --verbose              Also show tool calls and agent messages while streaming
@@ -142,6 +145,7 @@ export const OPTIONS = {
   version: { type: "boolean" },
   json: { type: "boolean" },
   watch: { type: "boolean", short: "w" },
+  wait: { type: "boolean" },
   follow: { type: "boolean", short: "f" },
   verbose: { type: "boolean" },
   "api-url": { type: "string" },
@@ -164,7 +168,6 @@ export const OPTIONS = {
   output: { type: "string", short: "o" },
   tier: { type: "string" },
   template: { type: "string" },
-  wait: { type: "boolean" },
   origin: { type: "string", multiple: true },
   deployment: { type: "string" },
 } as const satisfies ParseArgsConfig["options"];
@@ -751,6 +754,86 @@ async function studio(io: CliIo, invocation: Invocation): Promise<ExitCode> {
   );
 }
 
+function replyText(run: Run): string | null {
+  const content = run.deliverable?.content;
+  if (typeof content === "string") return content;
+  if (content !== null && typeof content === "object" && "text" in content) {
+    const text = content.text;
+    if (typeof text === "string") return text;
+  }
+  return run.summary;
+}
+
+async function agents(io: CliIo, invocation: Invocation): Promise<ExitCode> {
+  const { flags } = invocation;
+  const [action, ...rest] = invocation.positionals;
+  const json = flags.json === true;
+  if (action === "list") {
+    exactly(rest, [], "agents list");
+    const { client } = await connect(io, flags);
+    const list = await client.agents.list({ signal: io.signal });
+    if (json) printJson(io, { data: list });
+    else if (list.length === 0)
+      line(io, "No saved agents yet. Create one in the web app under Agents.");
+    else
+      for (const agent of list)
+        line(
+          io,
+          `${plain(agent.slug, 48).padEnd(24)} ${plain(agent.name, 64)}${agent.description === "" ? "" : `  ${plain(agent.description, 80)}`}`,
+        );
+    return EXIT.ok;
+  }
+  if (action === "run") {
+    const [slug = "", message = ""] = exactly(rest, ["slug", "message"], "agents run");
+    const timeoutSeconds = integer(flags.timeout, "timeout", 1, 86_400);
+    const { client } = await connect(io, flags);
+    const created = await client.agents.run(
+      slug,
+      { message },
+      {
+        signal: io.signal,
+        ...(flags["idempotency-key"] === undefined
+          ? {}
+          : { idempotencyKey: flags["idempotency-key"] }),
+      },
+    );
+    if (flags.wait !== true) {
+      if (json) printJson(io, created);
+      else {
+        line(io, `Started ${plain(slug, 48)} run ${created.id}`);
+        line(io, `Open:   ${created.webUrl}`);
+        line(io, `Reply:  delegate runs get ${created.id}`);
+      }
+      return EXIT.ok;
+    }
+    let finished: Run;
+    try {
+      finished = await client.runs.wait(created.id, {
+        signal: io.signal,
+        ...(timeoutSeconds === undefined ? {} : { timeoutMs: timeoutSeconds * 1000 }),
+      });
+    } catch (error) {
+      if (!(error instanceof DelegateTimeoutError)) throw error;
+      io.stderr(
+        `Still running after ${duration(error.timeoutMs)}: delegate runs get ${created.id}\n`,
+      );
+      return EXIT.timedOut;
+    }
+    if (json) printJson(io, finished);
+    else if (finished.status === "completed") {
+      const text = replyText(finished);
+      io.stdout(text === null ? "The agent finished without a reply.\n" : `${text.trimEnd()}\n`);
+    } else for (const text of renderRun(finished)) line(io, text);
+    return outcomeCode(finished);
+  }
+  throw usage(
+    action === undefined
+      ? "Usage: delegate agents <list|run>"
+      : `Unknown command "agents ${plain(action, 40)}".`,
+    "Run `delegate --help` for the commands.",
+  );
+}
+
 function isAbort(error: unknown): boolean {
   return error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
 }
@@ -855,6 +938,7 @@ const COMMANDS: Record<
   runs,
   artifacts,
   studio,
+  agents,
   "approve-plan": (io, invocation) => decidePlan(io, invocation, "approve"),
   "reject-plan": (io, invocation) => decidePlan(io, invocation, "reject"),
 };

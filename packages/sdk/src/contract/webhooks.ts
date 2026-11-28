@@ -28,6 +28,15 @@ export const WEBHOOK_HEADERS = {
   event: "delegate-event",
 } as const;
 
+export const STANDARD_WEBHOOK_HEADERS = {
+  id: "webhook-id",
+  timestamp: "webhook-timestamp",
+  signature: "webhook-signature",
+} as const;
+
+export const STANDARD_WEBHOOK_SIGNATURE_VERSION = "v1" as const;
+export const STANDARD_WEBHOOK_SECRET_PREFIX = "whsec_" as const;
+
 export const WEBHOOK_SIGNATURE_VERSION = "v1" as const;
 export const WEBHOOK_TOLERANCE_SECONDS = 300;
 export const WEBHOOK_SECRET_PREFIX = "dlgwh_" as const;
@@ -124,3 +133,29 @@ export const WEBHOOK_SCHEMAS: Record<WebhookEventType, z.ZodType> = {
   "run.cancelled": RunCancelledWebhookSchema,
   "approval.requested": ApprovalRequestedWebhookSchema,
 };
+
+export const SubscribeHookRequestSchema = z
+  .strictObject({
+    target_url: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2048)
+      .describe("Where to POST the event: https on the default port, a public host."),
+    event: WebhookEventTypeSchema.describe("The one event this subscription receives."),
+  })
+  .describe("A REST Hook subscription, as Zapier, Make and Activepieces send it.");
+
+export const HookSubscriptionSchema = z
+  .strictObject({
+    id: z.uuid().describe("Pass it to DELETE /hooks/{hookId} to unsubscribe."),
+    event: WebhookEventTypeSchema,
+    targetUrl: z.string(),
+  })
+  .describe(
+    "The new subscription. It is an ordinary webhook endpoint of the workspace; its signing secret is not returned here, rotate it in Settings → Webhooks to read one.",
+  );
+
+export const HookIdParamsSchema = z.strictObject({
+  hookId: z.string().min(1).max(64).describe("The id subscribe returned."),
+});

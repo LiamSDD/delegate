@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   CODE_TIER_FOR_GUESTS,
   codeTierGuestFlags,
+  INTEROP,
   isByokEnabled,
   isCodeTierOpenTo,
   HEALTH,
   isFakeRunnerEnabled,
   isHealthEnabled,
+  isInteropEnabled,
   isOwnerModeEnabled,
   isShipAPrEnabled,
   isStudioEnabled,
@@ -165,5 +167,60 @@ describe("the Studio kill switch", () => {
       false,
     );
     expect(isStudioEnabled({ NODE_ENV: "production" }, "codeTier")).toBe(true);
+  });
+});
+
+describe("INTEROP", () => {
+  it("ships the flags whose interop red-team area passed, the rest off", () => {
+    expect(INTEROP).toEqual({
+      agentBuilder: true,
+      agentTriggers: false,
+      mcp2026: true,
+      mcpTasks: true,
+      mcpOAuth: false,
+      a2a: false,
+      openapiLegacy: true,
+      standardWebhooks: true,
+      exports: true,
+      gohighlevel: false,
+      integrationsPage: true,
+    });
+    expect(Object.keys(INTEROP).sort()).toEqual(
+      [
+        "a2a",
+        "agentBuilder",
+        "agentTriggers",
+        "exports",
+        "gohighlevel",
+        "integrationsPage",
+        "mcp2026",
+        "mcpOAuth",
+        "mcpTasks",
+        "openapiLegacy",
+        "standardWebhooks",
+      ].sort(),
+    );
+  });
+
+  it("opens a surface only by its code constant, or DELEGATE_INTEROP=1 outside production", () => {
+    expect(isInteropEnabled("gohighlevel", { NODE_ENV: "production" })).toBe(false);
+    expect(isInteropEnabled("gohighlevel", { NODE_ENV: "production", DELEGATE_INTEROP: "1" })).toBe(
+      false,
+    );
+    expect(isInteropEnabled("a2a", { NODE_ENV: "production" }, { ...INTEROP, a2a: false })).toBe(
+      false,
+    );
+    expect(
+      isInteropEnabled("gohighlevel", { NODE_ENV: "development", DELEGATE_INTEROP: "1" }),
+    ).toBe(true);
+    expect(
+      isInteropEnabled("gohighlevel", { NODE_ENV: "development", DELEGATE_INTEROP: "true" }),
+    ).toBe(false);
+    expect(isInteropEnabled("a2a", { NODE_ENV: "production" }, { ...INTEROP, a2a: true })).toBe(
+      true,
+    );
+    expect(
+      isInteropEnabled("gohighlevel", { NODE_ENV: "production" }, { ...INTEROP, a2a: true }),
+    ).toBe(false);
   });
 });

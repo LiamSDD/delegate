@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { API_ERROR_CODES, API_ERROR_STATUS } from "./errors";
 import { COMPONENT_SCHEMAS, buildOpenApiDocument, openApiRoutes } from "./openapi";
-import { OPERATION_IDS, OPERATIONS, operationErrors, operationPath } from "./operations";
+import {
+  META_OPERATION_IDS,
+  OPERATION_IDS,
+  OPERATIONS,
+  operationErrors,
+  operationPath,
+} from "./operations";
 import { WEBHOOK_EVENT_TYPES } from "./webhooks";
 
 const document = buildOpenApiDocument();
@@ -125,13 +131,15 @@ describe("OpenAPI document", () => {
     }
   });
 
-  it("requires a bearer token everywhere except for the document itself", () => {
+  it("requires a bearer token everywhere except for the documents themselves", () => {
     for (const id of OPERATION_IDS) {
       const spec = OPERATIONS[id];
       const operation = document.paths[spec.path]?.[spec.method.toLowerCase()];
       expect(operation?.security, id).toEqual(spec.authenticated ? [{ bearerAuth: [] }] : []);
     }
-    expect(OPERATION_IDS.filter((id) => !OPERATIONS[id].authenticated)).toEqual(["getOpenApi"]);
+    expect(OPERATION_IDS.filter((id) => !OPERATIONS[id].authenticated)).toEqual([
+      ...META_OPERATION_IDS,
+    ]);
   });
 
   it("offers Idempotency-Key on every POST and nowhere else", () => {
@@ -174,6 +182,37 @@ describe("OpenAPI document", () => {
         "delegate-event",
       ]);
     }
+  });
+
+  it("publishes the six agent operations under the Agents tag, each once", () => {
+    const ids: string[] = [];
+    for (const methods of Object.values(document.paths))
+      for (const operation of Object.values(methods)) ids.push(String(operation.operationId));
+    expect(new Set(ids).size).toBe(ids.length);
+    const agents = [
+      "listAgents",
+      "createAgent",
+      "getAgent",
+      "updateAgent",
+      "archiveAgent",
+      "runAgent",
+    ];
+    for (const id of agents) {
+      expect(ids, id).toContain(id);
+      const spec = OPERATIONS[id as keyof typeof OPERATIONS];
+      expect(spec.tag, id).toBe("Agents");
+      expect(document.paths[spec.path]?.[spec.method.toLowerCase()]?.tags, id).toEqual(["Agents"]);
+    }
+    const item = document.paths["/agents/{agentId}"];
+    expect(item?.patch?.operationId).toBe("updateAgent");
+    const conflict = (item?.patch?.responses as Record<string, { description: string }>)["409"];
+    expect(conflict?.description).toContain("`version_conflict`");
+    const archived = (item?.delete?.responses as Record<string, { content?: unknown }>)["204"];
+    expect(archived).toBeDefined();
+    expect(archived?.content).toBeUndefined();
+    const run = document.paths["/agents/{agentId}/runs"]?.post;
+    expect(run?.operationId).toBe("runAgent");
+    expect(Object.keys(run?.responses as object)).toContain("201");
   });
 
   it("gives every error code a status", () => {

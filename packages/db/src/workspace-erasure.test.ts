@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { withTenant } from "./client";
 import {
+  a2aPushConfigs,
   apiTokens,
   idempotencyKeys,
   webhookDeliveries,
@@ -16,6 +17,7 @@ import {
   assistants,
   auditLog,
   chunks,
+  customAgents,
   documents,
   githubInstallations,
   mcpConnectors,
@@ -26,6 +28,8 @@ import {
   modelSettings,
   modelSpend,
   modelSpendRuns,
+  oauthCodes,
+  oauthGrants,
   orgs,
   playbooks,
   policies,
@@ -74,6 +78,9 @@ const ERASED_DIRECTLY = [
   "model_settings",
   "model_spend",
   "model_spend_runs",
+  "custom_agents",
+  "oauth_grants",
+  "oauth_codes",
 ] as const;
 
 const ERASED_BY_CASCADE = [
@@ -91,6 +98,7 @@ const ERASED_BY_CASCADE = [
   "studio_public_links",
   "studio_public_reports",
   "model_role_assignments",
+  "a2a_push_configs",
 ] as const;
 
 const KEPT = ["members", "studio_sandbox_cpu"] as const;
@@ -148,6 +156,10 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["model_settings", modelSettings, modelSettings.workspaceId],
   ["model_spend", modelSpend, modelSpend.workspaceId],
   ["model_spend_runs", modelSpendRuns, modelSpendRuns.workspaceId],
+  ["custom_agents", customAgents, customAgents.workspaceId],
+  ["oauth_grants", oauthGrants, oauthGrants.workspaceId],
+  ["oauth_codes", oauthCodes, oauthCodes.workspaceId],
+  ["a2a_push_configs", a2aPushConfigs, a2aPushConfigs.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {
@@ -460,6 +472,32 @@ describe("delete_workspace_data", () => {
     });
     await db.insert(modelSettings).values({ workspaceId: a.workspace.id });
     await db.insert(modelSpend).values({ workspaceId: a.workspace.id, month: "2026-11-01" });
+    await db.insert(customAgents).values({
+      workspaceId: a.workspace.id,
+      slug: "erased",
+      spec: { slug: "erased" },
+      specHash: "e".repeat(64),
+    });
+    const [grant] = await db
+      .insert(oauthGrants)
+      .values({
+        workspaceId: a.workspace.id,
+        createdBy: ids.ownerA,
+        clientId: "https://client.example/oauth.json",
+        clientName: "Client",
+        redirectUri: "https://client.example/callback",
+        resource: "https://delegate.example/api/mcp",
+        scopes: ["missions:run"],
+      })
+      .returning({ id: oauthGrants.id });
+    await db.insert(oauthCodes).values({
+      workspaceId: a.workspace.id,
+      createdBy: ids.ownerA,
+      grantId: grant?.id ?? "",
+      codeSha256: "c".repeat(64),
+      codeChallenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      expiresAt: new Date(Date.now() + 60_000),
+    });
 
     const result = await erase(ids.ownerA, a.workspace.id);
     expect(result.counts).toEqual({
@@ -495,6 +533,9 @@ describe("delete_workspace_data", () => {
       modelSettings: 1,
       modelSpend: 1,
       modelSpendRuns: 0,
+      customAgents: 1,
+      oauthGrants: 1,
+      oauthCodes: 1,
       auditEntries: 1,
     });
 

@@ -1,0 +1,7 @@
+# Dify DSL: sources (read 2026-11-28)
+
+- https://docs.dify.ai/en/cli/create-and-update-apps-from-dsl-files: a DSL file carries a `version`; a version newer than the server's imports as `pending`. Secrets export blank.
+- Dify 1.20.0 (latest release, 2026-11-18), `api/constants/dsl_version.py`: `CURRENT_APP_DSL_VERSION = "0.7.0"`; `api/services/dsl_version.py`: an older minor version imports with warnings, the same version imports cleanly.
+- Dify 1.20.0 fixture `api/tests/fixtures/workflow/http_request_with_json_tool_workflow.yml`: top-level `app {description, icon, icon_background, mode, name, use_icon_as_answer_icon}`, `dependencies`, `kind: app`, `version`, `workflow {conversation_variables, environment_variables, features, graph {edges, nodes, viewport}}`; nodes `{data, height, id, position, positionAbsolute, selected, sourcePosition, targetPosition, type: custom, width}`; edges `{data {isInIteration, isInLoop, sourceType, targetType}, id, source, sourceHandle, target, targetHandle, type: custom, zIndex}`.
+- HTTP Request node data (`type: http-request`): `method`, `url`, `authorization {type: api-key, config {type: bearer, api_key, header}}` (1.20.0 `api/tests/e2e_tests/middleware/workflow/nodes/test_http.py`), `headers`, `params`, `body {type: json, data: [{key, type: text, value}]}`, `timeout`, `retry_config`.
+- No YAML library is in the workspace, so `yaml.ts` writes a fixed block subset with every string double-quoted (valid YAML 1.1 and 1.2), and the test parses that subset back.

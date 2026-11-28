@@ -28,6 +28,10 @@
     "./studio-embeds": {
       "types": "./src/studio-embeds/index.ts",
       "default": "./src/studio-embeds/index.ts"
+    },
+    "./custom-agents": {
+      "types": "./src/custom-agents/index.ts",
+      "default": "./src/custom-agents/index.ts"
     }
   },
   "scripts": {

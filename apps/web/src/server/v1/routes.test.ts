@@ -6,7 +6,9 @@ import { API_BASE_PATH, buildOpenApiDocument, OPERATIONS } from "@delegate/sdk/c
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { handleOpenApi } from "./router";
+import { INTEROP, isInteropEnabled } from "@/flags";
+
+import { handleMetaDocument, handleOpenApi } from "./router";
 
 const V1_DIR = path.join(import.meta.dirname, "..", "..", "app", "api", "v1");
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
@@ -89,7 +91,14 @@ describe("v1 routes and the OpenAPI document", () => {
         new Request(`https://delegate.example${API_BASE_PATH}${path}`, { method }),
         { params: Promise.resolve(undefined) },
       );
-      expect(response.status, route).toBe(path === "/openapi.json" ? 200 : 401);
+      const legacyStatus = isInteropEnabled("openapiLegacy", process.env) ? 200 : 404;
+      const expected =
+        path === "/openapi.json"
+          ? 200
+          : path === "/openapi-3.0.json" || path === "/swagger.json"
+            ? legacyStatus
+            : 401;
+      expect(response.status, route).toBe(expected);
     }
   });
 
@@ -121,5 +130,43 @@ describe("v1 routes and the OpenAPI document", () => {
       expect(body.error.code).toBe("not_found");
       expect(body.error.message.length).toBeLessThan(300);
     }
+  });
+});
+
+describe("OpenAPI 3.0 and Swagger 2.0 documents", () => {
+  const on = { env: {}, flags: { ...INTEROP, openapiLegacy: true } };
+  const off = { env: {}, flags: { ...INTEROP, openapiLegacy: false } };
+  const request = (path: string) =>
+    new Request(`https://delegate.example${API_BASE_PATH}${path}`, {
+      headers: { "x-forwarded-host": "agents.delegate.example" },
+    });
+
+  it("serves OpenAPI 3.0 and Swagger 2.0 while openapiLegacy is on", async () => {
+    const openapi30 = handleMetaDocument("getOpenApi30", request("/openapi-3.0.json"), on);
+    expect(openapi30.status).toBe(200);
+    expect(openapi30.headers.get("cache-control")).toContain("max-age");
+    expect(z.object({ openapi: z.literal("3.0.3") }).parse(await openapi30.json())).toBeTruthy();
+    const swagger = handleMetaDocument("getSwagger2", request("/swagger.json"), on);
+    expect(swagger.status).toBe(200);
+    const body = z
+      .object({ swagger: z.literal("2.0"), host: z.string(), basePath: z.string() })
+      .parse(await swagger.json());
+    expect(body.host).toBe("agents.delegate.example");
+    expect(body.basePath).toBe(API_BASE_PATH);
+  });
+
+  it("answers not_found for both while openapiLegacy is off, and keeps serving 3.1", async () => {
+    for (const [id, path] of [
+      ["getOpenApi30", "/openapi-3.0.json"],
+      ["getSwagger2", "/swagger.json"],
+    ] as const) {
+      const response = handleMetaDocument(id, request(path), off);
+      expect(response.status, id).toBe(404);
+      const error = z
+        .object({ error: z.object({ code: z.string() }) })
+        .parse(await response.json());
+      expect(error.error.code).toBe("not_found");
+    }
+    expect(handleMetaDocument("getOpenApi", request("/openapi.json"), off).status).toBe(200);
   });
 });
