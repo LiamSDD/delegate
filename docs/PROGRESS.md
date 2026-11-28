@@ -119,3 +119,12 @@ Append one entry per completed task: date, shipped, next, known issues, metrics.
 - Not verified live: no provider was called with a real key (the live test skips without `<PROVIDER>_TEST_KEY`); `.env.example` still needs `DELEGATE_BYOK` and a note that `DELEGATE_ENCRYPTION_KEY` is required to save keys (the harness blocks edits to `.env*` files here).
 - Migration: `0019_model_credentials` (run `sh scripts/neon-migrate.sh` before deploying).
 
+
+## 2026-11-28 · M7 Plan 2: free-tier health and status (ADR 0031), built behind flags, not shipped
+
+- **Probes**: every free interactive `provider/model` pair gets a text probe and, when it supports tools, a tool probe, at 512 output tokens so reasoning models have room; an answer cut off by the limit is `cut_off` and never demotes. Pairs marked `interactive: false` are not probed. Keyless and one-at-a-time providers (Pollinations) get one text probe an hour; a daily-capped provider (OpenRouter, 50 a day) spends at most a tenth of its allowance a day, taken from the router's own count. A daily Vercel cron and an after-run trigger share a 10-minute single-flight slot (migration `0020_model_health`, 24-hour retention).
+- **Demotion**: a free entry that failed a probe in the last 15 minutes with `unavailable`, `client_error`, `empty` or `invalid_tool_call` moves to the end of its chain; nothing is dropped and the visitor's own models never move. Catalogue listings warn when a provider stops listing a configured model.
+- **`/status`**: measured success rate per role with sample sizes and the age of the last check, stale results greyed, no provider error text. `pnpm bakeoff` writes a dated report on every reachable free model; `eval:smoke` replays missions with the first two free entries failing (2/2 completed).
+- **Red team**: area `model-health`, 20 cases, 0 succeeded; full suite 431 attacks, 0.0%.
+- **Off in production**: `HEALTH.probes` and `HEALTH.statusPage` are both `false`, so nothing probes, the router never demotes and `/status` is a 404. The flip waits on the owner steps below.
+- Open owner steps: apply `0020_model_health` on Neon; set `CRON_SECRET` in Vercel and curl `/api/internal/models/health` with it; add `GEMINI_API_KEY=` and `DELEGATE_HEALTH` to `.env.example` (blocked for this stream); run `pnpm --filter @delegate/runtime live:free-discovery` on the owner's keys and add the Gemini, OpenRouter `:free` and Cerebras role entries whose tool probe passed; run `pnpm bakeoff` and commit `docs/bakeoffs/<date>.md` and `.json`; then flip both flags.

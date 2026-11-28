@@ -24,6 +24,8 @@ The free chain (NVIDIA's free endpoints at about 35 requests a minute per model,
 
 **Status page copy.** `/status` shows measured success rates per role with their sample sizes and the age of the last check. Results older than 2 hours are labelled with their age and greyed; the page never shows stale green. When every free entry failed its last check, it says "No free model answered the last check". It never says "always up", "immaculate" or "guaranteed", and it never renders a key-shaped string.
 
+**Rollout.** `HEALTH.probes` (probes, demotion, the cron route) and `HEALTH.statusPage` (`/status` and its footer link) in `apps/web/src/flags.ts` stay off until migration `0020_model_health` is applied on Neon and the cron route answers with the `CRON_SECRET` bearer. `scripts/m6-plan.test.mjs` holds each flag to the `model-health` red-team area (at least 8 cases for probes, 12 for the public page, results committed): 20 cases cover keys echoed in provider errors, forged and oversized rows, direct writes to the health tables, a hammered probe slot, a day of passes against the free limits, BYOK entries, injected model ids and listings, and stale or future-dated rows.
+
 ## Alternatives rejected
 
 - **An external uptime service.** It costs money or needs an account, which ADR 0003 forbids for the default experience, and it would hold the owner's provider keys outside Delegate.
