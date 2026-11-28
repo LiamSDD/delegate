@@ -13,12 +13,7 @@ import {
   rowsOf,
   type TestDb,
 } from "../testing/pglite";
-import {
-  createDbCodeProjectStore,
-  createDbSandboxMeter,
-  studioCodeMigrationSql,
-  type CodeTenant,
-} from ".";
+import { createDbCodeProjectStore, createDbSandboxMeter, type CodeTenant } from ".";
 
 let harness: Awaited<ReturnType<typeof createTestDb>>;
 let db: TestDb;
@@ -27,9 +22,6 @@ let installation = 5000;
 beforeAll(async () => {
   harness = await createTestDb();
   db = harness.db;
-  for (const statement of studioCodeMigrationSql().split("--> statement-breakpoint")) {
-    if (statement.trim() !== "") await db.execute(sql.raw(statement));
-  }
 });
 
 afterAll(async () => {

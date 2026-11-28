@@ -92,6 +92,20 @@
       "when": 1795696844148,
       "tag": "0013_studio",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795696844149,
+      "tag": "0016_studio_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795696844150,
+      "tag": "0017_studio_public",
+      "breakpoints": true
     }
   ]
 }

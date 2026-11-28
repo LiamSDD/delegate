@@ -1,4 +1,3 @@
-import { migrationsFolderWithStudioCode } from "@delegate/db/studio-code";
 import { SANDBOX_CPU, STUDIO_CODE_COPY, type StudioCodeMissionDeps } from "@delegate/studio";
 import { createFakeStudioCodeDeps } from "@delegate/studio/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -23,7 +22,7 @@ const RUN = "22222222-2222-4222-8222-222222222222";
 let app: AppDatabase;
 
 beforeAll(async () => {
-  app = await createPgliteAppDatabase({ migrationsFolder: migrationsFolderWithStudioCode() });
+  app = await createPgliteAppDatabase();
 });
 
 afterAll(async () => {

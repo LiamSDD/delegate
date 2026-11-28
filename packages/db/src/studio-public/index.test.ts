@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import { fillCounts, PUBLIC_LINK_LIMITS } from "@delegate/studio";
 import { publicationSlug, specHash } from "@delegate/studio/node";
 import { sampleSpec } from "@delegate/studio/testing";
@@ -15,7 +12,6 @@ import {
   asSessionRole,
   createTestDb,
   databaseErrorMessage,
-  migrationsFolder,
   rowsOf,
   type TestDb,
 } from "../testing/pglite";
@@ -29,7 +25,6 @@ import {
   resolvedToPublicLink,
   resolvePublicLinkRow,
   restorePublicLink,
-  STUDIO_PUBLIC_MIGRATION,
   sweepPublicLinks,
   takedownPublicLink,
 } from "./index";
@@ -47,21 +42,9 @@ let harness: Awaited<ReturnType<typeof createTestDb>>;
 let db: TestDb;
 let address = 10;
 
-async function applyPublicMigration(target: TestDb): Promise<void> {
-  const present = await rowsOf(
-    z.object({ name: z.string().nullable() }),
-    target.execute(sql`select to_regclass('public.studio_public_links')::text as name`),
-  );
-  if (present[0]?.name !== null && present[0]?.name !== undefined) return;
-  const text = readFileSync(path.join(migrationsFolder, `${STUDIO_PUBLIC_MIGRATION}.sql`), "utf8");
-  for (const statement of text.split("--> statement-breakpoint"))
-    if (statement.trim() !== "") await target.execute(sql.raw(statement));
-}
-
 beforeAll(async () => {
   harness = await createTestDb();
   db = harness.db;
-  await applyPublicMigration(db);
   await db.execute(sql.raw(`create role ${SITE_LOGIN} login`));
   await db.execute(sql.raw(`grant ${PUBLIC_READER_ROLE} to ${SITE_LOGIN}`));
 }, 120_000);

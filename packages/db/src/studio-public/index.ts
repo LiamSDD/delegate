@@ -8,8 +8,6 @@ import {
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-export const STUDIO_PUBLIC_MIGRATION = "0017_studio_public" as const;
-
 export const PUBLIC_READER_ROLE = "delegate_public_reader" as const;
 
 export const PUBLIC_READER_FUNCTIONS = [

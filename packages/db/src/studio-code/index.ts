@@ -1,8 +1,3 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-
 import {
   CodeFileEntrySchema,
   CodeProjectSchema,
@@ -25,39 +20,6 @@ import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { withTenant, type Database, type TenantTx } from "../client";
-
-export const STUDIO_CODE_MIGRATION = "0016_studio_code" as const;
-const MIGRATIONS_FROM_HERE = "../../migrations";
-
-function fromHere(relative: string): string {
-  return fileURLToPath(new URL(relative, import.meta.url));
-}
-
-export function studioCodeMigrationSql(): string {
-  return readFileSync(fromHere(`${MIGRATIONS_FROM_HERE}/${STUDIO_CODE_MIGRATION}.sql`), "utf8");
-}
-
-export function migrationsFolderWithStudioCode(): string {
-  const source = fromHere(MIGRATIONS_FROM_HERE);
-  const target = join(mkdtempSync(join(tmpdir(), "delegate-migrations-")), "migrations");
-  cpSync(source, target, { recursive: true });
-  const journalPath = join(target, "meta", "_journal.json");
-  const journal = JSON.parse(readFileSync(journalPath, "utf8")) as {
-    entries: { idx: number; version: string; when: number; tag: string; breakpoints: boolean }[];
-  };
-  if (!journal.entries.some((entry) => entry.tag === STUDIO_CODE_MIGRATION)) {
-    const last = journal.entries.at(-1);
-    journal.entries.push({
-      idx: (last?.idx ?? 0) + 1,
-      version: last?.version ?? "7",
-      when: (last?.when ?? Date.now()) + 1,
-      tag: STUDIO_CODE_MIGRATION,
-      breakpoints: true,
-    });
-    writeFileSync(journalPath, JSON.stringify(journal, null, 2));
-  }
-  return target;
-}
 
 export function isDbCodeStoreReady(): boolean {
   return true;
