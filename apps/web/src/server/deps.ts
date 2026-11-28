@@ -19,6 +19,7 @@ import { createRuntimeRunner, loadRepoPrompts } from "./runtime-runner";
 import type { Execution } from "./runs";
 import { secretBoxFromEnv } from "./secrets";
 import { guestRunLimiter, networkRunLimiter, sessionSecret } from "./session";
+import { buildBatchMissionDeps } from "./studio/build-from-api";
 import { studioCodeMissionDeps } from "./studio/code-deps";
 import { studioMissionDeps } from "./studio/deps";
 import { studioPublicMissionDeps } from "./studio/public-deps";
@@ -78,7 +79,7 @@ const scheduleInRequest = createScheduler({
 });
 
 export function apiDeps(): ApiDeps {
-  return {
+  const deps: ApiDeps = {
     app: getAppDatabase,
     secret: sessionSecret,
     guestLimiter: guestRunLimiter(),
@@ -98,6 +99,8 @@ export function apiDeps(): ApiDeps {
         fallback: createToolApprovalGate({ app, ctx }),
       }),
   };
+  deps.buildBatch = (app, ctx) => Promise.resolve(buildBatchMissionDeps(app, ctx, deps));
+  return deps;
 }
 
 export function connectorDeps(env: Record<string, string | undefined>) {

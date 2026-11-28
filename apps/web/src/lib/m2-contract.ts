@@ -44,6 +44,7 @@ export const FEATURE_MISSION_IDS = [
   "studio-code",
   "studio-code-ship",
   "studio-public",
+  "build-batch",
 ] as const;
 export type FeatureMissionId = (typeof FEATURE_MISSION_IDS)[number];
 export type ExecutableMissionId = RunnableMissionId | typeof SHIP_MISSION_ID | FeatureMissionId;

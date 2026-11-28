@@ -105,3 +105,22 @@ export function isCodeTierOpenTo(
 ): boolean {
   return tier !== "guest" || flags.guests;
 }
+
+export type BuildFeature = "fromSuggestions";
+
+export const BUILD: Readonly<Record<BuildFeature, boolean>> = {
+  fromSuggestions: false,
+};
+
+export interface BuildEnv extends StudioEnv {
+  DELEGATE_BUILD_FROM_SUGGESTIONS?: string | undefined;
+}
+
+export function isBuildFromSuggestionsEnabled(
+  env: BuildEnv,
+  flags: Readonly<Record<BuildFeature, boolean>> = BUILD,
+): boolean {
+  if (env.DELEGATE_STUDIO === "0") return false;
+  if (env.DELEGATE_BUILD_FROM_SUGGESTIONS === "1" && env.NODE_ENV !== "production") return true;
+  return flags.fromSuggestions;
+}

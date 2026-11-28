@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BUILD,
   CODE_TIER_FOR_GUESTS,
   codeTierGuestFlags,
+  isBuildFromSuggestionsEnabled,
   isByokEnabled,
   isCodeTierOpenTo,
   isFakeRunnerEnabled,
@@ -134,5 +136,33 @@ describe("the Studio kill switch", () => {
       false,
     );
     expect(isStudioEnabled({ NODE_ENV: "production" }, "codeTier")).toBe(true);
+  });
+});
+
+describe("building from suggestions", () => {
+  it("stays off until its flip, with a development-only override and the Studio kill switch", () => {
+    expect(BUILD).toEqual({ fromSuggestions: false });
+    expect(isBuildFromSuggestionsEnabled({ NODE_ENV: "production" })).toBe(false);
+    expect(
+      isBuildFromSuggestionsEnabled({
+        NODE_ENV: "production",
+        DELEGATE_BUILD_FROM_SUGGESTIONS: "1",
+      }),
+    ).toBe(false);
+    expect(
+      isBuildFromSuggestionsEnabled({
+        NODE_ENV: "development",
+        DELEGATE_BUILD_FROM_SUGGESTIONS: "1",
+      }),
+    ).toBe(true);
+    expect(
+      isBuildFromSuggestionsEnabled({ NODE_ENV: "production" }, { fromSuggestions: true }),
+    ).toBe(true);
+    expect(
+      isBuildFromSuggestionsEnabled(
+        { NODE_ENV: "production", DELEGATE_STUDIO: "0" },
+        { fromSuggestions: true },
+      ),
+    ).toBe(false);
   });
 });

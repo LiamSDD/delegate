@@ -1,4 +1,4 @@
-import { type RunEvent, yieldMarkerDraft } from "@delegate/runtime";
+import { buildWaitMarkerDraft, type RunEvent, yieldMarkerDraft } from "@delegate/runtime";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -53,6 +53,29 @@ describe("resumeDecision", () => {
     expect(resumeDecision({ ...expired, createdAt: ago(MAX_RESUME_AGE_MS + 1) }, now)).toBe(
       "sweep",
     );
+  });
+});
+
+describe("resumeDecision for a build batch waiting for build slots", () => {
+  const waiting = { ...base, mission: "build-batch", waiting: true };
+
+  it("continues whenever it is read, for as long as items wait", () => {
+    expect(resumeDecision({ ...waiting, lastEventAt: ago(0) }, now)).toBe("continue");
+    expect(resumeDecision({ ...waiting, createdAt: ago(23 * 3_600_000) }, now)).toBe("continue");
+    expect(resumeDecision({ ...waiting, resumes: MAX_RESUMES + 5 }, now)).toBe("continue");
+    expect(resumeDecision({ ...waiting, activeHere: true }, now)).toBe("none");
+  });
+
+  it("is not counted as a time-limit hand-off", () => {
+    const wait = buildWaitMarkerDraft("run_1", { settled: 0, remaining: 3 });
+    const events = [wait, wait, wait].map((draft, seq) => ({
+      ...draft,
+      seq,
+      at: now.toISOString(),
+    })) as RunEvent[];
+    expect(endedWithHandoff(events)).toBe(false);
+    expect(countHandoffs(events)).toBe(0);
+    expect(stalledHandoffs(events)).toBe(0);
   });
 });
 

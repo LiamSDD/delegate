@@ -1,6 +1,9 @@
 import {
   AUTOPILOT_MISSION_ID,
+  BUILD_BATCH_MISSION_ID,
+  type BuildBatchMissionDeps,
   type ChildStartedPayload,
+  endedWithBuildWait,
   foldRun,
   type RunEvent,
 } from "@delegate/runtime";
@@ -71,6 +74,7 @@ export interface DurableDeps {
     app: AppDatabase,
     ctx: RunContext,
   ) => Promise<StudioPublicMissionDeps | undefined>;
+  buildBatch?: (app: AppDatabase, ctx: RunContext) => Promise<BuildBatchMissionDeps | undefined>;
   continuation?: ContinuationDriver;
 }
 
@@ -177,7 +181,9 @@ async function resumeRun(
       ? undefined
       : await deps.connections(app, ctx).catch(() => undefined);
   const studio =
-    deps.studio === undefined || !isFeatureMission(missionId)
+    deps.studio === undefined ||
+    !isFeatureMission(missionId) ||
+    missionId === BUILD_BATCH_MISSION_ID
       ? undefined
       : await deps.studio(app, ctx).catch(() => undefined);
   const studioCode =
@@ -188,6 +194,10 @@ async function resumeRun(
     deps.studioPublic === undefined || missionId !== STUDIO_PUBLIC_MISSION_ID
       ? undefined
       : await deps.studioPublic(app, ctx).catch(() => undefined);
+  const buildBatch =
+    deps.buildBatch === undefined || missionId !== BUILD_BATCH_MISSION_ID
+      ? undefined
+      : await deps.buildBatch(app, ctx).catch(() => undefined);
   if (handedOff) continuing().add(record.id);
   deps.schedule(() => {
     const run = executeRun({
@@ -204,6 +214,7 @@ async function resumeRun(
       ...(studio === undefined ? {} : { studio }),
       ...(studioCode === undefined ? {} : { studioCode }),
       ...(studioPublic === undefined ? {} : { studioPublic }),
+      ...(buildBatch === undefined ? {} : { buildBatch }),
       ...(deps.continuation === undefined ? {} : { continuation: deps.continuation }),
       ...(SHIPPING_MISSIONS.has(missionId) && mayAsk && deps.shipInstallations !== undefined
         ? { findInstallation: deps.shipInstallations(record.workspaceId, userId) }
@@ -307,6 +318,7 @@ async function decideAndResume(
       activeHere: false,
       resumes: 0,
       handedOff: endedWithHandoff(events),
+      waiting: endedWithBuildWait(events),
       ...(await planWaitOf(app, userId, record, events, now).then((planWait) =>
         planWait === undefined ? {} : { planWait },
       )),

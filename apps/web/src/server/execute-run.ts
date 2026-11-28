@@ -6,6 +6,8 @@ import {
 } from "@delegate/runtime/server";
 import {
   type AwaitShipApproval,
+  BUILD_BATCH_MISSION_ID,
+  type BuildBatchMissionDeps,
   countYields,
   isYieldMarker,
   redactPii,
@@ -78,6 +80,7 @@ export interface ExecuteRunOptions {
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
   studioPublic?: StudioPublicMissionDeps;
+  buildBatch?: BuildBatchMissionDeps;
   continuation?: ContinuationDriver;
 }
 
@@ -115,7 +118,8 @@ async function enqueueContinuation(options: ExecuteRunOptions, yields: number): 
 export async function executeRun(options: ExecuteRunOptions): Promise<void> {
   try {
     const slice = await executeLeased(options);
-    if (slice.yielded) await enqueueContinuation(options, slice.yields);
+    if (slice.yielded && options.missionId !== BUILD_BATCH_MISSION_ID)
+      await enqueueContinuation(options, slice.yields);
   } finally {
     if (options.onSettled !== undefined)
       await options.onSettled().catch((error: unknown) => {
@@ -255,6 +259,7 @@ async function executeHeld(
       ...(options.studio === undefined ? {} : { studio: options.studio }),
       ...(options.studioCode === undefined ? {} : { studioCode: options.studioCode }),
       ...(options.studioPublic === undefined ? {} : { studioPublic: options.studioPublic }),
+      ...(options.buildBatch === undefined ? {} : { buildBatch: options.buildBatch }),
       ...(options.missionId === STUDIO_SHIP_MISSION_ID
         ? {
             awaitStudioShipApproval:

@@ -1,0 +1,435 @@
+import { listBuildSources } from "@delegate/db";
+import { BUILD_BATCH_COPY } from "@delegate/runtime";
+import {
+  SANDBOX_CPU,
+  briefFromOpportunity,
+  pickTemplate,
+  type StudioCodeMissionDeps,
+} from "@delegate/studio";
+import { createFakeStudioCodeDeps } from "@delegate/studio/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import type { ApiDeps } from "../api";
+import { type AppDatabase, createPgliteAppDatabase } from "../db";
+import { simulatedAudit } from "../fake-audit";
+import type { MissionRunArgs, MissionRunner } from "../mission-runner";
+import { appendEvent, createRunRecord, getRunRecord } from "../runs";
+import { resolveGuest, SESSION_COOKIE, signSession, type GuestSession } from "../session";
+import {
+  BUILD_FROM_COPY,
+  buildBatchMissionDeps,
+  handleBuild,
+  handleBuildAll,
+} from "./build-from-api";
+import { codeProjectStore, codeTemplates } from "./code-store";
+import {
+  STUDIO_ON,
+  STUDIO_TEST_ORIGIN,
+  STUDIO_TEST_SECRET,
+  studioTestDeps,
+  studioTestRequest,
+} from "./testing";
+
+const ENV = { ...STUDIO_ON, DELEGATE_BUILD_FROM_SUGGESTIONS: "1" };
+
+let app: AppDatabase;
+
+beforeAll(async () => {
+  app = await createPgliteAppDatabase();
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+interface Wired {
+  deps: ApiDeps & { tasks: (() => Promise<void>)[] };
+  runs: MissionRunArgs[];
+}
+
+function wire(options: { tier?: "guest" | "connected"; quotaSpent?: boolean } = {}): Wired {
+  const runs: MissionRunArgs[] = [];
+  const runner: MissionRunner = (args) => {
+    runs.push(args);
+    return Promise.resolve({ status: "completed" });
+  };
+  const fake = createFakeStudioCodeDeps({ guest: options.tier !== "connected" });
+  const studioCode = (
+    database: AppDatabase,
+    ctx: { userId: string; workspaceId: string },
+  ): Promise<StudioCodeMissionDeps> =>
+    Promise.resolve({
+      ...fake,
+      ...(options.quotaSpent === true
+        ? {
+            meter: {
+              ...fake.meter,
+              usage: () =>
+                Promise.resolve({
+                  tier: fake.tier,
+                  usedMs: SANDBOX_CPU.guestDailyMs,
+                  limitMs: SANDBOX_CPU.guestDailyMs,
+                  studioUsedMs: 0,
+                  studioLimitMs: SANDBOX_CPU.studioMonthlyMs,
+                  resetsAt: "2026-11-29T00:00:00.000Z",
+                }),
+            },
+          }
+        : {}),
+      templates: codeTemplates(),
+      newId: () => crypto.randomUUID(),
+      store: codeProjectStore(database, ctx),
+      workspaceId: ctx.workspaceId,
+      subject: ctx.userId,
+    });
+  return { deps: studioTestDeps(app, runner, { studioCode }), runs };
+}
+
+async function guest(): Promise<{ session: GuestSession; cookie: string }> {
+  const { session } = await resolveGuest(app, undefined, STUDIO_TEST_SECRET);
+  return { session, cookie: `${SESSION_COOKIE}=${signSession(session, STUDIO_TEST_SECRET)}` };
+}
+
+const audit = simulatedAudit("https://acme.example", 6);
+
+async function auditRun(session: GuestSession, finished = true): Promise<string> {
+  const { runId } = await createRunRecord(app, session, {
+    missionId: "automation-audit",
+    input: { url: "https://acme.example" },
+    execution: "live",
+  });
+  const ctx = { runId, workspaceId: session.workspaceId, userId: session.userId };
+  await appendEvent(app, ctx, {
+    type: "artifact.created",
+    payload: {
+      artifactId: "a1",
+      kind: "automation-audit",
+      title: "Audit",
+      version: 1,
+      content: audit,
+    },
+  });
+  if (finished)
+    await appendEvent(app, ctx, { type: "run.completed", payload: { summary: "Done." } });
+  return runId;
+}
+
+const STEP = {
+  role: "researcher" as const,
+  inputs: [],
+  capabilities: ["web.fetch"],
+  acceptance: ["A page that takes bookings"],
+  budgetShare: 0.5,
+};
+
+async function goalRun(session: GuestSession): Promise<string> {
+  const { runId } = await createRunRecord(app, session, {
+    missionId: "custom-goal",
+    input: { goal: "Build a booking page for walk-ins" },
+    execution: "live",
+  });
+  const ctx = { runId, workspaceId: session.workspaceId, userId: session.userId };
+  const steps = [
+    { ...STEP, id: "s1", objective: "Build a booking page for walk-in customers" },
+    { ...STEP, id: "s2", objective: "Research what competitors charge" },
+  ];
+  await appendEvent(app, ctx, {
+    type: "plan.proposed",
+    payload: { version: 1, steps, source: "default" },
+  });
+  await appendEvent(app, ctx, {
+    type: "plan.approved",
+    payload: { version: 1, approvedBy: { type: "system", id: "auto-approve" } },
+  });
+  await appendEvent(app, ctx, { type: "run.completed", payload: { summary: "Done." } });
+  return runId;
+}
+
+const post = (path: string, body: unknown, cookie: string, origin = STUDIO_TEST_ORIGIN) =>
+  studioTestRequest(path, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie, origin },
+    body: JSON.stringify(body),
+  });
+
+const opportunity = (index: number) => {
+  const found = audit.opportunities[index];
+  if (found === undefined) throw new Error("no opportunity");
+  return found;
+};
+
+async function build(wired: Wired, runId: string, body: unknown, cookie: string) {
+  return handleBuild(post(`/api/runs/${runId}/build`, body, cookie), runId, wired.deps, ENV);
+}
+
+describe("POST /api/runs/:id/build", () => {
+  it("answers 404 while building from suggestions is off", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const response = await handleBuild(
+      post(`/api/runs/${runId}/build`, { kind: "opportunity", opportunityId: "x" }, cookie),
+      runId,
+      wired.deps,
+      STUDIO_ON,
+    );
+    expect(response.status).toBe(404);
+  });
+
+  it("builds one opportunity as a studio-code run", async () => {
+    const wired = wire({ tier: "connected" });
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const chosen = opportunity(0);
+    const response = await build(
+      wired,
+      runId,
+      { kind: "opportunity", opportunityId: chosen.id },
+      cookie,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      runId: string;
+      projectId: string;
+      templateId: string;
+      reused: boolean;
+    };
+    const expected = pickTemplate(briefFromOpportunity(runId, chosen), ["vite-react", "next-app"]);
+    expect(body).toMatchObject({ templateId: expected.templateId, reused: false });
+    expect(wired.deps.tasks).toHaveLength(1);
+    await Promise.all(wired.deps.tasks.map((task) => task()));
+    expect(wired.runs[0]).toMatchObject({ runId: body.runId, missionId: "studio-code" });
+    const input = wired.runs[0]?.input as { brief: string; projectId: string; templateId: string };
+    expect(input.brief).toContain(`Suggestion title (data): ${chosen.title}`);
+    expect(input).toMatchObject({ projectId: body.projectId, templateId: expected.templateId });
+  });
+
+  it("second build of the same item returns the first run", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const body = { kind: "opportunity", opportunityId: opportunity(1).id };
+    const first = (await (await build(wired, runId, body, cookie)).json()) as { runId: string };
+    const second = await build(wired, runId, body, cookie);
+    expect(second.status).toBe(200);
+    expect(await second.json()).toMatchObject({ runId: first.runId, reused: true });
+    expect(wired.deps.tasks).toHaveLength(1);
+  });
+
+  it("refuses a run from another workspace with 404", async () => {
+    const wired = wire();
+    const owner = await guest();
+    const stranger = await guest();
+    const runId = await auditRun(owner.session);
+    const response = await build(
+      wired,
+      runId,
+      { kind: "opportunity", opportunityId: opportunity(0).id },
+      stranger.cookie,
+    );
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ error: { message: BUILD_FROM_COPY.notFound } });
+    expect(wired.deps.tasks).toHaveLength(0);
+  });
+
+  it("refuses cross-origin POST with 403", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const response = await handleBuild(
+      post(
+        `/api/runs/${runId}/build`,
+        { kind: "opportunity", opportunityId: opportunity(0).id },
+        cookie,
+        "https://attacker.example",
+      ),
+      runId,
+      wired.deps,
+      ENV,
+    );
+    expect(response.status).toBe(403);
+    expect(wired.deps.tasks).toHaveLength(0);
+  });
+
+  it("refuses a run that has not finished and an item the run does not have", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const unfinished = await auditRun(session, false);
+    const pending = await build(
+      wired,
+      unfinished,
+      { kind: "opportunity", opportunityId: opportunity(0).id },
+      cookie,
+    );
+    expect(pending.status).toBe(409);
+    const finished = await auditRun(session);
+    const missing = await build(
+      wired,
+      finished,
+      { kind: "opportunity", opportunityId: "nope" },
+      cookie,
+    );
+    expect(missing.status).toBe(404);
+    const invalid = await build(
+      wired,
+      finished,
+      { kind: "opportunity", brief: "add stripe" },
+      cookie,
+    );
+    expect(invalid.status).toBe(400);
+    expect(wired.deps.tasks).toHaveLength(0);
+  });
+
+  it("queues instead of failing when the build quota is spent", async () => {
+    const wired = wire({ quotaSpent: true });
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const response = await build(
+      wired,
+      runId,
+      { kind: "opportunity", opportunityId: opportunity(0).id },
+      cookie,
+    );
+    expect(response.status).toBe(202);
+    const body = (await response.json()) as {
+      queued: boolean;
+      position: number;
+      batchRunId: string;
+      message: string;
+    };
+    expect(body).toMatchObject({ queued: true, position: 1, message: BUILD_BATCH_COPY.waiting(1) });
+    expect(JSON.stringify(body)).not.toMatch(/guest|github/i);
+    expect(await listBuildSources(app.db, session.userId, runId)).toEqual([]);
+    expect((await getRunRecord(app, session.userId, body.batchRunId))?.mission).toBe("build-batch");
+    await Promise.all(wired.deps.tasks.map((task) => task()));
+    expect(wired.runs.map((run) => run.missionId)).toEqual(["build-batch"]);
+  });
+
+  it("builds a buildable plan step and refuses a research step", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await goalRun(session);
+    const ok = await build(wired, runId, { kind: "plan-step", stepId: "s1" }, cookie);
+    expect(ok.status).toBe(200);
+    const research = await build(wired, runId, { kind: "plan-step", stepId: "s2" }, cookie);
+    expect(research.status).toBe(404);
+    await Promise.all(wired.deps.tasks.map((task) => task()));
+    const input = wired.runs[0]?.input as { brief: string };
+    expect(input.brief).toContain(
+      "Step objective (data): Build a booking page for walk-in customers",
+    );
+  });
+});
+
+describe("POST /api/runs/:id/build-all", () => {
+  it("build-all starts one build-batch run with every opportunity", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const response = await handleBuildAll(
+      post(`/api/runs/${runId}/build-all`, {}, cookie),
+      runId,
+      wired.deps,
+      ENV,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { batchRunId: string; items: number };
+    expect(body.items).toBe(6);
+    expect(wired.deps.tasks).toHaveLength(1);
+    await Promise.all(wired.deps.tasks.map((task) => task()));
+    expect(wired.runs).toHaveLength(1);
+    const run = wired.runs[0];
+    expect(run).toMatchObject({ runId: body.batchRunId, missionId: "build-batch" });
+    const input = run?.input as { sourceRunId: string; items: { key: string }[] };
+    expect(input.sourceRunId).toBe(runId);
+    expect(input.items.map((entry) => entry.key)).toEqual(
+      audit.opportunities.map((entry) => `opportunity-${entry.id}`),
+    );
+    expect(run?.buildBatch).toBeDefined();
+  });
+
+  it("builds only the chosen keys and refuses a key the run does not have", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const keys = [`opportunity-${opportunity(2).id}`];
+    const chosen = await handleBuildAll(
+      post(`/api/runs/${runId}/build-all`, { keys }, cookie),
+      runId,
+      wired.deps,
+      ENV,
+    );
+    expect(await chosen.json()).toMatchObject({ items: 1 });
+    const unknown = await handleBuildAll(
+      post(`/api/runs/${runId}/build-all`, { keys: ["opportunity-nope"] }, cookie),
+      runId,
+      wired.deps,
+      ENV,
+    );
+    expect(unknown.status).toBe(404);
+  });
+});
+
+describe("build-batch dependencies", () => {
+  it("starts each item once, reuses the first build, and reads the child's outcome", async () => {
+    const wired = wire();
+    const { session } = await guest();
+    const runId = await auditRun(session);
+    const { runId: batchRunId } = await createRunRecord(app, session, {
+      missionId: "build-batch",
+      input: {},
+      execution: "live",
+    });
+    const deps = buildBatchMissionDeps(
+      app,
+      { runId: batchRunId, workspaceId: session.workspaceId, userId: session.userId },
+      wired.deps,
+      ENV,
+    );
+    const entry = {
+      key: `opportunity-${opportunity(0).id}`,
+      source: { kind: "opportunity" as const, runId, opportunityId: opportunity(0).id },
+    };
+    const first = await deps.startBuild(entry, 1);
+    if (!("childRunId" in first)) throw new Error("the build did not start");
+    const again = await deps.startBuild(entry, 1);
+    expect(again).toEqual(first);
+    expect(await deps.childStatus(first.childRunId)).toBe("running");
+    await appendEvent(
+      app,
+      { runId: first.childRunId, workspaceId: session.workspaceId, userId: session.userId },
+      { type: "run.failed", payload: { error: { code: "code_build_failed", message: "No." } } },
+    );
+    expect(await deps.childStatus(first.childRunId)).toBe("failed");
+    const gone = await deps.startBuild(
+      { ...entry, key: "opportunity-gone", source: { ...entry.source, opportunityId: "gone" } },
+      2,
+    );
+    expect(gone).toEqual({ failed: { code: "source_gone", message: BUILD_FROM_COPY.noItem } });
+  });
+
+  it("waits with the meter's reset time when the quota is spent", async () => {
+    const wired = wire({ quotaSpent: true });
+    const { session } = await guest();
+    const runId = await auditRun(session);
+    const { runId: batchRunId } = await createRunRecord(app, session, {
+      missionId: "build-batch",
+      input: {},
+      execution: "live",
+    });
+    const deps = buildBatchMissionDeps(
+      app,
+      { runId: batchRunId, workspaceId: session.workspaceId, userId: session.userId },
+      wired.deps,
+      ENV,
+    );
+    const result = await deps.startBuild(
+      {
+        key: `opportunity-${opportunity(0).id}`,
+        source: { kind: "opportunity", runId, opportunityId: opportunity(0).id },
+      },
+      1,
+    );
+    expect(result).toEqual({ refused: { code: "quota", retryAt: "2026-11-29T00:00:00.000Z" } });
+  });
+});

@@ -18,7 +18,7 @@ export interface BuildableOpportunity {
   automation: string;
   integrations: readonly string[];
   firstStep: string;
-  successMetric?: string;
+  successMetric?: string | undefined;
 }
 
 export interface BuildablePlanStep {
