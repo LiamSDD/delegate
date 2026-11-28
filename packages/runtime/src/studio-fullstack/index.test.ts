@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
 import {
   DeployHandoffSchema,
@@ -200,6 +201,68 @@ describe("smoke harness", () => {
     const result = SmokeResultSchema.parse(JSON.parse(out.stdout.trim()));
     expect(result.failed).toBe(1);
     expect(result.steps[0]?.detail).toContain("404");
+  });
+
+  it("starts the server it is given, waits for it and stops it afterwards", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "smoke-"));
+    try {
+      writeFileSync(
+        join(dir, "server.mjs"),
+        'import { createServer } from "node:http";\nsetTimeout(() => createServer((q, r) => r.writeHead(q.url === "/api/health" ? 200 : 404).end("{}")).listen(Number(process.env.PORT), "127.0.0.1"), 300);\n',
+      );
+      const probe = createServer();
+      await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
+      const address = probe.address();
+      if (address === null || typeof address === "string") throw new Error("no address");
+      const port = String(address.port);
+      await new Promise<void>((resolve) => {
+        probe.close(() => {
+          resolve();
+        });
+      });
+      const run = (script: string) =>
+        new Promise<{ code: number | null; stdout: string }>((resolve) => {
+          execFile(
+            process.execPath,
+            [
+              "--input-type=module",
+              "-e",
+              smokeHarnessSource(
+                { steps: [{ kind: "api", method: "GET", path: "/api/health", expectStatus: 200 }] },
+                { start: { cmd: "node", args: [script] }, readyMs: 3_000 },
+              ),
+            ],
+            {
+              cwd: dir,
+              env: {
+                PORT: port,
+                SMOKE_BASE_URL: `http://127.0.0.1:${port}`,
+                PATH: dirname(process.execPath),
+              },
+              timeout: 20_000,
+            },
+            (error, stdout) => {
+              resolve({ code: error === null ? 0 : (error.code as number | null), stdout });
+            },
+          );
+        });
+      const passed = await run("server.mjs");
+      expect(SmokeResultSchema.parse(JSON.parse(passed.stdout.trim()))).toMatchObject({
+        passed: 1,
+        failed: 0,
+      });
+      expect(passed.code).toBe(0);
+      await expect(fetch(`http://127.0.0.1:${port}/api/health`)).rejects.toThrow();
+      writeFileSync(join(dir, "crash.mjs"), "process.exit(3);\n");
+      const crashed = await run("crash.mjs");
+      expect(crashed.code).toBe(1);
+      expect(SmokeResultSchema.parse(JSON.parse(crashed.stdout.trim())).steps[0]).toMatchObject({
+        ok: false,
+        detail: "The server did not answer within 3 seconds",
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("refuses a plan that does not parse", () => {

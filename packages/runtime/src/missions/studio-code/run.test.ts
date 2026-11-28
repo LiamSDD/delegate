@@ -306,6 +306,47 @@ describe("studio-code mission", () => {
     });
   });
 
+  it("asks for the template's smoke plan as its own step, and none for a template without one", async () => {
+    const vite = await setup([(job) => passing(job)]);
+    await runStudioCode({ ctx: context(models(PLAN)).ctx, input, deps: vite });
+    expect(vite.runner.jobs[0]?.steps).not.toContain("smoke");
+
+    const deps = createFakeStudioCodeDeps({ outcomes: [(job) => passing(job)], guest: false });
+    deps.memory.registerRun(SCAFFOLD_RUN);
+    deps.memory.registerRun(RUN);
+    const fullstack = deps.templates.get("next-fullstack");
+    if (fullstack === null) throw new Error("fake next-fullstack template missing");
+    await deps.store.createProject({ id: PROJECT, name: "Shop", templateId: "next-fullstack" });
+    const scaffold = await deps.store.commitVersion({
+      id: SCAFFOLD,
+      projectId: PROJECT,
+      parentVersionId: null,
+      runId: SCAFFOLD_RUN,
+      templateId: "next-fullstack",
+      templateVersion: fullstack.version,
+      files: deps.templates
+        .files("next-fullstack")
+        .map((file) => ({ ...file, source: "template" as const })),
+      status: "scaffold",
+      buildHash: null,
+    });
+    expect(scaffold.ok).toBe(true);
+    const plan = {
+      ...PLAN,
+      templateId: "next-fullstack",
+      files: [{ path: "app/page.tsx", purpose: "The home page" }],
+    };
+    const { ctx } = context(
+      models(plan, (path) => ({
+        path,
+        content: "export default function Page() { return null; }\n",
+      })),
+    );
+    await runStudioCode({ ctx, input: { ...input, templateId: "next-fullstack" }, deps });
+    expect(deps.runner.jobs[0]?.steps).toEqual(["install", "typecheck", "build", "test", "smoke"]);
+    expect(deps.runner.jobs[0]?.smoke).toEqual(fullstack.smoke);
+  });
+
   it("refuses a guest's job before any sandbox is created once the day's allowance is used, and offers the kit", async () => {
     const deps = await setup([]);
     const first = await deps.meter.reserve({

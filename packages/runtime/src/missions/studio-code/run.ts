@@ -330,8 +330,13 @@ export function createStudioCodeMission(
       (wanted === "static" || wanted === "server") && previewKinds.includes(wanted)
         ? wanted
         : "none";
-    const steps: SandboxJobStep[] =
-      round === 0 ? ["install", "typecheck", "build", "test"] : ["typecheck", "build", "test"];
+    const steps: SandboxJobStep[] = [
+      ...(round === 0 ? (["install"] as const) : []),
+      "typecheck",
+      "build",
+      "test",
+      ...(manifestNow.smoke === null ? [] : (["smoke"] as const)),
+    ];
     let outcome: { report: SandboxJobReport; build: BuildFile[] | null };
     try {
       outcome = await mission.sandbox.run({

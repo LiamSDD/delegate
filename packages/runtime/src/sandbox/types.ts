@@ -7,6 +7,7 @@ export interface ExecRequest {
   cmd: string;
   args: readonly string[];
   in?: "repo" | "workdir";
+  env?: Readonly<Record<string, string>>;
   timeoutMs: number;
   signal?: AbortSignal;
 }

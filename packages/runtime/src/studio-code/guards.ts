@@ -1,6 +1,8 @@
 import {
   ASSETS_DIRECTORY,
   CODE_LIMITS,
+  EXTENSION_PERMISSIONS,
+  ExtensionManifestSchema,
   FILE_PATH_PATTERN,
   SECRET_LITERAL_PATTERNS,
   isWritableCodePath,
@@ -192,5 +194,85 @@ export function checkStaticBuild(files: readonly BuildFile[]): string[] {
   const index = files.find((file) => file.path === "index.html");
   if (index === undefined) issues.push("The build has no index.html");
   else issues.push(...checkIndexHtml(Buffer.from(index.bytes).toString("utf8"), assets));
+  return issues;
+}
+
+export const EXTENSION_MANIFEST_FILE = "manifest.json";
+const HOST_PERMISSION_KEYS = ["host_permissions", "optional_host_permissions"];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function checkExtensionManifest(text: string): string[] {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return ["manifest.json is not valid JSON"];
+  }
+  if (!isRecord(raw)) return ["manifest.json is not a JSON object"];
+  const issues: string[] = [];
+  for (const key of HOST_PERMISSION_KEYS)
+    if (key in raw) {
+      const value = raw[key];
+      const listed = Array.isArray(value) ? value.map(String).join(", ") : String(value);
+      issues.push(`manifest.json asks for host permissions (${listed.slice(0, 80)})`);
+    }
+  const permissions = raw.permissions;
+  if (Array.isArray(permissions))
+    for (const permission of permissions)
+      if (!(EXTENSION_PERMISSIONS as readonly unknown[]).includes(permission))
+        issues.push(`manifest.json asks for the ${String(permission).slice(0, 40)} permission`);
+  const parsed = ExtensionManifestSchema.safeParse(raw);
+  if (!parsed.success)
+    for (const issue of parsed.error.issues) {
+      if (issue.code === "unrecognized_keys") {
+        for (const key of issue.keys)
+          if (!HOST_PERMISSION_KEYS.includes(key))
+            issues.push(
+              `manifest.json sets ${[...issue.path, key].join(".").slice(0, 60)}, which this template does not allow`,
+            );
+        continue;
+      }
+      if (issue.path[0] === "permissions" && Array.isArray(permissions)) continue;
+      issues.push(
+        `manifest.json ${issue.path.join(".") || "root"}: ${issue.message}`.slice(0, 200),
+      );
+    }
+  return [...new Set(issues)];
+}
+
+function referencedPaths(manifest: Record<string, unknown>): string[] {
+  const paths: string[] = [];
+  const add = (value: unknown) => {
+    if (typeof value === "string") paths.push(value);
+    else if (isRecord(value)) for (const inner of Object.values(value)) add(inner);
+  };
+  const action = manifest.action;
+  if (isRecord(action)) {
+    add(action.default_popup);
+    add(action.default_icon);
+  }
+  const background = manifest.background;
+  if (isRecord(background)) add(background.service_worker);
+  add(manifest.icons);
+  add(manifest.options_page);
+  return paths;
+}
+
+export function checkExtensionBuild(files: readonly BuildFile[]): string[] {
+  const manifest = files.find((file) => file.path === EXTENSION_MANIFEST_FILE);
+  if (manifest === undefined) return ["The build has no manifest.json"];
+  const text = Buffer.from(manifest.bytes).toString("utf8");
+  const issues = checkExtensionManifest(text);
+  if (issues.length > 0) return issues;
+  const present = new Set(files.map((file) => file.path));
+  for (const path of referencedPaths(JSON.parse(text) as Record<string, unknown>))
+    if (!present.has(path))
+      issues.push(`manifest.json names ${path}, which the build does not contain`);
+  for (const file of files)
+    if (!FILE_PATH_PATTERN.test(file.path.toLowerCase()))
+      issues.push(`${file.path.slice(0, 80)} is not a safe file name`);
   return issues;
 }

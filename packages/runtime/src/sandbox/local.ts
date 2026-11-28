@@ -138,7 +138,7 @@ class LocalProcessSandbox implements Sandbox {
       let settled = false;
       const child = spawn(request.cmd, [...request.args], {
         cwd,
-        env: scrubbedEnv(this.workdir, this.path),
+        env: { ...request.env, ...scrubbedEnv(this.workdir, this.path) },
         detached: true,
         shell: false,
         stdio: ["ignore", "pipe", "pipe"],

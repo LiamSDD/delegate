@@ -88,7 +88,7 @@ class VercelSandbox implements Sandbox {
         cmd: request.cmd,
         args: [...request.args],
         cwd: request.in === "workdir" ? this.workdir : this.repoDir,
-        env: COMMAND_ENV,
+        env: { ...request.env, ...COMMAND_ENV },
         timeoutMs: request.timeoutMs,
         ...(request.signal === undefined ? {} : { signal: request.signal }),
       });

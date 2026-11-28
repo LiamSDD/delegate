@@ -170,6 +170,45 @@ export const CodeTemplateManifestSchema = z
   });
 export type CodeTemplateManifest = z.infer<typeof CodeTemplateManifestSchema>;
 
+export const EXTENSION_PERMISSIONS = ["storage", "activeTab", "scripting"] as const;
+
+const ExtensionPathSchema = z
+  .string()
+  .max(120)
+  .regex(/^(?:[A-Za-z0-9_-]+\/){0,3}[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:html|js|png|svg)$/, {
+    error: "A file inside the extension: a relative path without .. or a leading slash",
+  });
+const ExtensionIconsSchema = z.record(z.string().regex(/^\d{1,3}$/), ExtensionPathSchema);
+
+export const ExtensionManifestSchema = z.strictObject({
+  manifest_version: z.literal(3),
+  name: z.string().trim().min(1).max(75),
+  short_name: z.string().trim().min(1).max(12).optional(),
+  version: z.string().regex(/^\d{1,5}(?:\.\d{1,5}){0,3}$/),
+  description: z.string().max(132).optional(),
+  minimum_chrome_version: z
+    .string()
+    .regex(/^\d{1,4}(?:\.\d{1,5}){0,3}$/)
+    .optional(),
+  action: z
+    .strictObject({
+      default_title: z.string().max(75).optional(),
+      default_popup: ExtensionPathSchema.optional(),
+      default_icon: z.union([ExtensionPathSchema, ExtensionIconsSchema]).optional(),
+    })
+    .optional(),
+  background: z
+    .strictObject({
+      service_worker: ExtensionPathSchema,
+      type: z.literal("module").optional(),
+    })
+    .optional(),
+  icons: ExtensionIconsSchema.optional(),
+  options_page: ExtensionPathSchema.optional(),
+  permissions: z.array(z.enum(EXTENSION_PERMISSIONS)).max(EXTENSION_PERMISSIONS.length).optional(),
+});
+export type ExtensionManifest = z.infer<typeof ExtensionManifestSchema>;
+
 export function isWritableCodePath(
   manifest: Pick<CodeTemplateManifest, "writableRoots">,
   path: string,

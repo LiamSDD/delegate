@@ -4,6 +4,7 @@ import {
   DeployHandoffSchema,
   EnvManifestSchema,
   SmokePlanSchema,
+  TemplateCommandSchema,
   checkEnvManifest,
   vercelDeployUrl,
   type CodeFile,
@@ -17,6 +18,7 @@ import { defaultTemplatesRoot, loadCodeTemplates } from "../studio-code/template
 
 export const FULL_STACK_TEMPLATE_ID = "next-fullstack" as const;
 export const SMOKE_STEP_TIMEOUT_MS = 15_000;
+export const SMOKE_READY_MS = 30_000;
 
 export class DeployHandoffError extends Error {
   override readonly name = "DeployHandoffError";
@@ -38,9 +40,10 @@ export function seededPassword(secret: string, user: string): string {
 }
 
 const HARNESS = String.raw`import { createHash } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 const plan = __PLAN__;
+const start = __START__;
 const base = (process.env.SMOKE_BASE_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const secret = process.env.AUTH_SECRET ?? "";
 const jar = new Map();
@@ -133,27 +136,71 @@ async function run(step) {
   return [false, "Unknown step"];
 }
 
-const steps = [];
-for (const [index, step] of plan.steps.entries()) {
-  let outcome;
+let server = null;
+
+function stop() {
+  if (server === null || server.pid === undefined) return;
   try {
-    outcome = await run(step);
-  } catch (error) {
-    outcome = [false, step.kind + " failed: " + (error instanceof Error ? error.message : String(error))];
+    process.kill(-server.pid, "SIGTERM");
+  } catch {
+    server.kill("SIGTERM");
   }
-  steps.push({ index, ok: outcome[0], detail: String(outcome[1]).slice(0, 300) });
 }
+
+async function ready() {
+  if (start === null) return true;
+  server = spawn(start.cmd, start.args, { detached: true, stdio: "ignore", env: process.env });
+  server.on("error", () => undefined);
+  const until = Date.now() + __READY__;
+  while (Date.now() < until) {
+    if (server.exitCode !== null) return false;
+    try {
+      const response = await fetch(base + "/", { redirect: "manual", signal: AbortSignal.timeout(2000) });
+      await response.arrayBuffer();
+      return true;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  return false;
+}
+
+const steps = [];
+if (!(await ready())) {
+  for (const index of plan.steps.keys())
+    steps.push({ index, ok: false, detail: "The server did not answer within __READY_S__ seconds" });
+} else {
+  for (const [index, step] of plan.steps.entries()) {
+    let outcome;
+    try {
+      outcome = await run(step);
+    } catch (error) {
+      outcome = [false, step.kind + " failed: " + (error instanceof Error ? error.message : String(error))];
+    }
+    steps.push({ index, ok: outcome[0], detail: String(outcome[1]).slice(0, 300) });
+  }
+}
+stop();
 const passed = steps.filter((step) => step.ok).length;
 console.log(JSON.stringify({ passed, failed: steps.length - passed, steps }));
 process.exit(passed === steps.length ? 0 : 1);
 `;
 
-export function smokeHarnessSource(plan: SmokePlan): string {
+const StartCommandSchema = TemplateCommandSchema.pick({ cmd: true, args: true });
+
+export function smokeHarnessSource(
+  plan: SmokePlan,
+  options: { start?: { cmd: string; args: readonly string[] }; readyMs?: number } = {},
+): string {
   const parsed = JSON.stringify(SmokePlanSchema.parse(plan));
-  return HARNESS.replaceAll("__TIMEOUT__", String(SMOKE_STEP_TIMEOUT_MS)).replace(
-    "__PLAN__",
-    () => parsed,
-  );
+  const start =
+    options.start === undefined ? "null" : JSON.stringify(StartCommandSchema.parse(options.start));
+  const readyMs = Math.max(1_000, Math.min(options.readyMs ?? SMOKE_READY_MS, 120_000));
+  return HARNESS.replaceAll("__TIMEOUT__", String(SMOKE_STEP_TIMEOUT_MS))
+    .replaceAll("__READY_S__", String(Math.round(readyMs / 1_000)))
+    .replaceAll("__READY__", String(readyMs))
+    .replace("__START__", () => start)
+    .replace("__PLAN__", () => parsed);
 }
 
 function projectName(repository: string): string {

@@ -1,0 +1,31 @@
+{
+  "id": "node-api",
+  "version": "1.0.0",
+  "framework": "node",
+  "stack": [],
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.21"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "6.0.3",
+    "vitest": "5.1.1"
+  },
+  "lockfileSha256": "2f8cb82e0209b45c7571172e207481ad8b6e1253518df73c449b479127a52fd2",
+  "writableRoots": ["src/", "tests/"],
+  "commands": {
+    "typecheck": { "cmd": "npm", "args": ["run", "typecheck"], "timeoutMs": 60000 },
+    "build": { "cmd": "npm", "args": ["run", "build"], "timeoutMs": 60000 },
+    "test": { "cmd": "npm", "args": ["test"], "timeoutMs": 60000 }
+  },
+  "output": {
+    "kind": "server",
+    "port": 3000,
+    "start": { "cmd": "npm", "args": ["run", "start"], "timeoutMs": 600000 }
+  },
+  "env": { "vars": [] },
+  "smoke": {
+    "steps": [{ "kind": "api", "method": "GET", "path": "/api/health", "expectStatus": 200 }]
+  }
+}

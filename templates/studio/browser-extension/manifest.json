@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Studio extension",
+  "version": "1.0.0",
+  "description": "A small browser extension built with Delegate Studio.",
+  "action": {
+    "default_title": "Open",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["storage"]
+}
