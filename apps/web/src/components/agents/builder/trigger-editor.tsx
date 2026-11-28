@@ -17,11 +17,13 @@ export function TriggerEditor({
   onChange,
   errors = {},
   webhook,
+  available = true,
 }: {
   triggers: readonly AgentTrigger[];
   onChange: (triggers: AgentTrigger[]) => void;
   errors?: Readonly<Record<string, string>>;
   webhook?: ReactNode;
+  available?: boolean;
 }) {
   const scheduleIndex = triggers.findIndex((trigger) => trigger.kind === "schedule");
   const schedule = triggers[scheduleIndex] as Schedule | undefined;
@@ -32,6 +34,7 @@ export function TriggerEditor({
   const prefix = `triggers.${String(scheduleIndex)}`;
   return (
     <div className="flex flex-col gap-5">
+      {available ? null : <p className="text-sm text-text-muted">{BUILDER_COPY.triggersOff}</p>}
       <Check
         id="trigger-manual"
         label="When someone messages it"

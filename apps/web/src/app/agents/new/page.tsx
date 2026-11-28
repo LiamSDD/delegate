@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AgentBuilder } from "@/components/agents/builder/agent-builder";
-import { builderConnectors, isAgentBuilderOn } from "@/server/agents/builder";
+import { builderConnectors, isAgentBuilderOn, isAgentTriggersOn } from "@/server/agents/builder";
 import { currentGuest } from "@/server/page-session";
 
 export const metadata: Metadata = { title: "New agent" };
@@ -24,7 +24,7 @@ export default async function NewAgentPage() {
           run with its own event log, approvals and evals, like any other mission.
         </p>
       </header>
-      <AgentBuilder connectors={connectors} />
+      <AgentBuilder connectors={connectors} triggersEnabled={isAgentTriggersOn()} />
     </div>
   );
 }

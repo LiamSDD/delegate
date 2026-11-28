@@ -143,7 +143,7 @@ describe("INTEROP", () => {
   it("ships the flags whose interop red-team area passed, the rest off", () => {
     expect(INTEROP).toEqual({
       agentBuilder: true,
-      agentTriggers: true,
+      agentTriggers: false,
       mcp2026: true,
       mcpTasks: true,
       mcpOAuth: false,

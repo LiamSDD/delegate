@@ -121,7 +121,7 @@ export type InteropFeature =
 
 export const INTEROP: Readonly<Record<InteropFeature, boolean>> = {
   agentBuilder: true,
-  agentTriggers: true,
+  agentTriggers: false,
   mcp2026: true,
   mcpTasks: true,
   mcpOAuth: false,

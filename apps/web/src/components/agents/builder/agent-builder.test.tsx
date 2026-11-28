@@ -150,6 +150,26 @@ describe("agent builder", () => {
     expect(html).toContain("Saving starts a Build-an-Agent run that indexes it");
   });
 
+  it("says schedule and webhook triggers do not start runs while triggers are off", () => {
+    const off = markup(
+      createElement(TriggerEditor, {
+        triggers: [{ kind: "manual" }, { kind: "webhook" }],
+        onChange: () => undefined,
+        available: false,
+      }),
+    );
+    expect(off).toContain(
+      "Schedule and webhook triggers are saved with the agent but do not start runs on this deployment yet.",
+    );
+    const on = markup(
+      createElement(TriggerEditor, {
+        triggers: [{ kind: "manual" }, { kind: "webhook" }],
+        onChange: () => undefined,
+      }),
+    );
+    expect(on).not.toContain("do not start runs on this deployment yet");
+  });
+
   it("says a schedule runs once a day on Vercel Hobby", () => {
     const html = markup(
       createElement(TriggerEditor, {

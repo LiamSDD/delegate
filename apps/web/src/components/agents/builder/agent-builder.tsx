@@ -477,6 +477,7 @@ export function AgentBuilder({
         <TriggerEditor
           triggers={spec.triggers}
           errors={errors}
+          available={triggersEnabled}
           onChange={(triggers) => {
             change({ triggers });
           }}

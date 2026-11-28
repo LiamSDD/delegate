@@ -12,6 +12,8 @@ export const BUILDER_COPY = {
   webhook:
     "Other systems start this agent with a POST and its own trigger token. Create the token after saving; it is shown once.",
   a2a: "Other agents reach it over the A2A protocol once that endpoint is switched on for this deployment.",
+  triggersOff:
+    "Schedule and webhook triggers are saved with the agent but do not start runs on this deployment yet.",
   invalid: "Fix these fields to save:",
 } as const;
 
