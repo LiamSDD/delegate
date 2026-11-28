@@ -82,16 +82,27 @@ function byokSecrets(byok: RunByok | null): string[] {
   return byok === null ? [] : byokSecretValues(byok);
 }
 
-function usageTotals(events: readonly { type: string; payload?: unknown }[]) {
+function seededThrough(events: readonly { type: string; payload?: unknown }[]): number {
+  const created = events.find((event) => event.type === "run.created");
+  const fork = (created?.payload as { forkedFrom?: { seededThrough?: unknown } } | undefined)
+    ?.forkedFrom;
+  return typeof fork?.seededThrough === "number" ? fork.seededThrough : 0;
+}
+
+function usageTotals(events: readonly { type: string; payload?: unknown; seq?: number }[]) {
+  const boundary = seededThrough(events);
   let microUsd = 0;
   let tokens = 0;
   for (const event of events) {
     if (event.type !== "usage.updated") continue;
+    if (event.seq !== undefined && event.seq <= boundary) continue;
     const usage = event.payload as {
       costMicroUsd?: unknown;
       inputTokens?: unknown;
       outputTokens?: unknown;
+      ownKey?: unknown;
     };
+    if (usage.ownKey !== true) continue;
     if (typeof usage.costMicroUsd === "number") microUsd += usage.costMicroUsd;
     if (typeof usage.inputTokens === "number") tokens += usage.inputTokens;
     if (typeof usage.outputTokens === "number") tokens += usage.outputTokens;
@@ -138,7 +149,7 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       return { status: "failed" };
     }
     const byok = loaded;
-    const seen: { type: string; payload?: unknown }[] = [...(resumeFrom ?? [])];
+    const seen: { type: string; payload?: unknown; seq?: number }[] = [...(resumeFrom ?? [])];
     const adapted = adaptRuntimeEmit(runId, emit, byokSecrets(byok));
     const record = (draft: RunEventDraft) => {
       seen.push(draft);

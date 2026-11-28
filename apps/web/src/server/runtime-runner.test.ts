@@ -156,6 +156,7 @@ describe("bring your own key runs", () => {
           model: "claude-opus-5-5",
           role: "worker",
           ordering: "configured",
+          ownKey: true,
         },
       });
       await options.emit({
@@ -237,5 +238,43 @@ describe("bring your own key runs", () => {
         },
       },
     ]);
+  });
+
+  it("does not charge a fork again for the parent's copied steps", async () => {
+    const copied = (seq: number, type: string, payload: unknown) =>
+      ({
+        runId: "run-1",
+        seq,
+        at: "2026-11-28T10:00:00.000Z",
+        type,
+        payload,
+      }) as unknown as RunEvent;
+    const usage = {
+      inputTokens: 1000,
+      outputTokens: 200,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costMicroUsd: 900_000,
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+      role: "worker",
+      ordering: "configured",
+      ownKey: true,
+    };
+    const seed = [
+      copied(1, "run.created", {
+        forkedFrom: {
+          runId: "p",
+          stepId: "s",
+          parentSeq: 9,
+          seededThrough: 3,
+          objectiveEdited: false,
+        },
+      }),
+      copied(2, "usage.updated", usage),
+      copied(3, "usage.updated", usage),
+    ];
+    const { settled } = await byokRun({ DELEGATE_BYOK: "1" }, usageThenFail([]), seed);
+    expect(settled).toEqual([{ runId: "run-1", microUsd: 1_200_000, tokens: 1200 }]);
   });
 });
