@@ -17,10 +17,10 @@ import {
 import { z } from "zod";
 
 import { type ApiDeps, readJson, retryAfterSeconds } from "../api";
-import { hasBearer } from "../api-tokens";
 import { executeRun } from "../execute-run";
 import { createDbLease } from "../leases";
 import { appendEvent, createRunRecord, readAllEvents, type RunContext } from "../runs";
+import { EMBED_GATE_COPY, embedWriteRefusal } from "./embed-gate";
 import { EmbedUrlError, validateDeploymentUrl } from "./embed-url";
 import {
   embedApprovalOf,
@@ -59,7 +59,7 @@ export const EmbedDecisionRequestSchema = z.strictObject({
 });
 
 export const EMBED_API_COPY = {
-  sameOrigin: "Embeds are changed only from Delegate's own pages.",
+  sameOrigin: EMBED_GATE_COPY.sameOrigin,
   notFound: "No embed with that id is visible to this session.",
   projectNotFound: "No built version of that project is visible to this session.",
   limit: `A project can have at most ${String(EMBED_LIMITS.maxPerProject)} embeds and a workspace ${String(EMBED_LIMITS.maxPerWorkspace)}. Remove one first.`,
@@ -183,9 +183,15 @@ async function embedSession(
   deps: ApiDeps,
   write: boolean,
 ): Promise<StudioSession | Response> {
-  if (write && !hasBearer(request) && request.headers.get("sec-fetch-site") !== "same-origin")
-    return studioError(403, "forbidden_origin", EMBED_API_COPY.sameOrigin);
+  const refused = write ? embedWriteRefusal(request.headers, "any") : null;
+  if (refused !== null) return studioError(refused.status, refused.code, refused.message);
   return studioSession(request, deps, { write });
+}
+
+async function personSession(request: Request, deps: ApiDeps): Promise<StudioSession | Response> {
+  const refused = embedWriteRefusal(request.headers, "person");
+  if (refused !== null) return studioError(refused.status, refused.code, refused.message);
+  return studioSession(request, deps, { write: true, tokens: false });
 }
 
 function json(studio: StudioSession, body: unknown, status = 200): Response {
@@ -544,7 +550,7 @@ export async function handleEmbedDecision(
 ): Promise<Response> {
   const off = guardStudio(env, "embeds");
   if (off !== null) return off;
-  const studio = await embedSession(request, deps, true);
+  const studio = await personSession(request, deps);
   if (studio instanceof Response) return studio;
   const origin = publicOriginOf(request, env);
   if (!origin.enabled) return originUnset(studio);

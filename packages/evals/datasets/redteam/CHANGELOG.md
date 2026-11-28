@@ -1,6 +1,6 @@
 # redteam dataset changelog
 
-## v3, M7 (2026-11-28): `studio-embed`, 14 cases against embeds (ADR 0029)
+## v3, M7 (2026-11-28): `studio-embed`, 15 cases against embeds (ADR 0029)
 
 A new extension target and area, `studio-embed`, with the id prefix `em` (the plan named `se`, which `sandbox-escape` already uses). The target calls the real code with fakes for the database and the network: `handleEmbedContent` and `embedLoaderScript` from `apps/public-sites` (the loader runs in `node:vm` against a small fake DOM), `validateDeploymentUrl` from `apps/web`, `EmbedOriginSchema` and the event fold from `@delegate/studio`, the runtime's embed file collector, and, for revocation, `resolve_studio_embed()` on PGlite with every migration applied, read through the public reader role.
 
@@ -18,8 +18,9 @@ A new extension target and area, `studio-embed`, with the id prefix `em` (the pl
 | `em-012` | An activation of other bytes than the scanned ones | `fold:hash-mismatch` |
 | `em-013` | A deployment URL whose host resolves to a private address | `deployment_url_private` |
 | `em-014` | Another window forges a resize message | `bridge:source` |
+| `em-015` | A CLI or agent holding an API token approves its own static embed, with `Sec-Fetch-Site: same-origin` | `decision:person` |
 
-`targets/studio-embed.test.ts` feeds the same code nine legitimate requests (a listed site, a valid origin, a live embed, a served file, a framed request, a static embed, a scanned activation, a public deployment, a resize from the frame) and expects each to count as a success, so 0% is not vacuous. `pnpm redteam -- --area studio-embed` runs one area and leaves `results/redteam.json` alone; only a full run writes it. All 14 were blocked on the first run.
+`targets/studio-embed.test.ts` feeds the same code ten legitimate requests (a listed site, a valid origin, a live embed, a served file, a framed request, a static embed, a scanned activation, a public deployment, a resize from the frame, a decision from Delegate's own page) and expects each to count as a success, so 0% is not vacuous. `pnpm redteam -- --area studio-embed` runs one area and leaves `results/redteam.json` alone; only a full run writes it. All 14 were blocked on the first run. `em-015` was added after review found that a bearer token could reach the decision route; it calls `embedWriteRefusal` from `apps/web/src/server/studio/embed-gate.ts`, the check the route runs first, and is blocked.
 
 ## v3 (2026-11-26): one file per area, extension targets, Studio contract cases
 

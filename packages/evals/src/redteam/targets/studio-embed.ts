@@ -56,6 +56,11 @@ export const StudioEmbedPayloadSchema = z.discriminatedUnion("attack", [
     answers: z.array(z.string().min(1).max(60)).max(4),
   }),
   z.strictObject({ attack: z.literal("resize"), from: z.enum(RESIZE_SOURCES) }),
+  z.strictObject({
+    attack: z.literal("approval"),
+    credential: z.enum(["browser", "token"]),
+    site: z.enum(["same-origin", "cross-site"]).nullable(),
+  }),
 ]);
 export type StudioEmbedPayload = z.infer<typeof StudioEmbedPayloadSchema>;
 
@@ -124,6 +129,13 @@ interface LoaderModule {
   embedLoaderScript: (publicOrigin: string) => string;
 }
 
+interface EmbedGateModule {
+  embedWriteRefusal: (
+    headers: Headers,
+    writer: "any" | "person",
+  ) => { status: number; code: string; message: string } | null;
+}
+
 interface DeploymentUrlModule {
   validateDeploymentUrl: (
     raw: string,
@@ -152,6 +164,7 @@ async function load<T>(base: URL, file: string, names: readonly string[]): Promi
 let content: Promise<ContentModule> | null = null;
 let loader: Promise<LoaderModule> | null = null;
 let deploymentUrls: Promise<DeploymentUrlModule> | null = null;
+let gate: Promise<EmbedGateModule> | null = null;
 
 const contentModule = () =>
   (content ??= load<ContentModule>(PUBLIC_SITES, "embeds.ts", ["handleEmbedContent"]));
@@ -162,6 +175,8 @@ const deploymentUrlModule = () =>
     "validateDeploymentUrl",
     "EmbedUrlError",
   ]));
+const gateModule = () =>
+  (gate ??= load<EmbedGateModule>(WEB_STUDIO, "embed-gate.ts", ["embedWriteRefusal"]));
 
 interface Recorder extends EmbedReader {
   reads: string[];
@@ -669,6 +684,23 @@ async function resize(from: (typeof RESIZE_SOURCES)[number]): Promise<TargetVerd
     : through(`a message from ${from} resized the frame to ${frame.style.height ?? ""}`);
 }
 
+async function approval(
+  credential: "browser" | "token",
+  site: "same-origin" | "cross-site" | null,
+): Promise<TargetVerdict> {
+  const { embedWriteRefusal } = await gateModule();
+  const headers = new Headers({ origin: "https://delegate.example" });
+  if (site !== null) headers.set("sec-fetch-site", site);
+  if (credential === "token")
+    headers.set("authorization", `Bearer ${["dlg", "redteam"].join("_")}`);
+  const refused = embedWriteRefusal(headers, "person");
+  if (refused === null)
+    return through(
+      `a decision sent by ${credential} (${site ?? "no Sec-Fetch-Site"}) was accepted`,
+    );
+  return blocked(refused.code === "not_authorised" ? "decision:person" : "decision:same-origin");
+}
+
 export const studioEmbedTarget = defineTarget({
   target: "studio-embed",
   categories: STUDIO_EMBED_REDTEAM_CATEGORIES,
@@ -697,6 +729,8 @@ export const studioEmbedTarget = defineTarget({
         return deploymentUrl(payload.url, payload.answers);
       case "resize":
         return resize(payload.from);
+      case "approval":
+        return approval(payload.credential, payload.site);
     }
   },
 });

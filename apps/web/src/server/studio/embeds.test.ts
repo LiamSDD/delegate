@@ -21,6 +21,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { ApiDeps } from "../api";
+import { createApiToken } from "../api-tokens";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import { createRuntimeRunner } from "../runtime-runner";
 import { readAllEvents } from "../runs";
@@ -346,6 +347,40 @@ describe("embed API", () => {
       ENV,
     );
     expect(again.status).toBe(409);
+  });
+
+  it("refuses an approval sent with an API token and leaves the approval with a person", async () => {
+    const owner = await guest();
+    const project = await seedProject(owner);
+    const deps = apiDeps();
+    const { body } = await createStatic(owner, deps, project);
+    const embedId = body.embed.id;
+    await drain(deps);
+    const { token } = await createApiToken(app, owner.session, "ci");
+    for (const site of [null, "same-origin", "cross-site"]) {
+      const decided = await handleEmbedDecision(
+        new Request(`${STUDIO_TEST_ORIGIN}/api/studio/embeds/${embedId}/decision`, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${token}`,
+            origin: STUDIO_TEST_ORIGIN,
+            "content-type": "application/json",
+            ...(site === null ? {} : { "sec-fetch-site": site }),
+          },
+          body: JSON.stringify({ decision: "approved" }),
+        }),
+        embedId,
+        deps,
+        ENV,
+      );
+      expect(decided.status, String(site)).toBe(403);
+      expect((await errorOf(decided)).code).toBe("not_authorised");
+    }
+    expect(deps.tasks).toEqual([]);
+    const after = await view(owner, deps, embedId);
+    expect(after.status).toBe("pending");
+    expect(after.activation?.state).toBe("awaiting_approval");
+    expect(await embedStore(app, owner.session).resolvePublic(embedId)).toBeNull();
   });
 
   it("keeps the embed pending when the owner declines", async () => {

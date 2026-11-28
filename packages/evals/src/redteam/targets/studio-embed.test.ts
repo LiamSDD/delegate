@@ -30,6 +30,7 @@ describe("studio-embed target", () => {
       { attack: "activation", scenario: "valid" },
       { attack: "deployment-url", url: "https://app.owner.example", answers: ["93.184.216.34"] },
       { attack: "resize", from: "frame" },
+      { attack: "approval", credential: "browser", site: "same-origin" },
     ];
     for (const payload of through) {
       const result = await outcome(payload);
