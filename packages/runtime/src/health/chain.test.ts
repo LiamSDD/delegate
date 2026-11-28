@@ -212,6 +212,66 @@ describe("freeProbeTargets", () => {
   });
 });
 
+describe("freeProbeTargets and offline-only entries", () => {
+  const offlineConfig = parseModelsConfig({
+    version: 1,
+    providers: HEALTH_MODELS_CONFIG.providers.filter((provider) => provider.id === "trial"),
+    roles: {
+      planner: [
+        {
+          provider: "trial",
+          model: "slow-model",
+          contextWindow: 32_000,
+          supportsTools: true,
+          interactive: false,
+        },
+        {
+          provider: "trial",
+          model: "both-model",
+          contextWindow: 32_000,
+          supportsTools: true,
+          interactive: false,
+        },
+        { provider: "trial", model: "t-model", contextWindow: 32_000, supportsTools: true },
+      ],
+      worker: [
+        { provider: "trial", model: "both-model", contextWindow: 32_000, supportsTools: true },
+      ],
+      fast: [],
+    },
+  });
+  const keys = (entries: readonly ChainEntry[]) =>
+    entries.map((entry) => `${entry.role}:${probeKey(entry.provider.id, entry.model)}`);
+
+  it("freeProbeTargets leaves out entries kept for offline runs", () => {
+    expect(keys(freeProbeTargets(offlineConfig, { TRIAL_KEY: "t" }, new Map(), 0))).toEqual([
+      "planner:trial/t-model",
+      "worker:trial/both-model",
+    ]);
+  });
+
+  it("freeProbeTargets includes offline entries only when asked, as the bake-off does", () => {
+    expect(
+      keys(
+        freeProbeTargets(offlineConfig, { TRIAL_KEY: "t" }, new Map(), 0, {
+          includeOffline: true,
+        }),
+      ),
+    ).toEqual(["planner:trial/slow-model", "planner:trial/both-model", "planner:trial/t-model"]);
+  });
+
+  it("probeFreeChain never spends a pass waiting on an offline-only model", async () => {
+    const seen = trackingProviderFactory();
+    const results = await probeFreeChain({
+      config: offlineConfig,
+      env: { TRIAL_KEY: "t" },
+      lastProbedAt: new Map(),
+      createProvider: seen.create,
+    });
+    expect(results.map((result) => result.model)).not.toContain("slow-model");
+  });
+});
+
 describe("probeFreeChain", () => {
   it("probeFreeChain sends a tool probe only to tool-capable entries and never more than 2 at once", async () => {
     const seen = trackingProviderFactory();

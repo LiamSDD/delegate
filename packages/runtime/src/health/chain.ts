@@ -30,11 +30,16 @@ export function isFreeServerProvider(provider: ProviderConfig, env: Env): boolea
   });
 }
 
+export interface ProbeTargetOptions {
+  includeOffline?: boolean;
+}
+
 export function freeProbeTargets(
   config: ModelsConfig,
   env: Env,
   lastProbedAt: ReadonlyMap<string, number>,
   now: number,
+  options: ProbeTargetOptions = {},
 ): ChainEntry[] {
   const providers = new Map(config.providers.map((provider) => [provider.id, provider]));
   const seen = new Set<string>();
@@ -43,6 +48,7 @@ export function freeProbeTargets(
     for (const entry of config.roles[role]) {
       const key = probeKey(entry.provider, entry.model);
       if (seen.has(key)) continue;
+      if (entry.interactive === false && options.includeOffline !== true) continue;
       seen.add(key);
       const provider = providers.get(entry.provider);
       if (provider === undefined || !isFreeServerProvider(provider, env)) continue;

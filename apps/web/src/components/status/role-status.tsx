@@ -150,8 +150,9 @@ export function StatusView({ load }: { load: StatusLoad }) {
         </h1>
         <p className="max-w-2xl text-md text-text-muted text-pretty">
           Measured by Delegate&apos;s own probes: one short text call and one tool call per model.
-          Models without tool support get the text call only. Checks run once a day and after
-          missions, at most every 10 minutes.
+          Models without tool support get the text call only. Models used only when a run can wait
+          minutes for an answer are not checked. Checks run once a day and after missions, at most
+          every 10 minutes.
         </p>
       </header>
       {load.state === "ready" ? (

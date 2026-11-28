@@ -131,7 +131,7 @@ async function bakeEntry(
 }
 
 it("bakes off every free model the env can reach and writes a dated report", async () => {
-  const entries = freeProbeTargets(config, env, new Map(), Date.now());
+  const entries = freeProbeTargets(config, env, new Map(), Date.now(), { includeOffline: true });
   const attempts = (await Promise.all(entries.map((entry) => bakeEntry(entries, entry)))).flat();
   const date = new Date().toISOString().slice(0, 10);
   const rows = summariseBakeoff(attempts, tasks, ROUNDS);

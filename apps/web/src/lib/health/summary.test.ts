@@ -178,6 +178,44 @@ describe("summariseHealth", () => {
     expect(role(s, "fast")).toMatchObject({ entries: 0, probes: 0 });
   });
 
+  it("summariseHealth leaves offline-only models out of a role's availability and outage", () => {
+    const withOffline = parseModelsConfig({
+      ...TEST_MODELS_CONFIG,
+      roles: {
+        planner: [
+          {
+            provider: "fake",
+            model: "slow",
+            contextWindow: 32_000,
+            supportsTools: true,
+            interactive: false,
+          },
+          { provider: "fake", model: "fake-planner", contextWindow: 32_000, supportsTools: true },
+        ],
+        worker: [{ provider: "fake", model: "slow", contextWindow: 32_000, supportsTools: true }],
+        fast: [],
+      },
+    });
+    const s = summariseHealth(
+      [
+        failRow("planner", "timeout", { model: "slow", minutesAgo: 2 }),
+        failRow("planner", "timeout", { model: "slow", minutesAgo: 3 }),
+        okRow("planner", { minutesAgo: 2 }),
+      ],
+      withOffline,
+      NOW,
+    );
+    expect(role(s, "planner")).toMatchObject({
+      entries: 1,
+      probes: 1,
+      okProbes: 1,
+      availability: 1,
+      lastFailure: null,
+    });
+    expect(role(s, "worker")).toMatchObject({ entries: 1, probes: 2, okProbes: 0 });
+    expect(s.totalOutage).toBe(false);
+  });
+
   it("summariseHealth ignores rows for models no longer configured and rows older than a day", () => {
     const s = summariseHealth(
       [okRow("worker", { model: "retired" }), okRow("worker", { hoursAgo: 25 })],

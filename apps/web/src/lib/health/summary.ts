@@ -82,8 +82,16 @@ function inWindow(rows: readonly StatusRow[], now: number): TimedRow[] {
     );
 }
 
-function roleKeys(config: ModelsConfig, role: ModelRole): Set<string> {
-  return new Set(config.roles[role].map((entry) => probeKey(entry.provider, entry.model)));
+function roleKeys(config: ModelsConfig, role: ModelRole, interactiveOnly: boolean): Set<string> {
+  return new Set(
+    config.roles[role]
+      .filter((entry) => !interactiveOnly || entry.interactive !== false)
+      .map((entry) => probeKey(entry.provider, entry.model)),
+  );
+}
+
+function configuredKeys(config: ModelsConfig, interactiveOnly: boolean): Set<string> {
+  return new Set(MODEL_ROLES.flatMap((role) => [...roleKeys(config, role, interactiveOnly)]));
 }
 
 function lastFailureOf(rows: readonly TimedRow[]): RoleFailure | null {
@@ -155,14 +163,17 @@ export function summariseHealth(
   config: ModelsConfig,
   now: number,
 ): HealthSummary {
-  const configured = new Set(MODEL_ROLES.flatMap((role) => [...roleKeys(config, role)]));
-  const timed = inWindow(rows, now).filter(({ row }) =>
-    configured.has(probeKey(row.provider, row.model)),
+  const interactive = configuredKeys(config, true);
+  const configured = configuredKeys(config, false);
+  const timed = inWindow(rows, now);
+  const probes = timed.filter(
+    ({ row }) => row.kind !== "catalogue" && interactive.has(probeKey(row.provider, row.model)),
   );
-  const probes = timed.filter(({ row }) => row.kind !== "catalogue");
-  const catalogue = timed.filter(({ row }) => row.kind === "catalogue");
+  const catalogue = timed.filter(
+    ({ row }) => row.kind === "catalogue" && configured.has(probeKey(row.provider, row.model)),
+  );
   const roles = MODEL_ROLES.map((role) => {
-    const keys = roleKeys(config, role);
+    const keys = roleKeys(config, role, true);
     return roleStatus(
       role,
       probes.filter(({ row }) => keys.has(probeKey(row.provider, row.model))),
