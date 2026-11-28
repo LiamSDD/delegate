@@ -475,7 +475,7 @@ async function executeMission(
     ...(options.byok === undefined ? {} : { byok: options.byok }),
     environment: "server",
     ...(options.latency === undefined ? {} : { latency: options.latency }),
-    quality: resolveQuality(audience, options.quality, options.qualityTimeouts),
+    quality: resolveQuality(options.quality, options.qualityTimeouts),
     now,
     ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
     ...(options.signal === undefined ? {} : { signal: options.signal }),

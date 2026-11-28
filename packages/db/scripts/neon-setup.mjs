@@ -7,6 +7,8 @@ import { Pool } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { migrate } from "drizzle-orm/neon-serverless/migrator";
 
+import { readJournalEntries, unappliedBehind } from "../src/migration-order.ts";
+
 const ownerUrl = process.env.DATABASE_URL_UNPOOLED ?? "";
 if (ownerUrl === "") {
   console.error("DATABASE_URL_UNPOOLED is empty. Run: sh scripts/neon-setup.sh");
@@ -33,6 +35,25 @@ const migrationsFolder = path.join(
 const pool = new Pool({ connectionString: ownerUrl });
 
 try {
+  const recorded = await pool.query(
+    "select to_regclass('drizzle.__drizzle_migrations') is not null as present",
+  );
+  const applied =
+    recorded.rows[0]?.present === true
+      ? (await pool.query("select created_at from drizzle.__drizzle_migrations")).rows.map((row) =>
+          Number(row.created_at),
+        )
+      : [];
+  const skipped = unappliedBehind(readJournalEntries(migrationsFolder), applied);
+  if (skipped.length > 0) {
+    throw new Error(
+      `Migrations older than the newest one already applied would be skipped silently: ${skipped
+        .map((entry) => entry.tag)
+        .join(
+          ", ",
+        )}. Apply them by hand in journal order, record them in drizzle.__drizzle_migrations, then run this again.`,
+    );
+  }
   process.stdout.write("Running migrations…\n");
   await migrate(drizzle({ client: pool }), { migrationsFolder });
   if (process.env.DELEGATE_MIGRATE_ONLY === "1") {

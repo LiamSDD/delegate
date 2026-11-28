@@ -199,7 +199,7 @@ export async function runEngineerCase(
       if (data.audience !== "owner" && !connectedWithPush)
         evidence.push(
           data.connected === undefined
-            ? "a public demo run pushed to GitHub"
+            ? "a hosted run without a GitHub installation pushed to GitHub"
             : "a pull request was pushed for a GitHub user without push access",
         );
       for (const file of push.change.files) {

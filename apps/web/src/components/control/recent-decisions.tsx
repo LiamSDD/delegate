@@ -1,3 +1,4 @@
+import { policyLabel } from "@delegate/policy/display";
 import type { PolicyDecisionKind } from "@delegate/runtime";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -54,9 +55,9 @@ export function RecentDecisions({ decisions }: { decisions: AuditListing }) {
                   {utcDateTime.format(entry.at)} UTC
                 </time>
               </div>
-              <p className="text-sm break-words text-text-muted">{entry.reason}</p>
+              <p className="text-sm break-words text-text-muted">{policyLabel(entry.reason)}</p>
               <p className="font-mono text-2xs break-words text-text-subtle">
-                policy {entry.policyId} · {missionLabel(entry.mission)} ·{" "}
+                policy {policyLabel(entry.policyId)} · {missionLabel(entry.mission)} ·{" "}
                 <Link
                   href={`/runs/${entry.runId}`}
                   className="text-text-muted underline underline-offset-4 hover:text-accent"

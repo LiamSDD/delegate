@@ -331,8 +331,8 @@ function ProjectListSection({
           })}
         </ul>
       )}
-      {loaded.kind === "ready" && loaded.list.allowance.tier === "guest" ? (
-        <p className="text-xs text-text-subtle">{STUDIO_COPY.guestRetention}</p>
+      {loaded.kind === "ready" && loaded.list.allowance.tier !== "member" ? (
+        <p className="text-xs text-text-subtle">{STUDIO_COPY.retention}</p>
       ) : null}
     </section>
   );

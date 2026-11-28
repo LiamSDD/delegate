@@ -414,7 +414,7 @@ describe("the plan, the ADR and the code say the same thing", () => {
     const flags = studioFlags();
     expect([flags.fullStack, flags.publicLinks]).toEqual([false, false]);
     expect(read("apps/web/src/flags.ts")).toContain(
-      "CODE_TIER: Readonly<{ guests: boolean }> = { guests: false }",
+      "CODE_TIER: Readonly<{ guests: boolean }> = { guests: true }",
     );
     const deps = read("packages/studio/src/fullstack.ts");
     expect(

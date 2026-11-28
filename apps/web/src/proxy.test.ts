@@ -1,8 +1,9 @@
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { config, proxy } from "./proxy";
+import { SESSION_COOKIE, SESSION_MAX_AGE_SECONDS, signSession } from "./server/session-cookie";
 
 function nonceOf(policy: string | null): string | undefined {
   return policy?.match(/'nonce-([A-Za-z0-9+/=]+)'/)?.[1];
@@ -61,5 +62,43 @@ describe("proxy matcher", () => {
       "/api/studio/ai/v1",
     ])
       expect(matches(url), url).toBe(false);
+  });
+});
+
+describe("proxy session refresh", () => {
+  const secret = "p".repeat(32);
+  const session = {
+    userId: "5d1f6a0e-8b8f-4f53-9a43-3f0f1d2b7c11",
+    workspaceId: "0b6c9a55-2f0e-4f0d-8c1a-7e9d3b2a1f00",
+  };
+  const page = (cookie: string) =>
+    proxy(
+      new NextRequest("http://localhost/runs", {
+        headers: { cookie: `${SESSION_COOKIE}=${cookie}` },
+      }),
+    );
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("re-sends a valid session cookie older than a day with the full lifetime on a page view", () => {
+    vi.stubEnv("DELEGATE_SESSION_SECRET", secret);
+    const old = signSession(session, secret, new Date(Date.now() - 3 * 86_400_000));
+    const header = page(old).headers.get("set-cookie") ?? "";
+    expect(header).toContain(`${SESSION_COOKIE}=`);
+    expect(header).toContain(`Max-Age=${String(SESSION_MAX_AGE_SECONDS)}`);
+    expect(header).toMatch(/HttpOnly/i);
+    expect(header).not.toContain(old);
+  });
+
+  it("leaves a fresh, forged or unsigned-for-this-server cookie alone", () => {
+    vi.stubEnv("DELEGATE_SESSION_SECRET", secret);
+    expect(page(signSession(session, secret)).headers.get("set-cookie")).toBeNull();
+    const forged = signSession(session, "f".repeat(32), new Date(Date.now() - 3 * 86_400_000));
+    expect(page(forged).headers.get("set-cookie")).toBeNull();
+    vi.stubEnv("DELEGATE_SESSION_SECRET", "");
+    const old = signSession(session, secret, new Date(Date.now() - 3 * 86_400_000));
+    expect(page(old).headers.get("set-cookie")).toBeNull();
   });
 });

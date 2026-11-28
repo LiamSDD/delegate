@@ -196,24 +196,24 @@ describe("max quality mode", () => {
 
 describe("resolveQuality", () => {
   it("defaults to standard with 300 s first token and 600 s total", () => {
-    expect(resolveQuality("owner", undefined)).toEqual({
+    expect(resolveQuality(undefined)).toEqual({
       mode: "standard",
       firstTokenMs: 300_000,
       totalMs: 600_000,
     });
   });
 
-  it("honours max for the owner with configurable timeouts", () => {
-    expect(resolveQuality("owner", "max", { firstTokenMs: 1_000 })).toEqual({
+  it("honours max with configurable timeouts", () => {
+    expect(resolveQuality("max", { firstTokenMs: 1_000 })).toEqual({
       mode: "max",
       firstTokenMs: 1_000,
       totalMs: 600_000,
     });
   });
 
-  it("ignores max for the public demo and records why", () => {
-    const settings = resolveQuality("public-demo", "max");
-    expect(settings.mode).toBe("standard");
-    expect(settings.ignoredReason).toMatch(/public demo/i);
+  it("honours max for every visitor, the hosted site included, with nothing ignored", () => {
+    const settings = resolveQuality("max");
+    expect(settings).toEqual({ mode: "max", firstTokenMs: 300_000, totalMs: 600_000 });
+    expect(Object.keys(settings)).not.toContain("ignoredReason");
   });
 });

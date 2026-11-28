@@ -42,8 +42,8 @@ export const STUDIO_BUDGETS = {
 } as const;
 
 export const STUDIO_RETENTION = {
-  guest: { projects: 3, versionsPerProject: 20, projectDays: 7 },
-  connected: { projects: 10, versionsPerProject: 40, projectDays: 7 },
+  guest: { projects: 3, versionsPerProject: 20, projectDays: 90 },
+  connected: { projects: 10, versionsPerProject: 40, projectDays: 90 },
   selfHosted: { projects: 50, versionsPerProject: 40 },
   publication: {
     defaultDays: 7,

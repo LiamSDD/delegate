@@ -731,7 +731,7 @@ async function seedRetention(studio: StudioSession) {
         workspaceId,
         mission: "company-xray",
         input: {},
-        createdAt: new Date(Date.now() - 9 * DAY),
+        createdAt: new Date(Date.now() - 91 * DAY),
       })
       .returning();
     if (demo === undefined) throw new Error("seed failed");

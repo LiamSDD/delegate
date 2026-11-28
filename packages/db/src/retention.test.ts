@@ -25,7 +25,7 @@ describe("demo retention purge", () => {
   let ownerId: string;
   let demoId: string;
   let prodId: string;
-  const runIds = { expired: "", fork: "", recent: "", prodOld: "" };
+  const runIds = { expired: "", fork: "", recent: "", month: "", prodOld: "" };
   const auditIds = { oldDemo: 0, recentDemoOnExpiredApproval: 0, recentDemo: 0, oldProd: 0 };
 
   async function insertRun(workspaceId: string, createdAt: Date, parentRunId?: string) {
@@ -94,16 +94,18 @@ describe("demo retention purge", () => {
     await seedMember(db, demoId, ownerId, "owner");
     await seedMember(db, prodId, ownerId, "owner");
 
-    const expired = await insertRun(demoId, daysAgo(8));
+    const expired = await insertRun(demoId, daysAgo(91));
     const fork = await insertRun(demoId, daysAgo(1), expired.run.id);
     const recent = await insertRun(demoId, daysAgo(2));
+    const month = await insertRun(demoId, daysAgo(30));
     const prodOld = await insertRun(prodId, daysAgo(400));
     runIds.expired = expired.run.id;
     runIds.fork = fork.run.id;
     runIds.recent = recent.run.id;
+    runIds.month = month.run.id;
     runIds.prodOld = prodOld.run.id;
 
-    auditIds.oldDemo = await insertAudit(demoId, daysAgo(9));
+    auditIds.oldDemo = await insertAudit(demoId, daysAgo(92));
     auditIds.recentDemoOnExpiredApproval = await insertAudit(demoId, daysAgo(1), fork.approval.id);
     auditIds.recentDemo = await insertAudit(demoId, daysAgo(1), recent.approval.id);
     auditIds.oldProd = await insertAudit(prodId, daysAgo(400), prodOld.approval.id);
@@ -172,9 +174,9 @@ describe("demo retention purge", () => {
     expect(await remaining(artifacts, artifacts.runId, gone)).toBe(0);
     expect(await remaining(approvals, approvals.runId, gone)).toBe(0);
     expect(await remaining(memories, memories.runId, gone)).toBe(0);
-    const kept = [runIds.recent, runIds.prodOld];
-    expect(await remaining(runs, runs.id, kept)).toBe(2);
-    expect(await remaining(runEvents, runEvents.runId, kept)).toBe(2);
+    const kept = [runIds.recent, runIds.month, runIds.prodOld];
+    expect(await remaining(runs, runs.id, kept)).toBe(3);
+    expect(await remaining(runEvents, runEvents.runId, kept)).toBe(3);
   });
 
   it("purges demo audit rows past retention or tied to purged approvals, and keeps the rest", async () => {

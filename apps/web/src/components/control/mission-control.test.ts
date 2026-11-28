@@ -53,9 +53,9 @@ describe("Mission Control with nothing in the workspace", () => {
   });
 
   it("states every usage figure as zero with its unit and time window", () => {
-    expect(page).toContain(
-      `0 of ${String(GUEST_RUNS_PER_HOUR)} runs started in the last 60 minutes`,
-    );
+    expect(page).toContain("0 runs started in the last 60 minutes");
+    expect(page).not.toContain(`of ${String(GUEST_RUNS_PER_HOUR)} runs`);
+    expect(page).not.toMatch(/\bguests?\b|\bquota\b/i);
     expect(page).toContain("Last 7 days, since 18 Nov 2026");
     expect(page).toContain("No run started in the last 7 days");
     expect(page).toContain("0 times a model call moved down the chain");
@@ -186,9 +186,8 @@ describe("Mission Control with work in progress", () => {
   });
 
   it("gives every usage number a unit and a window", () => {
-    expect(page).toContain(
-      `5 of ${String(GUEST_RUNS_PER_HOUR)} runs started in the last 60 minutes`,
-    );
+    expect(page).toContain("5 runs started in the last 60 minutes");
+    expect(page).not.toContain(`of ${String(GUEST_RUNS_PER_HOUR)} runs`);
     expect(page).toContain("9 runs started today, since 25 Nov 2026, 00:00 UTC");
     expect(page).toContain("1,725,568 tokens, input plus output");
     expect(page).toContain("1,204,331");
@@ -210,7 +209,7 @@ describe("Mission Control with work in progress", () => {
 
   it("lists recent policy decisions with their totals and the audit link", () => {
     expect(page).toContain("Needs approval");
-    expect(page).toContain("policy guest-demo+connectors · Custom goal");
+    expect(page).toContain("policy hosted-research+connectors · Custom goal");
     expect(page).toContain(
       "The newest 2 of 220 decisions: 212 allowed, 3 denied, 5 sent for approval.",
     );
@@ -240,5 +239,27 @@ describe("Mission Control at phone width", () => {
     ["loading", () => createElement(ControlLoading)],
   ])("the %s page has nothing that forces horizontal scrolling", (_name, element) => {
     expect(phoneWidthProblems(renderToString(element()))).toEqual([]);
+  });
+});
+
+describe("Mission Control wording", () => {
+  it("shows policy ids and reasons without a guest or demo token", () => {
+    const busy = text(
+      renderToString(createElement(MissionControlView, { control: busyMissionControl() })),
+    );
+    const inbox = text(
+      renderToString(
+        createElement(ApprovalsInbox, {
+          items: inboxItems,
+          truncated: false,
+          limit: 100,
+          renderedAt: FIXTURE_NOW.getTime(),
+        }),
+      ),
+    );
+    expect(busy).toContain("hosted-research+connectors");
+    expect(busy).not.toMatch(/\bguests?\b|\bdemo\b/i);
+    expect(inbox).toContain("policy hosted-research+connectors");
+    expect(inbox).not.toMatch(/\bguests?\b|\bdemo\b/i);
   });
 });

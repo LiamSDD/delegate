@@ -1,4 +1,10 @@
-import { SANDBOX_CPU, STUDIO_CODE_COPY, type StudioCodeMissionDeps } from "@delegate/studio";
+import {
+  quotaLimit,
+  SANDBOX_CPU,
+  STUDIO_CODE_COPY,
+  STUDIO_QUOTAS,
+  type StudioCodeMissionDeps,
+} from "@delegate/studio";
 import { createFakeStudioCodeDeps } from "@delegate/studio/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -6,6 +12,7 @@ import type { ApiDeps } from "../api";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import type { MissionRunArgs, MissionRunner } from "../mission-runner";
 import { getRunRecord } from "../runs";
+import { createRateLimiter } from "../session";
 import {
   handleCodeChange,
   handleCreateCodeProject,
@@ -33,7 +40,11 @@ interface Wired {
   deps: ApiDeps & { tasks: (() => Promise<void>)[] };
   runs: MissionRunArgs[];
   code: () => StudioCodeMissionDeps | undefined;
+  address: string;
 }
+
+let addresses = 0;
+const nextAddress = (): string => `198.51.100.${String((addresses += 1))}`;
 
 function wire(
   options: { fake?: Parameters<typeof createFakeStudioCodeDeps>[0]; unavailable?: boolean } = {},
@@ -57,12 +68,21 @@ function wire(
     };
     return Promise.resolve(latest);
   };
-  return { deps: studioTestDeps(app, runner, { studioCode }), runs, code: () => latest };
+  return {
+    deps: studioTestDeps(app, runner, { studioCode }),
+    runs,
+    code: () => latest,
+    address: nextAddress(),
+  };
 }
 
-const json = (body: unknown, cookie?: string) => ({
+const json = (body: unknown, cookie?: string, address: string = nextAddress()) => ({
   method: "POST",
-  headers: { "content-type": "application/json", ...(cookie === undefined ? {} : { cookie }) },
+  headers: {
+    "content-type": "application/json",
+    "x-forwarded-for": address,
+    ...(cookie === undefined ? {} : { cookie }),
+  },
   body: JSON.stringify(body),
 });
 
@@ -74,9 +94,10 @@ function cookieOf(response: Response): string {
 async function create(
   wired: Wired,
   body: unknown = { brief: "A todo list that remembers my tasks" },
+  cookie?: string,
 ) {
   return handleCreateCodeProject(
-    studioTestRequest("/api/studio/code/projects", json(body)),
+    studioTestRequest("/api/studio/code/projects", json(body, cookie, wired.address)),
     wired.deps,
     STUDIO_ON,
   );
@@ -196,19 +217,16 @@ describe("code tier API", () => {
     );
     expect(response.status).toBe(429);
     expect(await response.json()).toMatchObject({
-      error: { code: "sandbox_quota", message: STUDIO_CODE_COPY.quotaGuests },
+      error: { code: "sandbox_quota", message: STUDIO_CODE_COPY.quotaDay },
       fallback: { tier: "kit" },
     });
     expect(deps.tasks).toHaveLength(0);
   });
 
-  it("keeps server previews for connected workspaces and validates the request", async () => {
+  it("accepts a server template from a workspace without GitHub and validates the request", async () => {
     const wired = wire();
     const next = await create(wired, { brief: "A booking app", templateId: "next-app" });
-    expect(next.status).toBe(403);
-    expect(await next.json()).toMatchObject({
-      error: { message: STUDIO_CODE_COPY.serverPreviewNeedsGithub },
-    });
+    expect(next.status).toBe(202);
     const invalid = await create(wired, { brief: "x", extra: true });
     expect(invalid.status).toBe(400);
   });
@@ -219,7 +237,10 @@ describe("code tier API", () => {
     const created = (await response.json()) as { projectId: string; scaffoldVersionId: string };
     const cookie = cookieOf(response);
     const stale = await handleCodeChange(
-      studioTestRequest("/x", json({ request: "Add a dark mode", parentVersionId: RUN }, cookie)),
+      studioTestRequest(
+        "/x",
+        json({ request: "Add a dark mode", parentVersionId: RUN }, cookie, wired.address),
+      ),
       created.projectId,
       wired.deps,
       STUDIO_ON,
@@ -228,7 +249,11 @@ describe("code tier API", () => {
     const ok = await handleCodeChange(
       studioTestRequest(
         "/x",
-        json({ request: "Add a dark mode", parentVersionId: created.scaffoldVersionId }, cookie),
+        json(
+          { request: "Add a dark mode", parentVersionId: created.scaffoldVersionId },
+          cookie,
+          wired.address,
+        ),
       ),
       created.projectId,
       wired.deps,
@@ -252,23 +277,71 @@ describe("code tier API", () => {
   });
 });
 
-describe("the code tier for guests", () => {
-  it("refuses a guest before any sandbox is reserved", async () => {
+describe("the code tier for every visitor", () => {
+  it("starts a code build for a workspace without GitHub and with no opt-in switch", async () => {
     const wired = wire();
     const response = await handleCreateCodeProject(
       studioTestRequest(
         "/api/studio/code/projects",
-        json({ brief: "a habit tracker", templateId: "vite-react" }),
+        json({ brief: "a habit tracker", templateId: "vite-react" }, undefined, wired.address),
       ),
       wired.deps,
       { NODE_ENV: "development", DELEGATE_STUDIO: "1" },
     );
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({
-      error: { message: STUDIO_CODE_COPY.guestsSignIn },
-      fallback: { tier: "kit" },
-    });
-    expect(wired.runs).toHaveLength(0);
-    expect(wired.deps.tasks).toHaveLength(0);
+    expect(response.status).toBe(202);
+    expect(wired.deps.tasks).toHaveLength(1);
+  });
+});
+
+describe("code build limits", () => {
+  async function refusal(response: Response) {
+    expect(response.status).toBe(429);
+    expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
+    const body = (await response.json()) as {
+      error: { message: string };
+      fallback?: { tier: string };
+    };
+    expect(body.fallback?.tier).toBe("kit");
+    expect(body.error.message).not.toMatch(/\bguests?\b|\bdemo\b|github|sign in/i);
+    return body.error.message;
+  }
+
+  it("refuses a fifth build from one address even with a fresh cookie each time", async () => {
+    const wired = wire();
+    for (let built = 0; built < STUDIO_QUOTAS["code.build.ip.day"].limit; built += 1)
+      expect((await create(wired)).status).toBe(202);
+    const message = await refusal(await create(wired));
+    expect(message).toBe(STUDIO_CODE_COPY.quotaDay);
+    expect(wired.deps.tasks).toHaveLength(STUDIO_QUOTAS["code.build.ip.day"].limit);
+  });
+
+  it("refuses a third build in an hour from one workspace without GitHub, counting changes, from any address", async () => {
+    const wired = wire();
+    const response = await create(wired);
+    expect(response.status).toBe(202);
+    const created = (await response.json()) as { projectId: string; scaffoldVersionId: string };
+    const cookie = cookieOf(response);
+    const change = () =>
+      handleCodeChange(
+        studioTestRequest(
+          "/x",
+          json({ request: "Add a dark mode", parentVersionId: created.scaffoldVersionId }, cookie),
+        ),
+        created.projectId,
+        wired.deps,
+        STUDIO_ON,
+      );
+    const allowance = quotaLimit("code.build.workspace.hour", true);
+    for (let built = 1; built < allowance; built += 1) expect((await change()).status).toBe(202);
+    expect(await refusal(await change())).toBe(STUDIO_CODE_COPY.busy);
+    expect(wired.deps.tasks).toHaveLength(allowance);
+  });
+
+  it("refuses builds from an address over the network run limit", async () => {
+    const wired = wire();
+    wired.deps.ipLimiter = createRateLimiter({ limit: 1, windowMs: 3_600_000 });
+    expect((await create(wired)).status).toBe(202);
+    const message = await refusal(await create(wired));
+    expect(message).toMatch(/^Busy right now\. Try again in /);
   });
 });

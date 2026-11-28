@@ -162,7 +162,9 @@ export function AutopilotReportPanel({ report }: { report: AutopilotReport }) {
             Autopilot report
           </h2>
           <Chip tone={REPORT_TONE[report.status]}>{report.status}</Chip>
-          {report.tier === "guest" ? <Chip>demo visitor: read-only and patches</Chip> : null}
+          {report.tier === "guest" ? (
+            <Chip>GitHub not connected: read-only and patches</Chip>
+          ) : null}
         </div>
         <p className="text-md text-text text-pretty">{report.headline}</p>
       </div>

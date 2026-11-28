@@ -433,16 +433,15 @@ export const STUDIO_CODE_COPY = {
   fallbackToKit:
     "This could not be built as code within its limits. The kit version of your idea is ready instead.",
   quotaMonth:
-    "This workspace has used its code-build time for the month. The kit still builds instantly; code builds return when the month resets.",
-  quotaGuests:
-    "Guest code builds are used up for today. Connect GitHub for a monthly allowance, or build with the kit now.",
-  guestsSignIn: "Code builds need a connected GitHub account. The kit builds this for you now.",
-  guestsPaused:
-    "Code builds for guests are paused until next month so that connected workspaces keep theirs. The kit still works.",
+    "Code builds are busy until the month resets. The kit still builds this instantly, and your project is saved.",
+  quotaDay:
+    "Code builds are busy for today. Try again tomorrow, or build with the kit now; your project is saved.",
+  codeTierOff: "Code builds are switched off on this deployment. The kit builds this for you now.",
+  busy: "Code builds are busy right now. The kit still builds this instantly; try code again later.",
   sandboxUnavailable:
     "The build sandbox is not available right now. Nothing was charged. Try again later or use the kit.",
-  serverPreviewNeedsGithub:
-    "Apps with a server (sign-in, databases, payments) preview only for workspaces with a connected GitHub account, because each preview runs a real server.",
+  serverPreviewUnavailable:
+    "This app needs a running server to preview, which is not available for it right now. Download it to run it yourself.",
   serverPreviewPublic:
     "This preview runs on a temporary sandbox address that anyone holding the link could open. It uses made-up data only and stops within 30 minutes.",
   partial:

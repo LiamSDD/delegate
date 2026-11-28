@@ -86,7 +86,7 @@ describe("code run view", () => {
       {
         type: "run.failed",
         payload: {
-          error: { code: "sandbox_guest_day", message: "Guest code builds are used up for today." },
+          error: { code: "sandbox_guest_day", message: "Code builds are busy for today." },
         },
       },
     ]);

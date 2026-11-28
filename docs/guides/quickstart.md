@@ -4,7 +4,7 @@ You need a browser. There is no sign-up and no key to paste.
 
 ## 1. Open the live site
 
-Go to https://delegate-beryl.vercel.app. Your first run creates an anonymous guest workspace for this browser, identified by a signed, HTTP-only session cookie that lasts 7 days. Runs you start are visible only to that session.
+Go to https://delegate-beryl.vercel.app. Your first run creates a workspace for this browser, identified by a signed, HTTP-only session cookie that lasts 90 days. There is no account and no login; every feature is open, except that sharing a Studio page without GitHub waits on public links. Runs you start are visible only to that browser.
 
 ## 2. Give it one input
 
@@ -42,16 +42,18 @@ The deliverable fills in on the right as the editor writes it. Each claim carrie
 
 When the run has finished, the top bar offers **Replay**, **Fork** and **Trace**. [Reading a run page](reading-a-run.md) explains each.
 
-## What the public demo allows
+## Limits
+
+Every visitor gets the same features. Abuse limits are enforced on the server and are not shown in the app; when one is reached, the app says it is busy and when to try again.
 
 | Limit | Value |
 |---|---|
-| Runs per guest | 5 per hour |
+| Runs per browser | 5 per hour |
 | Runs per network address | 20 per hour |
 | Tokens per run | 400,000 |
-| Spend per run | $0: the guest policy caps spend at zero |
+| Spend per run | $0 on Delegate's own models: the hosted policy caps spend at zero |
 | One server invocation | 300 seconds; a longer run is checkpointed and resumes from its last finished step when its page is next opened |
-| Retention | Demo workspaces keep data for at most 7 days. See [privacy and retention](privacy-and-retention.md) |
+| Retention | Workspaces kept in a browser keep data for 90 days. See [privacy and retention](privacy-and-retention.md) |
 
 The two run limits are counted in memory by each server instance, so they bound bursts and are not a global quota.
 

@@ -208,7 +208,7 @@ export function auditScript(
     payload: {
       version,
       approvedBy: { type: "system", id: auto ? "auto-approve" : "run-view" },
-      reason: auto ? "Auto-approved by the guest preference" : "Approved in the run view",
+      reason: auto ? "Auto-approved by your preference" : "Approved in the run view",
     },
   });
 

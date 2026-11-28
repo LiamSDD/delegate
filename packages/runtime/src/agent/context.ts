@@ -29,24 +29,16 @@ export interface QualityTimeouts {
 
 export interface QualitySettings extends QualityTimeouts {
   mode: QualityMode;
-  ignoredReason?: string;
 }
 
 export const MAX_QUALITY_TIMEOUTS: QualityTimeouts = { firstTokenMs: 300_000, totalMs: 600_000 };
 
-export const MAX_QUALITY_PUBLIC_DEMO_REASON =
-  "Max quality was requested but ignored: the public demo keeps every step on the fast chain so visitors are not left waiting minutes for a slow model.";
-
 export function resolveQuality(
-  audience: Audience,
   requested: QualityMode | undefined,
   timeouts: Partial<QualityTimeouts> = {},
 ): QualitySettings {
   const resolved = { ...MAX_QUALITY_TIMEOUTS, ...timeouts };
-  if (requested !== "max") return { mode: "standard", ...resolved };
-  if (audience === "public-demo")
-    return { mode: "standard", ...resolved, ignoredReason: MAX_QUALITY_PUBLIC_DEMO_REASON };
-  return { mode: "max", ...resolved };
+  return { mode: requested === "max" ? "max" : "standard", ...resolved };
 }
 
 export interface RunContext {

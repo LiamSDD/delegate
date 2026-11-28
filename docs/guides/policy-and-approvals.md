@@ -47,17 +47,17 @@ A policy is a validated object with a list of rules.
 
 Policies are defined in `packages/policy`. There is no policy editor in the app yet.
 
-### The guest policy
+### The hosted policy
 
-Every run on the public demo is evaluated against `guest-demo`:
+Every run on the hosted site is evaluated against `hosted-research`, "Hosted research runs" (API exports and audit rows carry an older stored id, kept so recorded runs still resolve; the security page lists the mapping):
 
 - capabilities limited to `web.fetch`, `artifact.write` and `scratchpad.write`;
 - outbound requests only through fetch tools, to public hostnames;
 - spend capped at zero, per run and per day;
-- only providers whose terms allow the public demo, local providers, or your own key;
+- only providers whose terms allow serving the public, local providers, or your own key (a provider marked evaluation-only would stay off the hosted site; none is today, and NVIDIA's trial serves it under the owner's decision in ADR 0003 Amendment 3);
 - confidential and restricted data may not be sent to any tool.
 
-Ship-a-PR adds its own policies. Without a connected GitHub installation, `ship-demo` denies opening a pull request outright, so the result is a patch. With one, `ship-connected` requires approval and keeps spend at zero.
+Ship-a-PR adds its own policies. Without a connected GitHub installation, `ship-patch-only` denies opening a pull request, because that needs repository access, so the result is a patch. With one, `ship-connected` requires approval and keeps spend at zero.
 
 ## Approvals
 

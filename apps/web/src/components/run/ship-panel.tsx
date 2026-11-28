@@ -1,5 +1,6 @@
 "use client";
 
+import { policyLabel } from "@delegate/policy/display";
 import type { RunEvent, TestRunSummary } from "@delegate/runtime";
 import {
   Check,
@@ -329,7 +330,7 @@ function ShipApprovalCard({ runId, view }: { runId: string; view: ShipView }) {
           <h2 id={headingId} className="text-lg font-medium text-text">
             {pr ? `Open a pull request on ${approval.repo}?` : "Hand over this change as a patch?"}
           </h2>
-          <p className="text-sm text-text-muted">{approval.reason}</p>
+          <p className="text-sm text-text-muted">{policyLabel(approval.reason)}</p>
           <p className="font-mono text-2xs break-all text-text-subtle">
             {pr ? `${approval.branch} → ${approval.base}` : approval.branch} ·{" "}
             {approval.diffStat.files} file
@@ -463,7 +464,7 @@ function ShipResultCard({ view }: { view: ShipView }) {
     return (
       <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
         <Eyebrow>Patch ready</Eyebrow>
-        <p className="text-sm text-text-muted">{result.reason}</p>
+        <p className="text-sm text-text-muted">{policyLabel(result.reason)}</p>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -501,7 +502,7 @@ function ShipResultCard({ view }: { view: ShipView }) {
   return (
     <section className="flex flex-col gap-1 rounded-xl border border-border bg-surface-2 p-4">
       <Eyebrow>Not shipped</Eyebrow>
-      <p className="text-sm text-text-muted">{result.reason}</p>
+      <p className="text-sm text-text-muted">{policyLabel(result.reason)}</p>
     </section>
   );
 }

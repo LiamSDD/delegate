@@ -295,6 +295,56 @@ describe("studio-code mission", () => {
     });
   });
 
+  it("builds a server template without a server preview for a workspace without GitHub, and previews it for a connected one", async () => {
+    const SERVER_PLAN = {
+      templateId: "next-fullstack",
+      stack: [],
+      files: [{ path: "app/page.tsx", purpose: "The home page" }],
+      unsupported: [],
+    };
+    const serverInput = { ...input, templateId: "next-fullstack" as const };
+    const page = () => ({
+      path: "app/page.tsx",
+      content: "export default function Page() { return <h1>Bookings</h1>; }\n",
+    });
+    const previewed = async (guest: boolean) => {
+      const deps = createFakeStudioCodeDeps({ outcomes: [(job) => passing(job)], guest });
+      deps.memory.registerRun(SCAFFOLD_RUN);
+      deps.memory.registerRun(RUN);
+      await deps.store.createProject({
+        id: PROJECT,
+        name: "Bookings",
+        templateId: "next-fullstack",
+      });
+      const template = deps.templates.get("next-fullstack");
+      await deps.store.commitVersion({
+        id: SCAFFOLD,
+        projectId: PROJECT,
+        parentVersionId: null,
+        runId: SCAFFOLD_RUN,
+        templateId: "next-fullstack",
+        templateVersion: template?.version ?? "0.0.1",
+        files: deps.templates
+          .files("next-fullstack")
+          .map((file) => ({ ...file, source: "template" as const })),
+        status: "scaffold",
+        buildHash: null,
+      });
+      const { ctx, events } = context(models(SERVER_PLAN, page));
+      await runStudioCode({ ctx, input: serverInput, deps });
+      const said = types(events, "agent.message").map(
+        (event) => (event.payload as { text: string }).text,
+      );
+      return { preview: deps.runner.jobs[0]?.preview, said };
+    };
+    const anonymous = await previewed(true);
+    expect(anonymous.preview).toBe("none");
+    expect(anonymous.said).toContain(STUDIO_CODE_COPY.serverPreviewUnavailable);
+    const connected = await previewed(false);
+    expect(connected.preview).toBe("server");
+    expect(connected.said).not.toContain(STUDIO_CODE_COPY.serverPreviewUnavailable);
+  });
+
   it("refuses a guest's job before any sandbox is created once the day's allowance is used, and offers the kit", async () => {
     const deps = await setup([]);
     const first = await deps.meter.reserve({
@@ -312,7 +362,7 @@ describe("studio-code mission", () => {
       error: { code: string; message: string };
     };
     expect(failed.error.code).toBe("sandbox_guest_day");
-    expect(failed.error.message).toContain(STUDIO_CODE_COPY.quotaGuests);
+    expect(failed.error.message).toContain(STUDIO_CODE_COPY.quotaDay);
     expect(failed.error.message).toContain(STUDIO_CODE_COPY.fallbackToKit);
     expect(types(events, "studio.code.version.committed")).toHaveLength(0);
   });

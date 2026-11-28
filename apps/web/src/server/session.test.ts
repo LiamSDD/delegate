@@ -1,6 +1,7 @@
 import { members, withTenant, workspaces } from "@delegate/db";
 import { describe, expect, it, vi } from "vitest";
 
+import { serializeSessionCookie } from "./api";
 import { createPgliteAppDatabase } from "./db";
 import {
   createGuest,
@@ -8,6 +9,7 @@ import {
   resolveGuest,
   resolveSessionSecret,
   SESSION_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
   sessionCookieOptions,
   signSession,
   verifySession,
@@ -68,6 +70,10 @@ describe("session cookie", () => {
     });
     expect(sessionCookieOptions(false).secure).toBe(false);
   });
+
+  it("keeps the cookie for the 90 days the workspace's data is kept", () => {
+    expect(sessionCookieOptions(true).maxAge).toBe(90 * 24 * 60 * 60);
+  });
 });
 
 describe("resolveSessionSecret", () => {
@@ -110,7 +116,7 @@ describe("createRateLimiter", () => {
 });
 
 describe("guest provisioning", () => {
-  it("creates a guest owner of a 7-day demo workspace and reuses a valid cookie", async () => {
+  it("creates the owner of a 90-day workspace kept in this browser and reuses a valid cookie", async () => {
     const app = await createPgliteAppDatabase();
     try {
       const guest = await createGuest(app);
@@ -121,7 +127,7 @@ describe("guest provisioning", () => {
         members: await tx.select({ role: members.role }).from(members),
       }));
       expect(rows).toEqual({
-        workspaces: [{ isDemo: true, retentionDays: 7 }],
+        workspaces: [{ isDemo: true, retentionDays: 90 }],
         members: [{ role: "owner" }],
       });
 
@@ -131,6 +137,30 @@ describe("guest provisioning", () => {
       const fresh = await resolveGuest(app, forged, secret);
       expect(fresh.issued).toBe(true);
       expect(fresh.session.userId).not.toBe(guest.userId);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe("session cookie refresh", () => {
+  it("re-issues a valid cookie signed more than a day ago with the full 90-day lifetime", async () => {
+    const app = await createPgliteAppDatabase();
+    try {
+      const guest = await createGuest(app);
+      const now = new Date("2026-11-28T12:00:00Z");
+      const old = signSession(guest, secret, new Date(now.getTime() - 3 * 86_400_000));
+      const refreshed = await resolveGuest(app, old, secret, now);
+      expect(refreshed).toEqual({ session: guest, issued: true });
+      const header = serializeSessionCookie(signSession(refreshed.session, secret, now), true);
+      expect(header).toContain(`Max-Age=${String(SESSION_MAX_AGE_SECONDS)}`);
+      expect(SESSION_MAX_AGE_SECONDS).toBe(90 * 86_400);
+
+      const recent = signSession(guest, secret, new Date(now.getTime() - 3_600_000));
+      expect(await resolveGuest(app, recent, secret, now)).toEqual({
+        session: guest,
+        issued: false,
+      });
     } finally {
       await app.close();
     }

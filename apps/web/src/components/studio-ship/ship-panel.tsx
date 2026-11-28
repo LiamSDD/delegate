@@ -78,7 +78,7 @@ function Section({
   );
 }
 
-function GuestNotice({ text }: { text: string }) {
+function GithubNotice({ text }: { text: string }) {
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-2/60 p-3">
       <p className="text-sm text-text-muted">{text}</p>
@@ -293,7 +293,7 @@ export function ShipPanel({
         >
           <p className="text-sm text-text-muted">{SHIP_PANEL_COPY.shareIntro}</p>
           {!connected ? (
-            <GuestNotice text={STUDIO_COPY.shareNeedsGithub} />
+            <GithubNotice text={STUDIO_COPY.shareNeedsGithub} />
           ) : (
             <>
               <div className="flex flex-wrap items-end gap-2">
@@ -353,10 +353,10 @@ export function ShipPanel({
         </Section>
       ) : null}
 
-      {publicLinks && !connected ? (
+      {publicLinks ? (
         <Section
           id={`${ids}-public`}
-          title="Public link for guests"
+          title="Public link"
           icon={<Link2 className="size-4 text-text-subtle" aria-hidden="true" />}
         >
           <PublicLinkPanel projectId={projectId} versionId={versionId} />
@@ -371,7 +371,7 @@ export function ShipPanel({
         >
           <p className="text-sm text-text-muted">{SHIP_PANEL_COPY.pullIntro}</p>
           {!connected ? (
-            <GuestNotice text={SHIP_PANEL_COPY.pullNeedsGithub} />
+            <GithubNotice text={SHIP_PANEL_COPY.pullNeedsGithub} />
           ) : (
             <form
               className="flex flex-col gap-2"

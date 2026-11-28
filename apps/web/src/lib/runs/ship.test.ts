@@ -136,7 +136,7 @@ function events(): RunEvent[] {
         patchArtifactId: "a3",
         baseline: summary(false),
         after: summary(true),
-        reason: "Public demo runs never push to GitHub.",
+        reason: "Runs without a connected GitHub installation never push.",
       },
     },
   ];

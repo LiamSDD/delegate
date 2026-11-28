@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { RETENTION_DAYS } from "@/lib/retention";
+
 export default function AssistantNotFound() {
   return (
     <div className="mx-auto flex max-w-content flex-col gap-4 px-6 pt-16 pb-24">
@@ -10,8 +12,8 @@ export default function AssistantNotFound() {
         This assistant is not available
       </h1>
       <p className="max-w-xl text-md text-text-muted">
-        It does not exist, belongs to another session, or was deleted: demo workspaces are deleted
-        after 7 days.
+        It does not exist, belongs to another browser, or was deleted. Workspaces kept in a browser
+        are deleted {String(RETENTION_DAYS)} days after they were created.
       </p>
       <Link
         href="/agents"

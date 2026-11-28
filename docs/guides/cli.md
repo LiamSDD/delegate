@@ -15,7 +15,7 @@ Started repo-xray run 7d1d4f3e-2b8e-4c41-9e0f-3c2b1a0d9e8f on vercel/next.js
             approve: delegate approve-plan 7d1d4f3e-2b8e-4c41-9e0f-3c2b1a0d9e8f
             reject:  delegate reject-plan 7d1d4f3e-2b8e-4c41-9e0f-3c2b1a0d9e8f --reason "..."
             or edit and decide in the web app: https://delegate.example/runs/7d1d4f3e-...
-12:00:41  plan     approved by guest
+12:00:41  plan     approved by visitor
 12:00:41  step     clone started
 12:00:55  ok       clone: 4,112 files indexed
 ...
@@ -46,9 +46,9 @@ ln -s "$PWD/packages/cli/bin/delegate.mjs" ~/.local/bin/delegate
 
 The examples below assume that.
 
-## Log in
+## Store an API token
 
-Create an API token in the web app under **Settings → Connections**, then:
+Delegate has no accounts; the CLI uses an API token from your browser's workspace. Create one in the web app under **Settings → Connections**, then:
 
 ```bash
 delegate login --api-url https://delegate.example
@@ -67,7 +67,7 @@ export DELEGATE_TOKEN=dlg_...      # overrides the stored token
 
 Two guards worth knowing:
 
-- A stored token is only ever sent to the deployment it was stored for. `--api-url` or `DELEGATE_URL` pointing somewhere else makes the command fail (exit 3) instead of sending the token there; log in to that deployment or set `DELEGATE_TOKEN`.
+- A stored token is only ever sent to the deployment it was stored for. `--api-url` or `DELEGATE_URL` pointing somewhere else makes the command fail (exit 3) instead of sending the token there; run `delegate login` for that deployment or set `DELEGATE_TOKEN`.
 - Plain `http://` is accepted for `localhost` only.
 
 `delegate logout` removes the file. To revoke the token itself, use **Settings → Connections**.

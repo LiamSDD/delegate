@@ -101,14 +101,16 @@ describe("isByokEnabled", () => {
 });
 
 describe("isCodeTierOpenTo", () => {
-  it("lets owner and connected workspaces build code", () => {
-    for (const tier of ["owner", "connected"] as const) expect(isCodeTierOpenTo(tier)).toBe(true);
-    expect(isCodeTierOpenTo("guest")).toBe(false);
-    expect(isCodeTierOpenTo("guest", { guests: true })).toBe(true);
-    expect(CODE_TIER_FOR_GUESTS).toBe(false);
-    expect(
-      codeTierGuestFlags({ NODE_ENV: "production", DELEGATE_STUDIO_CODE_GUESTS: "1" }).guests,
-    ).toBe(false);
+  it("lets every visitor build code, with or without GitHub", () => {
+    for (const tier of ["owner", "connected", "guest"] as const)
+      expect(isCodeTierOpenTo(tier)).toBe(true);
+    expect(CODE_TIER_FOR_GUESTS).toBe(true);
+    expect(codeTierGuestFlags({ NODE_ENV: "production" }).guests).toBe(true);
+  });
+
+  it("still closes the code tier to workspaces without GitHub when the switch is off", () => {
+    expect(isCodeTierOpenTo("guest", { guests: false })).toBe(false);
+    expect(isCodeTierOpenTo("connected", { guests: false })).toBe(true);
   });
 });
 

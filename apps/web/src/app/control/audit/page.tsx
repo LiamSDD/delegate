@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { policyLabel } from "@delegate/policy/display";
 import type { PolicyDecisionKind } from "@delegate/runtime";
 
 import { missionLabel } from "@/lib/m2-contract";
@@ -78,9 +79,9 @@ function Entries({ listing }: { listing: AuditListing }) {
             <div className="flex min-w-0 flex-col gap-1">
               <p className="font-mono text-sm text-text">
                 {entry.tool}
-                <span className="text-text-subtle"> · policy {entry.policyId}</span>
+                <span className="text-text-subtle"> · policy {policyLabel(entry.policyId)}</span>
               </p>
-              <p className="text-sm break-words text-text-muted">{entry.reason}</p>
+              <p className="text-sm break-words text-text-muted">{policyLabel(entry.reason)}</p>
               {entry.redactions > 0 ? (
                 <p className="font-mono text-2xs text-text-subtle">
                   {entry.redactions} personal {entry.redactions === 1 ? "value" : "values"} redacted

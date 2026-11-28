@@ -1,5 +1,6 @@
 "use client";
 
+import { policyLabel } from "@delegate/policy/display";
 import { FlaskConical } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { z } from "zod";
@@ -64,13 +65,13 @@ function Result({ result }: { result: SimulationResult }) {
         <div className="flex flex-wrap items-center gap-2">
           <Chip tone={verdict.tone}>{verdict.label}</Chip>
           <span className="font-mono text-sm break-all text-text">
-            rule {result.decision.ruleId}
+            rule {policyLabel(result.decision.ruleId)}
           </span>
           <span className="font-mono text-2xs break-all text-text-subtle">
-            in policy {result.decision.policyId}
+            in policy {policyLabel(result.decision.policyId)}
           </span>
         </div>
-        <p className="text-sm break-words text-text">{result.decision.reason}</p>
+        <p className="text-sm break-words text-text">{policyLabel(result.decision.reason)}</p>
       </div>
       <dl className="grid grid-cols-1 gap-x-8 gap-y-2.5 sm:grid-cols-2">
         {[
@@ -83,10 +84,13 @@ function Result({ result }: { result: SimulationResult }) {
             "Model provider",
             result.call.provider === null
               ? "none involved"
-              : `${result.call.provider.id} (${result.call.provider.terms})`,
+              : `${result.call.provider.id} (${policyLabel(result.call.provider.terms)})`,
           ],
           ["Mission grants this capability", result.call.granted ? "yes" : "no"],
-          ["Policy set", result.policies.map((policy) => policy.id).join(", ") || "none"],
+          [
+            "Policy set",
+            result.policies.map((policy) => policyLabel(policy.id)).join(", ") || "none",
+          ],
         ].map(([label, value]) => (
           <div key={label} className="flex min-w-0 flex-col gap-0.5">
             <dt className={fieldLabel}>{label}</dt>
@@ -113,8 +117,10 @@ function Result({ result }: { result: SimulationResult }) {
                 className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm"
               >
                 <Chip tone={DECISION[entry.decision].tone}>{DECISION[entry.decision].label}</Chip>
-                <span className="font-mono break-all text-text">{entry.ruleId}</span>
-                <span className="min-w-0 break-words text-text-muted">{entry.reason}</span>
+                <span className="font-mono break-all text-text">{policyLabel(entry.ruleId)}</span>
+                <span className="min-w-0 break-words text-text-muted">
+                  {policyLabel(entry.reason)}
+                </span>
               </li>
             ))}
           </ul>

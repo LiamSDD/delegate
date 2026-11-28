@@ -453,7 +453,7 @@ describe("delegate run", () => {
     api.failNext.push({
       status: 429,
       code: "rate_limited",
-      message: "Demo runs are limited per hour.",
+      message: "Busy right now. Try again in a minute.",
       headers: { "retry-after": "1800" },
     });
     const limited = session(api);
@@ -525,7 +525,7 @@ describe("delegate run --watch", () => {
     expect(text).toContain("12:00:01  plan     version 1, 2 steps");
     expect(text).toContain("            1. map: Map the architecture");
     expect(text).toContain("            2. risks: Find risk hotspots");
-    expect(text).toContain("12:00:02  plan     approved by guest");
+    expect(text).toContain("12:00:02  plan     approved by visitor");
     expect(text).toContain("12:00:03  step     map started");
     expect(text).toContain("12:00:05  ok       map: 12 packages, 3 entry points");
     expect(text).toContain(

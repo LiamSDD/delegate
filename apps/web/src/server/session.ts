@@ -1,81 +1,29 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import { createGuestWorkspace, withTenant, workspaces } from "@delegate/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { AppDatabase } from "./db";
+import {
+  type GuestSession,
+  MIN_SECRET_LENGTH,
+  needsRefresh,
+  readSessionClaims,
+  verifySession,
+} from "./session-cookie";
 
-export const SESSION_COOKIE = "delegate_session";
-export const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
-const MIN_SECRET_LENGTH = 32;
-
-export interface GuestSession {
-  userId: string;
-  workspaceId: string;
-}
-
-const cookiePayloadSchema = z.strictObject({
-  v: z.literal(1),
-  u: z.uuid(),
-  w: z.uuid(),
-  iat: z.int().nonnegative(),
-});
-
-function mac(payload: string, secret: string): Buffer {
-  return createHmac("sha256", secret).update(payload, "utf8").digest();
-}
-
-export function signSession(session: GuestSession, secret: string, now = new Date()): string {
-  const payload = Buffer.from(
-    JSON.stringify({
-      v: 1,
-      u: session.userId,
-      w: session.workspaceId,
-      iat: Math.floor(now.getTime() / 1000),
-    }),
-    "utf8",
-  ).toString("base64url");
-  return `${payload}.${mac(payload, secret).toString("base64url")}`;
-}
-
-export function verifySession(value: string | undefined, secret: string): GuestSession | null {
-  if (value === undefined) return null;
-  const parts = value.split(".");
-  if (parts.length !== 2) return null;
-  const [payload, signature] = parts;
-  if (payload === undefined || signature === undefined || payload === "") return null;
-  const expected = mac(payload, secret);
-  const given = Buffer.from(signature, "base64url");
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
-  let decoded: unknown;
-  try {
-    decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-  } catch {
-    return null;
-  }
-  const parsed = cookiePayloadSchema.safeParse(decoded);
-  if (!parsed.success) return null;
-  return { userId: parsed.data.u, workspaceId: parsed.data.w };
-}
-
-export interface SessionCookieOptions {
-  httpOnly: true;
-  sameSite: "lax";
-  secure: boolean;
-  path: "/";
-  maxAge: number;
-}
-
-export function sessionCookieOptions(production: boolean): SessionCookieOptions {
-  return {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: production,
-    path: "/",
-    maxAge: SESSION_MAX_AGE_SECONDS,
-  };
-}
+export {
+  type GuestSession,
+  readSessionClaims,
+  SESSION_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
+  SESSION_REFRESH_SECONDS,
+  type SessionCookieOptions,
+  sessionCookieOptions,
+  signSession,
+  verifySession,
+} from "./session-cookie";
 
 const sessionEnvSchema = z.object({
   NODE_ENV: z.string().optional(),
@@ -98,7 +46,7 @@ export function resolveSessionSecret(
     throw new Error("DELEGATE_SESSION_SECRET is required in production");
   }
   warn(
-    "DELEGATE_SESSION_SECRET is not set: using a random per-process secret, so guest sessions reset when the server restarts.",
+    "DELEGATE_SESSION_SECRET is not set: using a random per-process secret, so sessions reset when the server restarts.",
   );
   return randomBytes(32).toString("base64url");
 }
@@ -176,10 +124,11 @@ export async function resolveGuest(
   app: AppDatabase,
   cookieValue: string | undefined,
   secret: string,
+  now = new Date(),
 ): Promise<{ session: GuestSession; issued: boolean }> {
-  const existing = verifySession(cookieValue, secret);
-  if (existing !== null && (await isLiveSession(app, existing))) {
-    return { session: existing, issued: false };
+  const claims = readSessionClaims(cookieValue, secret);
+  if (claims !== null && (await isLiveSession(app, claims.session))) {
+    return { session: claims.session, issued: needsRefresh(claims, now) };
   }
   return { session: await createGuest(app), issued: true };
 }

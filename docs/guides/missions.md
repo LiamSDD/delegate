@@ -81,11 +81,11 @@ The runtime calls this mission `build-agent`.
 
 **Deliverable.** A mission graph of the child runs, each with its own page, plan, approvals and deliverable, and a report of what was done and what still needs a person.
 
-**Limits** (`autopilot/schema.ts`, ADR 0016). At most 4 child runs, one level deep, within 45 minutes and 1.2 million tokens summed over the children. A failed child stops Autopilot. Every child counts against the guest run quota. Children keep their own approvals: a pull request still asks first. An Autopilot run cannot be forked. Fork the child you want to change.
+**Limits** (`autopilot/schema.ts`, ADR 0016). At most 4 child runs, one level deep, within 45 minutes and 1.2 million tokens summed over the children. A failed child stops Autopilot. Every child counts against the hourly run limit. Children keep their own approvals: a pull request still asks first. An Autopilot run cannot be forked. Fork the child you want to change.
 
 ## Shared behaviour
 
-- **Budgets.** A guest run may use at most 400,000 tokens, and the guest policy caps spend at $0.
+- **Budgets.** A run on the free models may use at most 400,000 tokens, and the hosted policy caps spend on Delegate's own models at $0.
 - **Durability.** A run that outlives one 300-second server invocation resumes from its event log. Steps that completed are restored from their checkpoints where the mission supports it. ADR 0007 lists which missions do.
 - **Crawling.** At most 6 requests in flight per host and at least 100 ms between request starts, with robots.txt, `Crawl-delay` and `Retry-After` honoured. ADR 0012 has the full list of guards.
 - **Models.** Missions ask for roles, never models. See [what Delegate is](what-is-delegate.md#models-and-cost).

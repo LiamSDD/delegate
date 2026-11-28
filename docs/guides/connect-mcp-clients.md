@@ -120,7 +120,7 @@ A typical exchange is `start_mission`, then `wait_for_run` in a loop. If the wor
 ## Limits
 
 - The transport is stateless. Every POST builds a fresh server object and handles one batch of messages, so there are no sessions, no server-sent notifications and no resumable streams. GET and DELETE answer 405. `wait_for_run` is the progress mechanism.
-- Each token may make 1,200 MCP requests an hour. Starting a run also counts against the same run quotas as the browser: 5 an hour per user and 20 an hour per network address on the public demo. These counters live in memory on each server instance.
+- Each token may make 1,200 MCP requests an hour. Starting a run also counts against the same run limits as the browser: 5 an hour per workspace and 20 an hour per network address on the hosted site. These counters live in memory on each server instance.
 - A tool result carries at most 60,000 characters of deliverable. Longer ones are cut with a pointer to `get_artifact` and the resource.
 
 ## What the token does not bypass

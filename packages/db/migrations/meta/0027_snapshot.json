@@ -1,6 +1,6 @@
 {
   "id": "66b6ccc5-1af9-43bd-8431-f970ccba27a6",
-  "prevId": "53db8289-745d-4b52-ad0b-b4e51e464eec",
+  "prevId": "df6705c9-5a4b-4f49-acb5-c8bed2713e4f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1974,9 +1974,9 @@
           "name": "workspaces_retention_days_positive",
           "value": "\"workspaces\".\"retention_days\" is null or \"workspaces\".\"retention_days\" > 0"
         },
-        "workspaces_demo_retention_max_7_days": {
-          "name": "workspaces_demo_retention_max_7_days",
-          "value": "not \"workspaces\".\"is_demo\" or (\"workspaces\".\"retention_days\" is not null and \"workspaces\".\"retention_days\" <= 7)"
+        "workspaces_demo_retention_max_90_days": {
+          "name": "workspaces_demo_retention_max_90_days",
+          "value": "not \"workspaces\".\"is_demo\" or (\"workspaces\".\"retention_days\" is not null and \"workspaces\".\"retention_days\" <= 90)"
         }
       },
       "isRLSEnabled": true

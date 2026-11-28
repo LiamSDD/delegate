@@ -29,6 +29,10 @@ describe("migration journal", () => {
     const later = tags.slice(studio + 3);
     expect(later[0]).toBe("0019_model_credentials");
     expect(later).toContain("0025_model_effort");
+    expect(later).toContain("0026_open_access_retention");
+    expect(later.indexOf("0026_open_access_retention")).toBeGreaterThan(
+      later.indexOf("0025_model_effort"),
+    );
     expect(later.at(-1)).toBe("0027_model_spend_run_owner");
     const whens = entries.map((e) => e.when);
     expect([...whens].sort((a, b) => a - b)).toEqual(whens);

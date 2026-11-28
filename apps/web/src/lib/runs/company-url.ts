@@ -20,7 +20,7 @@ export const COMPANY_URL_REJECTION_MESSAGES: Record<CompanyUrlRejection, string>
   credentials: "Addresses with a username or password are not accepted.",
   port: "Addresses with a custom port are not accepted; use the public homepage.",
   ip_literal: "IP addresses are not accepted; use the company's public domain name.",
-  local_host: "Local and internal hostnames are not reachable from the public demo.",
+  local_host: "Local and internal hostnames are not reachable from Delegate's servers.",
   invalid: "That does not look like a public company website.",
 };
 

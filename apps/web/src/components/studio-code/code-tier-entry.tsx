@@ -29,7 +29,11 @@ const UsageSchema = z.object({
 
 const TEMPLATES = [
   { id: "vite-react", label: "Vite and React", note: "A static app that previews here" },
-  { id: "next-app", label: "Next.js", note: "A server app; connected workspaces only" },
+  {
+    id: "next-app",
+    label: "Next.js",
+    note: "A server app, built and tested in the sandbox; download it to run it",
+  },
 ] as const;
 
 function LiveRun({

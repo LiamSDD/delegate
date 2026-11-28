@@ -149,7 +149,7 @@ export function goneHtml(): string {
     [
       '<main class="plain">',
       "<h1>This page is not available</h1>",
-      `<p>It expired, was removed by its author, or was taken down after reports. Guest pages here last at most ${String(PUBLIC_LINK_LIMITS.guestHours)} hours.</p>`,
+      `<p>It expired, was removed by its author, or was taken down after reports. Pages here last at most ${String(PUBLIC_LINK_LIMITS.guestHours)} hours.</p>`,
       "</main>",
     ].join(""),
   );
@@ -159,8 +159,8 @@ export function homeHtml(): string {
   return page(
     [
       '<main class="plain">',
-      "<h1>Guest pages made with Delegate</h1>",
-      `<p>This address hosts pages that guests of Delegate built with its kit and chose to publish. Each page lives for at most ${String(PUBLIC_LINK_LIMITS.guestHours)} hours, carries a banner saying it is user-generated, and is hidden from search engines.</p>`,
+      "<h1>User pages made with Delegate</h1>",
+      `<p>This address hosts pages that visitors of Delegate built with its kit and chose to publish. Each page lives for at most ${String(PUBLIC_LINK_LIMITS.guestHours)} hours, carries a banner saying it is user-generated, and is hidden from search engines.</p>`,
       "<p>Delegate did not write or check what these pages say. Never enter a password or payment details on a page here.</p>",
       "<p>Every page has a report button. Pages reported by three different visitors are taken down.</p>",
       "</main>",

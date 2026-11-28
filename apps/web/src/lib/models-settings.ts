@@ -13,8 +13,8 @@ export const MODELS_COPY = {
   title: "Models",
   intro:
     "Use your own API key for any provider. Delegate stores it encrypted, never shows it again and never sends it to a model.",
-  guestNotice: (date: string) =>
-    `As a guest, saved keys are deleted with your workspace on ${date}.`,
+  keysExpire: (date: string) =>
+    `Saved keys are kept with this browser's workspace and deleted on ${date}.`,
   fallback: "Fall back to free models when mine fail",
   useFree: "Use the free models everywhere instead of my keys",
   runCap: "Spend limit per run",

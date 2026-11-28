@@ -31,7 +31,23 @@ const version = {
 } as unknown as VersionView;
 
 describe("Ship tab", () => {
-  it("offers download and StackBlitz to everyone, and tells guests why sharing needs GitHub", () => {
+  it("offers the same public link to every visitor, connected or not, under one rule", () => {
+    for (const login of [null, "octocat"]) {
+      const html = renderToString(
+        <ShipPanel
+          project={project(login)}
+          version={version}
+          sharing
+          pullRequests={false}
+          publicLinks
+        />,
+      );
+      expect(html).toContain(">Public link<");
+      expect(html).not.toMatch(/\bguests?\b|\bdemo\b/i);
+    }
+  });
+
+  it("offers download and StackBlitz to everyone, and says a share link on this site needs GitHub", () => {
     const html = renderToString(
       <ShipPanel project={project(null)} version={version} sharing pullRequests />,
     );

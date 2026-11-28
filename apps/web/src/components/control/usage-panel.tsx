@@ -45,26 +45,6 @@ function Note({ children }: { children: ReactNode }) {
   return <p className="text-sm text-text-muted text-pretty">{children}</p>;
 }
 
-function QuotaMeter({ used, limit }: { used: number; limit: number }) {
-  const share = limit === 0 ? 0 : Math.min(1, used / limit);
-  return (
-    <div
-      role="meter"
-      aria-label="Runs started in the last 60 minutes against the guest quota"
-      aria-valuemin={0}
-      aria-valuemax={limit}
-      aria-valuenow={Math.min(used, limit)}
-      aria-valuetext={`${String(used)} of ${String(limit)} runs`}
-      className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
-    >
-      <div
-        className={cn("h-full rounded-full", used >= limit ? "bg-warning" : "bg-accent")}
-        style={{ width: `${String(Math.round(share * 100))}%` }}
-      />
-    </div>
-  );
-}
-
 function MissionTokens({ usage }: { usage: WorkspaceUsage }) {
   if (usage.missions.length === 0)
     return (
@@ -125,15 +105,11 @@ export function UsagePanel({ usage }: { usage: WorkspaceUsage }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border shadow-sm md:grid-cols-2">
-        <Tile label="Runs against the guest quota" window="Last 60 minutes, and today (UTC)">
-          <Figure
-            value={`${formatCount(quota.lastHour)} of ${formatCount(quota.limitPerHour)}`}
-            unit="runs started in the last 60 minutes"
-          />
-          <QuotaMeter used={quota.lastHour} limit={quota.limitPerHour} />
+        <Tile label="Runs started" window="Last 60 minutes, and today (UTC)">
+          <Figure value={formatCount(quota.lastHour)} unit="runs started in the last 60 minutes" />
           <Note>
-            A guest may start {quota.limitPerHour} runs an hour. {plural(quota.today, "run")}{" "}
-            started today, since {utcDateTime.format(quota.dayStart)} UTC.{" "}
+            {plural(quota.today, "run")} started today, since {utcDateTime.format(quota.dayStart)}{" "}
+            UTC.{" "}
             {quota.lastHour === 0 && quota.today === 0
               ? "Runs you start are counted here from the run log."
               : "Counted from the run log; an Autopilot run counts through the steps it starts."}

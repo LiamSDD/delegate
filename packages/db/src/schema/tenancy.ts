@@ -78,8 +78,8 @@ export const workspaces = pgTable(
       sql`${t.retentionDays} is null or ${t.retentionDays} > 0`,
     ),
     check(
-      "workspaces_demo_retention_max_7_days",
-      sql`not ${t.isDemo} or (${t.retentionDays} is not null and ${t.retentionDays} <= 7)`,
+      "workspaces_demo_retention_max_90_days",
+      sql`not ${t.isDemo} or (${t.retentionDays} is not null and ${t.retentionDays} <= 90)`,
     ),
     pgPolicy("workspaces_select", {
       for: "select",

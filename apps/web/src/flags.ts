@@ -80,7 +80,7 @@ export function isByokEnabled(
   return flags.byok;
 }
 
-export const CODE_TIER: Readonly<{ guests: boolean }> = { guests: false };
+export const CODE_TIER: Readonly<{ guests: boolean }> = { guests: true };
 
 export const CODE_TIER_FOR_GUESTS = CODE_TIER.guests;
 

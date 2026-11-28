@@ -44,11 +44,10 @@ const STATUS_TONE = {
 export function CpuMeter({ usage }: { usage: SandboxUsage }) {
   const left = Math.max(0, usage.limitMs - usage.usedMs);
   const share = usage.limitMs === 0 ? 1 : Math.min(1, usage.usedMs / usage.limitMs);
-  const period = usage.tier === "guest" ? "today" : "this month";
   return (
     <div className="flex flex-col gap-1.5" aria-label="Sandbox CPU">
       <div className="flex items-baseline justify-between text-xs">
-        <span className="text-text-muted">Sandbox CPU {period}</span>
+        <span className="text-text-muted">Sandbox CPU</span>
         <span className="tabular text-text">
           {formatCpu(usage.usedMs)} used · {formatCpu(left)} left
         </span>
@@ -59,7 +58,7 @@ export function CpuMeter({ usage }: { usage: SandboxUsage }) {
         aria-valuemin={0}
         aria-valuemax={usage.limitMs}
         aria-valuenow={usage.usedMs}
-        aria-label={`Sandbox CPU used ${period}`}
+        aria-label="Sandbox CPU used"
       >
         <div
           className="h-full bg-accent"

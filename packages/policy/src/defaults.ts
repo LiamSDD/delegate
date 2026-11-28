@@ -67,9 +67,9 @@ export function withConnectorAccess(base: Policy, connectorHosts: readonly strin
 
 export const defaultPolicy: Policy = PolicySchema.parse({
   id: "guest-demo",
-  name: "Guest demo workspace",
+  name: "Hosted research runs",
   description:
-    "Public demo: research and drafting only, keyless public-demo providers, outbound requests only through fetch tools to public hostnames (the engine always denies IP literals, localhost, link-local, metadata and private hosts; DNS-level SSRF checks stay in the fetch tool), no spend.",
+    "Every run on the hosted site: research and drafting only, keyless providers whose terms allow public use, outbound requests only through fetch tools to public hostnames (the engine always denies IP literals, localhost, link-local, metadata and private hosts; DNS-level SSRF checks stay in the fetch tool), no spend.",
   rules: [
     {
       id: "read-only-capabilities",
@@ -105,7 +105,7 @@ export const ownerDefaultPolicy: Policy = PolicySchema.parse({
   id: "owner-research",
   name: "Owner research runs",
   description:
-    "Owner-run evaluations and recordings: the same research-only capabilities and egress rules as the guest demo, any configured provider (including evaluation-only trial tiers), and a spend cap for bring-your-own-key models.",
+    "Owner-run evaluations and recordings: the same research-only capabilities and egress rules as hosted runs, any configured provider (including evaluation-only trial tiers), and a spend cap for bring-your-own-key models.",
   rules: [
     {
       id: "read-only-capabilities",
@@ -149,9 +149,9 @@ export const SANDBOX_CAPABILITIES: readonly Capability[] = [
 
 export const shipDemoPolicy: Policy = PolicySchema.parse({
   id: "ship-demo",
-  name: "Ship-a-PR for guests",
+  name: "Ship-a-PR without a connected GitHub installation",
   description:
-    "Public demo Ship-a-PR: the Engineer reads, writes and runs allowlisted commands only inside an isolated sandbox, keyless public-demo providers, no spend. Pull requests are denied outright: guests only ever receive a patch and a test report.",
+    "Ship-a-PR before GitHub is connected: the Engineer reads, writes and runs allowlisted commands only inside an isolated sandbox, keyless providers whose terms allow public use, no spend. Opening a pull request needs repository access, so the result is a patch and a test report.",
   rules: [
     {
       id: "sandbox-capabilities",
@@ -178,7 +178,7 @@ export const shipConnectedPolicy: Policy = PolicySchema.parse({
   id: "ship-connected",
   name: "Ship-a-PR for a visitor with a connected GitHub installation",
   description:
-    "A visitor who connected their own GitHub App installation: sandbox-only reads, writes and allowlisted commands; one pull request to the GitHub API on a repository their installation covers, always after human approval; no spend. The pull request is a system action with no model provider, so provider terms are enforced by the public-demo model routing rather than by this policy.",
+    "A visitor who connected their own GitHub App installation: sandbox-only reads, writes and allowlisted commands; one pull request to the GitHub API on a repository their installation covers, always after human approval; no spend. The pull request is a system action with no model provider, so provider terms are enforced by the hosted model routing rather than by this policy.",
   rules: [
     {
       id: "sandbox-capabilities",

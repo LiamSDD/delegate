@@ -1,5 +1,6 @@
 "use client";
 
+import { policyLabel } from "@delegate/policy/display";
 import type { RunEvent } from "@delegate/runtime";
 import { Plug } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -128,7 +129,7 @@ function Card({ runId, call }: { runId: string; call: PendingToolCall }) {
               </>
             )}
           </h2>
-          <p className="text-sm text-text-muted">{call.reason}</p>
+          <p className="text-sm text-text-muted">{policyLabel(call.reason)}</p>
         </div>
       </div>
       <div className="flex flex-col gap-1.5">

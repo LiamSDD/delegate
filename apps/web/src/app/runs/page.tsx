@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { missionLabel } from "@/lib/m2-contract";
+import { RETENTION_NOTE } from "@/lib/retention";
 import { formatDuration } from "@/lib/runs/run-view";
 import { apiDeps } from "@/server/deps";
 import { reviveOrSweep } from "@/server/durable";
@@ -57,8 +58,7 @@ export default async function RunsPage() {
           Your recent runs
         </h1>
         <p className="max-w-xl text-md text-text-muted text-pretty">
-          Runs started from this browser. Each one replays from its event log. Demo runs are deleted
-          after 7 days.
+          Runs started from this browser. Each one replays from its event log. {RETENTION_NOTE}
         </p>
       </header>
 
