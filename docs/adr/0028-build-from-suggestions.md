@@ -12,6 +12,7 @@ The owner asked for a **Build** button on every suggestion Delegate makes and a 
 ## Decision
 
 **D6. Build buttons go where suggestions exist.**
+
 - The **audit result** gets a review card with every opportunity as a row: **Build** on each row, **Build all (N)** and **Approve all** at the top. Approve all marks every row approved without starting anything; it never builds by itself.
 - The **plan approval card** gets a **Build** on each buildable step and a **Build all** beside **Approve plan**, only when at least one step is buildable.
 - **Build** starts one `studio-code` create run from a brief derived from the suggestion (`briefFromOpportunity`, `briefFromPlanStep`) with a template picked by rules (`pickTemplate`). **Build all** starts one `build-batch` parent run that queues one child build per selected suggestion and shows their progress in one place.
@@ -23,6 +24,7 @@ The owner asked for a **Build** button on every suggestion Delegate makes and a 
 **Templates are picked by rules, not a model** (`pickTemplate`, first match wins on lower-cased text): browser extension words → `browser-extension`; command-line words → `node-cli`; API, webhook, endpoint, integration service or backend without page, dashboard or site → `node-api`; sign-in, accounts, payments, a database, users, SaaS, or any environment name → `next-fullstack`; server rendering or SEO → `next-app`; otherwise `vite-react`. A pick the caller may not use falls back to `next-app`, then `vite-react`. The reason is the matched rule's label, shown beside the build.
 
 **`build-batch` is a parent mission.**
+
 - Input `BuildBatchInputSchema`: the source run and 1 to 8 items, each a key and a `BuildSource` (`opportunity` or `plan-step`). Children are `studio-code` create runs, started through the same path as a single Build, so every child has its project row, scaffold version, quotas and events exactly as if it had been started alone.
 - A fixed plan, `queue`, `dispatch`, `settle`, on `runPlannedMission`; no planner model is used.
 - **Durable queue.** `build_batch_items (workspace_id, batch_run_id, item_key, status, position, child_run_id, attempts, next_attempt_at, created_at)` with FORCE row-level security and `unique (batch_run_id, item_key)`; `enqueue_build_items` assigns positions 1..n once, and `claim_next_build_item` hands out the lowest due position. Both are `SECURITY DEFINER` with `search_path` pinned. The event log stays the source of truth: `build.item.queued { key, position }`, `build.item.started { key, childRunId, projectId, templateId }` and `build.item.settled { key, status, childRunId? }` rebuild the queue view (`foldBuildBatch`), and the table only makes claiming safe across invocations.
@@ -48,7 +50,8 @@ The free chain keeps `CODE_BUDGETS` and `CODE_LIMITS` and the kit fallback. The 
 
 - `POST /api/runs/:id/build` with `{ kind: "opportunity", opportunityId }` or `{ kind: "plan-step", stepId }`: `200 { runId, projectId, templateId, reused }`, or `202 { queued: true, position }` when it has to wait.
 - `POST /api/runs/:id/build-all` with optional `{ keys }` (default: every buildable item): `200 { batchRunId, items }`.
-- Both require a same-origin POST (or an API token), a source run in the caller's workspace that has completed, and the code tier switched on. Both answer 404 while `BUILD.fromSuggestions` in `apps/web/src/flags.ts` is off (`DELEGATE_BUILD_FROM_SUGGESTIONS=1` turns it on outside production; `DELEGATE_STUDIO=0` turns it off everywhere).
+- `GET /api/runs/:id/build`: `200 { builds: [{ key, state, position?, runId?, projectId? }], batchRunId }`, where `state` is `queued`, `building`, `verified`, `partial`, `failed` or `expired`, read from `build_sources`, each child run and the latest batch's events. Reading it continues a waiting batch, like opening the batch's page.
+- Both POSTs require a same-origin request (or an API token), a source run in the caller's workspace and the code tier switched on. An audit must have completed; a plan step can be built as soon as the plan is proposed, so **Build** and **Build all** work beside **Approve plan** before the plan is approved. All three answer 404 while `BUILD.fromSuggestions` in `apps/web/src/flags.ts` is off (`DELEGATE_BUILD_FROM_SUGGESTIONS=1` turns it on outside production; `DELEGATE_STUDIO=0` turns it off everywhere).
 
 ## Alternatives rejected
 

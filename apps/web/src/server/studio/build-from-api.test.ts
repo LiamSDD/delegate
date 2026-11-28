@@ -1,5 +1,6 @@
 import { listBuildSources } from "@delegate/db";
-import { BUILD_BATCH_COPY } from "@delegate/runtime";
+import { BUILD_BATCH_COPY, type RunEvent } from "@delegate/runtime";
+import { runMission } from "@delegate/runtime/server";
 import {
   SANDBOX_CPU,
   briefFromOpportunity,
@@ -13,14 +14,16 @@ import type { ApiDeps } from "../api";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import { simulatedAudit } from "../fake-audit";
 import type { MissionRunArgs, MissionRunner } from "../mission-runner";
-import { appendEvent, createRunRecord, getRunRecord } from "../runs";
+import { appendEvent, createRunRecord, getRunRecord, readAllEvents } from "../runs";
 import { resolveGuest, SESSION_COOKIE, signSession, type GuestSession } from "../session";
 import {
   BUILD_FROM_COPY,
   buildBatchMissionDeps,
   handleBuild,
   handleBuildAll,
+  handleBuildStatus,
 } from "./build-from-api";
+import { BuildStatusResponseSchema } from "@/lib/runs/build-review";
 import { codeProjectStore, codeTemplates } from "./code-store";
 import {
   STUDIO_ON,
@@ -92,7 +95,11 @@ async function guest(): Promise<{ session: GuestSession; cookie: string }> {
 
 const audit = simulatedAudit("https://acme.example", 6);
 
-async function auditRun(session: GuestSession, finished = true): Promise<string> {
+async function auditRun(
+  session: GuestSession,
+  finished = true,
+  content: unknown = audit,
+): Promise<string> {
   const { runId } = await createRunRecord(app, session, {
     missionId: "automation-audit",
     input: { url: "https://acme.example" },
@@ -106,7 +113,7 @@ async function auditRun(session: GuestSession, finished = true): Promise<string>
       kind: "automation-audit",
       title: "Audit",
       version: 1,
-      content: audit,
+      content,
     },
   });
   if (finished)
@@ -122,7 +129,7 @@ const STEP = {
   budgetShare: 0.5,
 };
 
-async function goalRun(session: GuestSession): Promise<string> {
+async function goalRun(session: GuestSession, approved = true): Promise<string> {
   const { runId } = await createRunRecord(app, session, {
     missionId: "custom-goal",
     input: { goal: "Build a booking page for walk-ins" },
@@ -137,6 +144,7 @@ async function goalRun(session: GuestSession): Promise<string> {
     type: "plan.proposed",
     payload: { version: 1, steps, source: "default" },
   });
+  if (!approved) return runId;
   await appendEvent(app, ctx, {
     type: "plan.approved",
     payload: { version: 1, approvedBy: { type: "system", id: "auto-approve" } },
@@ -318,6 +326,122 @@ describe("POST /api/runs/:id/build", () => {
     expect(input.brief).toContain(
       "Step objective (data): Build a booking page for walk-in customers",
     );
+  });
+});
+
+describe("building a plan step beside Approve plan", () => {
+  it("builds a buildable step while the plan still waits for approval", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await goalRun(session, false);
+    const response = await build(wired, runId, { kind: "plan-step", stepId: "s1" }, cookie);
+    expect(response.status).toBe(200);
+    const all = await handleBuildAll(
+      post(`/api/runs/${runId}/build-all`, {}, cookie),
+      runId,
+      wired.deps,
+      ENV,
+    );
+    expect(await all.json()).toMatchObject({ items: 1 });
+  });
+});
+
+const status = (wired: Wired, runId: string, cookie: string) =>
+  handleBuildStatus(
+    studioTestRequest(`/api/runs/${runId}/build`, { method: "GET", headers: { cookie } }),
+    runId,
+    wired.deps,
+    ENV,
+  );
+
+describe("GET /api/runs/:id/build", () => {
+  it("answers 404 while building from suggestions is off and for another workspace's run", async () => {
+    const wired = wire();
+    const owner = await guest();
+    const stranger = await guest();
+    const runId = await auditRun(owner.session);
+    const off = await handleBuildStatus(
+      studioTestRequest(`/api/runs/${runId}/build`, {
+        method: "GET",
+        headers: { cookie: owner.cookie },
+      }),
+      runId,
+      wired.deps,
+      STUDIO_ON,
+    );
+    expect(off.status).toBe(404);
+    expect((await status(wired, runId, stranger.cookie)).status).toBe(404);
+  });
+
+  it("lists every build of a run with its child run", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const built = (await (
+      await build(wired, runId, { kind: "opportunity", opportunityId: opportunity(0).id }, cookie)
+    ).json()) as { runId: string; projectId: string };
+    const response = await status(wired, runId, cookie);
+    expect(response.status).toBe(200);
+    const body = BuildStatusResponseSchema.parse(await response.json());
+    expect(body.builds).toEqual([
+      {
+        key: `opportunity-${opportunity(0).id}`,
+        state: "building",
+        runId: built.runId,
+        projectId: built.projectId,
+      },
+    ]);
+    expect(body.batchRunId).toBeNull();
+  });
+
+  it("queues instead of failing when the guest run quota is spent", async () => {
+    const six = simulatedAudit("https://acme.example", 6);
+    const last = six.opportunities.at(-1);
+    if (last === undefined) throw new Error("no opportunity");
+    const extra = [0, 1].map((index) => ({
+      ...last,
+      id: `extra-${String(index)}`,
+      title: `${last.title} (site ${String(index + 2)})`,
+    }));
+    const eight = { ...six, opportunities: [...six.opportunities, ...extra] };
+    const wired = wire({ quotaSpent: true });
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session, true, eight);
+    const started = (await (
+      await handleBuildAll(post(`/api/runs/${runId}/build-all`, {}, cookie), runId, wired.deps, ENV)
+    ).json()) as { batchRunId: string; items: number };
+    expect(started.items).toBe(8);
+    const record = await getRunRecord(app, session.userId, started.batchRunId);
+    if (record === null) throw new Error("no batch run");
+    const ctx = { runId: record.id, workspaceId: session.workspaceId, userId: session.userId };
+    const log: RunEvent[] = await readAllEvents(app, session.userId, record.id);
+    const result = await runMission({
+      runId: record.id,
+      missionId: "build-batch",
+      input: record.input,
+      context: { audience: "public-demo", classification: "public" },
+      env: {},
+      emit: async (event) => {
+        log.push(
+          await appendEvent(app, ctx, {
+            type: event.type,
+            payload: event.payload,
+            ...(event.stepId === undefined ? {} : { stepId: event.stepId }),
+            ...(event.agentId === undefined ? {} : { agentId: event.agentId }),
+          }),
+        );
+      },
+      workspaceId: session.workspaceId,
+      buildBatch: buildBatchMissionDeps(app, ctx, wired.deps, ENV),
+    });
+    expect(result.status).toBe("yielded");
+    expect(log.some((event) => event.type === "run.failed")).toBe(false);
+    const body = BuildStatusResponseSchema.parse(await (await status(wired, runId, cookie)).json());
+    expect(body.batchRunId).toBe(started.batchRunId);
+    expect(body.builds.map((row) => [row.state, row.position])).toEqual(
+      Array.from({ length: 8 }, (_, index) => ["queued", index + 1]),
+    );
+    expect(JSON.stringify(body)).not.toMatch(/guest|github/i);
   });
 });
 

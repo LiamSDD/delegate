@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import { claimBuildSource, createDbBuildQueue, releaseBuildSource } from "@delegate/db";
+import {
+  claimBuildSource,
+  createDbBuildQueue,
+  listBuildSources,
+  releaseBuildSource,
+  runs as runsTable,
+  withTenant,
+} from "@delegate/db";
 import {
   AUTOMATION_AUDIT_KIND,
   AutomationAuditSchema,
@@ -9,6 +16,7 @@ import {
   BuildBatchInputSchema,
   BuildItemKeySchema,
   childArtifacts,
+  foldBuildBatch,
   foldRun,
   plannedNodes,
   trackOf,
@@ -30,14 +38,16 @@ import {
   type CodeTemplateId,
   type StudioCodeMissionDeps,
 } from "@delegate/studio";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { isBuildFromSuggestionsEnabled, isStudioEnabled } from "@/flags";
 import { isBuildableStep } from "@/lib/runs/buildable";
+import type { BuildRowStatus, BuildStatusResponse } from "@/lib/runs/build-review";
 
 import type { ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
-import { wakeRun } from "../durable";
+import { reviveOrSweep, wakeRun } from "../durable";
 import { executeRun } from "../execute-run";
 import { createDbLease } from "../leases";
 import {
@@ -50,14 +60,14 @@ import {
 } from "../runs";
 import type { GuestSession } from "../session";
 import { beginCodeRequest, codeMissionDeps, startCodeBuild } from "./code-api";
-import { studioError, type StudioSession } from "./http";
+import { studioError, studioSession, type StudioSession } from "./http";
 import { studioRunnerUnavailable } from "./start-run";
 
 type Env = Record<string, string | undefined>;
 
 export const BUILD_FROM_COPY = {
   notFound: "That run is not in this workspace.",
-  unfinished: "That run has not finished yet. Build from it once it completes.",
+  unfinished: "That audit has not finished yet. Build from it once it completes.",
   noItem: "That suggestion is not in this run, or it cannot be built as code.",
   nothing: "This run has no suggestions that can be built as code.",
   closed:
@@ -133,6 +143,10 @@ function requestedKey(runId: string, request: BuildRequest): string {
 
 type SourceRun = { record: RunRecord; items: BuildableItem[] } | { refused: Response };
 
+export function isSourceReady(record: Pick<RunRecord, "mission" | "status">): boolean {
+  return record.mission !== AUTOMATION_AUDIT_KIND || record.status === "completed";
+}
+
 async function sourceRun(
   app: AppDatabase,
   session: GuestSession,
@@ -144,7 +158,7 @@ async function sourceRun(
     : null;
   if (record?.workspaceId !== session.workspaceId)
     return { refused: studioError(404, "not_found", BUILD_FROM_COPY.notFound, { headers }) };
-  if (record.status !== "completed")
+  if (!isSourceReady(record))
     return { refused: studioError(409, "run_active", BUILD_FROM_COPY.unfinished, { headers }) };
   const events = await readAllEvents(app, session.userId, record.id);
   return { record, items: buildableItems(record, events).slice(0, 8) };
@@ -296,7 +310,7 @@ export function buildBatchMissionDeps(
     const cached = sources.get(runId);
     if (cached !== undefined) return cached;
     const loaded = getRunRecord(app, ctx.userId, runId).then(async (record) =>
-      record?.workspaceId === ctx.workspaceId && record.status === "completed"
+      record?.workspaceId === ctx.workspaceId && isSourceReady(record)
         ? buildableItems(record, await readAllEvents(app, ctx.userId, runId))
         : [],
     );
@@ -503,4 +517,83 @@ export async function handleBuildAll(
     { batchRunId: batch.batchRunId, items: items.length },
     { headers: { ...PRIVATE, ...studio.headers } },
   );
+}
+
+async function latestBatchRunId(
+  app: AppDatabase,
+  userId: string,
+  sourceRunId: string,
+): Promise<string | null> {
+  const [row] = await withTenant(app.db, userId, (tx) =>
+    tx
+      .select({ id: runsTable.id })
+      .from(runsTable)
+      .where(
+        and(
+          eq(runsTable.mission, BUILD_BATCH_MISSION_ID),
+          sql`${runsTable.input}->>'sourceRunId' = ${sourceRunId}`,
+        ),
+      )
+      .orderBy(desc(runsTable.createdAt))
+      .limit(1),
+  );
+  return row?.id ?? null;
+}
+
+const CHILD_STATE: Record<BuildChildStatus, BuildRowStatus["state"]> = {
+  running: "building",
+  verified: "verified",
+  partial: "partial",
+  failed: "failed",
+};
+
+export async function buildStatus(
+  app: AppDatabase,
+  session: GuestSession,
+  record: RunRecord,
+  deps: ApiDeps,
+): Promise<BuildStatusResponse> {
+  const rows = new Map<string, BuildRowStatus>();
+  const batchRunId = await latestBatchRunId(app, session.userId, record.id);
+  if (batchRunId !== null) {
+    const batch = await getRunRecord(app, session.userId, batchRunId);
+    if (batch !== null) await reviveOrSweep(app, session.userId, batch, deps);
+    for (const entry of foldBuildBatch(await readAllEvents(app, session.userId, batchRunId))
+      .items) {
+      if (entry.status === "queued")
+        rows.set(entry.key, { key: entry.key, state: "queued", position: entry.position });
+      else if (entry.status === "expired")
+        rows.set(entry.key, { key: entry.key, state: "expired" });
+      else if (entry.childRunId === undefined)
+        rows.set(entry.key, { key: entry.key, state: "failed" });
+    }
+  }
+  for (const source of await listBuildSources(app.db, session.userId, record.id))
+    rows.set(source.sourceKey, {
+      key: source.sourceKey,
+      state: CHILD_STATE[await codeChildStatus(app, session.userId, source.runId)],
+      runId: source.runId,
+      projectId: source.projectId,
+    });
+  return { builds: [...rows.values()], batchRunId };
+}
+
+export async function handleBuildStatus(
+  request: Request,
+  runId: string,
+  deps: ApiDeps,
+  env: Env = process.env,
+): Promise<Response> {
+  if (!isBuildFromSuggestionsEnabled(env))
+    return studioError(404, "not_available", "Building from suggestions is not available here.");
+  const studio = await studioSession(request, deps, { write: false });
+  if (studio instanceof Response) return studio;
+  const record = RUN_ID.safeParse(runId).success
+    ? await getRunRecord(studio.app, studio.session.userId, runId)
+    : null;
+  if (record?.workspaceId !== studio.session.workspaceId)
+    return studioError(404, "not_found", BUILD_FROM_COPY.notFound, { headers: studio.headers });
+  return Response.json(await buildStatus(studio.app, studio.session, record, deps), {
+    headers: { ...PRIVATE, ...studio.headers },
+  });
 }
