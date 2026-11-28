@@ -11,6 +11,7 @@ import {
   type ModelsConfig,
 } from "../models";
 import { type ModelProvider } from "../providers/types";
+import { type HealthSnapshot } from "../health/snapshot";
 import { type LearnedRouting } from "../routing/learned";
 import { type ToolApprovalGate } from "../tools/approvals";
 import { type RegisteredTool } from "../tools/registry";
@@ -135,6 +136,7 @@ export interface RunContextOptions {
   quality?: QualitySettings;
   missionId?: string;
   learnedRouting?: LearnedRouting;
+  health?: HealthSnapshot;
   approvals?: ToolApprovalGate;
   connectorTools?: readonly RegisteredTool[];
   signal?: AbortSignal;
@@ -186,6 +188,7 @@ export function createRunContext(options: RunContextOptions): RunContext {
     createProvider: options.createProvider,
     ...(options.missionId === undefined ? {} : { mission: options.missionId }),
     ...(options.learnedRouting === undefined ? {} : { learned: options.learnedRouting }),
+    ...(options.health === undefined ? {} : { health: options.health }),
     now: () => now().getTime(),
     emitFallback: (payload) => {
       options.emitter.queue({

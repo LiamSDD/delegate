@@ -12,6 +12,7 @@ import {
   type Env,
   type LatencyMode,
 } from "./models";
+import { orderByHealth, type HealthSnapshot } from "./health/snapshot";
 import {
   CreditExhaustedError,
   ProviderHttpError,
@@ -43,6 +44,7 @@ export interface RouterOptions {
   emitFallback: (payload: ModelFallbackPayload) => void;
   mission?: string;
   learned?: LearnedRouting;
+  health?: HealthSnapshot;
   now?: () => number;
   failureThreshold?: number;
   cooldownMs?: number;
@@ -372,7 +374,7 @@ export class ModelRouter {
     };
   }
 
-  ordered(role: ModelRole, options: ChainOptions = {}): OrderedChain {
+  ordered(role: ModelRole, options: ChainOptions = {}): OrderedChain & { demoted: string[] } {
     const resolved = resolveChain(role, this.options.env, {
       ...this.options.context,
       classification: options.classification ?? this.options.context.classification,
@@ -382,9 +384,12 @@ export class ModelRouter {
       resolved,
       learnedEntryFor(this.options.learned, this.options.mission, role),
     );
-    return options.leadWithOffline === true
-      ? { chain: leadWithOfflineEntry(learned.chain), ordering: learned.ordering }
-      : learned;
+    const healthy = orderByHealth(learned.chain, this.options.health, this.now());
+    return {
+      chain: options.leadWithOffline === true ? leadWithOfflineEntry(healthy.chain) : healthy.chain,
+      ordering: learned.ordering,
+      demoted: healthy.demoted,
+    };
   }
 
   chain(role: ModelRole, options: ChainOptions = {}): ChainEntry[] {

@@ -1,3 +1,4 @@
+import { snapshotFromRows } from "@delegate/runtime";
 import type {
   RunByok,
   RunEvent,
@@ -286,5 +287,56 @@ describe("bring your own key runs", () => {
     };
     const { settled } = await byokRun({ DELEGATE_BYOK: "1" }, reporting);
     expect(settled).toEqual([{ runId: "run-1", microUsd: 1_250_000, tokens: 1500 }]);
+  });
+
+  it("passes the health snapshot to the mission once per run, and none when it has none", async () => {
+    const snapshot = snapshotFromRows([], Date.parse("2026-11-28T12:00:00Z"));
+    const loads: number[] = [];
+    const runWith = async (value: typeof snapshot | undefined) => {
+      const { calls, runMission } = capture();
+      const runner = createRuntimeRunner({
+        env: { NODE_ENV: "production" },
+        runMission,
+        loadPrompts: loadRepoPrompts,
+        health: () => {
+          loads.push(1);
+          return Promise.resolve(value);
+        },
+      });
+      await runner({
+        runId: "run-1",
+        missionId: "company-xray",
+        input: { url: "https://example.com/" },
+        emit: () => Promise.resolve(),
+        signal: new AbortController().signal,
+        awaitPlanApproval,
+        planApprover: { type: "guest", id: "g-1" },
+      });
+      return calls[0];
+    };
+    expect((await runWith(snapshot))?.health).toBe(snapshot);
+    expect(await runWith(undefined)).not.toHaveProperty("health");
+    expect(loads).toHaveLength(2);
+  });
+
+  it("a failing health load never fails the run", async () => {
+    const { calls, runMission } = capture();
+    const runner = createRuntimeRunner({
+      env: { NODE_ENV: "production" },
+      runMission,
+      loadPrompts: loadRepoPrompts,
+      health: () => Promise.reject(new Error("db down")),
+    });
+    const result = await runner({
+      runId: "run-1",
+      missionId: "company-xray",
+      input: { url: "https://example.com/" },
+      emit: () => Promise.resolve(),
+      signal: new AbortController().signal,
+      awaitPlanApproval,
+      planApprover: { type: "guest", id: "g-1" },
+    });
+    expect(result).toEqual({ status: "completed" });
+    expect(calls[0]).not.toHaveProperty("health");
   });
 });

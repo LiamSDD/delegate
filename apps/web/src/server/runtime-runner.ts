@@ -20,6 +20,7 @@ import {
   byokSecretValues,
   type RunByok,
   type RunEventDraft,
+  type HealthSnapshot,
 } from "@delegate/runtime/server";
 
 import { isByokEnabled, isOwnerModeEnabled, type ModelsFeature } from "@/flags";
@@ -72,6 +73,7 @@ export interface RuntimeRunnerOptions {
     userId: string;
   }) => Promise<RunByok | { unavailable: string } | null>;
   flags?: Readonly<Record<ModelsFeature, boolean>>;
+  health?: () => Promise<HealthSnapshot | undefined>;
   settleSpend?: (
     scope: { workspaceId: string; userId: string },
     spend: { runId: string; microUsd: number; tokens: number },
@@ -149,6 +151,8 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       return { status: "failed" };
     }
     const byok = loaded;
+    const health =
+      options.health === undefined ? undefined : await options.health().catch(() => undefined);
     const seen: { type: string; payload?: unknown; seq?: number }[] = [...(resumeFrom ?? [])];
     const adapted = adaptRuntimeEmit(runId, emit, byokSecrets(byok));
     const record = (draft: RunEventDraft) => {
@@ -191,6 +195,7 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
           }),
       signal,
       modelsConfig,
+      ...(health === undefined ? {} : { health }),
       latency: "interactive" as const,
       prompts,
       awaitPlanApproval,

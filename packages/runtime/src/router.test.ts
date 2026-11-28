@@ -13,6 +13,7 @@ import {
   type ModelRequest,
   type ModelStreamEvent,
 } from "./providers/types";
+import { snapshotFromRows, type HealthSnapshot } from "./health/snapshot";
 import {
   ModelRouter,
   NoModelAvailableError,
@@ -509,5 +510,112 @@ describe("ModelRouter", () => {
   it("throws NoModelAvailableError when no provider is available for the role", async () => {
     const { router } = setup();
     await expect(router.open("worker", request)).rejects.toBeInstanceOf(NoModelAvailableError);
+  });
+});
+
+describe("ModelRouter with a health snapshot", () => {
+  const HEALTH_NOW = Date.parse("2026-11-28T12:00:00Z");
+  const healthConfig = parseModelsConfig({
+    version: 1,
+    providers: ["primary", "secondary"].map((id) => ({
+      id,
+      kind: "openai-compatible",
+      baseUrl: `https://${id}.test/v1`,
+      keyless: true,
+      terms: "public-demo-ok",
+      maxClassification: "public",
+      dataPolicy: "x",
+    })),
+    roles: {
+      planner: [],
+      worker: [
+        { provider: "primary", model: "primary-model", contextWindow: 32000, supportsTools: true },
+        {
+          provider: "secondary",
+          model: "secondary-model",
+          contextWindow: 32000,
+          supportsTools: true,
+        },
+      ],
+      fast: [],
+    },
+  });
+
+  function snapDown(providerId: string): HealthSnapshot {
+    return snapshotFromRows(
+      [
+        {
+          provider: providerId,
+          model: `${providerId}-model`,
+          kind: "text",
+          ok: false,
+          failure: "unavailable",
+          probedAt: new Date(HEALTH_NOW - 5 * 60_000).toISOString(),
+        },
+      ],
+      HEALTH_NOW,
+    );
+  }
+
+  function routerWith(
+    options: { health?: HealthSnapshot | undefined },
+    behaviours: Partial<Record<"primary" | "secondary", Behaviour[]>> = {},
+  ) {
+    const providers = {
+      primary: new FakeProvider("primary"),
+      secondary: new FakeProvider("secondary"),
+    };
+    providers.primary.behaviours = behaviours.primary ?? [];
+    providers.secondary.behaviours = behaviours.secondary ?? [];
+    const fallbacks: ModelFallbackPayload[] = [];
+    const router = new ModelRouter({
+      env: {},
+      context: {
+        config: healthConfig,
+        audience: "public-demo",
+        environment: "server",
+        classification: "public",
+      },
+      createProvider: (entry: ChainEntry) => providers[entry.provider.id as keyof typeof providers],
+      emitFallback: (payload) => fallbacks.push(payload),
+      now: () => HEALTH_NOW,
+      ...(options.health === undefined ? {} : { health: options.health }),
+    });
+    return Object.assign(router, { fallbacks });
+  }
+
+  it("ModelRouter without a health snapshot orders exactly as before", () => {
+    expect(routerWith({}).chain("worker")).toEqual(
+      routerWith({ health: undefined }).chain("worker"),
+    );
+    expect(routerWith({}).ordered("worker").demoted).toEqual([]);
+  });
+
+  it("puts an entry that failed a recent probe after the healthy ones", () => {
+    const router = routerWith({ health: snapDown("primary") });
+    expect(router.chain("worker").map((entry) => entry.model)).toEqual([
+      "secondary-model",
+      "primary-model",
+    ]);
+    expect(router.ordered("worker")).toMatchObject({
+      ordering: "configured",
+      demoted: ["primary/primary-model"],
+    });
+  });
+
+  it("a demoted entry still serves the call when every kept entry fails", async () => {
+    const router = routerWith(
+      { health: snapDown("primary") },
+      { secondary: [new ProviderHttpError("secondary", 503, "")] },
+    );
+    const stream = await router.open("worker", request);
+    expect(stream.model).toBe("primary-model");
+    expect(router.fallbacks).toEqual([
+      expect.objectContaining({
+        from: { provider: "secondary", model: "secondary-model" },
+        to: { provider: "primary", model: "primary-model" },
+        reason: "server_error",
+      }),
+    ]);
   });
 });

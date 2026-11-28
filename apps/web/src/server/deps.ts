@@ -11,6 +11,7 @@ import { defaultOpenEndpoint, loadMissionConnections } from "./connectors";
 import { connectedInstallations, githubAppConfig } from "./github-connect";
 import { assistantStores, mirroredKnowledge, workspaceKnowledge } from "./assistants";
 import { getAppDatabase } from "./db";
+import { createHealthSnapshotLoader } from "./health/snapshot";
 import { createScheduler } from "./invocation";
 import { createFakeRunner } from "./fake-runner";
 import type { MissionRunner } from "./mission-runner";
@@ -51,8 +52,22 @@ export function selectRunner(env: Record<string, string | undefined>): {
         getAppDatabase().then((app) =>
           settleRunSpend({ app }, { ...scope, ...spend, at: new Date() }),
         ),
+      health: healthSnapshot(env),
     }),
   };
+}
+
+const healthLoaders = new WeakMap<
+  Record<string, string | undefined>,
+  ReturnType<typeof createHealthSnapshotLoader>
+>();
+
+function healthSnapshot(env: Record<string, string | undefined>) {
+  const existing = healthLoaders.get(env);
+  if (existing !== undefined) return existing;
+  const created = createHealthSnapshotLoader({ app: getAppDatabase, env });
+  healthLoaders.set(env, created);
+  return created;
 }
 
 export function modelEndpointPolicy(env: Record<string, string | undefined>) {
