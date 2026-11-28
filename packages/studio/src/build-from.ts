@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { CODE_LIMITS } from "./code";
-import { EnvVarNameSchema } from "./fullstack";
+import { EnvVarNameSchema, SECRET_LITERAL_PATTERNS } from "./fullstack";
 
 export const BUILD_LIMITS = {
   batchItems: 8,
@@ -97,7 +97,20 @@ function clipTitle(text: string): string {
   return `${clean.slice(0, safeEnd(clean, BUILD_LIMITS.titleChars - 1)).trimEnd()}…`;
 }
 
+const SHELL_CHARACTERS = /[;|&$`<>(){}\\]/;
+
+function isTokenLike(word: string): boolean {
+  return word.length >= 24 && /\d/.test(word) && /[A-Za-z]/.test(word);
+}
+
+function looksLikeService(integration: string): boolean {
+  if (SHELL_CHARACTERS.test(integration)) return false;
+  if (SECRET_LITERAL_PATTERNS.some(({ pattern }) => pattern.test(integration))) return false;
+  return !integration.split(/\s+/).some(isTokenLike);
+}
+
 export function integrationEnvName(integration: string): string | null {
+  if (!looksLikeService(integration)) return null;
   let base = integration
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")

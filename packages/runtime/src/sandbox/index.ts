@@ -38,4 +38,5 @@ export {
   createVercelSandboxProvider,
   sanitiseProviderError,
   type VercelSandboxCredentials,
+  type VercelSdkLoader,
 } from "./vercel";

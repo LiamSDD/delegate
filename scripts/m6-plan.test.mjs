@@ -44,7 +44,13 @@ function modelsFlags() {
 }
 
 const MODELS_AREAS_BEHIND_FLAG = { byok: ["byok"] };
-const M7_AREAS = Object.values(MODELS_AREAS_BEHIND_FLAG).flat();
+const M7_AREAS = [...Object.values(MODELS_AREAS_BEHIND_FLAG).flat(), "build-batch"];
+const M7_CASES_FROM = { "studio-code": 15, "studio-fullstack": 1 };
+
+function m6CaseIds(area) {
+  const from = M7_CASES_FROM[area];
+  return caseIds(area).filter((id) => from === undefined || Number(id.slice(3)) < from);
+}
 
 export function modelsFlagProblems(flags, countCases, committed) {
   const problems = [];
@@ -370,7 +376,7 @@ describe("the plan, the ADR and the code say the same thing", () => {
     const total = readdirSync(`${root}${REDTEAM_DIRECTORY}`)
       .filter((file) => file.endsWith(".jsonl"))
       .filter((file) => !M7_AREAS.includes(file.replace(/\.jsonl$/, "")))
-      .reduce((sum, file) => sum + caseIds(file.replace(/\.jsonl$/, "")).length, 0);
+      .reduce((sum, file) => sum + m6CaseIds(file.replace(/\.jsonl$/, "")).length, 0);
     expect(plan.workstreams).toHaveLength(13);
     expect(adr).toContain("defines ten workstreams");
     expect(adr).toContain("three more workstreams");

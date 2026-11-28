@@ -26,6 +26,7 @@ import {
 } from "@delegate/studio";
 import { codeSourceHash, sha256Hex } from "@delegate/studio/node";
 
+import { redactSecrets } from "../redact";
 import { SandboxUnavailableError, type Sandbox, type SandboxProvider } from "../sandbox/types";
 import { SMOKE_READY_MS, SMOKE_STEP_TIMEOUT_MS, smokeHarnessSource } from "../studio-fullstack";
 import { cleanOutput, parseDiagnostics } from "./diagnostics";
@@ -228,7 +229,10 @@ export function createCodeSandboxRunner(
       timeoutMs: Math.max(1_000, Math.min(command.timeoutMs, remaining)),
       ...(env === undefined || Object.keys(env).length === 0 ? {} : { env }),
     });
-    const output = `${result.stdout}\n${result.stderr}`;
+    const output = redactSecrets(
+      `${result.stdout}\n${result.stderr}`,
+      env === undefined ? [] : Object.values(env),
+    );
     return {
       step: name,
       exitCode: result.exitCode,

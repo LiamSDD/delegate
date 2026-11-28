@@ -554,6 +554,25 @@ describe("code sandbox runner", () => {
     expect(JSON.stringify(report)).not.toContain(PREVIEW_ENV_PREFIX);
   });
 
+  it("redacts every preview-only value a command prints before it reaches the report", async () => {
+    const provider = createRecordingSandboxProvider({
+      exec: (request) =>
+        request.args.join(" ") === "run build"
+          ? {
+              stdout: `secret=${request.env?.AUTH_SECRET ?? ""}`,
+              stderr: request.env?.DATABASE_URL ?? "",
+            }
+          : undefined,
+    });
+    const runner = createCodeSandboxRunner(provider, { templates });
+    const { report } = await runner.run(
+      templateJob("next-fullstack", { steps: ["install", "build"] }),
+    );
+    const build = report.steps.find((step) => step.step === "build");
+    expect(build?.outputTail).toContain("secret=[redacted]");
+    expect(JSON.stringify(report)).not.toContain(PREVIEW_ENV_PREFIX);
+  });
+
   it("fails the job and lists the step when the smoke plan does not pass", async () => {
     const provider = createRecordingSandboxProvider({
       exec: (request) =>

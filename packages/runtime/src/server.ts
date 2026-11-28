@@ -797,6 +797,7 @@ export {
   type Sandbox,
   type SandboxProvider,
   type VercelSandboxCredentials,
+  type VercelSdkLoader,
 } from "./sandbox";
 export {
   LEARNED_ROUTING_FILE,
@@ -807,8 +808,18 @@ export {
   type RoutingLog,
 } from "./routing/load";
 export { STUDIO_NOT_AVAILABLE, type StudioRunDependencies } from "./missions/studio/run";
+export {
+  BUILD_BATCH_COPY,
+  BuildBatchInputSchema,
+  createMemoryBuildQueue,
+  foldBuildBatch,
+  type BuildBatchInput,
+  type BuildBatchMissionDeps,
+  type BuildStartResult,
+} from "./missions/build-batch";
 export { type StudioShipRunDependencies } from "./missions/studio-ship/run";
 export {
+  checkExtensionManifest,
   createCodeSandboxRunner,
   isCodeSandboxReady,
   loadCodeTemplates,

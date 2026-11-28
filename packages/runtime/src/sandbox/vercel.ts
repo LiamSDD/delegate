@@ -182,10 +182,13 @@ class VercelSandbox implements Sandbox {
   }
 }
 
+export type VercelSdkLoader = () => Promise<Pick<typeof VercelSdk, "Sandbox">>;
+
 export function createVercelSandboxProvider(
   credentials?: VercelSandboxCredentials,
-  options: { sessionMs?: number } = {},
+  options: { sessionMs?: number; loadSdk?: VercelSdkLoader } = {},
 ): SandboxProvider {
+  const sdkLoader = options.loadSdk ?? loadSdk;
   const auth =
     credentials === undefined
       ? {}
@@ -194,7 +197,7 @@ export function createVercelSandboxProvider(
   return {
     kind: "vercel",
     async create(createOptions) {
-      const sdk = await loadSdk();
+      const sdk = await sdkLoader();
       try {
         const handle = await sdk.Sandbox.create({
           ...auth,
@@ -216,7 +219,7 @@ export function createVercelSandboxProvider(
     },
     async attach(id) {
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null;
-      const sdk = await loadSdk();
+      const sdk = await sdkLoader();
       try {
         return new VercelSandbox(await sdk.Sandbox.get({ name: id, ...auth }));
       } catch {
