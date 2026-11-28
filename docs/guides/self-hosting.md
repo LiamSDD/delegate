@@ -49,7 +49,7 @@ Later, `sh scripts/neon-migrate.sh` applies new migrations without touching the 
 | `DATABASE_URL_UNPOOLED` | The migration owner, over a direct connection | Migrations only: `pnpm db:migrate` and the two scripts above |
 | `DATABASE_URL` | `delegate_app_login`, over the pooled connection | The running app |
 
-The app checks its own login when it connects. If that login is a superuser or can bypass row-level security, the app refuses to start and names the role to use. The migration owner needs `CREATEROLE`, because the first migration creates the application roles. It does not need to be a superuser.
+The app checks its own login when it connects. If that login is a superuser or can bypass row-level security, the app refuses to start and names the role to use. The migration owner needs `CREATEROLE`, because the first migration creates the application roles. It does not need to be a superuser or `BYPASSRLS`, but it must own the tables the migrations created: a migration that rewrites rows (such as `0026`) lifts `FORCE ROW LEVEL SECURITY` on those tables for the length of its transaction, which only the owner may do, and fails loudly if a row was left behind.
 
 Migrations create the roles without passwords, so no secret lives in SQL. The setup script sets the app login's password for you. Done by hand, it is one statement run as the owner:
 

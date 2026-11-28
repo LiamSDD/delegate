@@ -50,6 +50,14 @@ REVOKE ALL ON FUNCTION create_guest_workspace() FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION create_guest_workspace() TO delegate_app;
 --> statement-breakpoint
+ALTER TABLE workspaces NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE studio_projects NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE studio_code_projects NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE model_credentials NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
 UPDATE workspaces SET retention_days = 90 WHERE is_demo AND retention_days = 7;
 --> statement-breakpoint
 UPDATE workspaces SET name = 'Workspace' WHERE is_demo AND name = 'Demo workspace';
@@ -79,3 +87,19 @@ WHERE w.id = c.workspace_id
   AND w.retention_days IS NOT NULL
   AND c.expires_at IS NOT NULL
   AND c.expires_at > now();
+--> statement-breakpoint
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM workspaces WHERE is_demo AND retention_days = 7) THEN
+    RAISE EXCEPTION 'migration 0026 left workspaces on 7-day retention: run it as the owner of the tables';
+  END IF;
+END
+$$;
+--> statement-breakpoint
+ALTER TABLE workspaces FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE studio_projects FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE studio_code_projects FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE model_credentials FORCE ROW LEVEL SECURITY;

@@ -165,3 +165,65 @@ describe("90-day retention for workspaces kept in a browser", () => {
     expect(after?.expiresAt?.getTime()).toBe(createdAt.getTime() + 90 * DAY_MS);
   });
 });
+
+describe("migration 0026 as an owner without BYPASSRLS", () => {
+  const OWNER = "migration_owner_no_bypass";
+
+  function dataStatements(): string[] {
+    const statements = readFileSync(join(migrationsFolder, MIGRATION), "utf8")
+      .split("--> statement-breakpoint")
+      .filter((statement) => statement.trim() !== "");
+    const last = statements.findLastIndex((statement) =>
+      statement.includes("create_guest_workspace"),
+    );
+    return statements.slice(last + 1);
+  }
+
+  it("moves workspaces still on 7 days to 90 and leaves row-level security forced", async () => {
+    const fresh = await createTestDb();
+    try {
+      const tenant = await asAppLogin(fresh.db, () => createGuestWorkspace(fresh.db));
+      await fresh.client.query("update workspaces set retention_days = 7 where id = $1", [
+        tenant.workspaceId,
+      ]);
+      await fresh.client.exec(`
+        create role ${OWNER} nosuperuser nobypassrls createrole;
+        do $$
+        declare t text;
+        begin
+          for t in select tablename from pg_tables where schemaname = 'public' loop
+            execute format('alter table public.%I owner to ${OWNER}', t);
+          end loop;
+        end
+        $$;
+      `);
+      const statements = dataStatements();
+      expect(statements.length).toBeGreaterThan(0);
+      await fresh.client.exec(`set session authorization ${OWNER}`);
+      try {
+        for (const statement of statements) await fresh.client.exec(statement);
+      } finally {
+        await fresh.client.exec("set session authorization postgres");
+      }
+      const { rows } = await fresh.client.query<{ retention_days: number }>(
+        "select retention_days from workspaces where id = $1",
+        [tenant.workspaceId],
+      );
+      expect(rows[0]?.retention_days).toBe(90);
+      const forced = await fresh.client.query<{ relname: string; relforcerowsecurity: boolean }>(
+        "select relname, relforcerowsecurity from pg_class where relname in ('workspaces', 'studio_projects', 'studio_code_projects', 'model_credentials') order by relname",
+      );
+      expect(forced.rows.map((row) => row.relforcerowsecurity)).toEqual([true, true, true, true]);
+    } finally {
+      await fresh.client.close();
+    }
+  });
+
+  it("refuses to finish if a workspace is left on 7 days", () => {
+    const statements = dataStatements().join("\n");
+    expect(statements).toMatch(/raise exception/i);
+    expect(statements.indexOf("RAISE EXCEPTION")).toBeLessThan(
+      statements.lastIndexOf("FORCE ROW LEVEL SECURITY"),
+    );
+  });
+});
