@@ -13,7 +13,7 @@
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint lint:root",
     "test": "turbo run test test:root",
-    "check": "turbo run typecheck lint lint:root test test:root eval:smoke build",
+    "check": "turbo run typecheck lint lint:root test test:root eval:smoke build --concurrency=4",
     "gate": "pnpm check && pnpm --filter @delegate/evals gate",
     "eval": "pnpm --filter @delegate/evals eval",
     "eval:smoke": "pnpm --filter @delegate/evals eval:smoke",
