@@ -19,6 +19,7 @@ import { readUntrusted, type QuarantineTask } from "../../quarantine/reader";
 import { FetchBlockedError, type Fetcher } from "../../tools/fetch";
 import { defineTool, type RegisteredTool } from "../../tools/registry";
 import { citedIndexes } from "../build-agent/answer";
+import { type AgentAssistantLink } from "../build-agent/run";
 import { type AssistantStore } from "../build-agent/schema";
 import { MISSIONS } from "../index";
 import { type CustomAgentInput } from "./input";
@@ -36,6 +37,7 @@ export interface AgentChildRunRequest {
 
 export interface CustomAgentMissionDeps {
   startChildRun?: (request: AgentChildRunRequest) => Promise<{ runId: string }>;
+  attachAssistant?: (link: AgentAssistantLink) => Promise<void>;
 }
 
 export interface CustomAgentPrompts {

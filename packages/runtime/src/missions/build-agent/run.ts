@@ -93,7 +93,16 @@ export interface BuildAgentDependencies {
   memoryNotes?: readonly string[];
   existingArtifacts?: readonly ExistingArtifact[];
   run?: Omit<PlannedRunOptions, "plannerPrompt">;
+  attachAssistant?: ((link: AgentAssistantLink) => Promise<void>) | undefined;
 }
+
+export interface AgentAssistantLink {
+  agentId: string;
+  assistantId: string;
+}
+
+export const AGENT_LINK_FAILED =
+  "The assistant was built, but it could not be added to the saved agent. Add it from the agent's page.";
 
 export function deterministicUuid(seed: string): string {
   const hex = createHash("sha256").update(seed).digest("hex").slice(0, 32).split("");
@@ -1103,6 +1112,16 @@ export function createBuildAgentMission(deps: BuildAgentDependencies): PlannedMi
         ...(evals === undefined ? {} : { evals }),
         ...(gapsReport === undefined ? {} : { gaps: gapsReport }),
       });
+      if (input.agentId !== undefined && deps.attachAssistant !== undefined)
+        await deps.attachAssistant({ agentId: input.agentId, assistantId }).catch(() =>
+          emit({
+            runId,
+            type: "agent.message",
+            stepId: BUILD_AGENT_STEP_IDS.gaps,
+            agentId: "builder",
+            payload: { text: AGENT_LINK_FAILED },
+          }),
+        );
       const pass = evals?.passRate;
       return {
         status: "completed",

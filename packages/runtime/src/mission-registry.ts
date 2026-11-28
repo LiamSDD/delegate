@@ -161,6 +161,7 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
           assistants: stores.assistants,
           embeddings,
           memoryNotes: notes,
+          attachAssistant: options.customAgent?.attachAssistant,
           ...existing(execution),
           run,
         }),

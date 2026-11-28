@@ -310,6 +310,51 @@ describe("build-agent mission", () => {
     });
   });
 
+  it("attaches the assistant it built to the saved agent named in the input", async () => {
+    const agentId = "0b5a3c1e-6f7d-4e2a-9b8c-1d2e3f4a5b6c";
+    const linked: { agentId: string; assistantId: string }[] = [];
+    const run = async (
+      attachAssistant: (link: { agentId: string; assistantId: string }) => Promise<void>,
+    ) => {
+      const { site } = modelFetch();
+      const stores = {
+        knowledge: createMemoryKnowledgeStore(),
+        assistants: createMemoryAssistantStore(),
+      };
+      const { events, append } = eventLog("run_linked");
+      const result = await runMission({
+        ...common(stores, site.fetchImpl),
+        runId: "run_linked",
+        missionId: "build-agent",
+        input: { ...INPUT, agentId },
+        customAgent: { attachAssistant },
+        emit: (draft) => {
+          append(draft);
+          return Promise.resolve();
+        },
+      });
+      return { result, events, stores };
+    };
+
+    const ok = await run((link) => {
+      linked.push(link);
+      return Promise.resolve();
+    });
+    expect(ok.result.status).toBe("completed");
+    const assistant = AssistantArtifactSchema.parse(lastContent(ok.events, "assistant"));
+    expect(linked).toEqual([{ agentId, assistantId: assistant.id }]);
+
+    const broken = await run(() => Promise.reject(new Error("database is down")));
+    expect(broken.result.status).toBe("completed");
+    const note = broken.events.find(
+      (event) =>
+        event.type === "agent.message" && event.payload.text.includes("could not be added"),
+    );
+    expect(note?.type === "agent.message" ? note.payload.text : "").toBe(
+      "The assistant was built, but it could not be added to the saved agent. Add it from the agent's page.",
+    );
+  });
+
   it("routes only the design step to the offline entry in max quality", async () => {
     const { site } = modelFetch();
     const stores = {
