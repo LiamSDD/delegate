@@ -107,14 +107,25 @@ export async function* runTestChat(
 export interface SavedAgent {
   id: string;
   version: number;
-  indexRunId?: string | null | undefined;
+  indexRunId: string | null;
+  indexDeferred: boolean;
 }
 
 const SavedAgentSchema = z.object({
   id: z.uuid(),
   version: z.number().int(),
-  indexRunId: z.uuid().nullable().optional(),
+  indexRunId: z.uuid().nullable(),
+  indexDeferred: z.boolean(),
 });
+
+export function savedNotice(saved: SavedAgent): string {
+  const base = `Saved as version ${String(saved.version)}.`;
+  if (saved.indexRunId !== null)
+    return `${base} Indexing the website in run ${saved.indexRunId.slice(0, 8)}; the agent cites it once that run finishes.`;
+  if (saved.indexDeferred)
+    return `${base} Indexing the website has not started yet; save again in a minute to start it.`;
+  return base;
+}
 
 export async function saveAgent(
   fetchImpl: typeof fetch,

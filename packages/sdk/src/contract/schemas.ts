@@ -781,13 +781,29 @@ export const AgentSchema = z
   .describe("A saved agent.");
 export type Agent = z.infer<typeof AgentSchema>;
 
-export const CreatedAgentSchema = AgentSchema.extend({
+const SiteIndexFields = {
   indexRunId: z
     .uuid()
     .nullable()
-    .describe("The Build-an-Agent run that indexes a website knowledge source, when one started."),
-}).describe("A saved agent, just created.");
+    .describe(
+      "The Build-an-Agent run that indexes a website knowledge source, when one started or is still running.",
+    ),
+  indexDeferred: z
+    .boolean()
+    .describe(
+      "True when the website needs indexing but the run could not start now (the run quota is spent or runs are paused); the next save starts it.",
+    ),
+};
+
+export const CreatedAgentSchema = AgentSchema.extend(SiteIndexFields).describe(
+  "A saved agent, just created.",
+);
 export type CreatedAgent = z.infer<typeof CreatedAgentSchema>;
+
+export const UpdatedAgentSchema = AgentSchema.extend(SiteIndexFields).describe(
+  "A saved agent, just changed.",
+);
+export type UpdatedAgent = z.infer<typeof UpdatedAgentSchema>;
 
 export const AgentListSchema = z
   .object({ data: z.array(AgentSchema) })

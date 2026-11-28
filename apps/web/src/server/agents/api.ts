@@ -9,6 +9,7 @@ import type {
   AgentChildRunRequest,
   CustomAgentMissionDeps,
 } from "@delegate/runtime/server";
+import { runs, withTenant } from "@delegate/db";
 import {
   type Agent,
   AgentSpecBodySchema,
@@ -16,8 +17,10 @@ import {
   CreateAgentRequestSchema,
   type RunAgentRequest,
   RunAgentRequestSchema,
+  type UpdatedAgent,
   UpdateAgentRequestSchema,
 } from "@delegate/sdk/contract";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { type InteropEnv, type InteropFeature, isInteropEnabled } from "@/flags";
@@ -193,24 +196,43 @@ export async function readAgent(
   return agent;
 }
 
-export async function createAgent(
+export interface SiteIndex {
+  indexRunId: string | null;
+  indexDeferred: boolean;
+}
+
+export interface SavedAgent extends SiteIndex {
+  agent: CustomAgent;
+}
+
+async function indexSite(
   app: AppDatabase,
   session: GuestSession,
-  body: unknown,
+  agent: CustomAgent,
   deps: ApiDeps,
-): Promise<{ agent: CustomAgent; indexRunId: string | null }> {
-  const request = parsed(CreateAgentRequestSchema.extend({ spec: z.unknown() }), body, "request");
-  const spec = parseAgentSpec(request.spec);
-  const agent = await storeCall(() => agentStore(app, session).create(spec));
-  const indexRunId = await startSiteIndexRun(app, session, agent, deps).catch((error: unknown) => {
+): Promise<SiteIndex> {
+  try {
+    return await startSiteIndexRun(app, session, agent, deps);
+  } catch (error) {
     console.error(
       "starting the site index run failed",
       agent.id,
       error instanceof Error ? error.name : "",
     );
-    return null;
-  });
-  return { agent, indexRunId };
+    return { indexRunId: null, indexDeferred: true };
+  }
+}
+
+export async function createAgent(
+  app: AppDatabase,
+  session: GuestSession,
+  body: unknown,
+  deps: ApiDeps,
+): Promise<SavedAgent> {
+  const request = parsed(CreateAgentRequestSchema.extend({ spec: z.unknown() }), body, "request");
+  const spec = parseAgentSpec(request.spec);
+  const agent = await storeCall(() => agentStore(app, session).create(spec));
+  return { agent, ...(await indexSite(app, session, agent, deps)) };
 }
 
 export async function updateAgent(
@@ -218,11 +240,15 @@ export async function updateAgent(
   session: GuestSession,
   ref: string,
   body: unknown,
-): Promise<CustomAgent> {
+  deps: ApiDeps,
+): Promise<SavedAgent> {
   const request = parsed(UpdateAgentRequestSchema.extend({ spec: z.unknown() }), body, "request");
   const spec = parseAgentSpec(request.spec);
   const current = await readAgent(app, session, ref);
-  return storeCall(() => agentStore(app, session).update(current.id, spec, request.version));
+  const agent = await storeCall(() =>
+    agentStore(app, session).update(current.id, spec, request.version),
+  );
+  return { agent, ...(await indexSite(app, session, agent, deps)) };
 }
 
 export async function archiveAgent(
@@ -365,19 +391,50 @@ function siteToIndex(spec: AgentSpec): string | null {
   return url.ok ? url.url : null;
 }
 
+async function latestSiteIndexRun(
+  app: AppDatabase,
+  session: GuestSession,
+  agentId: string,
+  url: string,
+): Promise<{ id: string; status: string } | null> {
+  const [latest] = await withTenant(app.db, session.userId, (tx) =>
+    tx
+      .select({ id: runs.id, status: runs.status })
+      .from(runs)
+      .where(
+        and(
+          eq(runs.workspaceId, session.workspaceId),
+          eq(runs.mission, "build-agent"),
+          sql`${runs.input}->>'agentId' = ${agentId}`,
+          sql`${runs.input}->>'url' = ${url}`,
+        ),
+      )
+      .orderBy(desc(runs.createdAt))
+      .limit(1),
+  );
+  return latest ?? null;
+}
+
+const NOT_INDEXING: SiteIndex = { indexRunId: null, indexDeferred: false };
+const INDEX_DEFERRED: SiteIndex = { indexRunId: null, indexDeferred: true };
+
 export async function startSiteIndexRun(
   app: AppDatabase,
   session: GuestSession,
   agent: CustomAgent,
   deps: ApiDeps,
-): Promise<string | null> {
+): Promise<SiteIndex> {
   const url = siteToIndex(agent.spec);
-  if (url === null || deps.runner().execution !== "live") return null;
-  if ((await readRunsPaused(app, session)) !== null) return null;
-  if (!deps.guestLimiter.take(session.userId).ok) return null;
+  if (url === null || deps.runner().execution !== "live") return NOT_INDEXING;
+  const latest = await latestSiteIndexRun(app, session, agent.id, url);
+  if (latest?.status === "completed") return NOT_INDEXING;
+  if (latest !== null && latest.status !== "failed")
+    return { indexRunId: latest.id, indexDeferred: false };
+  if ((await readRunsPaused(app, session)) !== null) return INDEX_DEFERRED;
+  if (!deps.guestLimiter.take(session.userId).ok) return INDEX_DEFERRED;
   const host = new URL(url).hostname.replace(/^www\./, "");
   const automation = await readAutomation(app, session);
-  return scheduleRun(
+  const indexRunId = await scheduleRun(
     app,
     session,
     {
@@ -392,6 +449,7 @@ export async function startSiteIndexRun(
     },
     deps,
   );
+  return { indexRunId, indexDeferred: false };
 }
 
 export async function attachAssistantToAgent(
@@ -563,13 +621,17 @@ export function handleCreateAgent(request: Request, deps: AgentsDeps): Promise<R
   return guarded(request, deps, "create", async ({ app, session, headers }) => {
     const change = takeAgentChange(deps.api, request);
     if (!change.ok) return busyResponse(headers, change.retryAfterMs);
-    const { agent, indexRunId } = await createAgent(
+    const { agent, indexRunId, indexDeferred } = await createAgent(
       app,
       session,
       await body(request, AGENT_BODY_MAX_BYTES),
       deps.api,
     );
-    const created: CreatedAgent = { ...agentResource(agent, siteOrigin(request)), indexRunId };
+    const created: CreatedAgent = {
+      ...agentResource(agent, siteOrigin(request)),
+      indexRunId,
+      indexDeferred,
+    };
     return json(created, 201, headers);
   });
 }
@@ -586,8 +648,19 @@ export function handleUpdateAgent(
   deps: AgentsDeps,
 ): Promise<Response> {
   return guarded(request, deps, "write", async ({ app, session, headers }) => {
-    const agent = await updateAgent(app, session, ref, await body(request, AGENT_BODY_MAX_BYTES));
-    return json(agentResource(agent, siteOrigin(request)), 200, headers);
+    const { agent, indexRunId, indexDeferred } = await updateAgent(
+      app,
+      session,
+      ref,
+      await body(request, AGENT_BODY_MAX_BYTES),
+      deps.api,
+    );
+    const updated: UpdatedAgent = {
+      ...agentResource(agent, siteOrigin(request)),
+      indexRunId,
+      indexDeferred,
+    };
+    return json(updated, 200, headers);
   });
 }
 

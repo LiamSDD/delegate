@@ -800,7 +800,9 @@ describe("agents", () => {
       const route = `${call.method} ${call.url.pathname}`;
       if (route === "GET /api/v1/agents") return Response.json({ data: [agent] });
       if (route === "POST /api/v1/agents")
-        return Response.json({ ...agent, indexRunId: null }, { status: 201 });
+        return Response.json({ ...agent, indexRunId: null, indexDeferred: false }, { status: 201 });
+      if (route === `PATCH /api/v1/agents/${AGENT_ID}`)
+        return Response.json({ ...agent, indexRunId: null, indexDeferred: false });
       if (route === `DELETE /api/v1/agents/${AGENT_ID}`) return new Response(null, { status: 204 });
       if (route === "POST /api/v1/agents/helper/runs")
         return Response.json(run({ mission: "custom-agent" }), { status: 201 });
@@ -809,7 +811,9 @@ describe("agents", () => {
     expect((await client.agents.list())[0]?.slug).toBe("helper");
     expect((await client.agents.create({ spec })).indexRunId).toBeNull();
     expect((await client.agents.get("helper")).version).toBe(2);
-    expect((await client.agents.update(AGENT_ID, { spec, version: 2 })).id).toBe(AGENT_ID);
+    const updated = await client.agents.update(AGENT_ID, { spec, version: 2 });
+    expect(updated.id).toBe(AGENT_ID);
+    expect(updated.indexDeferred).toBe(false);
     await expect(client.agents.archive(AGENT_ID)).resolves.toBeUndefined();
     expect((await client.agents.run("helper", { message: "Hi" })).mission).toBe("custom-agent");
     expect(calls.map((call) => `${call.method} ${call.url.pathname}`)).toEqual([

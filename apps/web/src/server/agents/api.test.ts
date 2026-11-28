@@ -6,6 +6,7 @@ import {
   CreatedAgentSchema,
   ErrorEnvelopeSchema,
   RunSchema,
+  UpdatedAgentSchema,
 } from "@delegate/sdk/contract";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -239,6 +240,97 @@ describe("agents API", () => {
     );
     expect(read.spec.knowledge).toContainEqual({ kind: "assistant", assistantId });
     expect(read.version).toBe(agent.version + 1);
+  });
+
+  it("an update that adds a website starts the Build-an-Agent run that indexes it, once", async () => {
+    const seen: MissionRunArgs[] = [];
+    const { promise: gate, resolve: release } = Promise.withResolvers<undefined>();
+    const held: MissionRunner = async (args) => {
+      seen.push(args);
+      await gate;
+      await args.emit({ type: "run.completed", payload: { summary: "done" } });
+      return { status: "completed" };
+    };
+    const using = v1({ api: { runner: () => ({ execution: "live", run: held }) } });
+    const { token, session } = await workspaceWithToken(app);
+    const agent = await created(token, "later-site", using);
+    expect(agent.indexRunId).toBeNull();
+    expect(agent.indexDeferred).toBe(false);
+    const withSite = spec("later-site", {
+      knowledge: [{ kind: "site", url: "https://acme.example/docs" }],
+    });
+    const response = await send(
+      "PATCH",
+      `/agents/${agent.id}`,
+      { token, body: { spec: withSite, version: agent.version } },
+      using,
+    );
+    expect(response.status).toBe(200);
+    const updated = UpdatedAgentSchema.parse(await response.json());
+    expect(updated.indexRunId).not.toBeNull();
+    expect(updated.indexDeferred).toBe(false);
+    const record = await getRunRecord(app, session.userId, updated.indexRunId ?? "");
+    expect(record?.mission).toBe("build-agent");
+    expect(record?.input).toMatchObject({ url: "https://acme.example/", agentId: agent.id });
+    const again = UpdatedAgentSchema.parse(
+      await (
+        await send(
+          "PATCH",
+          `/agents/${agent.id}`,
+          {
+            token,
+            body: { spec: { ...withSite, description: "Docs" }, version: updated.version },
+          },
+          using,
+        )
+      ).json(),
+    );
+    expect(again.indexRunId).toBe(updated.indexRunId);
+    release(undefined);
+    await background.settle();
+    expect(seen.filter((args) => args.missionId === "build-agent")).toHaveLength(1);
+    const afterDone = UpdatedAgentSchema.parse(
+      await (
+        await send(
+          "PATCH",
+          `/agents/${agent.id}`,
+          { token, body: { spec: withSite, version: again.version } },
+          using,
+        )
+      ).json(),
+    );
+    expect(afterDone).toMatchObject({ indexRunId: null, indexDeferred: false });
+    await background.settle();
+    expect(seen.filter((args) => args.missionId === "build-agent")).toHaveLength(1);
+  });
+
+  it("says indexing waits for the next save when the run quota is spent", async () => {
+    const using = v1({
+      api: {
+        runner: () => ({ execution: "live", run: capturingRunner([]) }),
+        guestLimiter: createRateLimiter({ limit: 0, windowMs: 3_600_000 }),
+      },
+    });
+    const { token } = await workspaceWithToken(app);
+    const agent = await created(token, "deferred-site", using);
+    const response = await send(
+      "PATCH",
+      `/agents/${agent.id}`,
+      {
+        token,
+        body: {
+          spec: spec("deferred-site", {
+            knowledge: [{ kind: "site", url: "https://acme.example" }],
+          }),
+          version: agent.version,
+        },
+      },
+      using,
+    );
+    expect(response.status).toBe(200);
+    const updated = UpdatedAgentSchema.parse(await response.json());
+    expect(updated.indexRunId).toBeNull();
+    expect(updated.indexDeferred).toBe(true);
   });
 
   it("answers with a labelled simulated reply on the fake runner", async () => {

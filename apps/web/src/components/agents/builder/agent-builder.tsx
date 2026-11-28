@@ -9,7 +9,7 @@ import {
 } from "@delegate/runtime";
 import { type ReactNode, useState } from "react";
 
-import { saveAgent } from "./client";
+import { saveAgent, savedNotice } from "./client";
 import { BUILDER_COPY, blankSpec, checkSpec, errorsUnder } from "./draft";
 import { EvalEditor } from "./eval-editor";
 import {
@@ -288,13 +288,7 @@ export function AgentBuilder({
       setVersion(saved.version);
       setSpec(check.spec);
       if (agentId === null) window.history.replaceState(null, "", `/agents/${saved.id}/edit`);
-      setNotice({
-        tone: "ok",
-        text:
-          saved.indexRunId === null || saved.indexRunId === undefined
-            ? `Saved as version ${String(saved.version)}.`
-            : `Saved. Indexing the website in run ${saved.indexRunId.slice(0, 8)}; the agent cites it once that run finishes.`,
-      });
+      setNotice({ tone: "ok", text: savedNotice(saved) });
     } catch (failure) {
       setNotice({
         tone: "error",

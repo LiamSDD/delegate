@@ -38,6 +38,7 @@ import {
   MISSION_INPUT_RULES,
   type MissionId,
   type PlanDecisionResult,
+  type UpdatedAgent,
   RATE_LIMIT_HEADERS,
   REQUEST_ID_HEADER,
   type Run,
@@ -174,7 +175,7 @@ export interface AgentsApi {
     agentId: string,
     body: UpdateAgentRequest,
     options?: Pick<RequestOptions, "signal">,
-  ): Promise<Agent>;
+  ): Promise<UpdatedAgent>;
   archive(agentId: string, options?: Pick<RequestOptions, "signal">): Promise<void>;
   run(agentId: string, body: RunAgentRequest, options?: RequestOptions): Promise<Run>;
 }

@@ -9,7 +9,8 @@ function describe(source: KnowledgeSource): { title: string; detail: string } {
   if (source.kind === "site")
     return {
       title: source.url,
-      detail: "Website. Its first save starts a Build-an-Agent run that indexes it.",
+      detail:
+        "Website. Saving starts a Build-an-Agent run that indexes it, unless the agent already has an indexed website.",
     };
   if (source.kind === "assistant")
     return {

@@ -16,6 +16,7 @@ import {
   ChatRequestSchema,
   CreateAgentRequestSchema,
   CreatedAgentSchema,
+  UpdatedAgentSchema,
   CreateRunRequestSchema,
   DeletedSchema,
   NoContentSchema,
@@ -522,13 +523,13 @@ export const OPERATIONS = {
     tag: "Agents",
     summary: "Change a saved agent",
     description:
-      "Replaces the definition. Send the version you read: when someone saved the agent since, the answer is 409 `version_conflict` and nothing changes.",
+      "Replaces the definition. Send the version you read: when someone saved the agent since, the answer is 409 `version_conflict` and nothing changes. A website knowledge source that is not indexed yet starts a Build-an-Agent run that indexes it; its id is `indexRunId`.",
     params: AgentIdParamsSchema,
     query: undefined,
     body: UpdateAgentRequestSchema,
     bodyRequired: true,
     maxBodyBytes: AGENT_BODY_BYTES,
-    response: AgentSchema,
+    response: UpdatedAgentSchema,
     status: 200,
     errors: [
       "invalid_request",

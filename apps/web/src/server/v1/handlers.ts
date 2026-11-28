@@ -498,11 +498,11 @@ const createAgentHandler: Handler<"createAgent"> = async (ctx) => {
     throw new V1Error("rate_limited", "Busy right now, try again in a minute.", {
       headers: { "Retry-After": retryAfterSeconds(change.retryAfterMs) },
     });
-  const { agent, indexRunId } = await agentCall(() =>
+  const { agent, indexRunId, indexDeferred } = await agentCall(() =>
     createAgent(ctx.app, ctx.session, ctx.body, ctx.deps.api),
   );
   return {
-    body: { ...agentResource(agent, ctx.origin), indexRunId },
+    body: { ...agentResource(agent, ctx.origin), indexRunId, indexDeferred },
     headers: { Location: `${API_BASE_PATH}/agents/${agent.id}` },
   };
 };
@@ -515,10 +515,10 @@ const getAgentHandler: Handler<"getAgent"> = async (ctx) => {
 
 const updateAgentHandler: Handler<"updateAgent"> = async (ctx) => {
   agentsOn(ctx);
-  const agent = await agentCall(() =>
-    updateSavedAgent(ctx.app, ctx.session, ctx.params.agentId, ctx.body),
+  const { agent, indexRunId, indexDeferred } = await agentCall(() =>
+    updateSavedAgent(ctx.app, ctx.session, ctx.params.agentId, ctx.body, ctx.deps.api),
   );
-  return { body: agentResource(agent, ctx.origin) };
+  return { body: { ...agentResource(agent, ctx.origin), indexRunId, indexDeferred } };
 };
 
 const archiveAgentHandler: Handler<"archiveAgent"> = async (ctx) => {

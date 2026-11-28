@@ -9,7 +9,8 @@ import { type AppDatabase, createPgliteAppDatabase } from "@/server/db";
 import { createBackground, TEST_ORIGIN, testApiDeps } from "@/server/v1/testing";
 
 import { AgentBuilder } from "./agent-builder";
-import { type ChatProgress, runTestChat } from "./client";
+import { type ChatProgress, runTestChat, savedNotice } from "./client";
+import { KnowledgeEditor } from "./knowledge-editor";
 import { BUILDER_COPY, checkSpec } from "./draft";
 import { ToolPicker } from "./tool-picker";
 import { TriggerEditor } from "./trigger-editor";
@@ -126,6 +127,27 @@ describe("agent builder", () => {
     expect(reply).toBeDefined();
     expect(reply?.kind === "reply" ? reply.text : "").toContain("What does Acme sell?");
     expect(seen.at(-1)).toMatchObject({ kind: "done" });
+  });
+
+  it("says whether a save started, reused or deferred the website index run", () => {
+    const run = "3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c";
+    expect(savedNotice({ id: run, version: 3, indexRunId: null, indexDeferred: false })).toBe(
+      "Saved as version 3.",
+    );
+    expect(savedNotice({ id: run, version: 3, indexRunId: run, indexDeferred: false })).toBe(
+      "Saved as version 3. Indexing the website in run 3f2a1b0c; the agent cites it once that run finishes.",
+    );
+    expect(savedNotice({ id: run, version: 3, indexRunId: null, indexDeferred: true })).toBe(
+      "Saved as version 3. Indexing the website has not started yet; save again in a minute to start it.",
+    );
+    const html = renderToString(
+      createElement(KnowledgeEditor, {
+        knowledge: [{ kind: "site", url: "https://acme.example" }],
+        onChange: () => undefined,
+      }),
+    );
+    expect(html).not.toContain("Its first save");
+    expect(html).toContain("Saving starts a Build-an-Agent run that indexes it");
   });
 
   it("says a schedule runs once a day on Vercel Hobby", () => {
