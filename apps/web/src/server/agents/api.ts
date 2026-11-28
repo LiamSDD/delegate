@@ -44,7 +44,7 @@ import { authenticateBearer, hasBearer } from "../api-tokens";
 import type { AppDatabase } from "../db";
 import { executeRun } from "../execute-run";
 import { createDbLease } from "../leases";
-import { siteOrigin } from "../mcp-endpoint";
+import { siteOrigin } from "../origin";
 import { createRunRecord, type RunContext } from "../runs";
 import {
   type GuestSession,

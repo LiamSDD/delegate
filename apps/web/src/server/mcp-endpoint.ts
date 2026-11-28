@@ -7,6 +7,8 @@ import {
 } from "@delegate/mcp-server";
 import { MISSIONS } from "@delegate/runtime";
 
+import { isInteropEnabled } from "@/flags";
+
 import { RUNNABLE_MISSION_IDS } from "@/lib/m2-contract";
 
 import {
@@ -16,12 +18,20 @@ import {
   runSummary,
   startRunForSession,
 } from "./api";
+import {
+  AgentApiError,
+  agentsEnabled,
+  type InteropSwitch,
+  listAgents,
+  runAgent,
+} from "./agents/api";
 import { authenticateBearer, type TokenSession } from "./api-tokens";
 import { createRateLimiter, type RateLimiter } from "./session";
 import type { AppDatabase } from "./db";
 import { reviveOrSweep, wakeRun } from "./durable";
 import { pendingPlanApproval, PlanDecisionError, recordPlanDecision } from "./plan-approval";
 import { buildRunView } from "./run-view-api";
+import { siteOrigin } from "./origin";
 import { artifactContent, getRunRecord, isTerminalEventType, listRuns } from "./runs";
 import { studioMcpBackend } from "./studio/mcp-backend";
 
@@ -31,14 +41,7 @@ export const MCP_MISSIONS = RUNNABLE_MISSION_IDS.map((id) => ({
   description: MISSIONS[id].description,
 }));
 
-export function siteOrigin(request: Request): string {
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const url = new URL(request.url);
-  if (forwardedHost !== undefined && forwardedHost !== "")
-    return `${forwardedProto === "http" ? "http" : "https"}://${forwardedHost}`;
-  return url.origin;
-}
+export { siteOrigin } from "./origin";
 
 export const MCP_REQUESTS_PER_HOUR = 1_200;
 
@@ -52,12 +55,43 @@ export function mcpRequestLimiter(): RateLimiter {
   return limiterHolder.__delegateMcpLimiter;
 }
 
+function agentBackend(
+  app: AppDatabase,
+  session: TokenSession,
+  deps: ApiDeps,
+  runUrl: (runId: string) => string,
+): Pick<DelegateBackend, "listAgents" | "runAgent"> {
+  return {
+    async listAgents() {
+      const agents = await listAgents(app, session);
+      return agents.map((agent) => ({
+        slug: agent.slug,
+        description: agent.spec.description === "" ? agent.spec.name : agent.spec.description,
+      }));
+    },
+    async runAgent(slug, request) {
+      try {
+        const started = await runAgent(app, session, slug, request, deps);
+        if (!started.ok) {
+          const body = (await started.response.json()) as { error?: { message?: string } };
+          throw new BackendError(body.error?.message ?? "The agent could not be started.");
+        }
+        return { runId: started.runId, webUrl: runUrl(started.runId) };
+      } catch (error) {
+        if (error instanceof AgentApiError) throw new BackendError(error.message);
+        throw error;
+      }
+    },
+  };
+}
+
 export function inProcessBackend(
   app: AppDatabase,
   session: TokenSession,
   deps: ApiDeps,
   origin: string,
   ip: string,
+  interop?: InteropSwitch,
 ): DelegateBackend {
   const runUrl = (runId: string) => `${origin}/runs/${runId}`;
   const record = async (runId: string) => {
@@ -87,6 +121,7 @@ export function inProcessBackend(
   const studio = studioMcpBackend({ app, session, deps, origin, ip });
   return {
     ...(studio === undefined ? {} : { studio }),
+    ...(agentsEnabled(interop) ? agentBackend(app, session, deps, runUrl) : {}),
     runUrl,
     startMission: (request) => start(request),
     startAutopilot: (request) => start({ missionId: "autopilot", input: request }),
@@ -147,6 +182,7 @@ export async function handleMcp(
   request: Request,
   deps: ApiDeps,
   limiter: RateLimiter = mcpRequestLimiter(),
+  interop: InteropSwitch = { env: process.env },
 ): Promise<Response> {
   if (request.method !== "POST") return mcpMethodNotAllowed();
   const app = await deps.app();
@@ -159,10 +195,18 @@ export async function handleMcp(
       { status: 429, headers: { "Retry-After": String(Math.ceil(quota.retryAfterMs / 1000)) } },
     );
   try {
+    const origin = siteOrigin(request);
     return await handleMcpHttpRequest(
       request,
-      inProcessBackend(app, session, deps, siteOrigin(request), clientIp(request)),
-      { missions: MCP_MISSIONS },
+      inProcessBackend(app, session, deps, origin, clientIp(request), interop),
+      {
+        missions: MCP_MISSIONS,
+        origin,
+        revisions: {
+          stateless2026: isInteropEnabled("mcp2026", interop.env, interop.flags),
+          tasks: isInteropEnabled("mcpTasks", interop.env, interop.flags),
+        },
+      },
     );
   } catch (error) {
     console.error("mcp request failed", error instanceof Error ? error.name : "unknown");

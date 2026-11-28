@@ -8,7 +8,7 @@ import { isInteropEnabled } from "@/flags";
 
 import { apiError, NO_STORE, readJson, unauthorized } from "../api";
 import { bearerToken } from "../api-tokens";
-import { siteOrigin } from "../mcp-endpoint";
+import { siteOrigin } from "../origin";
 import { createRateLimiter, type RateLimiter } from "../session";
 import { AGENT_RUN_BODY_MAX_BYTES, type AgentsDeps, busy, startAgentRun } from "./api";
 import { agentStore } from "./store";

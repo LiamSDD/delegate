@@ -1,6 +1,13 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 
 import { createDelegateMcpServer, type DelegateBackend, type ServerOptions } from "./server";
+import {
+  handleStateless2026,
+  MCP_REVISION_2026,
+  mcpRevisionOf,
+  type ModernMethod,
+} from "./stateless-2026";
+import { listAgentSummaries } from "./tools/registry";
 
 export const MCP_MAX_BODY_BYTES = 256 * 1024;
 
@@ -40,23 +47,43 @@ export function mcpUnauthorized(resourceMetadataUrl?: string): Response {
   );
 }
 
+function parsedBody(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function handleMcpHttpRequest(
   request: Request,
   backend: DelegateBackend,
   options: ServerOptions,
+  modernMethods: Readonly<Record<string, ModernMethod>> = {},
 ): Promise<Response> {
   if (request.method !== "POST") return mcpMethodNotAllowed();
   const length = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(length) && length > MCP_MAX_BODY_BYTES)
     return jsonRpcError(413, -32600, "Request body too large.");
-  const server = createDelegateMcpServer(backend, options);
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > MCP_MAX_BODY_BYTES)
+    return jsonRpcError(413, -32600, "Request body too large.");
+  const body = parsedBody(text);
+  if (
+    options.revisions?.stateless2026 === true &&
+    mcpRevisionOf(request, body) === MCP_REVISION_2026
+  )
+    return handleStateless2026(body, request.headers, backend, options, modernMethods);
+  const server = createDelegateMcpServer(backend, options, await listAgentSummaries(backend));
   const transport = new WebStandardStreamableHTTPServerTransport({
     enableJsonResponse: true,
     maxRequestBodySize: MCP_MAX_BODY_BYTES,
   });
   try {
     await server.connect(transport);
-    return await transport.handleRequest(request);
+    return await transport.handleRequest(
+      new Request(request.url, { method: "POST", headers: request.headers, body: text }),
+    );
   } finally {
     await transport.close().catch(() => undefined);
     await server.close().catch(() => undefined);

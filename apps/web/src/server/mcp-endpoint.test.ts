@@ -1,9 +1,11 @@
+import { AgentSpecSchema } from "@delegate/runtime";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { type ApiDeps, handleCreateRun, handleGetRun, handleListRuns } from "./api";
 import { createApiToken, revokeApiToken } from "./api-tokens";
 import { type AppDatabase, createPgliteAppDatabase } from "./db";
+import { agentStore } from "./agents/store";
 import { createFakeRunner } from "./fake-runner";
 import { handleMcp } from "./mcp-endpoint";
 import { createRunRegistry } from "./run-registry";
@@ -238,5 +240,96 @@ describe("/api/mcp autopilot", () => {
         },
       ],
     });
+  });
+});
+
+describe("/api/mcp saved agents and the 2026-07-28 revision", () => {
+  const ON = { env: { DELEGATE_INTEROP: "1", NODE_ENV: "test" } };
+
+  function modern(method: string, params: Record<string, unknown>, token: string) {
+    rpcId += 1;
+    return new Request(`${ORIGIN}/api/mcp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": method,
+        ...(typeof params.name === "string" ? { "mcp-name": params.name } : {}),
+        authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: rpcId,
+        method,
+        params: {
+          ...params,
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
+        },
+      }),
+    });
+  }
+
+  const Listed = z.object({
+    result: z.object({ tools: z.array(z.object({ name: z.string() })) }),
+  });
+
+  async function names(response: Response): Promise<string[]> {
+    expect(response.status).toBe(200);
+    return Listed.parse(await response.json()).result.tools.map((tool) => tool.name);
+  }
+
+  it("lists saved agents as tools for the token's workspace only, on both revisions", async () => {
+    const a = await workspaceToken();
+    const b = await workspaceToken();
+    await agentStore(app, a.session).create(
+      AgentSpecSchema.parse({
+        name: "Ticket sorter",
+        slug: "ticket-sorter",
+        description: "Sorts support tickets.",
+        instructions: "Sort the tickets by urgency.",
+        roles: { main: "worker" },
+        tools: [],
+        knowledge: [],
+        triggers: [{ kind: "manual" }],
+        evals: [],
+        approvals: { sideEffects: "ask" },
+      }),
+    );
+    const limiter = createRateLimiter({ limit: 100, windowMs: 3_600_000 });
+    const legacyA = await names(
+      await handleMcp(rpc("tools/list", {}, a.token), deps(), limiter, ON),
+    );
+    const modernA = await names(
+      await handleMcp(modern("tools/list", {}, a.token), deps(), limiter, ON),
+    );
+    expect(legacyA).toContain("agent_ticket-sorter");
+    expect([...modernA].sort()).toEqual([...legacyA].sort());
+    const legacyB = await names(
+      await handleMcp(rpc("tools/list", {}, b.token), deps(), limiter, ON),
+    );
+    expect(legacyB).not.toContain("agent_ticket-sorter");
+    const offA = await names(
+      await handleMcp(rpc("tools/list", {}, a.token), deps(), limiter, { env: {} }),
+    );
+    expect(offA).not.toContain("agent_ticket-sorter");
+    const called = await handleMcp(
+      modern(
+        "tools/call",
+        { name: "agent_ticket-sorter", arguments: { message: "Sort today's" } },
+        a.token,
+      ),
+      deps(),
+      limiter,
+      ON,
+    );
+    const result = z
+      .object({ result: z.object({ content: z.array(z.object({ text: z.string() })) }) })
+      .parse(await called.json());
+    const started = JSON.parse(result.result.content[0]?.text ?? "{}") as { runId?: string };
+    expect(started.runId).toMatch(/^[0-9a-f-]{36}$/);
   });
 });

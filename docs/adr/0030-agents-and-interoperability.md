@@ -32,6 +32,12 @@ Every surface below ships behind a code constant in `INTEROP` (`apps/web/src/fla
 
 **9. MCP 2026-07-28 beside the SDK path.** `/api/mcp` answers the stateless 2026-07-28 revision (`server/discover`, protocol version in the `MCP-Protocol-Version` header or in `_meta`), written by hand because `@modelcontextprotocol/sdk` 1.32.2 stops at 2025-11-25. Legacy clients keep the SDK transport. Both revisions read one tool registry, so they list the same tools. Saved agents appear as `agent_<slug>` tools for their own workspace only.
 
+Checked against the published 2026-07-28 pages on 2026-11-28 (transports/streamable-http, basic, basic/versioning, server/discover, server/tools):
+- Every POST carries `MCP-Protocol-Version`, `Mcp-Method`, and `Mcp-Name` for `tools/call`, `resources/read` and `prompts/get`. A value that differs from the body, or a missing one, answers `400` with `HeaderMismatch` (`-32020`), not `-32600`. `Mcp-Name` may use the `=?base64?…?=` form, which is decoded before the comparison.
+- Every request's `_meta` carries `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities`; a missing one answers `400` with `-32602`. An unknown version answers `400` with `UnsupportedProtocolVersion` (`-32022`) and `data.supported`. An unknown method answers `404` with `-32601`.
+- Every result has `resultType` (`"complete"`). `server/discover` returns `supportedVersions`, `capabilities`, `instructions` and the server identity in `_meta["io.modelcontextprotocol/serverInfo"]`, not in a top-level `serverInfo`.
+- There is no session: `Mcp-Session-Id` is ignored, `GET` answers `405`, and a request carrying the modern `_meta` is served statelessly while `initialize` keeps the legacy path.
+
 **10. MCP Tasks.** Long missions run as MCP tasks: the task id is the run id, and run states map to task states (running to `working`, waiting for approval to `input_required`, then `completed`, `failed`, `cancelled`).
 
 **11. MCP OAuth 2.1 (migration `0024`).** Delegate becomes the authorization server for its own MCP resource: Protected Resource Metadata (RFC 9728), Client ID Metadata Documents first, Dynamic Client Registration as the fallback, PKCE S256 only, single-use codes with a 10-minute expiry, access tokens bound to the `resource` parameter (RFC 8707) with a 1-hour life and no refresh token. Static `dlg_` bearer tokens keep working for clients that only send a header.
