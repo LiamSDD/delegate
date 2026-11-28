@@ -127,15 +127,10 @@ describe("code go-live API", () => {
     const request = () => studioTestRequest("/api/studio/code/projects", { method: "POST" });
     expect((await handleStartCodeShip(request(), PROJECT, deps, STUDIO_OFF)).status).toBe(404);
     expect((await handleCodeShipDecision(request(), RUN, deps, STUDIO_OFF)).status).toBe(404);
-    const shipped = STUDIO as Record<keyof typeof STUDIO, boolean>;
-    shipped.fullStack = false;
-    try {
-      const env = { NODE_ENV: "development" };
-      expect((await handleStartCodeShip(request(), PROJECT, deps, env)).status).toBe(404);
-      expect((await handleCodeShipDecision(request(), RUN, deps, env)).status).toBe(404);
-    } finally {
-      shipped.fullStack = true;
-    }
+    const env = { NODE_ENV: "production" };
+    expect((await handleStartCodeShip(request(), PROJECT, deps, env)).status).toBe(404);
+    expect((await handleCodeShipDecision(request(), RUN, deps, env)).status).toBe(404);
+    expect(STUDIO.fullStack).toBe(false);
   });
 
   it("validates the request and refuses a cross-origin start", async () => {

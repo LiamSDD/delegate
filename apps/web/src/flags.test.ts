@@ -118,7 +118,7 @@ describe("isCodeTierOpenTo", () => {
 });
 
 describe("what Studio ships", () => {
-  it("ships the kit, sharing, AI gateway, code tier, full-stack builds and own sandboxes, and nothing unfinished", () => {
+  it("ships the kit, sharing, AI gateway, code tier and own sandboxes, and nothing unverified", () => {
     expect(STUDIO).toEqual({
       enabled: true,
       sharing: true,
@@ -126,7 +126,7 @@ describe("what Studio ships", () => {
       aiGateway: true,
       queueContinuation: false,
       codeTier: true,
-      fullStack: true,
+      fullStack: false,
       publicLinks: false,
       ownSandbox: true,
     });

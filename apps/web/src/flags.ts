@@ -32,7 +32,7 @@ export const STUDIO: Readonly<Record<StudioFeature, boolean>> = {
   aiGateway: true,
   queueContinuation: false,
   codeTier: true,
-  fullStack: true,
+  fullStack: false,
   publicLinks: false,
   ownSandbox: true,
 };

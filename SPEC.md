@@ -302,7 +302,7 @@ Every milestone ends deployed and demoable. `main` is always shippable; unfinish
 - [ ] `build-batch` parent mission: one queued `studio-code` child per suggestion, durable positions, quota refusals wait instead of failing (ADR 0028) — built in M7 Plan 3 (migration 0021); not yet run against the deployed database
 - [ ] Larger code budgets on the visitor's own model (`CODE_BUDGETS_BYOK`, 80 files of 48 KB) (ADR 0028) — built in M7 Plan 3; not yet run with a real key
 - [ ] Bring your own Vercel Sandbox for code builds (ADR 0028) — built in M7 Plan 3 and on (`STUDIO.ownSandbox`); not yet run with a real Vercel token
-- [ ] New code templates: `next-fullstack` (ADR 0025), `node-api`, `node-cli`, `browser-extension` — all four registered with pinned lockfiles, `STUDIO.fullStack` on; `node-api` and `node-cli` were built and tested locally, none has run in a real sandbox yet
+- [ ] New code templates: `next-fullstack` (ADR 0025), `node-api`, `node-cli`, `browser-extension` — all four registered with pinned lockfiles, `STUDIO.fullStack` off until `next-fullstack` passes a live sandbox run within the job wall clock; `node-api` and `node-cli` were built and tested locally, none has run in a real sandbox yet
 - [ ] *Done when:* **Demo B works end to end**
 
 ### M8 · Launch polish

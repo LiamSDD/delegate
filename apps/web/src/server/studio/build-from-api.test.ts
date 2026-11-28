@@ -508,6 +508,24 @@ describe("building with the flags this deployment ships", () => {
     expect(wired.deps.tasks).toHaveLength(1);
   });
 
+  it("builds a suggestion that asks for sign-in on next-app while full-stack builds are off", async () => {
+    const wired = wire({ tier: "connected" });
+    const { session, cookie } = await guest();
+    const signIn = {
+      ...opportunity(0),
+      automation: "Let customers sign in to their accounts and see their bookings",
+    };
+    const runId = await auditRun(session, true, { ...audit, opportunities: [signIn] });
+    const response = await handleBuild(
+      post(`/api/runs/${runId}/build`, { kind: "opportunity", opportunityId: signIn.id }, cookie),
+      runId,
+      wired.deps,
+      SHIPPED,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ templateId: "next-app" });
+  });
+
   it("queues every item of a visitor's Build all when the build quota is spent", async () => {
     const wired = wire({ quotaSpent: true });
     const { session, cookie } = await guest();

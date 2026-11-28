@@ -247,24 +247,29 @@ describe("code tier API", () => {
 
   it("builds next-fullstack for a connected workspace only while full-stack is on", async () => {
     const brief = { brief: "A SaaS with sign-in and payments", templateId: "next-fullstack" };
-    const on = wire({ fake: { guest: false } });
-    const started = await create(on, brief);
-    expect(started.status).toBe(202);
-    expect(await started.json()).toMatchObject({ templateId: "next-fullstack" });
+    const off = wire({ fake: { guest: false } });
+    const refused = await handleCreateCodeProject(
+      studioTestRequest("/api/studio/code/projects", json(brief)),
+      off.deps,
+      { NODE_ENV: "production" },
+    );
+    expect(refused.status).toBe(400);
+    expect(off.deps.tasks).toHaveLength(0);
 
     const shipped = STUDIO as Record<keyof typeof STUDIO, boolean>;
-    shipped.fullStack = false;
+    const before = shipped.fullStack;
+    shipped.fullStack = true;
     try {
-      const off = wire({ fake: { guest: false } });
-      const refused = await handleCreateCodeProject(
+      const on = wire({ fake: { guest: false } });
+      const started = await handleCreateCodeProject(
         studioTestRequest("/api/studio/code/projects", json(brief)),
-        off.deps,
-        { NODE_ENV: "development" },
+        on.deps,
+        { NODE_ENV: "production" },
       );
-      expect(refused.status).toBe(400);
-      expect(off.deps.tasks).toHaveLength(0);
+      expect(started.status).toBe(202);
+      expect(await started.json()).toMatchObject({ templateId: "next-fullstack" });
     } finally {
-      shipped.fullStack = true;
+      shipped.fullStack = before;
     }
 
     const visitor = wire();

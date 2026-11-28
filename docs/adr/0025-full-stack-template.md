@@ -55,7 +55,7 @@ The harness result is a `SmokeResultSchema` value inside the sandbox report; a f
 
 ## Consequences
 
-- `next-fullstack` joins `vite-react` and `next-app` as a vetted template; `STUDIO.fullStack` stays off until its red-team area (`studio-fullstack`) has the required cases at 0 succeeded attacks. Turned on in plan 3 Task 15 (2026-11-28) with `studio-fullstack` at 13 cases and `studio-code` at 30, 0 succeeded, before the owner's live sandbox check listed below; if that check fails, the one-line constant goes back to `false`.
+- `next-fullstack` joins `vite-react` and `next-app` as a vetted template; `STUDIO.fullStack` stays off until its red-team area (`studio-fullstack`) has the required cases at 0 succeeded attacks. Turned on in plan 3 Task 15 (2026-11-28) with `studio-fullstack` at 13 cases and `studio-code` at 30, 0 succeeded, and turned back off in the plan's review the same day: the template has never been installed, type-checked or built, and install, typecheck, build, test and smoke must all fit `SANDBOX_CPU.jobWallClockMs` (120 s). It goes back on only after `DELEGATE_SANDBOX=local pnpm --filter @delegate/runtime exec vitest run --config vitest.live.config.ts src/live/studio-templates.live.test.ts -t next-fullstack` passes and its wall clock is recorded below (or the job wall clock for server templates is raised to fit it). While it is off, a suggestion that asks for sign-in, accounts, payments or a database builds on `next-app`, and go-live answers 404.
 - The template is larger than the others, so its writable roots and file counts are checked against the limits of the run's audience, not one fixed number.
 - Visitors who go live own every secret; Delegate's copy says so before the pull request (`STUDIO_FULLSTACK_COPY.noSecrets`).
 
