@@ -19,9 +19,11 @@ export interface CredentialRow {
 export function CredentialList({
   credentials,
   onChanged,
+  emptyText = "No keys saved yet. Every run uses the free models until you add one.",
 }: {
   credentials: readonly CredentialRow[];
   onChanged: () => void;
+  emptyText?: string;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<
@@ -31,7 +33,7 @@ export function CredentialList({
   if (credentials.length === 0)
     return (
       <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-text-muted">
-        No keys saved yet. Every run uses the free models until you add one.
+        {emptyText}
       </p>
     );
 

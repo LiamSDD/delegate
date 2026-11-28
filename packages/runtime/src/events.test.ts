@@ -515,6 +515,55 @@ const samples: Record<RunEvent["type"], unknown> = {
       reason: "The resume URL must be on a HighLevel host.",
     },
   },
+  "build.item.queued": {
+    type: "build.item.queued",
+    stepId: "queue",
+    payload: { key: "opportunity-o1", position: 1 },
+  },
+  "build.item.started": {
+    type: "build.item.started",
+    stepId: "dispatch",
+    payload: {
+      key: "opportunity-o1",
+      childRunId: "00000000-0000-4000-8000-000000000011",
+      projectId: "00000000-0000-4000-8000-000000000012",
+      templateId: "next-fullstack",
+    },
+  },
+  "build.item.settled": {
+    type: "build.item.settled",
+    stepId: "dispatch",
+    payload: {
+      key: "opportunity-o1",
+      status: "partial",
+      childRunId: "00000000-0000-4000-8000-000000000011",
+    },
+  },
+  "studio.code.ship.approved": {
+    type: "studio.code.ship.approved",
+    stepId: "approve",
+    payload: {
+      approvalId: "codeship-0123456789abcdef01234567",
+      projectId: "00000000-0000-4000-8000-000000000021",
+      versionId: "00000000-0000-4000-8000-000000000022",
+      sourceHash: "a".repeat(64),
+      filesHash: "b".repeat(64),
+      files: 24,
+      approvedBy: { type: "guest", id: "u1" },
+    },
+  },
+  "studio.code.ship.opened": {
+    type: "studio.code.ship.opened",
+    stepId: "deliver",
+    payload: {
+      pullRequestUrl: "https://github.com/acme/app/pull/7",
+      number: 7,
+      repo: "acme/app",
+      branch: "delegate/app-1",
+      base: "main",
+      commitSha: "c".repeat(40),
+    },
+  },
 };
 
 function envelope(seq: number, body: unknown): unknown {
@@ -526,9 +575,9 @@ function build(bodies: unknown[]): RunEvent[] {
 }
 
 describe("RunEvent", () => {
-  it("lists exactly the forty-four event types", () => {
-    expect(RUN_EVENT_TYPES).toHaveLength(44);
-    expect(new Set(RUN_EVENT_TYPES).size).toBe(44);
+  it("lists exactly the forty-nine event types", () => {
+    expect(RUN_EVENT_TYPES).toHaveLength(49);
+    expect(new Set(RUN_EVENT_TYPES).size).toBe(49);
     expect(Object.keys(samples).sort()).toEqual([...RUN_EVENT_TYPES].sort());
   });
 

@@ -299,6 +299,11 @@ Every milestone ends deployed and demoable. `main` is always shippable; unfinish
 - [ ] RBAC + SSO, policy editor with dry-run, Mission Control (Mission Control and a policy dry run shipped, ADR 0019; member roles are enforced in row-level security; SSO and policy editing not started)
 - [ ] Standing missions and triggers, Competitive Intel monitor, Doc Intelligence, Data Analyst — saved agents with webhook and daily schedule triggers, MCP 2026-07-28 with Tasks and OAuth 2.1, A2A 1.0, OpenAPI 3.0/Swagger 2.0, Standard Webhooks and exports for 36 agent builders built in M7 Plan 5 (ADR 0030); the monitor, Doc Intelligence and Data Analyst not started
 - [ ] BYOK and the provider interface (Bedrock/Vertex), Docker Compose self-hosting — BYOK for every provider in `config/providers.json` built in M7 Plan 1 (ADR 0027); Docker Compose self-hosting not started
+- [ ] Build buttons: **Build** on every audit opportunity and buildable plan step, **Build all** beside Approve all and Approve plan (ADR 0028) — built in M7 Plan 3 and on (`BUILD.fromSuggestions`); the end-to-end browser check on a preview deploy is pending
+- [ ] `build-batch` parent mission: one queued `studio-code` child per suggestion, durable positions, quota refusals wait instead of failing (ADR 0028) — built in M7 Plan 3 (migration 0021); not yet run against the deployed database
+- [ ] Larger code budgets on the visitor's own model (`CODE_BUDGETS_BYOK`, 80 files of 48 KB) (ADR 0028) — built in M7 Plan 3; not yet run with a real key
+- [ ] Bring your own Vercel Sandbox for code builds (ADR 0028) — built in M7 Plan 3 and on (`STUDIO.ownSandbox`); not yet run with a real Vercel token
+- [ ] New code templates: `next-fullstack` (ADR 0025), `node-api`, `node-cli`, `browser-extension` — all four registered with pinned lockfiles, `STUDIO.fullStack` off until `next-fullstack` passes a live sandbox run within the job wall clock; `node-api` and `node-cli` were built and tested locally, none has run in a real sandbox yet
 - [ ] *Done when:* **Demo B works end to end**
 
 ### M8 · Launch polish

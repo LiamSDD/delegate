@@ -22,6 +22,8 @@ export * from "./isolation";
 export * from "./copy";
 export * from "./fullstack";
 export * from "./code";
+export * from "./build-from";
+export * from "./pick-template";
 export * from "./public";
 export * from "./embed";
 export * from "./ports";

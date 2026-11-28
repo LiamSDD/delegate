@@ -298,6 +298,7 @@ export interface CodeTemplates {
   list(): readonly CodeTemplateManifest[];
   get(id: CodeTemplateId): CodeTemplateManifest | null;
   files(id: CodeTemplateId): readonly CodeFile[];
+  archive?(id: CodeTemplateId): readonly { path: string; bytes: Uint8Array }[];
 }
 
 export interface BuildFile {
@@ -397,6 +398,8 @@ export interface StudioCodeMissionDeps {
   subject: string;
   newId(): string;
   connectedGithubLogin?: string;
+  sandboxSource?: "own" | "delegate";
+  sandboxNotices?: () => readonly string[];
 }
 
 export type PublicLinkRefusal =

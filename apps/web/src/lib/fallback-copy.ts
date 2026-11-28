@@ -1,4 +1,4 @@
-import { loadProviderCatalog } from "@delegate/runtime";
+import { loadCredentialCatalog } from "@delegate/runtime";
 
 const FALLBACK_REASONS: Record<string, string> = {
   rate_limited: "rate limited",
@@ -15,7 +15,7 @@ const FALLBACK_REASONS: Record<string, string> = {
 
 export function providerDisplayName(providerId: string): string {
   return (
-    loadProviderCatalog().providers.find((provider) => provider.id === providerId)?.name ??
+    loadCredentialCatalog().providers.find((provider) => provider.id === providerId)?.name ??
     providerId
   );
 }

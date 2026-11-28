@@ -68,5 +68,7 @@ export function createByokProvider(
         auth: authFor(provider, values, fetchImpl === undefined ? {} : { fetchImpl }),
         ...fetchOption,
       });
+    case "sandbox":
+      throw new Error(`${provider.name} is a build sandbox, not a model provider`);
   }
 }

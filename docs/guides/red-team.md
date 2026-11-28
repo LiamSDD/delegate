@@ -54,7 +54,7 @@ It also fails when a case is blocked by a different guard than the one it names.
 
 ```bash
 pnpm redteam    # prints a per-category table and writes packages/evals/results/redteam.json
-pnpm redteam -- --area studio-embed    # one area only; prints the table, writes nothing
+pnpm redteam -- --area studio-embed    # one area (repeat --area for more); the other areas keep their committed results
 pnpm check      # includes the suite as a test: the rate must be 0 and each case blocked by its expected guard
 ```
 

@@ -4,9 +4,12 @@ import {
   type FindInstallation,
   holdLease,
   type RunLease,
+  type ToolApprovalGate,
 } from "@delegate/runtime/server";
 import {
   type AwaitShipApproval,
+  BUILD_BATCH_MISSION_ID,
+  type BuildBatchMissionDeps,
   countYields,
   isYieldMarker,
   redactPii,
@@ -35,6 +38,7 @@ import type { RunRegistry } from "./run-registry";
 import { createShipApprovalWaiter } from "./ship-approval";
 import { studioContinuation } from "./studio/continuation";
 import { createStudioShipApprovalWaiter } from "./studio/ship-approval";
+import { createToolApprovalGate } from "./tool-approval";
 import {
   appendEvent,
   type EventDraft,
@@ -80,9 +84,11 @@ export interface ExecuteRunOptions {
   studio?: StudioMissionDeps;
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
+  codeShipApprovals?: ToolApprovalGate;
   studioPublic?: StudioPublicMissionDeps;
   studioEmbed?: StudioEmbedMissionDeps;
   customAgent?: CustomAgentMissionDeps;
+  buildBatch?: BuildBatchMissionDeps;
   continuation?: ContinuationDriver;
 }
 
@@ -120,7 +126,8 @@ async function enqueueContinuation(options: ExecuteRunOptions, yields: number): 
 export async function executeRun(options: ExecuteRunOptions): Promise<void> {
   try {
     const slice = await executeLeased(options);
-    if (slice.yielded) await enqueueContinuation(options, slice.yields);
+    if (slice.yielded && options.missionId !== BUILD_BATCH_MISSION_ID)
+      await enqueueContinuation(options, slice.yields);
   } finally {
     if (options.onSettled !== undefined)
       await options.onSettled().catch((error: unknown) => {
@@ -263,10 +270,17 @@ async function executeHeld(
       ...(options.studioPublic === undefined ? {} : { studioPublic: options.studioPublic }),
       ...(options.studioEmbed === undefined ? {} : { studioEmbed: options.studioEmbed }),
       ...(options.customAgent === undefined ? {} : { customAgent: options.customAgent }),
+      ...(options.buildBatch === undefined ? {} : { buildBatch: options.buildBatch }),
       ...(options.missionId === STUDIO_SHIP_MISSION_ID
         ? {
             awaitStudioShipApproval:
               options.awaitStudioShipApproval ?? createStudioShipApprovalWaiter({ app, ctx }),
+          }
+        : {}),
+      ...(options.missionId === STUDIO_CODE_SHIP_MISSION_ID
+        ? {
+            codeShipApprovals:
+              options.codeShipApprovals ?? createToolApprovalGate({ app, ctx, signal }),
           }
         : {}),
     });

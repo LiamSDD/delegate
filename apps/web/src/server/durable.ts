@@ -1,6 +1,9 @@
 import {
   AUTOPILOT_MISSION_ID,
+  BUILD_BATCH_MISSION_ID,
+  type BuildBatchMissionDeps,
   type ChildStartedPayload,
+  endedWithBuildWait,
   foldRun,
   type RunEvent,
 } from "@delegate/runtime";
@@ -31,6 +34,7 @@ import {
 } from "@/lib/runs/resume";
 
 import { advanceAutopilot, autopilotLinkOf } from "./autopilot";
+import { isBuildBatchDue } from "./build-batch-due";
 import type { AppDatabase } from "./db";
 import { executeRun } from "./execute-run";
 import type { MissionConnections } from "./mission-runner";
@@ -75,6 +79,7 @@ export interface DurableDeps {
     ctx: RunContext,
   ) => Promise<StudioPublicMissionDeps | undefined>;
   studioEmbed?: (app: AppDatabase, ctx: RunContext) => Promise<StudioEmbedMissionDeps | undefined>;
+  buildBatch?: (app: AppDatabase, ctx: RunContext) => Promise<BuildBatchMissionDeps | undefined>;
   continuation?: ContinuationDriver;
 }
 
@@ -181,7 +186,9 @@ async function resumeRun(
       ? undefined
       : await deps.connections(app, ctx).catch(() => undefined);
   const studio =
-    deps.studio === undefined || !isFeatureMission(missionId)
+    deps.studio === undefined ||
+    !isFeatureMission(missionId) ||
+    missionId === BUILD_BATCH_MISSION_ID
       ? undefined
       : await deps.studio(app, ctx).catch(() => undefined);
   const studioCode =
@@ -196,6 +203,10 @@ async function resumeRun(
     deps.studioEmbed === undefined || missionId !== STUDIO_EMBED_MISSION_ID
       ? undefined
       : await deps.studioEmbed(app, ctx).catch(() => undefined);
+  const buildBatch =
+    deps.buildBatch === undefined || missionId !== BUILD_BATCH_MISSION_ID
+      ? undefined
+      : await deps.buildBatch(app, ctx).catch(() => undefined);
   if (handedOff) continuing().add(record.id);
   deps.schedule(() => {
     const run = executeRun({
@@ -213,6 +224,7 @@ async function resumeRun(
       ...(studioCode === undefined ? {} : { studioCode }),
       ...(studioPublic === undefined ? {} : { studioPublic }),
       ...(studioEmbed === undefined ? {} : { studioEmbed }),
+      ...(buildBatch === undefined ? {} : { buildBatch }),
       ...(deps.continuation === undefined ? {} : { continuation: deps.continuation }),
       ...(SHIPPING_MISSIONS.has(missionId) && mayAsk && deps.shipInstallations !== undefined
         ? { findInstallation: deps.shipInstallations(record.workspaceId, userId) }
@@ -289,6 +301,11 @@ export async function reviveOrSweep(
   const activeHere =
     deps.registry.has(record.id) || resuming().has(record.id) || continuing().has(record.id);
   if (terminal || activeHere || leaseHeld(record, now)) return record;
+  if (
+    record.mission === BUILD_BATCH_MISSION_ID &&
+    !(await isBuildBatchDue(app, userId, record.id, now))
+  )
+    return record;
   resuming().add(record.id);
   try {
     return await decideAndResume(app, userId, record, deps, now);
@@ -316,6 +333,7 @@ async function decideAndResume(
       activeHere: false,
       resumes: 0,
       handedOff: endedWithHandoff(events),
+      waiting: endedWithBuildWait(events),
       ...(await planWaitOf(app, userId, record, events, now).then((planWait) =>
         planWait === undefined ? {} : { planWait },
       )),

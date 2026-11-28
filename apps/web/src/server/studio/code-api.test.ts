@@ -8,6 +8,8 @@ import {
 import { createFakeStudioCodeDeps } from "@delegate/studio/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { CODE_TIER, STUDIO } from "@/flags";
+
 import type { ApiDeps } from "../api";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import type { MissionRunArgs, MissionRunner } from "../mission-runner";
@@ -223,12 +225,73 @@ describe("code tier API", () => {
     expect(deps.tasks).toHaveLength(0);
   });
 
+  it("starts a build on the visitor's own sandbox when Delegate's shared time is used up", async () => {
+    const fake = createFakeStudioCodeDeps();
+    const deps = studioTestDeps(app, () => Promise.resolve({ status: "completed" as const }), {
+      studioCode: (database, ctx) =>
+        fake.meter
+          .reserve({
+            workspaceId: ctx.workspaceId,
+            subject: ctx.userId,
+            tier: "guest",
+            ms: SANDBOX_CPU.guestDailyMs,
+          })
+          .then(() => ({
+            ...fake,
+            templates: codeTemplates(),
+            newId: () => crypto.randomUUID(),
+            store: codeProjectStore(database, ctx),
+            workspaceId: ctx.workspaceId,
+            subject: ctx.userId,
+            sandboxSource: "own" as const,
+          })),
+    });
+    const response = await handleCreateCodeProject(
+      studioTestRequest("/api/studio/code/projects", json({ brief: "A counter" })),
+      deps,
+      STUDIO_ON,
+    );
+    expect(response.status).toBe(202);
+    expect(deps.tasks).toHaveLength(1);
+  });
+
   it("accepts a server template from a workspace without GitHub and validates the request", async () => {
     const wired = wire();
     const next = await create(wired, { brief: "A booking app", templateId: "next-app" });
     expect(next.status).toBe(202);
     const invalid = await create(wired, { brief: "x", extra: true });
     expect(invalid.status).toBe(400);
+  });
+
+  it("builds next-fullstack only while full-stack is on, with or without GitHub", async () => {
+    const brief = { brief: "A SaaS with sign-in and payments", templateId: "next-fullstack" };
+    const off = wire({ fake: { guest: false } });
+    const refused = await handleCreateCodeProject(
+      studioTestRequest("/api/studio/code/projects", json(brief)),
+      off.deps,
+      { NODE_ENV: "production" },
+    );
+    expect(refused.status).toBe(400);
+    expect(off.deps.tasks).toHaveLength(0);
+
+    const shipped = STUDIO as Record<keyof typeof STUDIO, boolean>;
+    const before = shipped.fullStack;
+    shipped.fullStack = true;
+    try {
+      const on = wire({ fake: { guest: false } });
+      const started = await handleCreateCodeProject(
+        studioTestRequest("/api/studio/code/projects", json(brief)),
+        on.deps,
+        { NODE_ENV: "production" },
+      );
+      expect(started.status).toBe(202);
+      expect(await started.json()).toMatchObject({ templateId: "next-fullstack" });
+    } finally {
+      shipped.fullStack = before;
+    }
+
+    const visitor = wire();
+    expect((await create(visitor, brief)).status).toBe(202);
   });
 
   it("starts a change only from the current head and reports usage", async () => {
@@ -278,6 +341,12 @@ describe("code tier API", () => {
 });
 
 describe("the code tier for every visitor", () => {
+  const habit = () =>
+    studioTestRequest(
+      "/api/studio/code/projects",
+      json({ brief: "a habit tracker", templateId: "vite-react" }),
+    );
+
   it("starts a code build for a workspace without GitHub and with no opt-in switch", async () => {
     const wired = wire();
     const response = await handleCreateCodeProject(
@@ -286,10 +355,31 @@ describe("the code tier for every visitor", () => {
         json({ brief: "a habit tracker", templateId: "vite-react" }, undefined, wired.address),
       ),
       wired.deps,
-      { NODE_ENV: "development", DELEGATE_STUDIO: "1" },
+      { NODE_ENV: "production" },
     );
     expect(response.status).toBe(202);
     expect(wired.deps.tasks).toHaveLength(1);
+  });
+
+  it("refuses a workspace without GitHub before any sandbox is reserved when the switch is off", async () => {
+    const shipped = CODE_TIER as { guests: boolean };
+    shipped.guests = false;
+    try {
+      const wired = wire();
+      const response = await handleCreateCodeProject(habit(), wired.deps, {
+        NODE_ENV: "development",
+        DELEGATE_STUDIO: "1",
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: { message: STUDIO_CODE_COPY.codeTierOff },
+        fallback: { tier: "kit" },
+      });
+      expect(wired.runs).toHaveLength(0);
+      expect(wired.deps.tasks).toHaveLength(0);
+    } finally {
+      shipped.guests = true;
+    }
   });
 });
 

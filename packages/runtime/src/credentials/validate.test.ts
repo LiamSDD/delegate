@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { catalogProvider, loadProviderCatalog } from "../providers/catalog";
+import { catalogProvider, loadCredentialCatalog, loadProviderCatalog } from "../providers/catalog";
 import {
   authFor,
   baseUrlFor,
@@ -234,6 +234,17 @@ describe("field formats", () => {
       expect(malformedFields(vertex, { projectId, location: "global" })).toEqual([]);
     for (const location of ["global", "us-central1", "europe-west4", "northamerica-northeast1"])
       expect(malformedFields(vertex, { projectId: "acme-prod", location })).toEqual([]);
+  });
+
+  it("hold a Build sandbox's Vercel project id to no cloud model format", () => {
+    const sandbox = catalogProvider(loadCredentialCatalog(), "vercel-sandbox");
+    expect(
+      malformedFields(sandbox, {
+        accessToken: "t",
+        teamId: "team_abc123",
+        projectId: "prj_def456",
+      }),
+    ).toEqual([]);
   });
 
   it("refuse values that would bend the provider URL", () => {

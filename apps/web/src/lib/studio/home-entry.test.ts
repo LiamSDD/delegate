@@ -57,10 +57,11 @@ const FLAGS_OFF = {
   fullStack: false,
   publicLinks: false,
   embeds: false,
+  ownSandbox: false,
 } as const;
 
 describe("the shipped flags", () => {
-  it("ships the four Studio features on and the other five off", () => {
+  it("ships five Studio features on and the other five off", () => {
     expect(STUDIO).toEqual({
       enabled: true,
       sharing: true,
@@ -71,6 +72,7 @@ describe("the shipped flags", () => {
       fullStack: false,
       publicLinks: false,
       embeds: false,
+      ownSandbox: true,
     });
   });
 

@@ -1,6 +1,7 @@
 import type { FindInstallation } from "@delegate/runtime/server";
 import {
   AUTOPILOT_MISSION_ID,
+  type BuildBatchMissionDeps,
   type ForkPlan,
   MAX_FORK_OBJECTIVE_CHARS,
   parseGithubRepoUrl,
@@ -94,6 +95,7 @@ export interface ApiDeps {
     ctx: RunContext,
   ) => Promise<StudioPublicMissionDeps | undefined>;
   studioEmbed?: (app: AppDatabase, ctx: RunContext) => Promise<StudioEmbedMissionDeps | undefined>;
+  buildBatch?: (app: AppDatabase, ctx: RunContext) => Promise<BuildBatchMissionDeps | undefined>;
 }
 
 export type ApiErrorCode =

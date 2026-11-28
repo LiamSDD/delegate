@@ -4,12 +4,16 @@ import { join } from "node:path";
 
 import {
   CODE_DEPENDENCY_ALLOWLIST,
+  CODE_LIMITS,
   CODE_PROTECTED_FILES,
+  CODE_TEMPLATE_IDS,
   ExactVersionSchema,
   isWritableCodePath,
+  PREVIEW_ENV_PREFIX,
   SANDBOX_INSTALL_COMMAND,
   type BuildFile,
   type CodeSandboxJob,
+  type CodeTemplateId,
 } from "@delegate/studio";
 import { codeFile, sha256Hex } from "@delegate/studio/node";
 import { afterAll, describe, expect, it } from "vitest";
@@ -20,7 +24,14 @@ import {
   loadCodeTemplates,
   parseDiagnostics,
 } from "../server";
-import { checkCodeSource, checkStaticBuild, CodeTemplateError, defaultTemplatesRoot } from ".";
+import {
+  checkCodeSource,
+  checkExtensionManifest,
+  checkStaticBuild,
+  CodeTemplateError,
+  defaultTemplatesRoot,
+  SMOKE_HARNESS_FILE,
+} from ".";
 import { createRecordingSandboxProvider } from "./testing";
 
 const templates = loadCodeTemplates();
@@ -30,6 +41,32 @@ const scratch: string[] = [];
 afterAll(() => {
   for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
 });
+
+function templateJob(id: CodeTemplateId, overrides: Partial<CodeSandboxJob> = {}): CodeSandboxJob {
+  const manifest = templates.get(id);
+  if (manifest === null) throw new Error(`${id} template missing`);
+  return {
+    jobId: `job-${id}`,
+    workspaceId: "00000000-0000-4000-8000-000000000001",
+    template: manifest,
+    files: templates.files(id),
+    steps: ["install", "typecheck", "build", "test", "smoke"],
+    round: 0,
+    reservationId: "r-1",
+    reservedMs: 240_000,
+    preview: "none",
+    smoke: manifest.smoke,
+    ...overrides,
+  };
+}
+
+const HARNESS_PATH = `/vercel/sandbox/${SMOKE_HARNESS_FILE}`;
+const smokePassed = (steps: number) =>
+  JSON.stringify({
+    passed: steps,
+    failed: 0,
+    steps: Array.from({ length: steps }, (_, index) => ({ index, ok: true, detail: "ok" })),
+  });
 
 function job(overrides: Partial<CodeSandboxJob> = {}): CodeSandboxJob {
   if (vite === null) throw new Error("vite-react template missing");
@@ -61,14 +98,68 @@ const goodBuild = () => [
 ];
 
 describe("code templates", () => {
-  it("are reachable through the server entry and load from templates/studio", () => {
+  it("registers six templates with matching lockfile hashes", () => {
     expect(isCodeSandboxReady()).toBe(true);
     expect(
       templates
         .list()
         .map((manifest) => manifest.id)
         .sort(),
-    ).toEqual(["next-app", "vite-react"]);
+    ).toEqual([...CODE_TEMPLATE_IDS].sort());
+    for (const manifest of templates.list())
+      expect(
+        sha256Hex(readFileSync(join(defaultTemplatesRoot(), manifest.id, "package-lock.json"))),
+      ).toBe(manifest.lockfileSha256);
+  });
+
+  it("keeps every default source file of every template inside the source guard", () => {
+    for (const manifest of templates.list())
+      for (const file of templates.files(manifest.id))
+        expect([
+          manifest.id,
+          file.path,
+          checkCodeSource(manifest, file.path, file.content),
+        ]).toEqual([manifest.id, file.path, []]);
+  });
+
+  it('extension manifest refuses host permissions "<all_urls>"', () => {
+    const own = readFileSync(
+      join(defaultTemplatesRoot(), "browser-extension", "manifest.json"),
+      "utf8",
+    );
+    expect(checkExtensionManifest(own)).toEqual([]);
+    const base = JSON.parse(own) as Record<string, unknown>;
+    const issues = (patch: Record<string, unknown>) =>
+      checkExtensionManifest(JSON.stringify({ ...base, ...patch }));
+    expect(issues({ host_permissions: ["<all_urls>"] })).toContain(
+      "manifest.json asks for host permissions (<all_urls>)",
+    );
+    expect(issues({ permissions: ["storage", "<all_urls>", "tabs"] })).toEqual(
+      expect.arrayContaining([
+        "manifest.json asks for the <all_urls> permission",
+        "manifest.json asks for the tabs permission",
+      ]),
+    );
+    expect(issues({ manifest_version: 2 }).join(" ")).toContain("manifest_version");
+    expect(issues({ content_scripts: [{ matches: ["https://*/*"], js: ["x.js"] }] })).toContain(
+      "manifest.json sets content_scripts, which this template does not allow",
+    );
+    expect(
+      issues({ background: { service_worker: "../x.js", type: "module" } }).join(" "),
+    ).toContain("background.service_worker");
+    expect(checkExtensionManifest("{not json")).toEqual(["manifest.json is not valid JSON"]);
+  });
+
+  it("refuses an extension template whose manifest.json asks for more than it may", () => {
+    const root = mkdtempSync(join(tmpdir(), "studio-templates-"));
+    scratch.push(root);
+    cpSync(join(defaultTemplatesRoot(), "browser-extension"), join(root, "browser-extension"), {
+      recursive: true,
+    });
+    const manifestPath = join(root, "browser-extension", "manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
+    writeFileSync(manifestPath, JSON.stringify({ ...manifest, permissions: ["tabs"] }));
+    expect(() => loadCodeTemplates(root)).toThrow(CodeTemplateError);
   });
 
   it("pin the committed lockfile by hash and every dependency exactly, on the allow-list", () => {
@@ -268,6 +359,26 @@ describe("code source guard", () => {
       "package.json is not a writable source path of this template",
     );
   });
+
+  it("refuses a secret read in a full-stack client component before any version holds it", () => {
+    const fullstack = templates.get("next-fullstack");
+    if (fullstack === null) throw new Error("missing");
+    const client = '"use client";\nexport const key = process.env.STRIPE_SECRET_KEY;\n';
+    expect(checkCodeSource(fullstack, "app/page.tsx", client)).toContain(
+      "reads process (environment, argv or exit)",
+    );
+    const integration = "export const key = process.env.HUBSPOT_CRM_API_KEY;\n";
+    expect(checkCodeSource(fullstack, "lib/features/crm.ts", integration)).toContain(
+      "reads process (environment, argv or exit)",
+    );
+  });
+
+  it("refuses a file that carries a literal key", () => {
+    const literal = ["sk", "live", "abcdefghijklmnop"].join("_");
+    expect(
+      checkCodeSource(manifest, "src/App.tsx", `export const key = "${literal}";\n`),
+    ).toContain("contains what looks like a stripe-key");
+  });
 });
 
 describe("static build guard", () => {
@@ -374,6 +485,171 @@ describe("code sandbox runner", () => {
       "index.html",
     ]);
     expect(report.preview).toMatchObject({ kind: "static", files: 3 });
+  });
+
+  it("node-cli output is a package directory under 2 MB", async () => {
+    const provider = createRecordingSandboxProvider({
+      exec: (request, sandbox) => {
+        if (request.args.join(" ") === "run build") {
+          sandbox.files.set("/vercel/sandbox/repo/dist/cli.js", bytes("#!/usr/bin/env node\n"));
+          sandbox.files.set("/vercel/sandbox/repo/dist/src/commands.js", bytes("export {};\n"));
+        }
+        if (request.cmd === "node" && request.args[0] === HARNESS_PATH)
+          return { stdout: smokePassed(1) };
+        return undefined;
+      },
+    });
+    const runner = createCodeSandboxRunner(provider, { templates });
+    const { report, build } = await runner.run(templateJob("node-cli"));
+    expect(report.status).toBe("passed");
+    expect(report.preview).toBeNull();
+    expect(build?.map((file) => file.path).sort()).toEqual(["cli.js", "src/commands.js"]);
+    expect(report.steps.map((step) => step.step)).toEqual([
+      "install",
+      "typecheck",
+      "build",
+      "test",
+      "smoke",
+    ]);
+    const harness = provider.created[0]?.files.get(HARNESS_PATH);
+    expect(Buffer.from(harness ?? new Uint8Array()).toString("utf8")).toContain('"dist/cli.js"');
+    const smoke = provider.created[0]?.execs.find((exec) => exec.args[0] === HARNESS_PATH);
+    expect(smoke).toMatchObject({ cmd: "node", phase: "offline" });
+  });
+
+  it("fails a package whose output is larger than 2 MB and says why", async () => {
+    const provider = createRecordingSandboxProvider({
+      exec: (request, sandbox) => {
+        if (request.args.join(" ") === "run build")
+          sandbox.files.set(
+            "/vercel/sandbox/repo/dist/cli.js",
+            new Uint8Array(CODE_LIMITS.staticBuildBytes + 1),
+          );
+        return undefined;
+      },
+    });
+    const runner = createCodeSandboxRunner(provider, { templates });
+    const { report, build } = await runner.run(templateJob("node-cli"));
+    expect(report.status).toBe("failed");
+    expect(build).toBeNull();
+    const smoke = report.steps.find((step) => step.step === "smoke");
+    expect(smoke?.exitCode).toBe(1);
+    expect(smoke?.diagnostics[0]?.message).toContain("dist/");
+    expect(provider.created[0]?.execs.some((exec) => exec.args[0] === HARNESS_PATH)).toBe(false);
+  });
+
+  it("copies an extension out only when its built manifest stays inside the allowed permissions", async () => {
+    const own = readFileSync(join(defaultTemplatesRoot(), "browser-extension", "manifest.json"));
+    const build = (manifest: Uint8Array) =>
+      createRecordingSandboxProvider({
+        exec: (request, sandbox) => {
+          if (request.args.join(" ") === "run build") {
+            sandbox.files.set("/vercel/sandbox/repo/dist/manifest.json", manifest);
+            sandbox.files.set("/vercel/sandbox/repo/dist/background.js", bytes("1"));
+            sandbox.files.set("/vercel/sandbox/repo/dist/popup.html", bytes("<html></html>"));
+          }
+          return undefined;
+        },
+      });
+    const good = await createCodeSandboxRunner(build(own), { templates }).run(
+      templateJob("browser-extension"),
+    );
+    expect(good.report.status).toBe("passed");
+    expect(good.build?.map((file) => file.path).sort()).toEqual([
+      "background.js",
+      "manifest.json",
+      "popup.html",
+    ]);
+    const widened = JSON.stringify({
+      ...(JSON.parse(Buffer.from(own).toString("utf8")) as Record<string, unknown>),
+      host_permissions: ["<all_urls>"],
+    });
+    const bad = await createCodeSandboxRunner(build(bytes(widened)), { templates }).run(
+      templateJob("browser-extension"),
+    );
+    expect(bad.report.status).toBe("failed");
+    expect(bad.build).toBeNull();
+    expect(bad.report.steps.at(-1)?.diagnostics.map((item) => item.message)).toContain(
+      "manifest.json asks for host permissions (<all_urls>)",
+    );
+  });
+
+  it("smoke-tests a server template against a server it starts, with preview-only values the report never carries", async () => {
+    const provider = createRecordingSandboxProvider({
+      exec: (request) =>
+        request.cmd === "node" && request.args[0] === HARNESS_PATH
+          ? { stdout: smokePassed(4) }
+          : undefined,
+    });
+    const runner = createCodeSandboxRunner(provider, { templates });
+    const { report } = await runner.run(templateJob("next-fullstack"));
+    expect(report.status).toBe("passed");
+    const execs = provider.created[0]?.execs ?? [];
+    const buildExec = execs.find((exec) => exec.args.join(" ") === "run build");
+    expect(buildExec?.env?.AUTH_SECRET?.startsWith(PREVIEW_ENV_PREFIX)).toBe(true);
+    expect(buildExec?.env?.DATABASE_URL?.startsWith(PREVIEW_ENV_PREFIX)).toBe(true);
+    expect(execs.find((exec) => exec.args[0] === "ci")?.env).toBeUndefined();
+    const smoke = execs.find((exec) => exec.args[0] === HARNESS_PATH);
+    expect(smoke?.env).toMatchObject({
+      PORT: "3000",
+      SMOKE_BASE_URL: "http://127.0.0.1:3000",
+      AUTH_SECRET: buildExec?.env?.AUTH_SECRET,
+    });
+    const harness = Buffer.from(provider.created[0]?.files.get(HARNESS_PATH) ?? []).toString();
+    expect(harness).toContain('"cmd":"npm"');
+    expect(JSON.stringify(report)).not.toContain(PREVIEW_ENV_PREFIX);
+  });
+
+  it("redacts every preview-only value a command prints before it reaches the report", async () => {
+    const provider = createRecordingSandboxProvider({
+      exec: (request) =>
+        request.args.join(" ") === "run build"
+          ? {
+              stdout: `secret=${request.env?.AUTH_SECRET ?? ""}`,
+              stderr: request.env?.DATABASE_URL ?? "",
+            }
+          : undefined,
+    });
+    const runner = createCodeSandboxRunner(provider, { templates });
+    const { report } = await runner.run(
+      templateJob("next-fullstack", { steps: ["install", "build"] }),
+    );
+    const build = report.steps.find((step) => step.step === "build");
+    expect(build?.outputTail).toContain("secret=[redacted]");
+    expect(JSON.stringify(report)).not.toContain(PREVIEW_ENV_PREFIX);
+  });
+
+  it("fails the job and lists the step when the smoke plan does not pass", async () => {
+    const provider = createRecordingSandboxProvider({
+      exec: (request) =>
+        request.cmd === "node" && request.args[0] === HARNESS_PATH
+          ? {
+              exitCode: 1,
+              stdout: JSON.stringify({
+                passed: 0,
+                failed: 1,
+                steps: [
+                  { index: 0, ok: false, detail: "GET /api/health answered 500, expected 200" },
+                ],
+              }),
+            }
+          : undefined,
+    });
+    const runner = createCodeSandboxRunner(provider, { templates });
+    const { report } = await runner.run(templateJob("node-api"));
+    expect(report.status).toBe("failed");
+    const smoke = report.steps.find((step) => step.step === "smoke");
+    expect(smoke?.diagnostics).toEqual([
+      {
+        source: "smoke",
+        path: null,
+        line: null,
+        column: null,
+        code: "smoke-1",
+        message: "GET /api/health answered 500, expected 200",
+      },
+    ]);
+    expect(provider.created[0]?.closed).toBe(false);
   });
 
   it("reports an unavailable sandbox honestly and charges nothing", async () => {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ModelsPanel } from "@/components/settings/models/models-panel";
-import { isByokEnabled } from "@/flags";
+import { isByokEnabled, isStudioEnabled } from "@/flags";
 import { MODELS_COPY } from "@/lib/models-settings";
 import { modelSettingsDeps } from "@/server/deps";
 import { modelsOverview } from "@/server/model-credentials";
@@ -45,6 +45,7 @@ export default async function ModelsPage() {
           roles: overview?.roles ?? { planner: [], worker: [], fast: [] },
           settings: overview?.settings ?? null,
         }}
+        ownSandbox={isStudioEnabled(process.env, "ownSandbox")}
       />
     </div>
   );

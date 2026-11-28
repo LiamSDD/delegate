@@ -4,7 +4,9 @@ const calls = vi.hoisted(() => ({
   create: [] as unknown[],
   run: [] as unknown[],
   update: [] as unknown[],
+  get: [] as unknown[],
   failCreate: false,
+  createError: null as Error | null,
 }));
 
 vi.mock("@vercel/sandbox", () => {
@@ -34,23 +36,39 @@ vi.mock("@vercel/sandbox", () => {
     Sandbox: {
       create: (params: unknown) => {
         calls.create.push(params);
+        if (calls.createError !== null) return Promise.reject(calls.createError);
         return calls.failCreate
           ? Promise.reject(new Error("401 token eyJabc.eyJdef.sig is invalid"))
           : Promise.resolve(handle);
       },
-      get: () => Promise.resolve(handle),
+      get: (params: unknown) => {
+        calls.get.push(params);
+        return Promise.resolve(handle);
+      },
     },
   };
 });
 
-const { NETWORK_POLICIES, SandboxUnavailableError, createVercelSandboxProvider } =
-  await import("./index");
+const {
+  NETWORK_POLICIES,
+  SandboxCredentialRefusedError,
+  SandboxUnavailableError,
+  createVercelSandboxProvider,
+} = await import("./index");
+
+const USER = {
+  token: ["vcp", "AbCdEfGhIjKlMnOpQrStUv"].join("_"),
+  teamId: "team_abc123",
+  projectId: "prj_def456",
+};
 
 beforeEach(() => {
   calls.create.length = 0;
   calls.run.length = 0;
   calls.update.length = 0;
+  calls.get.length = 0;
   calls.failCreate = false;
+  calls.createError = null;
 });
 
 describe("VercelSandbox", () => {
@@ -107,5 +125,34 @@ describe("VercelSandbox", () => {
     expect(error).toBeInstanceOf(SandboxUnavailableError);
     expect((error as Error).message).toContain("Vercel Sandbox is unavailable");
     expect((error as Error).message).not.toContain("eyJ");
+  });
+
+  it("passes the user's own token, team and project to create and get", async () => {
+    const provider = createVercelSandboxProvider(USER);
+    await provider.create();
+    expect(calls.create[0]).toMatchObject(USER);
+    await provider.attach("sbx_test");
+    expect(calls.get[0]).toMatchObject({ name: "sbx_test", ...USER });
+    await createVercelSandboxProvider().create();
+    expect(calls.create[1]).not.toHaveProperty("token");
+  });
+
+  it("raises a refusal for a refused user token and never repeats the token", async () => {
+    calls.createError = Object.assign(new Error(`Forbidden: token ${USER.token} was revoked`), {
+      status: 403,
+    });
+    const error: unknown = await createVercelSandboxProvider(USER)
+      .create()
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(SandboxCredentialRefusedError);
+    expect(error).toBeInstanceOf(SandboxUnavailableError);
+    expect((error as Error).message).not.toContain(USER.token);
+    expect((error as Error).message).toContain("[redacted]");
+    calls.createError = new Error("503 Service Unavailable");
+    const outage: unknown = await createVercelSandboxProvider(USER)
+      .create()
+      .catch((caught: unknown) => caught);
+    expect(outage).toBeInstanceOf(SandboxUnavailableError);
+    expect(outage).not.toBeInstanceOf(SandboxCredentialRefusedError);
   });
 });

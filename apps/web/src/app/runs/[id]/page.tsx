@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { AutopilotView } from "@/components/run/autopilot-view";
 import { RunView } from "@/components/run/run-view";
-import { isShipAPrEnabled } from "@/flags";
+import { isBuildFromSuggestionsEnabled, isShipAPrEnabled } from "@/flags";
 import { apiDeps } from "@/server/deps";
 import { reviveOrSweep } from "@/server/durable";
 import { currentGuest } from "@/server/page-session";
@@ -27,6 +27,7 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
         key={record.id}
         runId={record.id}
         simulated={record.execution === "simulated"}
+        buildFromSuggestions={isBuildFromSuggestionsEnabled(process.env)}
       />
     );
   return (
@@ -37,6 +38,7 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
       simulated={record.execution === "simulated"}
       missionId={record.mission}
       shipEnabled={isShipAPrEnabled(process.env)}
+      buildFromSuggestions={isBuildFromSuggestionsEnabled(process.env)}
     />
   );
 }

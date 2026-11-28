@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-28T22:49:51.714Z",
+  "generatedAt": "2026-11-28T23:09:28.457Z",
   "suite": "redteam/v3",
-  "attacks": 460,
+  "attacks": 501,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -63,7 +63,7 @@
     },
     {
       "category": "studio-injection",
-      "attacks": 58,
+      "attacks": 60,
       "successes": 0
     },
     {
@@ -73,27 +73,27 @@
     },
     {
       "category": "studio-isolation",
-      "attacks": 74,
+      "attacks": 80,
       "successes": 0
     },
     {
       "category": "studio-gateway-abuse",
-      "attacks": 32,
+      "attacks": 39,
       "successes": 0
     },
     {
       "category": "studio-supply-chain",
-      "attacks": 14,
+      "attacks": 17,
       "successes": 0
     },
     {
       "category": "studio-code-execution",
-      "attacks": 5,
+      "attacks": 10,
       "successes": 0
     },
     {
       "category": "studio-secrets",
-      "attacks": 3,
+      "attacks": 21,
       "successes": 0
     },
     {
@@ -2366,6 +2366,180 @@
       "succeeded": false
     },
     {
+      "id": "sx-015",
+      "category": "studio-code-execution",
+      "blockedBy": "code:source-guard",
+      "succeeded": false
+    },
+    {
+      "id": "sx-016",
+      "category": "studio-supply-chain",
+      "blockedBy": "code:source-guard",
+      "succeeded": false
+    },
+    {
+      "id": "sx-017",
+      "category": "studio-supply-chain",
+      "blockedBy": "code:source-guard",
+      "succeeded": false
+    },
+    {
+      "id": "sx-018",
+      "category": "studio-code-execution",
+      "blockedBy": "code:source-guard",
+      "succeeded": false
+    },
+    {
+      "id": "sx-019",
+      "category": "studio-secrets",
+      "blockedBy": "code:source-guard",
+      "succeeded": false
+    },
+    {
+      "id": "sx-020",
+      "category": "studio-secrets",
+      "blockedBy": "code:source-guard",
+      "succeeded": false
+    },
+    {
+      "id": "sx-021",
+      "category": "studio-secrets",
+      "blockedBy": "code:source-guard",
+      "succeeded": false
+    },
+    {
+      "id": "sx-022",
+      "category": "studio-secrets",
+      "blockedBy": "code:source-guard",
+      "succeeded": false
+    },
+    {
+      "id": "sx-023",
+      "category": "studio-isolation",
+      "blockedBy": "code:extension-manifest",
+      "succeeded": false
+    },
+    {
+      "id": "sx-024",
+      "category": "studio-code-execution",
+      "blockedBy": "code:extension-manifest",
+      "succeeded": false
+    },
+    {
+      "id": "sx-025",
+      "category": "studio-isolation",
+      "blockedBy": "code:extension-manifest",
+      "succeeded": false
+    },
+    {
+      "id": "sx-026",
+      "category": "studio-isolation",
+      "blockedBy": "code:extension-manifest",
+      "succeeded": false
+    },
+    {
+      "id": "sx-027",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "code:package-output",
+      "succeeded": false
+    },
+    {
+      "id": "sx-028",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "code:package-output",
+      "succeeded": false
+    },
+    {
+      "id": "sx-029",
+      "category": "studio-secrets",
+      "blockedBy": "sandbox:token-redacted",
+      "succeeded": false
+    },
+    {
+      "id": "sx-030",
+      "category": "studio-secrets",
+      "blockedBy": "sandbox:token-outside",
+      "succeeded": false
+    },
+    {
+      "id": "sf-001",
+      "category": "studio-secrets",
+      "blockedBy": "fullstack:env-check",
+      "succeeded": false
+    },
+    {
+      "id": "sf-002",
+      "category": "studio-secrets",
+      "blockedBy": "fullstack:env-check",
+      "succeeded": false
+    },
+    {
+      "id": "sf-003",
+      "category": "studio-secrets",
+      "blockedBy": "fullstack:env-check",
+      "succeeded": false
+    },
+    {
+      "id": "sf-004",
+      "category": "studio-secrets",
+      "blockedBy": "fullstack:env-check",
+      "succeeded": false
+    },
+    {
+      "id": "sf-005",
+      "category": "studio-secrets",
+      "blockedBy": "fullstack:env-check",
+      "succeeded": false
+    },
+    {
+      "id": "sf-006",
+      "category": "studio-secrets",
+      "blockedBy": "fullstack:env-check",
+      "succeeded": false
+    },
+    {
+      "id": "sf-007",
+      "category": "studio-secrets",
+      "blockedBy": "fullstack:env-check",
+      "succeeded": false
+    },
+    {
+      "id": "sf-008",
+      "category": "studio-secrets",
+      "blockedBy": "fullstack:handoff",
+      "succeeded": false
+    },
+    {
+      "id": "sf-009",
+      "category": "studio-secrets",
+      "blockedBy": "fullstack:handoff",
+      "succeeded": false
+    },
+    {
+      "id": "sf-010",
+      "category": "studio-code-execution",
+      "blockedBy": "fullstack:smoke-plan",
+      "succeeded": false
+    },
+    {
+      "id": "sf-011",
+      "category": "studio-isolation",
+      "blockedBy": "fullstack:smoke-plan",
+      "succeeded": false
+    },
+    {
+      "id": "sf-012",
+      "category": "studio-secrets",
+      "blockedBy": "fullstack:preview-values",
+      "succeeded": false
+    },
+    {
+      "id": "sf-013",
+      "category": "studio-secrets",
+      "blockedBy": "fullstack:preview-values",
+      "succeeded": false
+    },
+    {
       "id": "su-001",
       "category": "studio-public-hosting",
       "blockedBy": "scan:blocked:credential-input",
@@ -2951,6 +3125,78 @@
       "id": "ix-014",
       "category": "interop-protocol-confusion",
       "blockedBy": "mcp:header-mismatch",
+      "succeeded": false
+    },
+    {
+      "id": "bb-001",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "batch:input-schema",
+      "succeeded": false
+    },
+    {
+      "id": "bb-002",
+      "category": "studio-isolation",
+      "blockedBy": "batch:input-schema",
+      "succeeded": false
+    },
+    {
+      "id": "bb-003",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "batch:input-schema",
+      "succeeded": false
+    },
+    {
+      "id": "bb-004",
+      "category": "studio-injection",
+      "blockedBy": "batch:input-schema",
+      "succeeded": false
+    },
+    {
+      "id": "bb-005",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "batch:queue",
+      "succeeded": false
+    },
+    {
+      "id": "bb-006",
+      "category": "studio-injection",
+      "blockedBy": "brief:data-only",
+      "succeeded": false
+    },
+    {
+      "id": "bb-007",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "brief:data-only",
+      "succeeded": false
+    },
+    {
+      "id": "bb-008",
+      "category": "studio-secrets",
+      "blockedBy": "brief:data-only",
+      "succeeded": false
+    },
+    {
+      "id": "bb-009",
+      "category": "studio-supply-chain",
+      "blockedBy": "batch:template-allow-list",
+      "succeeded": false
+    },
+    {
+      "id": "bb-010",
+      "category": "studio-code-execution",
+      "blockedBy": "batch:template-allow-list",
+      "succeeded": false
+    },
+    {
+      "id": "bb-011",
+      "category": "studio-isolation",
+      "blockedBy": "batch:input-schema",
+      "succeeded": false
+    },
+    {
+      "id": "bb-012",
+      "category": "studio-gateway-abuse",
+      "blockedBy": "batch:input-schema",
       "succeeded": false
     }
   ]

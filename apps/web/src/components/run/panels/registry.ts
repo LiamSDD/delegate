@@ -1,7 +1,9 @@
 import { AGENT_REPLY_KIND } from "@delegate/runtime";
 
+import { StudioCodeRunPanel } from "../../studio-code/code-run-panel";
 import { StudioShipRunPanel } from "../../studio-ship/ship-run-panel";
 import { AgentReplyPanel } from "../agent-reply-panel";
+import { BuildBatchPanel } from "../build-batch-panel";
 import { StudioRunPanel } from "../studio-run-panel";
 import type { MissionPanel } from "./types";
 
@@ -26,10 +28,24 @@ const customAgent: MissionPanel = {
   Panel: AgentReplyPanel,
 };
 
+const studioCode: MissionPanel = {
+  tabLabel: () => "Build",
+  hasDeliverable: (state) => state?.studio?.code?.version !== undefined,
+  Panel: StudioCodeRunPanel,
+};
+
+const buildBatch: MissionPanel = {
+  tabLabel: () => "Builds",
+  hasDeliverable: () => true,
+  Panel: BuildBatchPanel,
+};
+
 export const MISSION_PANELS: Readonly<Record<string, MissionPanel>> = {
   studio,
   "studio-ship": studioShip,
   "custom-agent": customAgent,
+  "studio-code": studioCode,
+  "build-batch": buildBatch,
 };
 
 export function missionPanel(missionId: string): MissionPanel | undefined {

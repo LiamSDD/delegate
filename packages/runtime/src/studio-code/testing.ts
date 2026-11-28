@@ -14,6 +14,7 @@ export interface RecordedExec {
   args: readonly string[];
   phase: NetworkPhase;
   timeoutMs: number;
+  env?: Readonly<Record<string, string>>;
 }
 
 export interface RecordingSandboxScript {
@@ -70,6 +71,7 @@ export function createRecordingSandboxProvider(
             args: request.args,
             phase,
             timeoutMs: request.timeoutMs,
+            ...(request.env === undefined ? {} : { env: request.env }),
           });
           const scripted = script.exec?.(request, sandbox);
           if (request.cmd === "find" && scripted === undefined) {

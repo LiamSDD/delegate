@@ -113,6 +113,7 @@ function deliverables(args: MissionRunArgs, track: Track) {
     case "studio-public":
     case "studio-embed":
     case "custom-agent":
+    case "build-batch":
       return [];
   }
 }

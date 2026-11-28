@@ -1,0 +1,23 @@
+{
+  "id": "browser-extension",
+  "version": "1.0.0",
+  "framework": "extension",
+  "stack": [],
+  "dependencies": {},
+  "devDependencies": {
+    "@types/chrome": "0.3.7",
+    "typescript": "6.0.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
+  },
+  "lockfileSha256": "664c4f9c551cb7ac6baa61942b304bca1d166f846896491dd7d480ce2733f54e",
+  "writableRoots": ["src/", "tests/"],
+  "commands": {
+    "typecheck": { "cmd": "npm", "args": ["run", "typecheck"], "timeoutMs": 60000 },
+    "build": { "cmd": "npm", "args": ["run", "build"], "timeoutMs": 60000 },
+    "test": { "cmd": "npm", "args": ["test"], "timeoutMs": 60000 }
+  },
+  "output": { "kind": "extension", "dir": "dist/" },
+  "env": { "vars": [] },
+  "smoke": null
+}

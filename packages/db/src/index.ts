@@ -10,3 +10,4 @@ export * from "./oauth";
 export * from "./playbook-store";
 export * from "./platform";
 export * from "./studio-store";
+export * from "./build-queue";

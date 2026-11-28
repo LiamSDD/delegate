@@ -11,6 +11,9 @@ export const CODE_TEMPLATE_LABELS: Readonly<Record<CodeTemplateId, string>> = {
   "vite-react": "Vite and React",
   "next-app": "Next.js",
   "next-fullstack": "Next.js with a database",
+  "node-api": "Node.js API",
+  "node-cli": "Node.js command-line tool",
+  "browser-extension": "Browser extension",
 };
 
 export const CODE_PROJECT_COPY = {

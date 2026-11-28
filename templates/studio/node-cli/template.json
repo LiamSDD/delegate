@@ -1,0 +1,24 @@
+{
+  "id": "node-cli",
+  "version": "1.0.0",
+  "framework": "node",
+  "stack": [],
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "6.0.3",
+    "vitest": "5.1.1"
+  },
+  "lockfileSha256": "1a3d03a0d7c9569b4a5073d6b1b65566683504d5fae85b5ffdd78f451d424326",
+  "writableRoots": ["src/", "tests/"],
+  "commands": {
+    "typecheck": { "cmd": "npm", "args": ["run", "typecheck"], "timeoutMs": 60000 },
+    "build": { "cmd": "npm", "args": ["run", "build"], "timeoutMs": 60000 },
+    "test": { "cmd": "npm", "args": ["test"], "timeoutMs": 60000 }
+  },
+  "output": { "kind": "package", "dir": "dist/" },
+  "env": { "vars": [] },
+  "smoke": {
+    "steps": [{ "kind": "exec", "args": ["dist/cli.js", "--help"], "expectExit": 0 }]
+  }
+}

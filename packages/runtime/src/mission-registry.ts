@@ -1,4 +1,5 @@
 import {
+  buildBatchPolicies,
   customAgentPolicy,
   defaultPolicy,
   ownerDefaultPolicy,
@@ -27,6 +28,7 @@ import { type KnowledgeStore } from "./knowledge/types";
 import { MISSIONS, type MissionId } from "./missions";
 import { runAutomationAudit } from "./missions/automation-audit/run";
 import { runBuildAgent } from "./missions/build-agent/run";
+import { runBuildBatch } from "./missions/build-batch/run";
 import { type AssistantStore } from "./missions/build-agent/schema";
 import { runCompanyXray } from "./missions/company-xray/run";
 import { runCustomAgent } from "./missions/custom-agent/run";
@@ -318,13 +320,14 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
     fetchPages: RESEARCH_FETCH_PAGES,
     policies: (audience) => studioCodePolicies(audience),
     async execute(execution) {
-      const { options, ctx, run } = execution;
+      const { options, ctx, audience, run } = execution;
       const input = MISSIONS["studio-code"].inputSchema.parse(execution.input);
       return done(
         await runStudioCode({
           ctx,
           input,
           deps: options.studioCode,
+          audience: hasByokEntries(options.byok) ? "byok" : audience,
           ...existing(execution),
           ...(execution.priorEvents === undefined ? {} : { priorEvents: execution.priorEvents }),
           run,
@@ -338,13 +341,20 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
     policies: (audience, connected) => studioCodeShipPolicies(audience, connected),
     connected: (options) => options.studioCode?.connectedGithubLogin !== undefined,
     async execute(execution) {
-      const { options, ctx, run } = execution;
+      const { options, ctx, audience, run } = execution;
       const input = MISSIONS["studio-code-ship"].inputSchema.parse(execution.input);
       return done(
         await runStudioCodeShip({
           ctx,
           input,
           deps: options.studioCode,
+          github: githubFor(options, audience),
+          ...(options.findInstallation === undefined
+            ? {}
+            : { findInstallation: options.findInstallation }),
+          ...(options.codeShipApprovals === undefined
+            ? {}
+            : { approvals: options.codeShipApprovals }),
           ...existing(execution),
           run,
         }),
@@ -385,6 +395,25 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
         run,
       });
       return done(result.outcome);
+    },
+  },
+  "build-batch": {
+    restorable: true,
+    fetchPages: 0,
+    policies: (audience) => buildBatchPolicies(audience),
+    async execute(execution) {
+      const { options, ctx, prompts, run } = execution;
+      const input = MISSIONS["build-batch"].inputSchema.parse(execution.input);
+      return done(
+        await runBuildBatch({
+          ctx,
+          input,
+          deps: options.buildBatch,
+          plannerPrompt: prompts.planner,
+          ...(execution.priorEvents === undefined ? {} : { priorEvents: execution.priorEvents }),
+          run,
+        }),
+      );
     },
   },
 };

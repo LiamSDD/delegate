@@ -1,11 +1,13 @@
 import {
   CODE_LIMITS,
+  CODE_LIMITS_BYOK,
   CodePlanSchema,
   CodeUnitResultSchema,
   canonicalJson,
   isWritableCodePath,
   type CodeFile,
   type CodeFileSource,
+  type CodeLimits,
   type CodePlan,
   type CodeStepId,
   type CodeTemplateManifest,
@@ -29,9 +31,13 @@ export function unitId(input: {
   return sha256Hex(canonicalJson(input));
 }
 
-export function fileAnswerSchema(manifest: CodeTemplateManifest, path: string) {
+export function fileAnswerSchema(
+  manifest: CodeTemplateManifest,
+  path: string,
+  limits: Pick<CodeLimits, "fileBytes"> = CODE_LIMITS,
+) {
   return z
-    .object({ path: z.string(), content: z.string().max(CODE_LIMITS.fileBytes) })
+    .object({ path: z.string(), content: z.string().max(limits.fileBytes) })
     .superRefine((answer, ctx) => {
       if (answer.path !== path)
         ctx.addIssue({
@@ -41,7 +47,7 @@ export function fileAnswerSchema(manifest: CodeTemplateManifest, path: string) {
         });
       if (answer.content.trim() === "")
         ctx.addIssue({ code: "custom", path: ["content"], message: "must not be empty" });
-      for (const issue of checkCodeSource(manifest, answer.path, answer.content))
+      for (const issue of checkCodeSource(manifest, answer.path, answer.content, limits))
         ctx.addIssue({ code: "custom", path: ["content"], message: issue });
     });
 }
@@ -110,7 +116,7 @@ export const PlannerAnswerSchema = z.object({
   files: z
     .array(z.object({ path: z.string().max(200), purpose: z.string().max(400) }))
     .min(1)
-    .max(60),
+    .max(CODE_LIMITS_BYOK.files + 20),
   unsupported: z.array(z.string().max(400)).max(20).default([]),
 });
 export type PlannerAnswer = z.infer<typeof PlannerAnswerSchema>;

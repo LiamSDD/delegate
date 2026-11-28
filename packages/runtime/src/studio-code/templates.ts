@@ -15,6 +15,8 @@ import {
 } from "@delegate/studio";
 import { codeFile, sha256Hex } from "@delegate/studio/node";
 
+import { checkExtensionManifest, EXTENSION_MANIFEST_FILE } from "./guards";
+
 export const TEMPLATE_MANIFEST_FILE = "template.json";
 export const TEMPLATE_LOCKFILE = "package-lock.json";
 const SKIPPED_DIRECTORIES = new Set(["node_modules", "dist", ".next", "coverage"]);
@@ -132,6 +134,13 @@ export function loadCodeTemplate(dir: string): LoadedCodeTemplate {
     throw new CodeTemplateError(`${manifest.id}: package.json and package-lock.json are required`);
   pinnedLockfile(manifest, lockfile.bytes);
   pinnedPackageJson(manifest, packageJson.bytes);
+  if (manifest.framework === "extension") {
+    const extension = archive.find((file) => file.path === EXTENSION_MANIFEST_FILE);
+    if (extension === undefined)
+      throw new CodeTemplateError(`${manifest.id}: an extension template needs manifest.json`);
+    const issues = checkExtensionManifest(Buffer.from(extension.bytes).toString("utf8"));
+    if (issues.length > 0) throw new CodeTemplateError(`${manifest.id}: ${issues.join("; ")}`);
+  }
   if (sources.length === 0 || sources.length > CODE_LIMITS.guestFiles)
     throw new CodeTemplateError(`${manifest.id}: a template has 1 to 16 writable source files`);
   return { manifest, sources, archive };

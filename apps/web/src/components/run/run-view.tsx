@@ -48,6 +48,7 @@ export interface RunViewProps {
   simulated: boolean;
   missionId: string;
   shipEnabled?: boolean;
+  buildFromSuggestions?: boolean;
 }
 
 function UnknownRun() {
@@ -122,6 +123,7 @@ export function RunView({
   simulated,
   missionId,
   shipEnabled = false,
+  buildFromSuggestions = false,
 }: RunViewProps) {
   const { events: recorded, stream, liveFromSeq, malformed, reconnect } = useRunStream(runId);
   const [replay, dispatchReplay] = useReducer(replayReducer, initialReplayState);
@@ -408,6 +410,8 @@ export function RunView({
                 runId={runId}
                 version={pendingPlan.version}
                 steps={pendingPlan.steps}
+                missionId={ready?.missionId ?? missionId}
+                buildFromSuggestions={buildFromSuggestions}
               />
             </div>
           )}
@@ -483,6 +487,7 @@ export function RunView({
               <AuditPanel
                 runId={runId}
                 buildActions={actions}
+                buildFromSuggestions={buildFromSuggestions}
                 artifact={ready?.audit ?? null}
                 target={ready?.target ?? target}
                 running={running}

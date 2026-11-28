@@ -3,25 +3,33 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { FALLBACK_SKIPPED_NOTE, runFallbackSmoke } from "./fallback-smoke";
-import { runSmoke, type SmokeLine } from "./smoke";
+import { runTemplateSmoke } from "./missions/studio-code-templates";
+import { runSmoke } from "./smoke";
 
-function print(lines: readonly SmokeLine[]): void {
+interface PrintedLine {
+  mission: string;
+  caseId: string;
+  ok: boolean;
+  detail: string;
+}
+
+function print(lines: readonly PrintedLine[]): void {
   for (const line of lines)
     process.stdout.write(
       `${line.ok ? "ok  " : "FAIL"} ${line.mission} ${line.caseId}: ${line.detail}\n`,
     );
 }
 
-const passed = (lines: readonly SmokeLine[]) => lines.filter((line) => line.ok).length;
+const passed = (lines: readonly PrintedLine[]) => lines.filter((line) => line.ok).length;
 
 const dir = mkdtempSync(join(tmpdir(), "delegate-eval-smoke-"));
 const fallbackDir = mkdtempSync(join(tmpdir(), "delegate-eval-smoke-fallback-"));
 const started = Date.now();
 try {
-  const lines = await runSmoke(dir);
+  const lines = [...(await runSmoke(dir)), ...(await runTemplateSmoke())];
   print(lines);
   process.stdout.write(
-    `eval:smoke (scripted fixtures recorded then replayed; checks the harness, not mission quality): ${passed(lines)}/${lines.length} missions in ${((Date.now() - started) / 1000).toFixed(1)} s\n`,
+    `eval:smoke (scripted fixtures recorded then replayed, plus one scripted sandbox build per code template; checks the harness, not mission quality): ${passed(lines)}/${lines.length} checks in ${((Date.now() - started) / 1000).toFixed(1)} s\n`,
   );
   const fallback = await runFallbackSmoke(fallbackDir);
   print(fallback);

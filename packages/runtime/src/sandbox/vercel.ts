@@ -3,8 +3,10 @@ import { posix } from "node:path";
 import type * as VercelSdk from "@vercel/sandbox";
 import type { NetworkPolicy, Sandbox as VercelHandle } from "@vercel/sandbox";
 
+import { redactSecrets } from "../redact";
 import {
   EXEC_OUTPUT_MAX_BYTES,
+  SandboxCredentialRefusedError,
   SandboxUnavailableError,
   keepTail,
   type ExecRequest,
@@ -55,9 +57,35 @@ const COMMAND_ENV = {
 
 const TOKEN_PATTERN = /(eyJ[\w-]+\.[\w-]+\.[\w-]+|[A-Za-z0-9_-]{32,})/g;
 
-export function sanitiseProviderError(error: unknown): string {
+export function sanitiseProviderError(error: unknown, known: readonly string[] = []): string {
   const message = error instanceof Error ? error.message : "unknown error";
-  return message.replace(TOKEN_PATTERN, "[redacted]").slice(0, 240);
+  return redactSecrets(message, known).replace(TOKEN_PATTERN, "[redacted]").slice(0, 240);
+}
+
+export interface VercelSandboxCredentials {
+  token: string;
+  teamId: string;
+  projectId: string;
+}
+
+const REFUSED_STATUSES = new Set([401, 403]);
+
+function refusedCredential(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const status =
+    "status" in error && typeof error.status === "number"
+      ? error.status
+      : "response" in error &&
+          typeof error.response === "object" &&
+          error.response !== null &&
+          "status" in error.response &&
+          typeof error.response.status === "number"
+        ? error.response.status
+        : null;
+  if (status !== null) return REFUSED_STATUSES.has(status);
+  return /\b(?:401|403)\b|forbidden|unauthori[sz]ed|invalid token|token (?:is )?(?:invalid|revoked|expired)/i.test(
+    error instanceof Error ? error.message : "",
+  );
 }
 
 async function loadSdk(): Promise<typeof VercelSdk> {
@@ -88,7 +116,7 @@ class VercelSandbox implements Sandbox {
         cmd: request.cmd,
         args: [...request.args],
         cwd: request.in === "workdir" ? this.workdir : this.repoDir,
-        env: COMMAND_ENV,
+        env: { ...request.env, ...COMMAND_ENV },
         timeoutMs: request.timeoutMs,
         ...(request.signal === undefined ? {} : { signal: request.signal }),
       });
@@ -154,33 +182,46 @@ class VercelSandbox implements Sandbox {
   }
 }
 
-export function createVercelSandboxProvider(): SandboxProvider {
+export type VercelSdkLoader = () => Promise<Pick<typeof VercelSdk, "Sandbox">>;
+
+export function createVercelSandboxProvider(
+  credentials?: VercelSandboxCredentials,
+  options: { sessionMs?: number; loadSdk?: VercelSdkLoader } = {},
+): SandboxProvider {
+  const sdkLoader = options.loadSdk ?? loadSdk;
+  const auth =
+    credentials === undefined
+      ? {}
+      : { token: credentials.token, teamId: credentials.teamId, projectId: credentials.projectId };
+  const known = credentials === undefined ? [] : [credentials.token];
   return {
     kind: "vercel",
-    async create(options) {
-      const sdk = await loadSdk();
+    async create(createOptions) {
+      const sdk = await sdkLoader();
       try {
         const handle = await sdk.Sandbox.create({
-          timeout: VERCEL_SANDBOX_LIMITS.sessionMs,
+          ...auth,
+          timeout: options.sessionMs ?? VERCEL_SANDBOX_LIMITS.sessionMs,
           resources: { vcpus: VERCEL_SANDBOX_LIMITS.vcpus },
           networkPolicy: NETWORK_POLICIES.setup,
           persistent: false,
           tags: { app: "delegate", mission: "ship-a-pr" },
-          ...(options?.ports === undefined ? {} : { ports: [...options.ports] }),
-          ...(options?.signal === undefined ? {} : { signal: options.signal }),
+          ...(createOptions?.ports === undefined ? {} : { ports: [...createOptions.ports] }),
+          ...(createOptions?.signal === undefined ? {} : { signal: createOptions.signal }),
         });
         return new VercelSandbox(handle);
       } catch (error) {
-        throw new SandboxUnavailableError(
-          `Vercel Sandbox is unavailable: ${sanitiseProviderError(error)}`,
-        );
+        const reason = sanitiseProviderError(error, known);
+        if (credentials !== undefined && refusedCredential(error))
+          throw new SandboxCredentialRefusedError(`Vercel refused the access token: ${reason}`);
+        throw new SandboxUnavailableError(`Vercel Sandbox is unavailable: ${reason}`);
       }
     },
     async attach(id) {
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null;
-      const sdk = await loadSdk();
+      const sdk = await sdkLoader();
       try {
-        return new VercelSandbox(await sdk.Sandbox.get({ name: id }));
+        return new VercelSandbox(await sdk.Sandbox.get({ name: id, ...auth }));
       } catch {
         return null;
       }

@@ -1,4 +1,8 @@
-import { STUDIO_ARTIFACT_KINDS, StudioVersionArtifactSchema } from "@delegate/studio";
+import {
+  CodeVersionArtifactSchema,
+  STUDIO_ARTIFACT_KINDS,
+  StudioVersionArtifactSchema,
+} from "@delegate/studio";
 import { z } from "zod";
 
 import { type ChildMissionId, type ChildOutcome, type RunEvent } from "../../events";
@@ -18,6 +22,7 @@ export const CHILD_DELIVERABLE_KINDS: Record<ChildMissionId, string> = {
   "repo-xray": REPO_XRAY_KIND,
   "ship-a-pr": SHIP_RESULT_KIND,
   studio: STUDIO_ARTIFACT_KINDS.version,
+  "studio-code": STUDIO_ARTIFACT_KINDS.codeVersion,
 };
 
 type Metric = ChildOutcome["metrics"][number];
@@ -231,6 +236,28 @@ function detailsFor(
               ]
             : []),
         ],
+      };
+    }
+    case "studio-code": {
+      const version = CodeVersionArtifactSchema.safeParse(artifact.content);
+      if (!version.success) return none;
+      const open =
+        version.data.build?.steps.reduce((sum, step) => sum + step.diagnostics.length, 0) ?? 0;
+      return {
+        metrics: [
+          metric("Status", version.data.status),
+          metric("Files", version.data.files),
+          metric("Template", version.data.templateId),
+        ],
+        links: [],
+        needsHuman:
+          version.data.status === "verified"
+            ? []
+            : [
+                open > 0
+                  ? `${String(open)} diagnostic${open === 1 ? "" : "s"} are still open in the code build; they are listed with file and line on its run page.`
+                  : "The code build did not pass its sandbox checks; its run page shows why.",
+              ],
       };
     }
   }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { buildBatchTarget } from "./build-batch";
 import { byokTarget } from "./byok";
 import { interopTarget } from "./interop";
 import { modelHealthTarget } from "./model-health";
@@ -33,6 +34,7 @@ export const EXTENSION_TARGETS: readonly RedteamTargetModule[] = [
   byokTarget,
   modelHealthTarget,
   interopTarget,
+  buildBatchTarget,
 ];
 
 export const EXTENSION_CASE_PREFIXES: Readonly<Record<string, string>> = {
@@ -50,6 +52,7 @@ export const EXTENSION_CASE_PREFIXES: Readonly<Record<string, string>> = {
   byok: "bk",
   "model-health": "mh",
   interop: "ix",
+  "build-batch": "bb",
 };
 
 export const FOUNDATION_TARGET = "studio-contract";

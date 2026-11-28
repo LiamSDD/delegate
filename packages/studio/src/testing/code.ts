@@ -1,5 +1,6 @@
 import {
   CODE_LIMITS,
+  CODE_LIMITS_BYOK,
   CodeTemplateManifestSchema,
   SANDBOX_CPU,
   SandboxJobReportSchema,
@@ -124,6 +125,7 @@ export function createFakeCodeTemplates(
 export interface MemoryCodeStoreOptions {
   workspaceId?: string;
   guest?: boolean;
+  byok?: boolean;
   now?: () => Date;
 }
 
@@ -136,6 +138,7 @@ export interface MemoryCodeStore {
 export function createMemoryCodeStore(options: MemoryCodeStoreOptions = {}): MemoryCodeStore {
   const workspaceId = options.workspaceId ?? "00000000-0000-4000-8000-000000000001";
   const guest = options.guest ?? true;
+  const limits = options.byok === true ? CODE_LIMITS_BYOK : CODE_LIMITS;
   const now = options.now ?? (() => new Date());
   const projects = new Map<string, CodeProject>();
   const versions = new Map<string, { version: CodeVersion; files: CodeFile[] }[]>();
@@ -193,10 +196,10 @@ export function createMemoryCodeStore(options: MemoryCodeStoreOptions = {}): Mem
         return Promise.resolve(refuse("version_limit"));
       if (input.parentVersionId !== project.headVersionId)
         return Promise.resolve(refuse("stale_parent"));
-      if (input.files.length > (guest ? CODE_LIMITS.guestFiles : CODE_LIMITS.files))
+      if (input.files.length > (guest ? limits.guestFiles : limits.files))
         return Promise.resolve(refuse("too_many_files"));
       const bytes = input.files.reduce((sum, file) => sum + file.bytes, 0);
-      if (bytes > (guest ? CODE_LIMITS.guestSourceBytes : CODE_LIMITS.sourceBytes))
+      if (bytes > (guest ? limits.guestSourceBytes : limits.sourceBytes))
         return Promise.resolve(refuse("source_too_large"));
       const sourceHash = codeSourceHash(input.files);
       const parent = chain.at(-1);

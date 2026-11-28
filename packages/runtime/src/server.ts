@@ -58,6 +58,7 @@ import {
   type RateLimitHook,
 } from "./missions/build-agent/chat";
 import { createMemoryAssistantStore, type AssistantStore } from "./missions/build-agent/schema";
+import { type BuildBatchMissionDeps } from "./missions/build-batch/run";
 import { type FindInstallation, type ShipLimits } from "./missions/ship-a-pr/run";
 import { type AwaitShipApproval } from "./missions/ship-a-pr/schema";
 import { STUDIO_AI_PROMPT_FILES } from "./missions/studio-assistant/prompt-files";
@@ -151,9 +152,11 @@ export interface RunMissionOptions {
   studio?: StudioMissionDeps;
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
+  codeShipApprovals?: ToolApprovalGate;
   studioPublic?: StudioPublicMissionDeps;
   studioEmbed?: StudioEmbedMissionDeps;
   customAgent?: CustomAgentMissionDeps;
+  buildBatch?: BuildBatchMissionDeps;
 }
 
 export interface MissionConnections {
@@ -815,7 +818,17 @@ export {
 } from "./tools/node-fetch";
 export { type FindInstallation } from "./missions/ship-a-pr/run";
 export { readGitHubAppConfig, type GitHubAppClient } from "./github/app";
-export { createSandboxProvider, sandboxKindFor } from "./sandbox";
+export {
+  SandboxCredentialRefusedError,
+  SandboxUnavailableError,
+  createSandboxProvider,
+  createVercelSandboxProvider,
+  sandboxKindFor,
+  type Sandbox,
+  type SandboxProvider,
+  type VercelSandboxCredentials,
+  type VercelSdkLoader,
+} from "./sandbox";
 export {
   LEARNED_ROUTING_FILE,
   checkLearnedRouting,
@@ -825,20 +838,37 @@ export {
   type RoutingLog,
 } from "./routing/load";
 export { STUDIO_NOT_AVAILABLE, type StudioRunDependencies } from "./missions/studio/run";
+export {
+  BUILD_BATCH_COPY,
+  BuildBatchInputSchema,
+  createMemoryBuildQueue,
+  foldBuildBatch,
+  type BuildBatchInput,
+  type BuildBatchMissionDeps,
+  type BuildStartResult,
+} from "./missions/build-batch";
 export { type StudioShipRunDependencies } from "./missions/studio-ship/run";
 export {
+  checkExtensionManifest,
   createCodeSandboxRunner,
   isCodeSandboxReady,
   loadCodeTemplates,
   parseDiagnostics,
 } from "./studio-code";
-export { createDeployHandoff, isFullStackReady, smokeHarnessSource } from "./studio-fullstack";
+export {
+  DeployHandoffError,
+  createDeployHandoff,
+  isFullStackReady,
+  smokeHarnessSource,
+} from "./studio-fullstack";
 export { createEmbedScanner, createPublicPageScanner, isPublicScannerReady } from "./studio-public";
 export {
   STUDIO_CODE_NOT_AVAILABLE,
   type StudioCodeRunDependencies,
 } from "./missions/studio-code/run";
 export {
+  STUDIO_CODE_SHIP_COPY,
+  STUDIO_CODE_SHIP_FAILURES,
   STUDIO_CODE_SHIP_NOT_AVAILABLE,
   type StudioCodeShipRunDependencies,
 } from "./missions/studio-code-ship/run";

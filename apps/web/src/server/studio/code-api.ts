@@ -8,6 +8,7 @@ import {
   type QuotaStore,
   retryAfterSeconds,
   SANDBOX_CPU,
+  type CodeTemplateId,
   STUDIO_CODE_COPY,
   type CodeStoreRefusal,
   type SandboxUsage,
@@ -16,7 +17,7 @@ import {
 } from "@delegate/studio";
 import { z } from "zod";
 
-import { codeTierGuestFlags, isCodeTierOpenTo } from "@/flags";
+import { codeTierGuestFlags, isCodeTierOpenTo, isStudioEnabled } from "@/flags";
 import { busyMessage } from "@/lib/busy";
 
 import { type ApiDeps, retryAfterSeconds as retryAfterHeader } from "../api";
@@ -44,7 +45,7 @@ const PROJECT_ID = z.uuid();
 
 export const CreateCodeProjectRequestSchema = z.strictObject({
   brief: z.string().trim().min(3).max(CODE_LIMITS.briefChars),
-  templateId: CodeTemplateIdSchema.exclude(["next-fullstack"]).default("vite-react"),
+  templateId: CodeTemplateIdSchema.default("vite-react"),
   name: z.string().trim().min(1).max(80).optional(),
 });
 
@@ -191,7 +192,7 @@ async function body<T extends z.ZodType>(
   });
 }
 
-async function missionDeps(
+export async function codeMissionDeps(
   deps: ApiDeps,
   app: AppDatabase,
   ctx: RunContext,
@@ -213,10 +214,10 @@ export function codeTierParts(
     workspaceId: session.workspaceId,
     userId: session.userId,
   };
-  return missionDeps(deps, app, ctx, env).catch(() => undefined);
+  return codeMissionDeps(deps, app, ctx, env).catch(() => undefined);
 }
 
-async function begin(
+export async function beginCodeRequest(
   request: Request,
   deps: ApiDeps,
   env: Env,
@@ -237,11 +238,17 @@ async function begin(
   return { studio, code };
 }
 
+export interface CodeBuildContext {
+  studio: Pick<StudioSession, "app" | "session" | "headers">;
+  code: StudioCodeMissionDeps;
+}
+
 async function startCodeRun(
   deps: ApiDeps,
-  started: { studio: StudioSession; code: StudioCodeMissionDeps },
+  started: CodeBuildContext,
   input: StudioCodeInput,
   beforeSchedule?: (runId: string) => Promise<Response | null>,
+  options: { runId?: string; onSettled?: () => Promise<void> } = {},
 ): Promise<{ runId: string } | Response> {
   const { studio, code } = started;
   const runner = deps.runner();
@@ -250,6 +257,7 @@ async function startCodeRun(
     missionId: "studio-code",
     input: { ...input },
     execution: runner.execution,
+    ...(options.runId === undefined ? {} : { runId: options.runId }),
   });
   const refused = beforeSchedule === undefined ? null : await beforeSchedule(runId);
   if (refused !== null) return refused;
@@ -269,9 +277,122 @@ async function startCodeRun(
       autoApprovePlan: true,
       lease: createDbLease(studio.app, ctx),
       studioCode: code,
+      ...(options.onSettled === undefined ? {} : { onSettled: options.onSettled }),
     }),
   );
   return { runId };
+}
+
+export type CodeBuildRefusal = "closed" | "template" | "quota" | "runner" | "limited" | "store";
+
+export interface CodeBuildRequest {
+  brief: string;
+  templateId: CodeTemplateId;
+  name?: string;
+  projectId?: string;
+  runId?: string;
+  onSettled?: () => Promise<void>;
+  allowance?: () => Promise<Response | null>;
+}
+
+export type CodeBuildStart =
+  | {
+      ok: true;
+      projectId: string;
+      runId: string;
+      scaffoldVersionId: string;
+      templateId: CodeTemplateId;
+    }
+  | { ok: false; refusal: CodeBuildRefusal; response: Response; resetsAt?: string };
+
+function projectName(brief: string): string {
+  return brief.length <= 60 ? brief : `${brief.slice(0, 59)}…`;
+}
+
+export async function startCodeBuild(
+  started: CodeBuildContext,
+  deps: ApiDeps,
+  env: Env,
+  request: CodeBuildRequest,
+): Promise<CodeBuildStart> {
+  const { studio, code } = started;
+  const refuse = (refusal: CodeBuildRefusal, response: Response, resetsAt?: string) => ({
+    ok: false as const,
+    refusal,
+    response,
+    ...(resetsAt === undefined ? {} : { resetsAt }),
+  });
+  if (!isCodeTierOpenTo(code.tier, codeTierGuestFlags(env)))
+    return refuse(
+      "closed",
+      fallbackResponse(403, "sandbox_quota", STUDIO_CODE_COPY.codeTierOff, studio.headers),
+    );
+  const template =
+    request.templateId === "next-fullstack" && !isStudioEnabled(env, "fullStack")
+      ? null
+      : code.templates.get(request.templateId);
+  if (template === null)
+    return refuse(
+      "template",
+      studioError(400, "invalid_request", "That template is not available.", {
+        headers: studio.headers,
+      }),
+    );
+  const usage = await code.meter.usage(studio.session.workspaceId, code.tier);
+  const quota = code.sandboxSource === "own" ? null : quotaMessage(usage);
+  if (quota !== null)
+    return refuse(
+      "quota",
+      fallbackResponse(429, "sandbox_quota", quota, studio.headers),
+      usage.resetsAt,
+    );
+  if (deps.runner().execution !== "live")
+    return refuse("runner", studioRunnerUnavailable(studio.headers));
+  const limited = request.allowance === undefined ? null : await request.allowance();
+  if (limited !== null) return refuse("limited", limited);
+
+  const projectId = request.projectId ?? code.newId();
+  const scaffoldVersionId = code.newId();
+  const created = await code.store.createProject({
+    id: projectId,
+    name: request.name ?? projectName(request.brief),
+    templateId: template.id,
+  });
+  if (!created.ok) return refuse("store", storeError(created.refusal, studio.headers));
+  const input: StudioCodeInput = {
+    mode: "create",
+    projectId,
+    scaffoldVersionId,
+    brief: request.brief,
+    templateId: template.id,
+  };
+  const run = await startCodeRun(
+    deps,
+    started,
+    input,
+    async (runId) => {
+      const scaffold = await code.store.commitVersion({
+        id: scaffoldVersionId,
+        projectId,
+        parentVersionId: null,
+        runId,
+        templateId: template.id,
+        templateVersion: template.version,
+        files: code.templates
+          .files(template.id)
+          .map((file) => ({ ...file, source: "template" as const })),
+        status: "scaffold",
+        buildHash: null,
+      });
+      return scaffold.ok ? null : storeError(scaffold.refusal, studio.headers);
+    },
+    {
+      ...(request.runId === undefined ? {} : { runId: request.runId }),
+      ...(request.onSettled === undefined ? {} : { onSettled: request.onSettled }),
+    },
+  );
+  if (run instanceof Response) return refuse("store", run);
+  return { ok: true, projectId, runId: run.runId, scaffoldVersionId, templateId: template.id };
 }
 
 export async function handleCreateCodeProject(
@@ -280,61 +401,24 @@ export async function handleCreateCodeProject(
   env: Env = process.env,
   quotas: (app: AppDatabase) => QuotaStore = studioQuotas,
 ): Promise<Response> {
-  const started = await begin(request, deps, env, true);
+  const started = await beginCodeRequest(request, deps, env, true);
   if (started instanceof Response) return started;
-  const { studio, code } = started;
+  const { studio } = started;
   const parsed = await body(request, CreateCodeProjectRequestSchema);
   if (parsed instanceof Response) return parsed;
-  if (!isCodeTierOpenTo(code.tier, codeTierGuestFlags(env)))
-    return fallbackResponse(403, "sandbox_quota", STUDIO_CODE_COPY.codeTierOff, studio.headers);
-  const template = code.templates.get(parsed.templateId);
-  if (template === null)
-    return studioError(400, "invalid_request", "That template is not available.", {
-      headers: studio.headers,
-    });
-  const usage = await code.meter.usage(studio.session.workspaceId, code.tier);
-  const quota = quotaMessage(usage);
-  if (quota !== null) return fallbackResponse(429, "sandbox_quota", quota, studio.headers);
-  if (deps.runner().execution !== "live") return studioRunnerUnavailable(studio.headers);
-  const limited = await takeBuildAllowance(request, deps, started, quotas);
-  if (limited !== null) return limited;
-
-  const projectId = code.newId();
-  const scaffoldVersionId = code.newId();
-  const name =
-    parsed.name ?? (parsed.brief.length <= 60 ? parsed.brief : `${parsed.brief.slice(0, 59)}…`);
-  const created = await code.store.createProject({ id: projectId, name, templateId: template.id });
-  if (!created.ok) return storeError(created.refusal, studio.headers);
-  const input: StudioCodeInput = {
-    mode: "create",
-    projectId,
-    scaffoldVersionId,
+  const built = await startCodeBuild(started, deps, env, {
     brief: parsed.brief,
-    templateId: template.id,
-  };
-  const run = await startCodeRun(deps, started, input, async (runId) => {
-    const scaffold = await code.store.commitVersion({
-      id: scaffoldVersionId,
-      projectId,
-      parentVersionId: null,
-      runId,
-      templateId: template.id,
-      templateVersion: template.version,
-      files: code.templates
-        .files(template.id)
-        .map((file) => ({ ...file, source: "template" as const })),
-      status: "scaffold",
-      buildHash: null,
-    });
-    return scaffold.ok ? null : storeError(scaffold.refusal, studio.headers);
+    templateId: parsed.templateId,
+    ...(parsed.name === undefined ? {} : { name: parsed.name }),
+    allowance: () => takeBuildAllowance(request, deps, started, quotas),
   });
-  if (run instanceof Response) return run;
+  if (!built.ok) return built.response;
   return Response.json(
     {
-      projectId,
-      runId: run.runId,
-      scaffoldVersionId,
-      templateId: template.id,
+      projectId: built.projectId,
+      runId: built.runId,
+      scaffoldVersionId: built.scaffoldVersionId,
+      templateId: built.templateId,
       label: CODE_TIER_LABEL,
       copy: {
         label: STUDIO_CODE_COPY.label,
@@ -357,7 +441,7 @@ export async function handleGetCodeProject(
       guardStudio(env, "codeTier") ??
       studioError(404, "not_found", "This code project does not exist.")
     );
-  const started = await begin(request, deps, env, false);
+  const started = await beginCodeRequest(request, deps, env, false);
   if (started instanceof Response) return started;
   const { studio, code } = started;
   const project = await code.store.getProject(projectId);
@@ -407,7 +491,7 @@ export async function handleCodeChange(
   env: Env = process.env,
   quotas: (app: AppDatabase) => QuotaStore = studioQuotas,
 ): Promise<Response> {
-  const started = await begin(request, deps, env, true);
+  const started = await beginCodeRequest(request, deps, env, true);
   if (started instanceof Response) return started;
   const { studio, code } = started;
   if (!PROJECT_ID.safeParse(projectId).success) return storeError("not_found", studio.headers);
@@ -443,7 +527,7 @@ export async function handleSandboxUsage(
   deps: ApiDeps,
   env: Env = process.env,
 ): Promise<Response> {
-  const started = await begin(request, deps, env, false);
+  const started = await beginCodeRequest(request, deps, env, false);
   if (started instanceof Response) return started;
   const { studio, code } = started;
   const usage = await code.meter.usage(studio.session.workspaceId, code.tier);

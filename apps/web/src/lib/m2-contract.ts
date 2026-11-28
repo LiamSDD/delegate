@@ -45,6 +45,7 @@ export const FEATURE_MISSION_IDS = [
   "studio-code-ship",
   "studio-public",
   "studio-embed",
+  "build-batch",
 ] as const;
 export type FeatureMissionId = (typeof FEATURE_MISSION_IDS)[number];
 export const AGENT_MISSION_ID = "custom-agent" as const;

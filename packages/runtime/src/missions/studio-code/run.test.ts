@@ -1,5 +1,9 @@
 import { studioCodePolicy } from "@delegate/policy";
 import {
+  CODE_BUDGETS,
+  CODE_BUDGETS_BYOK,
+  CODE_LIMITS,
+  CODE_LIMITS_BYOK,
   CODE_PROTECTED_FILES,
   SANDBOX_CPU,
   STUDIO_CODE_COPY,
@@ -137,8 +141,15 @@ const typecheckFails =
     },
   });
 
-async function setup(outcomes: ScriptedSandboxOutcome[], options: { guest?: boolean } = {}) {
-  const deps = createFakeStudioCodeDeps({ outcomes, guest: options.guest ?? true });
+async function setup(
+  outcomes: ScriptedSandboxOutcome[],
+  options: { guest?: boolean; byok?: boolean } = {},
+) {
+  const deps = createFakeStudioCodeDeps({
+    outcomes,
+    guest: options.guest ?? true,
+    ...(options.byok === undefined ? {} : { byok: options.byok }),
+  });
   deps.memory.registerRun(SCAFFOLD_RUN);
   deps.memory.registerRun(RUN);
   await deps.store.createProject({ id: PROJECT, name: "Todos", templateId: "vite-react" });
@@ -345,6 +356,62 @@ describe("studio-code mission", () => {
     expect(connected.said).not.toContain(STUDIO_CODE_COPY.serverPreviewUnavailable);
   });
 
+  it("asks for the template's smoke plan as its own step, and none for a template without one", async () => {
+    const vite = await setup([(job) => passing(job)]);
+    await runStudioCode({ ctx: context(models(PLAN)).ctx, input, deps: vite });
+    expect(vite.runner.jobs[0]?.steps).not.toContain("smoke");
+
+    const deps = createFakeStudioCodeDeps({ outcomes: [(job) => passing(job)], guest: false });
+    deps.memory.registerRun(SCAFFOLD_RUN);
+    deps.memory.registerRun(RUN);
+    const fullstack = deps.templates.get("next-fullstack");
+    if (fullstack === null) throw new Error("fake next-fullstack template missing");
+    await deps.store.createProject({ id: PROJECT, name: "Shop", templateId: "next-fullstack" });
+    const scaffold = await deps.store.commitVersion({
+      id: SCAFFOLD,
+      projectId: PROJECT,
+      parentVersionId: null,
+      runId: SCAFFOLD_RUN,
+      templateId: "next-fullstack",
+      templateVersion: fullstack.version,
+      files: deps.templates
+        .files("next-fullstack")
+        .map((file) => ({ ...file, source: "template" as const })),
+      status: "scaffold",
+      buildHash: null,
+    });
+    expect(scaffold.ok).toBe(true);
+    const plan = {
+      ...PLAN,
+      templateId: "next-fullstack",
+      files: [{ path: "app/page.tsx", purpose: "The home page" }],
+    };
+    const { ctx } = context(
+      models(plan, (path) => ({
+        path,
+        content: "export default function Page() { return null; }\n",
+      })),
+    );
+    await runStudioCode({ ctx, input: { ...input, templateId: "next-fullstack" }, deps });
+    expect(deps.runner.jobs[0]?.steps).toEqual(["install", "typecheck", "build", "test", "smoke"]);
+    expect(deps.runner.jobs[0]?.smoke).toEqual(fullstack.smoke);
+  });
+
+  it("tells the visitor in the run when their own sandbox was not used", async () => {
+    const notices = ["Your Vercel token was refused, so this build ran on shared time."];
+    const deps = await setup([(job) => passing(job)]);
+    const { ctx, events } = context(models(PLAN));
+    await runStudioCode({
+      ctx,
+      input,
+      deps: { ...deps, sandboxNotices: () => notices.splice(0, notices.length) },
+    });
+    const told = types(events, "agent.message").filter((event) => event.agentId === "sandbox");
+    expect(told.map((event) => (event.payload as { text: string }).text)).toEqual([
+      "Your Vercel token was refused, so this build ran on shared time.",
+    ]);
+  });
+
   it("refuses a guest's job before any sandbox is created once the day's allowance is used, and offers the kit", async () => {
     const deps = await setup([]);
     const first = await deps.meter.reserve({
@@ -470,5 +537,110 @@ describe("studio-code mission", () => {
     );
     expect(units.every((unit) => unit.source === "default" && unit.modelsTried === 2)).toBe(true);
     expect(deps.runner.jobs[0]?.files).toEqual([codeFile("src/main.tsx", "export {};\n")]);
+  });
+});
+
+const manyFiles = (count: number) => ({
+  ...PLAN,
+  files: Array.from({ length: count }, (_, index) => ({
+    path: `src/part-${String(index).padStart(2, "0")}.ts`,
+    purpose: "One small module of the app",
+  })),
+  unsupported: [],
+});
+
+const tinyModule = (path: string) => ({ path, content: "export const value = 1;\n" });
+
+function counted(plan: unknown, writer: Writer) {
+  let calls = 0;
+  const provider = scriptedProvider("fake", (request) => {
+    calls += 1;
+    if (request.system.includes("You plan a small, real web project"))
+      return textTurn(JSON.stringify(plan));
+    const path =
+      /write the complete file (\S+)\./i.exec(request.messages[0]?.content ?? "")?.[1] ?? "";
+    return textTurn(JSON.stringify(writer(path, request)));
+  });
+  return { provider, calls: () => calls };
+}
+
+describe("studio-code budgets per audience", () => {
+  it("byok audience allows 80 files", async () => {
+    const deps = await setup([(job) => passing(job)], { guest: false, byok: true });
+    const { ctx, events } = context(models(manyFiles(CODE_LIMITS_BYOK.files), tinyModule));
+    const status = await runStudioCode({ ctx, input, deps, audience: "byok" });
+    expect(status).toBe("completed");
+    const written = types(events, "studio.code.unit.settled")
+      .map((event) => event.payload as { step: string; source: string })
+      .filter((unit) => unit.step === "write");
+    expect(written.length).toBeGreaterThan(CODE_LIMITS.files);
+    expect(written.every((unit) => unit.source === "model")).toBe(true);
+    const committed = types(events, "studio.code.version.committed")[0]?.payload as {
+      status: string;
+      files: { total: number };
+    };
+    expect(committed.status).toBe("verified");
+    expect(committed.files.total).toBe(CODE_LIMITS_BYOK.files);
+  });
+
+  it("byok audience accepts a 48 KB file that the free chain refuses", async () => {
+    const big = (path: string) => ({
+      path,
+      content: `export const text = "${"a".repeat(40_000)}";\n`,
+    });
+    const byokDeps = await setup([(job) => passing(job)], { guest: false, byok: true });
+    const byok = context(models(manyFiles(1), big));
+    await runStudioCode({ ctx: byok.ctx, input, deps: byokDeps, audience: "byok" });
+    const byokUnit = types(byok.events, "studio.code.unit.settled")[0]?.payload as {
+      source: string;
+    };
+    expect(byokUnit.source).toBe("model");
+    expect(byokDeps.runner.jobs[0]?.files.some((file) => file.bytes > CODE_LIMITS.fileBytes)).toBe(
+      true,
+    );
+
+    const freeDeps = await setup([(job) => passing(job)], { guest: false });
+    const free = context(models(manyFiles(1), big));
+    await runStudioCode({ ctx: free.ctx, input, deps: freeDeps, audience: "public-demo" });
+    const freeUnit = types(free.events, "studio.code.unit.settled")[0]?.payload as {
+      source: string;
+    };
+    expect(freeUnit.source).toBe("default");
+  });
+
+  it("public-demo audience stops at 40 files and says the rest were left out", async () => {
+    const deps = await setup([(job) => passing(job)], { guest: false });
+    const { ctx, events } = context(models(manyFiles(CODE_LIMITS_BYOK.files), tinyModule));
+    const status = await runStudioCode({ ctx, input, deps, audience: "public-demo" });
+    expect(status).toBe("completed");
+    const written = types(events, "studio.code.unit.settled")
+      .map((event) => event.payload as { step: string })
+      .filter((unit) => unit.step === "write");
+    expect(written.length).toBeLessThan(CODE_LIMITS.files);
+    const committed = types(events, "studio.code.version.committed")[0]?.payload as {
+      files: { total: number };
+    };
+    expect(committed.files.total).toBe(CODE_LIMITS.files);
+    expect(
+      types(events, "agent.message").some((event) =>
+        JSON.stringify(event.payload).includes("over the file limit"),
+      ),
+    ).toBe(true);
+  });
+
+  it("byok audience caps at 120 model calls, the free chain at 60", async () => {
+    const failing: Writer = () => "not a file";
+    const byokDeps = await setup([(job) => passing(job)], { guest: false, byok: true });
+    const byokModels = counted(manyFiles(CODE_LIMITS_BYOK.files), failing);
+    const byok = context(byokModels.provider);
+    await runStudioCode({ ctx: byok.ctx, input, deps: byokDeps, audience: "byok" });
+    expect(byokModels.calls()).toBeLessThanOrEqual(CODE_BUDGETS_BYOK.create.modelCalls);
+    expect(byokModels.calls()).toBeGreaterThan(CODE_BUDGETS.create.modelCalls);
+
+    const freeDeps = await setup([(job) => passing(job)], { guest: false });
+    const freeModels = counted(manyFiles(CODE_LIMITS_BYOK.files), failing);
+    const free = context(freeModels.provider);
+    await runStudioCode({ ctx: free.ctx, input, deps: freeDeps, audience: "public-demo" });
+    expect(freeModels.calls()).toBeLessThanOrEqual(CODE_BUDGETS.create.modelCalls);
   });
 });

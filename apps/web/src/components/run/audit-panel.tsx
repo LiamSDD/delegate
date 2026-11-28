@@ -25,7 +25,12 @@ import { cn } from "@/lib/utils";
 
 import { CitationMarker, download } from "./brief-panel";
 import { BuildItButton } from "./build-it-button";
+import { OpportunityReviewCard } from "./opportunity-review-card";
 import { actionButton, Chip, Eyebrow, type Tone } from "./primitives";
+
+export const AUDIT_BUILD_COPY = {
+  assistant: "Make an assistant",
+} as const;
 
 const DIFFICULTY_TONE: Record<string, Tone> = {
   low: "success",
@@ -135,7 +140,7 @@ function OpportunityCard({
   onToggle,
   build,
 }: {
-  build: { action: NextAction; runId: string; primary: boolean } | null;
+  build: { action: NextAction; runId: string; primary: boolean; label?: string } | null;
   entry: RankedOpportunity;
   overrides: RoiOverrides;
   onChange: (key: RoiInputKey, value: number) => void;
@@ -302,7 +307,12 @@ function OpportunityCard({
         </div>
         {build === null ? null : (
           <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3 print:hidden">
-            <BuildItButton action={build.action} runId={build.runId} primary={build.primary} />
+            <BuildItButton
+              action={build.action}
+              runId={build.runId}
+              primary={build.primary}
+              {...(build.label === undefined ? {} : { label: build.label })}
+            />
             <span className="text-xs text-text-muted">
               A cited assistant trained on this company&apos;s own site, with its own evals and gaps
               report.
@@ -400,9 +410,11 @@ export function AuditPanel({
   unverified = false,
   runId,
   buildActions = [],
+  buildFromSuggestions = false,
 }: {
   runId?: string;
   buildActions?: readonly NextAction[];
+  buildFromSuggestions?: boolean;
   artifact: BriefArtifact | null;
   target: string | null;
   running: boolean;
@@ -430,10 +442,13 @@ export function AuditPanel({
         candidate.missionId === "build-agent" &&
         (candidate.opportunityId ?? candidate.input.opportunityId) === entry.opportunity.id,
     );
-    return action === undefined || runId === undefined
-      ? null
+    if (action === undefined || runId === undefined) return null;
+    return buildFromSuggestions
+      ? { action, runId, primary: false, label: AUDIT_BUILD_COPY.assistant }
       : { action, runId, primary: entry.rank === 1 && !running };
   };
+  const reviewable =
+    buildFromSuggestions && runId !== undefined && audit !== null && !running && !unverified;
 
   return (
     <section aria-labelledby="audit-heading" className="audit-report flex flex-col gap-4">
@@ -553,6 +568,17 @@ export function AuditPanel({
               what you know.
             </p>
           </header>
+
+          {reviewable ? (
+            <OpportunityReviewCard
+              runId={runId}
+              opportunities={audit.opportunities.map((opportunity) => ({
+                id: opportunity.id,
+                title: opportunity.title,
+                department: opportunity.department,
+              }))}
+            />
+          ) : null}
 
           <ol className="flex flex-col gap-2.5">
             {ranked.map((entry) => (

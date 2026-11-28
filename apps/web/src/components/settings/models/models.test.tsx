@@ -70,4 +70,42 @@ describe("Models settings components", () => {
     expect(html).toContain("Unknown-price models: token limit per run");
     expect(html).toContain("Use the free models everywhere instead of my keys");
   });
+
+  it("shows the build sandbox section only when it is switched on, apart from the model keys", () => {
+    const sandboxRow = {
+      id: "c2",
+      providerId: "vercel-sandbox",
+      label: "My Vercel",
+      keyTail: "9xYz",
+      expiresAt: null,
+      lastStatus: "valid" as const,
+    };
+    const render = (ownSandbox: boolean) =>
+      renderToStaticMarkup(
+        createElement(ModelsPanel, {
+          initial: {
+            credentials: [sandboxRow],
+            roles: { planner: [], worker: [], fast: [] },
+            settings: null,
+          },
+          ownSandbox,
+        }),
+      );
+    const off = render(false);
+    expect(off).not.toContain("Build sandbox");
+    const on = render(true);
+    expect(on).toContain("Build sandbox");
+    expect(on).toContain("Vercel Sandbox (your own)");
+    const saved = on.slice(on.indexOf('id="saved-keys"'), on.indexOf('id="roles"'));
+    expect(saved).not.toContain("My Vercel");
+    expect(on.slice(on.indexOf('id="build-sandbox"'))).toContain("My Vercel");
+    expect(on).not.toContain("Access token");
+    const empty = renderToStaticMarkup(
+      createElement(ModelsPanel, {
+        initial: { credentials: [], roles: { planner: [], worker: [], fast: [] }, settings: null },
+        ownSandbox: true,
+      }),
+    );
+    for (const label of ["Access token", "Team ID", "Project ID"]) expect(empty).toContain(label);
+  });
 });

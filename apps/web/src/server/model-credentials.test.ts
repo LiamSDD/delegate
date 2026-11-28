@@ -10,6 +10,7 @@ import {
   deleteCredential,
   listCredentials,
   loadRunCredentials,
+  loadSandboxCredential,
   MAX_CREDENTIALS,
   ModelCredentialError,
   modelsOverview,
@@ -612,5 +613,99 @@ describe("model credential store", () => {
       values: { projectId: "acme-prod", location: "global", accessToken: "ya29.token.wxyz" },
     });
     expect(token.summary.keyTail).toBe("wxyz");
+  });
+});
+
+describe("build sandbox credential", () => {
+  const token = key("vcp_", "Q1w2E3r4T5y6U7i8O9p0As");
+  const values = { accessToken: ` ${token} `, teamId: "team_abc123", projectId: "prj_def456" };
+  const checks: unknown[] = [];
+  const sandboxDeps = (status: "valid" | "invalid" = "valid") =>
+    deps({
+      checkSandbox: (credentials) => {
+        checks.push(credentials);
+        return Promise.resolve({
+          status,
+          message: status === "valid" ? "A sandbox started and stopped." : "Vercel refused it.",
+          models: [],
+          warnings: [],
+        });
+      },
+    });
+
+  it("saves through the same store, checks it with a short sandbox and opens it server-side only", async () => {
+    const session = await guest();
+    const store = sandboxDeps();
+    const { summary, check } = await saveCredential(store, {
+      workspaceId: session.workspaceId,
+      actorId: session.userId,
+      providerId: "vercel-sandbox",
+      label: "My Vercel",
+      values,
+    });
+    expect(check.status).toBe("valid");
+    expect(checks.at(-1)).toEqual({ token, teamId: "team_abc123", projectId: "prj_def456" });
+    expect(summary).toMatchObject({ providerId: "vercel-sandbox", keyTail: token.slice(-4) });
+    expect(JSON.stringify(await listCredentials(store, session))).not.toContain(token);
+    expect(await loadSandboxCredential(store, session, new Date("2026-11-28T10:00:00Z"))).toEqual({
+      credentialId: summary.id,
+      token,
+      teamId: "team_abc123",
+      projectId: "prj_def456",
+    });
+    const other = await guest();
+    expect(await loadSandboxCredential(store, other, new Date("2026-11-28T10:00:00Z"))).toBeNull();
+    await testCredential(store, session, summary.id);
+    expect(checks).toHaveLength(2);
+    expect(await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z"))).toBeNull();
+  });
+
+  it("never offers a sandbox token to a model role and skips one Vercel refused", async () => {
+    const session = await guest();
+    const store = sandboxDeps("invalid");
+    const { summary } = await saveCredential(store, {
+      workspaceId: session.workspaceId,
+      actorId: session.userId,
+      providerId: "vercel-sandbox",
+      label: "Revoked",
+      values,
+    });
+    expect(
+      await loadSandboxCredential(store, session, new Date("2026-11-28T10:00:00Z")),
+    ).toBeNull();
+    await expect(
+      assignRoleModels(store, session, {
+        planner: [],
+        worker: [{ credentialId: summary.id, model: "anything" }],
+        fast: [],
+      }),
+    ).rejects.toBeInstanceOf(ModelCredentialError);
+  });
+
+  it("is not loaded once it has expired or when the store cannot open it", async () => {
+    const session = await guest();
+    const store = sandboxDeps();
+    const { summary } = await saveCredential(store, {
+      workspaceId: session.workspaceId,
+      actorId: session.userId,
+      providerId: "vercel-sandbox",
+      label: "Expiring",
+      values,
+    });
+    expect(
+      await loadSandboxCredential(
+        { ...store, box: null },
+        session,
+        new Date("2026-11-28T10:00:00Z"),
+      ),
+    ).toBeNull();
+    const row = await storedRow(session.userId, summary.id);
+    expect(row.expiresAt).not.toBeNull();
+    expect(
+      await loadSandboxCredential(store, session, new Date("2026-11-28T10:00:00Z")),
+    ).not.toBeNull();
+    expect(
+      await loadSandboxCredential(store, session, new Date("2027-06-01T00:00:00Z")),
+    ).toBeNull();
   });
 });

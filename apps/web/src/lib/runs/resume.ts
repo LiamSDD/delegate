@@ -15,6 +15,7 @@ const RESUMABLE_MISSIONS: ReadonlySet<string> = new Set([
   "custom-goal",
   "studio",
   "studio-ship",
+  "build-batch",
 ]);
 
 export const HANDOFF_POLICY_ID = "durable-yield";
@@ -34,6 +35,7 @@ export interface ResumeCandidate {
   resumes: number;
   handedOff?: boolean;
   yielded?: boolean;
+  waiting?: boolean;
   planWait?: PlanWait;
 }
 
@@ -48,7 +50,8 @@ export function resumeDecision(run: ResumeCandidate, now: Date): ResumeDecision 
   const leased = run.leaseExpiresAt !== null && run.leaseExpiresAt.getTime() > now.getTime();
   if (leased) return "none";
   if (run.planWait === "pending") return "none";
-  if (run.handedOff === true || run.yielded === true) return continuable(run) ? "continue" : "none";
+  if (run.handedOff === true || run.yielded === true || run.waiting === true)
+    return continuable(run) ? "continue" : "none";
   if (run.planWait === "due") return continuable(run) ? "continue" : "sweep";
   if (run.leaseExpiresAt === null) {
     const quietFor = now.getTime() - (run.lastEventAt ?? run.createdAt).getTime();

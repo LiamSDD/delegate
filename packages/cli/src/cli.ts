@@ -122,7 +122,7 @@ Options
   --reason <text>        Explain why you reject a plan (reject-plan)
   --output, -o <file>    Write an artifact to a file (artifacts get)
   --tier <tier>          kit (static pages, the default) or code (a real project) (studio build)
-  --template <id>        Code-tier template: ${STUDIO_CODE_TEMPLATE_IDS.join(" or ")} (studio build)
+  --template <id>        Code-tier template: ${STUDIO_CODE_TEMPLATE_IDS.join(", ")} (studio build)
   --wait                 Wait until the build's run finishes (studio build)
   --origin <url>         A site allowed to show the embed; repeat for more (studio embed)
   --deployment <url>     Embed your own https deployment of a server build (studio embed)

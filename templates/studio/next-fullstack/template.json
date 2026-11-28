@@ -1,0 +1,98 @@
+{
+  "id": "next-fullstack",
+  "version": "1.0.0",
+  "framework": "next",
+  "stack": ["auth", "database", "api", "payments"],
+  "dependencies": {
+    "@auth/drizzle-adapter": "1.11.3",
+    "@electric-sql/pglite": "0.6.0",
+    "@neondatabase/serverless": "1.2.1",
+    "drizzle-orm": "0.45.4",
+    "next": "16.4.6",
+    "next-auth": "5.0.0-beta.32",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "stripe": "23.2.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "drizzle-kit": "0.31.11",
+    "typescript": "6.0.3",
+    "vitest": "5.1.1"
+  },
+  "lockfileSha256": "25f45007d09e17b133b0b4cd6304ed5556274660fb3d2bbbf2e055a946cc0ea2",
+  "writableRoots": ["app/", "components/", "lib/features/"],
+  "commands": {
+    "typecheck": { "cmd": "npm", "args": ["run", "typecheck"], "timeoutMs": 60000 },
+    "build": { "cmd": "npm", "args": ["run", "build"], "timeoutMs": 90000 },
+    "test": { "cmd": "npm", "args": ["test"], "timeoutMs": 60000 }
+  },
+  "output": {
+    "kind": "server",
+    "port": 3000,
+    "start": { "cmd": "npm", "args": ["run", "start"], "timeoutMs": 600000 }
+  },
+  "env": {
+    "vars": [
+      {
+        "name": "AUTH_SECRET",
+        "kind": "secret",
+        "purpose": "Signs session cookies; any long random string",
+        "feature": "auth",
+        "whereToGet": "https://authjs.dev/getting-started/installation",
+        "requiredForDeploy": true
+      },
+      {
+        "name": "AUTH_GITHUB_ID",
+        "kind": "secret",
+        "purpose": "Client ID of your GitHub OAuth app for sign-in",
+        "feature": "auth",
+        "whereToGet": "https://github.com/settings/developers",
+        "requiredForDeploy": true
+      },
+      {
+        "name": "AUTH_GITHUB_SECRET",
+        "kind": "secret",
+        "purpose": "Client secret of your GitHub OAuth app for sign-in",
+        "feature": "auth",
+        "whereToGet": "https://github.com/settings/developers",
+        "requiredForDeploy": true
+      },
+      {
+        "name": "DATABASE_URL",
+        "kind": "url",
+        "purpose": "Postgres connection string of your own database",
+        "feature": "database",
+        "whereToGet": "https://neon.com/docs/connect/connect-from-any-app",
+        "requiredForDeploy": true
+      },
+      {
+        "name": "STRIPE_SECRET_KEY",
+        "kind": "secret",
+        "purpose": "Your Stripe secret key, test or live, for Checkout",
+        "feature": "payments",
+        "whereToGet": "https://dashboard.stripe.com/test/apikeys",
+        "requiredForDeploy": true
+      },
+      {
+        "name": "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
+        "kind": "public",
+        "purpose": "Your Stripe publishable key, safe to show in the browser",
+        "feature": "payments",
+        "whereToGet": "https://dashboard.stripe.com/test/apikeys",
+        "requiredForDeploy": false
+      }
+    ]
+  },
+  "smoke": {
+    "steps": [
+      { "kind": "visit", "path": "/", "expectStatus": 200 },
+      { "kind": "sign-in", "seededUser": "seed" },
+      { "kind": "api", "method": "GET", "path": "/api/health", "expectStatus": 200 },
+      { "kind": "checkout", "expect": "stub-success" }
+    ]
+  }
+}

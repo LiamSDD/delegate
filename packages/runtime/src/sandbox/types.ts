@@ -7,6 +7,7 @@ export interface ExecRequest {
   cmd: string;
   args: readonly string[];
   in?: "repo" | "workdir";
+  env?: Readonly<Record<string, string>>;
   timeoutMs: number;
   signal?: AbortSignal;
 }
@@ -44,6 +45,10 @@ export interface SandboxProvider {
 export class SandboxUnavailableError extends Error {
   override readonly name = "SandboxUnavailableError";
   readonly code = "sandbox_unavailable";
+}
+
+export class SandboxCredentialRefusedError extends SandboxUnavailableError {
+  readonly refused = true;
 }
 
 export const EXEC_OUTPUT_MAX_BYTES = 256 * 1024;

@@ -1,4 +1,5 @@
 import {
+  CodeTemplateIdSchema,
   foldStudioEvent,
   STUDIO_EVENT_PAYLOADS,
   STUDIO_SHIP_POLICY_ID,
@@ -52,6 +53,11 @@ export const RUN_EVENT_TYPES = [
   "studio.embed.revoked",
   "integration.resume.requested",
   "integration.resume.refused",
+  "build.item.queued",
+  "build.item.started",
+  "build.item.settled",
+  "studio.code.ship.approved",
+  "studio.code.ship.opened",
 ] as const;
 
 export const RUN_EVENT_TYPE_PATTERN = /^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,3}$/;
@@ -433,6 +439,7 @@ export const CHILD_MISSION_IDS = [
   "repo-xray",
   "ship-a-pr",
   "studio",
+  "studio-code",
 ] as const;
 export const ChildMissionIdSchema = z.enum(CHILD_MISSION_IDS);
 export type ChildMissionId = z.infer<typeof ChildMissionIdSchema>;
@@ -520,6 +527,57 @@ export const PlaybookAppliedSchema = z.object({
   tokens: tokenCount,
 });
 export type PlaybookApplied = z.infer<typeof PlaybookAppliedSchema>;
+
+export const BUILD_ITEM_KEY_PATTERN = /^[a-z0-9-]{1,64}$/;
+export const BuildItemKeySchema = z.string().regex(BUILD_ITEM_KEY_PATTERN);
+export const BUILD_BATCH_MAX_ITEMS = 8;
+export const BUILD_ITEM_OUTCOMES = ["verified", "partial", "failed", "expired"] as const;
+export const BuildItemOutcomeSchema = z.enum(BUILD_ITEM_OUTCOMES);
+export type BuildItemOutcome = z.infer<typeof BuildItemOutcomeSchema>;
+
+export const BuildItemQueuedPayloadSchema = z.strictObject({
+  key: BuildItemKeySchema,
+  position: z.number().int().min(1).max(BUILD_BATCH_MAX_ITEMS),
+});
+export type BuildItemQueuedPayload = z.infer<typeof BuildItemQueuedPayloadSchema>;
+
+export const BuildItemStartedPayloadSchema = z.strictObject({
+  key: BuildItemKeySchema,
+  childRunId: z.uuid(),
+  projectId: z.uuid(),
+  templateId: CodeTemplateIdSchema,
+});
+export type BuildItemStartedPayload = z.infer<typeof BuildItemStartedPayloadSchema>;
+
+export const BuildItemSettledPayloadSchema = z.strictObject({
+  key: BuildItemKeySchema,
+  status: BuildItemOutcomeSchema,
+  childRunId: z.uuid().optional(),
+});
+export type BuildItemSettledPayload = z.infer<typeof BuildItemSettledPayloadSchema>;
+
+const Sha256HexSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+export const StudioCodeShipApprovedPayloadSchema = z.strictObject({
+  approvalId: z.string().regex(/^codeship-[0-9a-f]{24}$/),
+  projectId: z.uuid(),
+  versionId: z.uuid(),
+  sourceHash: Sha256HexSchema,
+  filesHash: Sha256HexSchema,
+  files: z.number().int().positive().max(512),
+  approvedBy: ActorSchema,
+});
+export type StudioCodeShipApprovedPayload = z.infer<typeof StudioCodeShipApprovedPayloadSchema>;
+
+export const StudioCodeShipOpenedPayloadSchema = z.strictObject({
+  pullRequestUrl: z.url({ protocol: /^https$/ }),
+  number: z.number().int().positive(),
+  repo: z.string().regex(/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/),
+  branch: z.string().min(1).max(250),
+  base: z.string().min(1).max(250),
+  commitSha: z.string().regex(/^[0-9a-f]{40}$/),
+});
+export type StudioCodeShipOpenedPayload = z.infer<typeof StudioCodeShipOpenedPayloadSchema>;
 
 export const RunEventSchema = z.discriminatedUnion("type", [
   event(
@@ -707,6 +765,11 @@ export const RunEventSchema = z.discriminatedUnion("type", [
   event("studio.embed.revoked", STUDIO_EVENT_PAYLOADS["studio.embed.revoked"]),
   event("integration.resume.requested", IntegrationResumeRequestedPayloadSchema),
   event("integration.resume.refused", IntegrationResumeRefusedPayloadSchema),
+  event("build.item.queued", BuildItemQueuedPayloadSchema),
+  event("build.item.started", BuildItemStartedPayloadSchema),
+  event("build.item.settled", BuildItemSettledPayloadSchema),
+  event("studio.code.ship.approved", StudioCodeShipApprovedPayloadSchema),
+  event("studio.code.ship.opened", StudioCodeShipOpenedPayloadSchema),
 ]);
 
 export type RunEvent = z.infer<typeof RunEventSchema>;
@@ -1161,6 +1224,11 @@ export function foldRun(events: readonly RunEvent[]): RunState {
       case "tool.result":
       case "critic.flagged":
       case "connector.call":
+      case "build.item.queued":
+      case "build.item.started":
+      case "build.item.settled":
+      case "studio.code.ship.approved":
+      case "studio.code.ship.opened":
         break;
     }
   }

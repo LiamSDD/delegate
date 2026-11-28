@@ -4,7 +4,13 @@ export const STUDIO_TIERS = ["kit", "code"] as const;
 export const StudioTierSchema = z.enum(STUDIO_TIERS);
 export type StudioTier = z.infer<typeof StudioTierSchema>;
 
-export const STUDIO_CODE_TEMPLATE_IDS = ["vite-react", "next-app"] as const;
+export const STUDIO_CODE_TEMPLATE_IDS = [
+  "vite-react",
+  "next-app",
+  "node-api",
+  "node-cli",
+  "browser-extension",
+] as const;
 export const StudioCodeTemplateIdSchema = z.enum(STUDIO_CODE_TEMPLATE_IDS);
 
 export const STUDIO_PROMPT_MAX_CHARS = 2_000;

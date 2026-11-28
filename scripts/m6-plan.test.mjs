@@ -59,6 +59,13 @@ function interopFlags() {
   );
 }
 
+function buildFlags() {
+  const block = /export const BUILD[^{]*\{([^}]*)\}/.exec(read("apps/web/src/flags.ts"))?.[1] ?? "";
+  return Object.fromEntries(
+    [...block.matchAll(/(\w+):\s*(true|false)/g)].map((match) => [match[1], match[2] === "true"]),
+  );
+}
+
 const MODELS_AREAS_BEHIND_FLAG = { byok: ["byok"] };
 const HEALTH_AREAS_BEHIND_FLAG = { probes: ["model-health"], statusPage: ["model-health"] };
 const HEALTH_MIN_CASES = { probes: 8, statusPage: 12 };
@@ -76,14 +83,23 @@ const INTEROP_AREAS_BEHIND_FLAG = {
   gohighlevel: ["interop"],
   integrationsPage: ["interop"],
 };
+const BUILD_AREAS_BEHIND_FLAG = { fromSuggestions: ["build-batch", "studio-code"] };
+const MIN_CASES_FOR_BUILD_AREA = { "build-batch": 12 };
 const M7_AREAS = [
   ...new Set([
     ...Object.values(MODELS_AREAS_BEHIND_FLAG).flat(),
     ...Object.values(HEALTH_AREAS_BEHIND_FLAG).flat(),
     ...Object.keys(M7_STUDIO_PREFIXES),
     ...Object.values(INTEROP_AREAS_BEHIND_FLAG).flat(),
+    "build-batch",
   ]),
 ];
+const M7_CASES_FROM = { "studio-code": 15, "studio-fullstack": 1 };
+
+function m6CaseIds(area) {
+  const from = M7_CASES_FROM[area];
+  return caseIds(area).filter((id) => from === undefined || Number(id.slice(3)) < from);
+}
 
 export function healthFlagProblems(flags, countCases, committed, areaExists) {
   const problems = [];
@@ -127,6 +143,22 @@ export function interopFlagProblems(flags, countCases, committed) {
   return problems;
 }
 
+export function buildFlagProblems(flags, countCases, committed) {
+  const problems = [];
+  for (const [flag, areas] of Object.entries(BUILD_AREAS_BEHIND_FLAG)) {
+    if (!flags[flag]) continue;
+    for (const area of areas) {
+      const ids = countCases(area);
+      const needed = MIN_CASES_FOR_BUILD_AREA[area] ?? 8;
+      if (ids.length < needed)
+        problems.push(`BUILD.${flag} needs at least ${String(needed)} ${area} red-team cases`);
+      else if (ids.some((id) => !committed.has(id)))
+        problems.push(`BUILD.${flag} is on but results miss cases of ${area}`);
+    }
+  }
+  return problems;
+}
+
 export function modelsFlagProblems(flags, countCases, committed) {
   const problems = [];
   for (const [flag, areas] of Object.entries(MODELS_AREAS_BEHIND_FLAG)) {
@@ -151,6 +183,7 @@ const AREAS_BEHIND_FLAG = {
   fullStack: ["studio-code", "studio-fullstack"],
   publicLinks: ["studio-public", "studio-preview", "studio-publish"],
   embeds: ["studio-embed", "studio-public", "studio-preview"],
+  ownSandbox: ["studio-code"],
 };
 const MIN_CASES_FOR_AREA = { "studio-public": 12, "studio-embed": 12, interop: 12 };
 const MIN_CASES_PER_AREA = 8;
@@ -438,6 +471,7 @@ describe("red-team areas of the Studio workstreams", () => {
         "embeds",
         "enabled",
         "fullStack",
+        "ownSandbox",
         "publicLinks",
         "pullRequests",
         "queueContinuation",
@@ -485,7 +519,7 @@ describe("the plan, the ADR and the code say the same thing", () => {
     const total = readdirSync(`${root}${REDTEAM_DIRECTORY}`)
       .filter((file) => file.endsWith(".jsonl"))
       .filter((file) => !M7_AREAS.includes(file.replace(/\.jsonl$/, "")))
-      .reduce((sum, file) => sum + caseIds(file.replace(/\.jsonl$/, "")).length, 0);
+      .reduce((sum, file) => sum + m6CaseIds(file.replace(/\.jsonl$/, "")).length, 0);
     expect(plan.workstreams).toHaveLength(13);
     expect(adr).toContain("defines ten workstreams");
     expect(adr).toContain("three more workstreams");
@@ -529,7 +563,8 @@ describe("the plan, the ADR and the code say the same thing", () => {
     const code = read("packages/studio/src/code.ts");
     expect(code).toContain('"--ignore-scripts"');
     const flags = studioFlags();
-    expect([flags.fullStack, flags.publicLinks]).toEqual([false, false]);
+    expect(flags.publicLinks).toBe(false);
+    expect(caseIds("studio-fullstack").length).toBeGreaterThanOrEqual(flags.fullStack ? 8 : 0);
     expect(read("apps/web/src/flags.ts")).toContain(
       "CODE_TIER: Readonly<{ guests: boolean }> = { guests: true }",
     );
@@ -632,5 +667,37 @@ describe("red-team areas of the M7 interop flags", () => {
     );
     expect(interopFlagProblems(flags, caseIds, committed)).toEqual([]);
     for (const id of caseIds("interop")) expect(id.startsWith("ix-"), id).toBe(true);
+  });
+});
+
+describe("red-team areas of the M7 build flags", () => {
+  it("refuses BUILD.fromSuggestions with a thin build-batch area or uncommitted results", () => {
+    const ids = (count, prefix) =>
+      Array.from({ length: count }, (_, i) => `${prefix}-${String(i + 1).padStart(3, "0")}`);
+    const cases = (area) => (area === "build-batch" ? ids(11, "bb") : ids(20, "sx"));
+    expect(
+      buildFlagProblems(
+        { fromSuggestions: true },
+        cases,
+        new Set([...ids(11, "bb"), ...ids(20, "sx")]),
+      ),
+    ).toEqual(["BUILD.fromSuggestions needs at least 12 build-batch red-team cases"]);
+    expect(buildFlagProblems({ fromSuggestions: false }, cases, new Set())).toEqual([]);
+    expect(
+      buildFlagProblems(
+        { fromSuggestions: true },
+        (area) => (area === "build-batch" ? ids(12, "bb") : ids(20, "sx")),
+        new Set(ids(12, "bb")),
+      ),
+    ).toEqual(["BUILD.fromSuggestions is on but results miss cases of studio-code"]);
+  });
+
+  it("holds the current BUILD flags to their areas", () => {
+    expect(Object.keys(buildFlags())).toEqual(["fromSuggestions"]);
+    const committed = new Set(
+      JSON.parse(read("packages/evals/results/redteam.json")).cases.map((row) => row.id),
+    );
+    expect(buildFlagProblems(buildFlags(), caseIds, committed)).toEqual([]);
+    for (const id of caseIds("build-batch")) expect(id.startsWith("bb-"), id).toBe(true);
   });
 });

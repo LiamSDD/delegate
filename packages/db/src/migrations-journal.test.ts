@@ -27,9 +27,10 @@ describe("migration journal", () => {
       "0017_studio_public",
     ]);
     const later = tags.slice(studio + 3);
-    expect(later.slice(0, 5)).toEqual([
+    expect(later.slice(0, 6)).toEqual([
       "0019_model_credentials",
       "0020_model_health",
+      "0021_build_batches",
       "0022_studio_embeds",
       "0023_custom_agents",
       "0024_oauth",

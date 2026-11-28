@@ -294,6 +294,8 @@ BEGIN
     'modelSettings', (SELECT count(*) FROM public.model_settings s WHERE s.workspace_id = p_workspace_id),
     'modelSpend', (SELECT count(*) FROM public.model_spend s WHERE s.workspace_id = p_workspace_id),
     'modelSpendRuns', (SELECT count(*) FROM public.model_spend_runs s WHERE s.workspace_id = p_workspace_id),
+    'buildBatchItems', (SELECT count(*) FROM public.build_batch_items b WHERE b.workspace_id = p_workspace_id),
+    'buildSources', (SELECT count(*) FROM public.build_sources s WHERE s.workspace_id = p_workspace_id),
     'studioEmbeds', (SELECT count(*) FROM public.studio_embeds e WHERE e.workspace_id = p_workspace_id),
     'studioEmbedSnapshots', (SELECT count(*) FROM public.studio_embed_snapshots s WHERE s.workspace_id = p_workspace_id),
     'customAgents', (SELECT count(*) FROM public.custom_agents a WHERE a.workspace_id = p_workspace_id),
@@ -315,6 +317,8 @@ BEGIN
   WHERE l.workspace_id = p_workspace_id AND l.action <> 'workspace.data_deleted';
   DELETE FROM public.studio_embeds e WHERE e.workspace_id = p_workspace_id;
   DELETE FROM public.studio_embed_snapshots s WHERE s.workspace_id = p_workspace_id;
+  DELETE FROM public.build_batch_items b WHERE b.workspace_id = p_workspace_id;
+  DELETE FROM public.build_sources s WHERE s.workspace_id = p_workspace_id;
   DELETE FROM public.runs r WHERE r.workspace_id = p_workspace_id;
   DELETE FROM public.studio_projects p WHERE p.workspace_id = p_workspace_id;
   DELETE FROM public.studio_code_projects p WHERE p.workspace_id = p_workspace_id;

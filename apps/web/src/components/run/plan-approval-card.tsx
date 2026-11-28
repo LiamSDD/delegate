@@ -1,10 +1,12 @@
 "use client";
 
 import type { PlanStep } from "@delegate/runtime";
-import { ArrowDown, ArrowUp, Check, Hand, RefreshCw, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Hand, Layers, RefreshCw, X } from "lucide-react";
 import { useId, useState } from "react";
 import { z } from "zod";
 
+import { isBuildableStep } from "@/lib/runs/buildable";
+import { BUILD_REVIEW_COPY, buildableKeys, buildOf, planStepKey } from "@/lib/runs/build-review";
 import {
   budgetTotal,
   type DraftStep,
@@ -15,7 +17,9 @@ import {
 } from "@/lib/runs/plan";
 import { cn } from "@/lib/utils";
 
+import { BuildCell } from "./opportunity-review-card";
 import { actionButton, Chip, Eyebrow, primaryButton } from "./primitives";
+import { type BuildActions, useBuilds } from "./use-builds";
 
 const errorSchema = z.object({
   error: z.object({ message: z.string(), issues: z.array(z.string()).optional() }),
@@ -23,15 +27,56 @@ const errorSchema = z.object({
 
 type Submission = "idle" | "approving" | "rejecting" | "sent";
 
+export const PLAN_BUILD_COPY = {
+  note: "Build writes a step as a real project now, without waiting for the plan to run.",
+} as const;
+
+export function buildableSteps(missionId: string, steps: readonly PlanStep[]): PlanStep[] {
+  return steps.filter((step) => isBuildableStep(missionId, step));
+}
+
+function PlanBuildAll({
+  runId,
+  keys,
+  actions,
+}: {
+  runId: string;
+  keys: readonly string[];
+  actions: BuildActions;
+}) {
+  const ready = buildableKeys(actions.state, keys);
+  return (
+    <button
+      type="button"
+      data-run={runId}
+      disabled={ready.length === 0}
+      onClick={() => {
+        actions.buildAll(keys);
+      }}
+      className={actionButton}
+    >
+      <Layers className="size-3.5" aria-hidden="true" />
+      {BUILD_REVIEW_COPY.buildAll(ready.length)}
+    </button>
+  );
+}
+
 export function PlanApprovalCard({
   runId,
   version,
   steps,
+  missionId = "",
+  buildFromSuggestions = false,
 }: {
   runId: string;
   version: number;
   steps: readonly PlanStep[];
+  missionId?: string;
+  buildFromSuggestions?: boolean;
 }) {
+  const buildable = buildFromSuggestions ? buildableSteps(missionId, steps) : [];
+  const buildKeys = new Map(buildable.map((step) => [step.id, planStepKey(runId, step.id)]));
+  const builds = useBuilds(runId, {}, buildKeys.size > 0);
   const [draft, setDraft] = useState<DraftStep[]>(() => draftFromPlan(steps));
   const [submission, setSubmission] = useState<Submission>("idle");
   const [error, setError] = useState<string[] | null>(null);
@@ -157,6 +202,20 @@ export function PlanApprovalCard({
                   {step.inputs.length === 0 ? null : <span>after {step.inputs.join(", ")}</span>}
                 </div>
               </div>
+              {(() => {
+                const key = buildKeys.get(step.id);
+                return key === undefined ? null : (
+                  <div className="sm:pt-1">
+                    <BuildCell
+                      build={buildOf(builds.state, key)}
+                      label={step.objective}
+                      onBuild={() => {
+                        builds.build(key, { kind: "plan-step", stepId: step.id });
+                      }}
+                    />
+                  </div>
+                );
+              })()}
               <div className="flex items-center gap-1.5 sm:pt-1">
                 <label className="flex items-center gap-1 font-mono text-2xs text-text-subtle">
                   <span className="sr-only">Budget share for {step.id}, percent</span>
@@ -216,6 +275,15 @@ export function PlanApprovalCard({
           {draftToSteps(draft).length}/{draft.length} steps on
         </span>
       </div>
+
+      {buildKeys.size === 0 ? null : (
+        <p className="text-xs text-text-muted">{PLAN_BUILD_COPY.note}</p>
+      )}
+      {builds.state.error === null ? null : (
+        <p role="alert" className="text-xs text-danger">
+          {builds.state.error}
+        </p>
+      )}
 
       {issues.length > 0 || error !== null ? (
         <ul
@@ -303,6 +371,9 @@ export function PlanApprovalCard({
                   ? "Approve edited plan"
                   : "Approve plan"}
             </button>
+            {buildKeys.size === 0 ? null : (
+              <PlanBuildAll runId={runId} keys={[...buildKeys.values()]} actions={builds} />
+            )}
             <button
               type="button"
               disabled={busy}

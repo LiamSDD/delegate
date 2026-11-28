@@ -35,6 +35,7 @@ export const STUDIO: Readonly<Record<StudioFeature, boolean>> = {
   fullStack: false,
   publicLinks: false,
   embeds: false,
+  ownSandbox: true,
 };
 
 export type StudioFeature =
@@ -46,7 +47,8 @@ export type StudioFeature =
   | "codeTier"
   | "fullStack"
   | "publicLinks"
-  | "embeds";
+  | "embeds"
+  | "ownSandbox";
 
 export interface StudioEnv {
   NODE_ENV?: string | undefined;
@@ -169,4 +171,23 @@ export function isInteropEnabled(
 ): boolean {
   if (env.DELEGATE_INTEROP === "1" && env.NODE_ENV !== "production") return true;
   return flags[feature];
+}
+
+export type BuildFeature = "fromSuggestions";
+
+export const BUILD: Readonly<Record<BuildFeature, boolean>> = {
+  fromSuggestions: true,
+};
+
+export interface BuildEnv extends StudioEnv {
+  DELEGATE_BUILD_FROM_SUGGESTIONS?: string | undefined;
+}
+
+export function isBuildFromSuggestionsEnabled(
+  env: BuildEnv,
+  flags: Readonly<Record<BuildFeature, boolean>> = BUILD,
+): boolean {
+  if (env.DELEGATE_STUDIO === "0") return false;
+  if (env.DELEGATE_BUILD_FROM_SUGGESTIONS === "1" && env.NODE_ENV !== "production") return true;
+  return flags.fromSuggestions;
 }

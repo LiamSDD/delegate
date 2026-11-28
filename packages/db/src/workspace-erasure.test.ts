@@ -16,6 +16,8 @@ import {
   artifacts,
   assistants,
   auditLog,
+  buildBatchItems,
+  buildSources,
   chunks,
   customAgents,
   documents,
@@ -81,6 +83,8 @@ const ERASED_DIRECTLY = [
   "custom_agents",
   "oauth_grants",
   "oauth_codes",
+  "build_batch_items",
+  "build_sources",
 ] as const;
 
 const ERASED_BY_CASCADE = [
@@ -160,6 +164,8 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["oauth_grants", oauthGrants, oauthGrants.workspaceId],
   ["oauth_codes", oauthCodes, oauthCodes.workspaceId],
   ["a2a_push_configs", a2aPushConfigs, a2aPushConfigs.workspaceId],
+  ["build_batch_items", buildBatchItems, buildBatchItems.workspaceId],
+  ["build_sources", buildSources, buildSources.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {
@@ -498,6 +504,20 @@ describe("delete_workspace_data", () => {
       codeChallenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
       expiresAt: new Date(Date.now() + 60_000),
     });
+    await db.insert(buildBatchItems).values({
+      workspaceId: a.workspace.id,
+      batchRunId: a.run.id,
+      itemKey: "opportunity-o1",
+      position: 1,
+    });
+    await db.insert(buildSources).values({
+      workspaceId: a.workspace.id,
+      sourceRunId: a.run.id,
+      sourceKey: "opportunity-o1",
+      runId: "cccccccc-cccc-4ccc-8ccc-000000000001",
+      projectId: "cccccccc-cccc-4ccc-8ccc-000000000002",
+      templateId: "vite-react",
+    });
 
     const result = await erase(ids.ownerA, a.workspace.id);
     expect(result.counts).toEqual({
@@ -536,6 +556,8 @@ describe("delete_workspace_data", () => {
       customAgents: 1,
       oauthGrants: 1,
       oauthCodes: 1,
+      buildBatchItems: 1,
+      buildSources: 1,
       auditEntries: 1,
     });
 

@@ -87,6 +87,7 @@ export const ENV_CHECK_ISSUES = [
   "dynamic-access",
   "secret-literal",
   "public-secret",
+  "secret-in-client",
 ] as const;
 export type EnvCheckIssueCode = (typeof ENV_CHECK_ISSUES)[number];
 
@@ -98,6 +99,12 @@ export interface EnvCheckIssue {
 }
 
 const PUBLIC_PREFIXES = ["NEXT_PUBLIC_", "VITE_"];
+
+const CLIENT_DIRECTIVE = /^\s*(?:(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)\s*)*["']use client["']/;
+
+export function isClientModule(content: string): boolean {
+  return CLIENT_DIRECTIVE.test(content);
+}
 
 export function checkEnvManifest(
   manifest: EnvManifest,
@@ -133,6 +140,20 @@ export function checkEnvManifest(
     for (const { id, pattern } of SECRET_LITERAL_PATTERNS)
       if (pattern.test(file.content))
         issues.push({ code: "secret-literal", path: file.path, detail: `looks like a ${id}` });
+  for (const file of files) {
+    if (!isClientModule(file.content)) continue;
+    for (const name of envReferences([file]).names)
+      if (
+        !PUBLIC_PREFIXES.some((prefix) => name.startsWith(prefix)) &&
+        !RUNTIME_ENV_NAMES.includes(name)
+      )
+        issues.push({
+          code: "secret-in-client",
+          name,
+          path: file.path,
+          detail: `${name} is read in a browser component`,
+        });
+  }
   return { ok: issues.length === 0, issues };
 }
 
@@ -176,7 +197,7 @@ export const DeployHandoffSchema = z.strictObject({
 });
 export type DeployHandoff = z.infer<typeof DeployHandoffSchema>;
 
-export const SMOKE_STEP_KINDS = ["visit", "sign-in", "api", "checkout"] as const;
+export const SMOKE_STEP_KINDS = ["visit", "sign-in", "api", "checkout", "exec"] as const;
 
 export const SmokeStepSchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -196,6 +217,17 @@ export const SmokeStepSchema = z.discriminatedUnion("kind", [
     expectStatus: z.number().int().min(200).max(499),
   }),
   z.strictObject({ kind: z.literal("checkout"), expect: z.literal("stub-success") }),
+  z.strictObject({
+    kind: z.literal("exec"),
+    args: z
+      .array(z.string().regex(/^[A-Za-z0-9@._:/=+,-]{1,120}$/))
+      .min(1)
+      .max(8)
+      .refine((args) => /^(?:[a-z0-9_-]+\/){0,3}[a-z0-9_-]+\.(?:m?js|cjs)$/.test(args[0] ?? ""), {
+        error: "An exec step runs a built script file with node",
+      }),
+    expectExit: z.number().int().min(0).max(255),
+  }),
 ]);
 export type SmokeStep = z.infer<typeof SmokeStepSchema>;
 

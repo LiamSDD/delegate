@@ -9,11 +9,18 @@ export function studioCodePlaybookKey(templateId: CodeTemplateId): string {
   return `studio-code:${templateId}`;
 }
 
-export const CODE_TEMPLATE_IDS = ["vite-react", "next-app", "next-fullstack"] as const;
+export const CODE_TEMPLATE_IDS = [
+  "vite-react",
+  "next-app",
+  "next-fullstack",
+  "node-api",
+  "node-cli",
+  "browser-extension",
+] as const;
 export const CodeTemplateIdSchema = z.enum(CODE_TEMPLATE_IDS);
 export type CodeTemplateId = z.infer<typeof CodeTemplateIdSchema>;
 
-export const CODE_FRAMEWORKS = ["vite-react", "next"] as const;
+export const CODE_FRAMEWORKS = ["vite-react", "next", "node", "extension"] as const;
 export const CodeFrameworkSchema = z.enum(CODE_FRAMEWORKS);
 
 export const TemplateVersionSchema = z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/);
@@ -38,6 +45,11 @@ export const CODE_DEPENDENCY_ALLOWLIST = [
   "@auth/drizzle-adapter",
   "better-auth",
   "stripe",
+  "hono",
+  "@hono/node-server",
+  "commander",
+  "@types/chrome",
+  "@crxjs/vite-plugin",
 ] as const;
 
 export const PackageNameSchema = z
@@ -86,6 +98,7 @@ export const CODE_PROTECTED_FILES = [
   "next.config.ts",
   "drizzle.config.ts",
   "vitest.config.ts",
+  "manifest.json",
 ] as const;
 
 export const CodeFilePathSchema = z
@@ -110,8 +123,21 @@ export const TemplateOutputSchema = z.discriminatedUnion("kind", [
     port: z.number().int().min(1_024).max(65_535),
     start: TemplateCommandSchema,
   }),
+  z.strictObject({ kind: z.literal("package"), dir: DirectorySchema }),
+  z.strictObject({ kind: z.literal("extension"), dir: DirectorySchema }),
 ]);
 export type TemplateOutput = z.infer<typeof TemplateOutputSchema>;
+export type TemplateOutputKind = TemplateOutput["kind"];
+
+const OUTPUT_KINDS_BY_FRAMEWORK: Record<
+  z.infer<typeof CodeFrameworkSchema>,
+  readonly TemplateOutputKind[]
+> = {
+  "vite-react": ["static"],
+  next: ["server"],
+  node: ["server", "package"],
+  extension: ["extension"],
+};
 
 export const CodeTemplateManifestSchema = z
   .strictObject({
@@ -133,15 +159,55 @@ export const CodeTemplateManifestSchema = z
     smoke: SmokePlanSchema.nullable(),
   })
   .refine(
-    (manifest) => (manifest.framework === "vite-react") === (manifest.output.kind === "static"),
+    (manifest) => OUTPUT_KINDS_BY_FRAMEWORK[manifest.framework].includes(manifest.output.kind),
     {
-      error: "A Vite template builds static files; a Next.js template is previewed as a server",
+      error:
+        "A Vite template builds static files, a Next.js template is previewed as a server, a Node template is a server or a package, and an extension template builds an unpacked extension",
     },
   )
   .refine((manifest) => manifest.stack.length === 0 || manifest.framework === "next", {
     error: "Sign-in, databases, API routes and payments need the Next.js template",
   });
 export type CodeTemplateManifest = z.infer<typeof CodeTemplateManifestSchema>;
+
+export const EXTENSION_PERMISSIONS = ["storage", "activeTab", "scripting"] as const;
+
+const ExtensionPathSchema = z
+  .string()
+  .max(120)
+  .regex(/^(?:[A-Za-z0-9_-]+\/){0,3}[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:html|js|png|svg)$/, {
+    error: "A file inside the extension: a relative path without .. or a leading slash",
+  });
+const ExtensionIconsSchema = z.record(z.string().regex(/^\d{1,3}$/), ExtensionPathSchema);
+
+export const ExtensionManifestSchema = z.strictObject({
+  manifest_version: z.literal(3),
+  name: z.string().trim().min(1).max(75),
+  short_name: z.string().trim().min(1).max(12).optional(),
+  version: z.string().regex(/^\d{1,5}(?:\.\d{1,5}){0,3}$/),
+  description: z.string().max(132).optional(),
+  minimum_chrome_version: z
+    .string()
+    .regex(/^\d{1,4}(?:\.\d{1,5}){0,3}$/)
+    .optional(),
+  action: z
+    .strictObject({
+      default_title: z.string().max(75).optional(),
+      default_popup: ExtensionPathSchema.optional(),
+      default_icon: z.union([ExtensionPathSchema, ExtensionIconsSchema]).optional(),
+    })
+    .optional(),
+  background: z
+    .strictObject({
+      service_worker: ExtensionPathSchema,
+      type: z.literal("module").optional(),
+    })
+    .optional(),
+  icons: ExtensionIconsSchema.optional(),
+  options_page: ExtensionPathSchema.optional(),
+  permissions: z.array(z.enum(EXTENSION_PERMISSIONS)).max(EXTENSION_PERMISSIONS.length).optional(),
+});
+export type ExtensionManifest = z.infer<typeof ExtensionManifestSchema>;
 
 export function isWritableCodePath(
   manifest: Pick<CodeTemplateManifest, "writableRoots">,
@@ -176,12 +242,52 @@ export const CODE_BUDGETS = {
   change: { modelCalls: 24, tokens: 160_000 },
 } as const;
 
-export const CodeFileSchema = z.strictObject({
-  path: CodeFilePathSchema,
-  content: z.string().max(CODE_LIMITS.fileBytes),
-  sha256: Sha256Schema,
-  bytes: z.number().int().nonnegative().max(CODE_LIMITS.fileBytes),
-});
+export const CODE_LIMITS_BYOK = {
+  ...CODE_LIMITS,
+  files: 80,
+  fileBytes: 49_152,
+  sourceBytes: 1_048_576,
+} as const;
+
+export const CODE_BUDGETS_BYOK = {
+  create: { modelCalls: 120, tokens: 1_500_000 },
+  change: { modelCalls: 48, tokens: 600_000 },
+} as const;
+
+export interface CodeBudget {
+  modelCalls: number;
+  tokens: number;
+}
+
+export interface CodeLimits {
+  files: number;
+  guestFiles: number;
+  fileBytes: number;
+  sourceBytes: number;
+  guestSourceBytes: number;
+}
+
+export type CodeAudience = "public-demo" | "owner" | "byok";
+
+export function codeBudgetsFor(audience: CodeAudience): {
+  budgets: { create: CodeBudget; change: CodeBudget };
+  limits: typeof CODE_LIMITS | typeof CODE_LIMITS_BYOK;
+} {
+  return audience === "byok"
+    ? { budgets: CODE_BUDGETS_BYOK, limits: CODE_LIMITS_BYOK }
+    : { budgets: CODE_BUDGETS, limits: CODE_LIMITS };
+}
+
+export function CodeFileSchemaFor(limits: Pick<CodeLimits, "fileBytes">) {
+  return z.strictObject({
+    path: CodeFilePathSchema,
+    content: z.string().max(limits.fileBytes),
+    sha256: Sha256Schema,
+    bytes: z.number().int().nonnegative().max(limits.fileBytes),
+  });
+}
+
+export const CodeFileSchema = CodeFileSchemaFor(CODE_LIMITS);
 export type CodeFile = z.infer<typeof CodeFileSchema>;
 
 export const CODE_FILE_SOURCES = ["template", "model", "default", "user"] as const;
@@ -197,7 +303,7 @@ export const CodeUnitResultSchema = z.strictObject({
   step: CodeStepIdSchema,
   path: CodeFilePathSchema,
   action: z.enum(["write", "delete"]),
-  content: z.string().max(CODE_LIMITS.fileBytes).nullable(),
+  content: z.string().max(CODE_LIMITS_BYOK.fileBytes).nullable(),
   sha256: Sha256Schema.nullable(),
   source: CodeFileSourceSchema,
   attempts: z.number().int().nonnegative().max(8),
@@ -217,7 +323,7 @@ export const CodePlanSchema = z.strictObject({
       }),
     )
     .min(1)
-    .max(CODE_LIMITS.files),
+    .max(CODE_LIMITS_BYOK.files),
   unsupported: z.array(z.string().trim().min(3).max(200)).max(12),
 });
 export type CodePlan = z.infer<typeof CodePlanSchema>;
@@ -292,7 +398,7 @@ export type CodeVersionStatus = z.infer<typeof CodeVersionStatusSchema>;
 export const CodeFileEntrySchema = z.strictObject({
   path: CodeFilePathSchema,
   sha256: Sha256Schema,
-  bytes: z.number().int().nonnegative().max(CODE_LIMITS.fileBytes),
+  bytes: z.number().int().nonnegative().max(CODE_LIMITS_BYOK.fileBytes),
   source: CodeFileSourceSchema,
 });
 export type CodeFileEntry = z.infer<typeof CodeFileEntrySchema>;
@@ -305,7 +411,7 @@ export const CodeVersionSchema = z.strictObject({
   templateId: CodeTemplateIdSchema,
   templateVersion: TemplateVersionSchema,
   sourceHash: Sha256Schema,
-  files: z.array(CodeFileEntrySchema).min(1).max(CODE_LIMITS.files),
+  files: z.array(CodeFileEntrySchema).min(1).max(CODE_LIMITS_BYOK.files),
   status: CodeVersionStatusSchema,
   buildHash: Sha256Schema.nullable(),
   runId: z.uuid(),
@@ -359,7 +465,7 @@ export const CodeVersionArtifactSchema = z.strictObject({
   templateId: CodeTemplateIdSchema,
   sourceHash: Sha256Schema,
   status: CodeVersionStatusSchema,
-  files: z.number().int().positive().max(CODE_LIMITS.files),
+  files: z.number().int().positive().max(CODE_LIMITS_BYOK.files),
   build: SandboxJobReportSchema.nullable(),
 });
 export type CodeVersionArtifact = z.infer<typeof CodeVersionArtifactSchema>;

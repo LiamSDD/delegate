@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BUILD,
   CODE_TIER_FOR_GUESTS,
   codeTierGuestFlags,
   INTEROP,
+  isBuildFromSuggestionsEnabled,
   isByokEnabled,
   isCodeTierOpenTo,
   HEALTH,
@@ -28,6 +30,7 @@ describe("isStudioEnabled", () => {
     fullStack: true,
     publicLinks: true,
     embeds: true,
+    ownSandbox: true,
   };
 
   it("is off in production until the code constant is turned on, whatever the environment says", () => {
@@ -145,7 +148,7 @@ describe("isCodeTierOpenTo", () => {
 });
 
 describe("what Studio ships", () => {
-  it("ships the kit, sharing, AI gateway and code tier, and nothing unfinished", () => {
+  it("ships the kit, sharing, AI gateway, code tier and own sandboxes, and nothing unverified", () => {
     expect(STUDIO).toEqual({
       enabled: true,
       sharing: true,
@@ -156,6 +159,7 @@ describe("what Studio ships", () => {
       fullStack: false,
       publicLinks: false,
       embeds: false,
+      ownSandbox: true,
     });
   });
 });
@@ -221,6 +225,42 @@ describe("INTEROP", () => {
     );
     expect(
       isInteropEnabled("gohighlevel", { NODE_ENV: "production" }, { ...INTEROP, a2a: true }),
+    ).toBe(false);
+  });
+});
+
+describe("building from suggestions", () => {
+  it("ships on, with the Studio kill switch still turning it off", () => {
+    expect(BUILD).toEqual({ fromSuggestions: true });
+    expect(isBuildFromSuggestionsEnabled({ NODE_ENV: "production" })).toBe(true);
+    expect(isBuildFromSuggestionsEnabled({ NODE_ENV: "production", DELEGATE_STUDIO: "0" })).toBe(
+      false,
+    );
+  });
+
+  it("stays off behind its constant, with a development-only override", () => {
+    const off = { fromSuggestions: false };
+    expect(isBuildFromSuggestionsEnabled({ NODE_ENV: "production" }, off)).toBe(false);
+    expect(
+      isBuildFromSuggestionsEnabled(
+        { NODE_ENV: "production", DELEGATE_BUILD_FROM_SUGGESTIONS: "1" },
+        off,
+      ),
+    ).toBe(false);
+    expect(
+      isBuildFromSuggestionsEnabled(
+        { NODE_ENV: "development", DELEGATE_BUILD_FROM_SUGGESTIONS: "1" },
+        off,
+      ),
+    ).toBe(true);
+    expect(
+      isBuildFromSuggestionsEnabled({ NODE_ENV: "production" }, { fromSuggestions: true }),
+    ).toBe(true);
+    expect(
+      isBuildFromSuggestionsEnabled(
+        { NODE_ENV: "production", DELEGATE_STUDIO: "0" },
+        { fromSuggestions: true },
+      ),
     ).toBe(false);
   });
 });

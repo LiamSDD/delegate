@@ -5,10 +5,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   catalogProvider,
+  isSandboxProvider,
+  loadCredentialCatalog,
   loadProviderCatalog,
   modelEffort,
   modelParameters,
   parseProviderCatalog,
+  SANDBOX_PROVIDER_ID,
 } from "./catalog";
 import { DEEP_EFFORT_STEP_DOWN } from "../agent/output-size";
 import { EFFORT_LEVELS } from "./types";
@@ -129,6 +132,21 @@ describe("provider catalogue", () => {
     expect(catalogProvider(catalog, "perplexity").chatPath).toBe(
       "/orchestrator/v1/chat/completions",
     );
+  });
+
+  it("keeps the build sandbox out of the model catalogue and in the credential catalogue", () => {
+    expect(catalog.providers.some(isSandboxProvider)).toBe(false);
+    const sandbox = catalogProvider(loadCredentialCatalog(), SANDBOX_PROVIDER_ID);
+    expect(sandbox).toMatchObject({ adapter: "sandbox", defaultModels: [] });
+    expect(sandbox.fields.map((field) => [field.name, field.secret, field.required])).toEqual([
+      ["accessToken", true, true],
+      ["teamId", false, true],
+      ["projectId", false, true],
+    ]);
+    const broken = structuredClone(loadCredentialCatalog());
+    const entry = broken.providers.find((provider) => provider.id === SANDBOX_PROVIDER_ID);
+    if (entry !== undefined) entry.validation = { kind: "models", path: "/models" };
+    expect(() => parseProviderCatalog(broken)).toThrow();
   });
 
   it("throws on an unknown provider and rejects an unknown field name", () => {

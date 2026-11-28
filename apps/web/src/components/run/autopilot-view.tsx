@@ -15,6 +15,7 @@ import {
   liveStatuses,
 } from "@/lib/runs/autopilot";
 
+import { AutopilotBuildReview } from "./autopilot-build-review";
 import { AutopilotReportPanel, MissionGraph } from "./autopilot-panel";
 import { actionButton, Chip, Eyebrow, useNow } from "./primitives";
 import { Banner, StreamBanner } from "./run-status";
@@ -48,7 +49,15 @@ function useLiveChildren(runId: string, active: boolean, seq: number): LiveStatu
   return live;
 }
 
-export function AutopilotView({ runId, simulated }: { runId: string; simulated: boolean }) {
+export function AutopilotView({
+  runId,
+  simulated,
+  buildFromSuggestions = false,
+}: {
+  runId: string;
+  simulated: boolean;
+  buildFromSuggestions?: boolean;
+}) {
   const { events, stream, reconnect } = useRunStream(runId);
   const state = useMemo(() => foldSafely(events), [events]);
   const terminal = state?.status === "completed" || state?.status === "failed";
@@ -186,6 +195,9 @@ export function AutopilotView({ runId, simulated }: { runId: string; simulated: 
         </div>
 
         {state === null ? null : <MissionGraph nodes={nodes} deciding={deciding} />}
+        {state === null || !buildFromSuggestions ? null : (
+          <AutopilotBuildReview runId={runId} nodes={nodes} goal={goal} />
+        )}
         {report === null ? null : <AutopilotReportPanel report={report} />}
 
         <p className="border-t border-border pt-4 text-xs text-text-subtle">

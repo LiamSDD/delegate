@@ -1,4 +1,5 @@
 import {
+  buildBatchPolicy,
   defaultPolicy,
   ownerDefaultPolicy,
   shipConnectedPolicy,
@@ -51,6 +52,7 @@ describe("mission registry", () => {
     const restorable = MISSION_IDS.filter((id) => MISSION_RUNTIMES[id].restorable).sort();
     expect(restorable).toEqual([
       "build-agent",
+      "build-batch",
       "custom-goal",
       "repo-xray",
       "ship-a-pr",
@@ -178,10 +180,20 @@ describe("studio missions", () => {
       for (const capability of step.capabilities) expect(granted).toContain(capability);
   });
 
+  it("runs Build all under the batch policy for every audience", () => {
+    expect(MISSION_RUNTIMES["build-batch"].policies("public-demo", false)).toEqual([
+      buildBatchPolicy,
+    ]);
+    expect(MISSION_RUNTIMES["build-batch"].policies("owner", true)).toEqual([buildBatchPolicy]);
+    expect(MISSION_RUNTIMES["build-batch"].fetchPages).toBe(0);
+  });
+
   it("may be an Autopilot child for builds, never for shipping", () => {
     expect(CHILD_MISSION_IDS).toContain("studio");
     expect(CHILD_MISSION_IDS).not.toContain("studio-ship");
     expect(CHILD_MISSION_IDS).not.toContain("autopilot");
+    expect(CHILD_MISSION_IDS).toContain("studio-code");
+    expect(CHILD_MISSION_IDS).not.toContain("build-batch");
   });
 
   it("reject an invalid input before anything else runs", async () => {

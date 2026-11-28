@@ -8,6 +8,9 @@ export { parseDiagnostics, cleanOutput } from "./diagnostics";
 export {
   buildMediaType,
   checkCodeSource,
+  checkExtensionBuild,
+  checkExtensionManifest,
+  EXTENSION_MANIFEST_FILE,
   checkIndexHtml,
   checkStaticBuild,
   importedModules,
@@ -21,7 +24,7 @@ export {
   type LoadedCodeTemplate,
   type TemplateArchiveFile,
 } from "./templates";
-export { SERVER_PREVIEW_MS, type CodeSandboxRunnerOptions } from "./runner";
+export { SERVER_PREVIEW_MS, SMOKE_HARNESS_FILE, type CodeSandboxRunnerOptions } from "./runner";
 
 let catalogue: CodeTemplateCatalogue | null | undefined;
 

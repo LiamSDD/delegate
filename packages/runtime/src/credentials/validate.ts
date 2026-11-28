@@ -3,6 +3,7 @@ import { z } from "zod";
 import { bearerAuth, headerAuth, ProviderAuthError, type ProviderAuth } from "../providers/auth";
 import {
   endpointFromFields,
+  isSandboxProvider,
   type CatalogProvider,
   type CredentialFieldName,
 } from "../providers/catalog";
@@ -69,6 +70,7 @@ export function malformedFields(
   provider: CatalogProvider,
   values: CredentialValues,
 ): CredentialFieldName[] {
+  if (isSandboxProvider(provider)) return [];
   return provider.fields
     .map((field) => field.name)
     .filter((name) => {
