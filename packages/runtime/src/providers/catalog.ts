@@ -118,8 +118,15 @@ export const CatalogProviderSchema = z
           code: "custom",
           message: `${provider.id} base URL uses {${String(placeholder[1])}} with no such field`,
         });
-    if (provider.validation.kind !== "none" && !provider.validation.path.startsWith("/"))
+    const { kind, path } = provider.validation;
+    if (kind !== "none" && !path.startsWith("/") && !path.startsWith("https://"))
       context.addIssue({ code: "custom", message: `${provider.id} validation path` });
+    for (const placeholder of path.matchAll(/\{(\w+)\}/g))
+      if (!names.has(placeholder[1] as CredentialFieldName))
+        context.addIssue({
+          code: "custom",
+          message: `${provider.id} validation path uses {${String(placeholder[1])}} with no such field`,
+        });
   });
 export type CatalogProvider = z.infer<typeof CatalogProviderSchema>;
 

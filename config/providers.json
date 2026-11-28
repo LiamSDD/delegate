@@ -329,7 +329,7 @@
     },
     {
       "id": "azure-openai",
-      "name": "Azure OpenAI / Foundry",
+      "name": "Azure OpenAI",
       "adapter": "openai-compatible",
       "auth": "api-key",
       "baseUrl": "{endpoint}/openai/v1",
@@ -414,8 +414,8 @@
         }
       ],
       "validation": {
-        "kind": "none",
-        "path": ""
+        "kind": "models",
+        "path": "https://bedrock-mantle.{region}.api.aws/v1/models"
       },
       "docsUrl": "https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-mantle.html",
       "defaultModels": [

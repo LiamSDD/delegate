@@ -77,6 +77,7 @@ import { type RegisteredTool } from "./tools/registry";
 
 export * from "./index";
 export * from "./providers/cloud-auth";
+export * from "./credentials/validate";
 export {
   createRepoXrayMission,
   runRepoXray,
