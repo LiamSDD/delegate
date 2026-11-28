@@ -123,10 +123,10 @@ interface Refusal {
 const QUOTA_COPY: Record<Exclude<SandboxReservation, { granted: true }>["refusal"], string> = {
   workspace_month: STUDIO_CODE_COPY.quotaMonth,
   studio_month: STUDIO_CODE_COPY.quotaMonth,
-  guest_day: STUDIO_CODE_COPY.quotaGuests,
-  guests_day: STUDIO_CODE_COPY.quotaGuests,
-  guests_paused: STUDIO_CODE_COPY.guestsPaused,
-  tier: STUDIO_CODE_COPY.serverPreviewNeedsGithub,
+  guest_day: STUDIO_CODE_COPY.quotaDay,
+  guests_day: STUDIO_CODE_COPY.busy,
+  guests_paused: STUDIO_CODE_COPY.busy,
+  tier: STUDIO_CODE_COPY.sandboxUnavailable,
 };
 
 interface BuiltSnapshot {
@@ -373,7 +373,7 @@ export function createStudioCodeMission(
         type: "agent.message",
         stepId,
         agentId: "sandbox",
-        payload: { text: STUDIO_CODE_COPY.serverPreviewNeedsGithub },
+        payload: { text: STUDIO_CODE_COPY.serverPreviewUnavailable },
       });
     return report;
   }

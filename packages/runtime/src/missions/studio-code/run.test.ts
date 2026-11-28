@@ -312,7 +312,7 @@ describe("studio-code mission", () => {
       error: { code: string; message: string };
     };
     expect(failed.error.code).toBe("sandbox_guest_day");
-    expect(failed.error.message).toContain(STUDIO_CODE_COPY.quotaGuests);
+    expect(failed.error.message).toContain(STUDIO_CODE_COPY.quotaDay);
     expect(failed.error.message).toContain(STUDIO_CODE_COPY.fallbackToKit);
     expect(types(events, "studio.code.version.committed")).toHaveLength(0);
   });

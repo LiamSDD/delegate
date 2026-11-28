@@ -196,19 +196,16 @@ describe("code tier API", () => {
     );
     expect(response.status).toBe(429);
     expect(await response.json()).toMatchObject({
-      error: { code: "sandbox_quota", message: STUDIO_CODE_COPY.quotaGuests },
+      error: { code: "sandbox_quota", message: STUDIO_CODE_COPY.quotaDay },
       fallback: { tier: "kit" },
     });
     expect(deps.tasks).toHaveLength(0);
   });
 
-  it("keeps server previews for connected workspaces and validates the request", async () => {
+  it("accepts a server template from a workspace without GitHub and validates the request", async () => {
     const wired = wire();
     const next = await create(wired, { brief: "A booking app", templateId: "next-app" });
-    expect(next.status).toBe(403);
-    expect(await next.json()).toMatchObject({
-      error: { message: STUDIO_CODE_COPY.serverPreviewNeedsGithub },
-    });
+    expect(next.status).toBe(202);
     const invalid = await create(wired, { brief: "x", extra: true });
     expect(invalid.status).toBe(400);
   });
@@ -252,8 +249,8 @@ describe("code tier API", () => {
   });
 });
 
-describe("the code tier for guests", () => {
-  it("refuses a guest before any sandbox is reserved", async () => {
+describe("the code tier for every visitor", () => {
+  it("starts a code build for a workspace without GitHub and with no opt-in switch", async () => {
     const wired = wire();
     const response = await handleCreateCodeProject(
       studioTestRequest(
@@ -263,12 +260,7 @@ describe("the code tier for guests", () => {
       wired.deps,
       { NODE_ENV: "development", DELEGATE_STUDIO: "1" },
     );
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({
-      error: { message: STUDIO_CODE_COPY.guestsSignIn },
-      fallback: { tier: "kit" },
-    });
-    expect(wired.runs).toHaveLength(0);
-    expect(wired.deps.tasks).toHaveLength(0);
+    expect(response.status).toBe(202);
+    expect(wired.deps.tasks).toHaveLength(1);
   });
 });

@@ -117,9 +117,9 @@ describe("the sandbox CPU budget", () => {
     expect(cpuMsCharged(1_000.2)).toBe(1_001 * SANDBOX_CPU.vcpus);
   });
 
-  it("previews a server only for accountable workspaces", () => {
-    expect(CODE_PREVIEW_KINDS.guest).toEqual(["static"]);
-    expect(CODE_PREVIEW_KINDS.connected).toContain("server");
+  it("previews static builds and servers for every workspace, under the same CPU quotas", () => {
+    for (const tier of ["owner", "connected", "guest"] as const)
+      expect(CODE_PREVIEW_KINDS[tier]).toEqual(["static", "server"]);
   });
 });
 

@@ -119,9 +119,9 @@ export function quotaMessage(usage: SandboxUsage): string | null {
     usage.tier === "guest" &&
     usage.studioUsedMs >= usage.studioLimitMs * SANDBOX_CPU.guestsStopAtStudioShare
   )
-    return STUDIO_CODE_COPY.guestsPaused;
+    return STUDIO_CODE_COPY.busy;
   if (usage.usedMs + SANDBOX_CPU.jobReserveMs > usage.limitMs)
-    return usage.tier === "guest" ? STUDIO_CODE_COPY.quotaGuests : STUDIO_CODE_COPY.quotaMonth;
+    return usage.tier === "guest" ? STUDIO_CODE_COPY.quotaDay : STUDIO_CODE_COPY.quotaMonth;
   return null;
 }
 
@@ -224,19 +224,12 @@ export async function handleCreateCodeProject(
   const parsed = await body(request, CreateCodeProjectRequestSchema);
   if (parsed instanceof Response) return parsed;
   if (!isCodeTierOpenTo(code.tier, codeTierGuestFlags(env)))
-    return fallbackResponse(403, "sandbox_quota", STUDIO_CODE_COPY.guestsSignIn, studio.headers);
+    return fallbackResponse(403, "sandbox_quota", STUDIO_CODE_COPY.codeTierOff, studio.headers);
   const template = code.templates.get(parsed.templateId);
   if (template === null)
     return studioError(400, "invalid_request", "That template is not available.", {
       headers: studio.headers,
     });
-  if (template.output.kind === "server" && code.tier === "guest")
-    return fallbackResponse(
-      403,
-      "sandbox_quota",
-      STUDIO_CODE_COPY.serverPreviewNeedsGithub,
-      studio.headers,
-    );
   const usage = await code.meter.usage(studio.session.workspaceId, code.tier);
   const quota = quotaMessage(usage);
   if (quota !== null) return fallbackResponse(429, "sandbox_quota", quota, studio.headers);
@@ -361,7 +354,7 @@ export async function handleCodeChange(
   if (project.headVersionId !== parsed.parentVersionId)
     return storeError("stale_parent", studio.headers);
   if (!isCodeTierOpenTo(code.tier, codeTierGuestFlags(env)))
-    return fallbackResponse(403, "sandbox_quota", STUDIO_CODE_COPY.guestsSignIn, studio.headers);
+    return fallbackResponse(403, "sandbox_quota", STUDIO_CODE_COPY.codeTierOff, studio.headers);
   const quota = quotaMessage(await code.meter.usage(studio.session.workspaceId, code.tier));
   if (quota !== null) return fallbackResponse(429, "sandbox_quota", quota, studio.headers);
   const run = await startCodeRun(deps, started, {
