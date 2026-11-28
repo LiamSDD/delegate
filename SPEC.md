@@ -298,6 +298,11 @@ Every milestone ends deployed and demoable. `main` is always shippable; unfinish
 - [ ] RBAC + SSO, policy editor with dry-run, Mission Control (Mission Control and a policy dry run shipped, ADR 0019; member roles are enforced in row-level security; SSO and policy editing not started)
 - [ ] Standing missions and triggers, Competitive Intel monitor, Doc Intelligence, Data Analyst
 - [ ] BYOK and the provider interface (Bedrock/Vertex), Docker Compose self-hosting — BYOK for every provider in `config/providers.json` built in M7 Plan 1 (ADR 0027); Docker Compose self-hosting not started
+- [ ] Build buttons: **Build** on every audit opportunity and buildable plan step, **Build all** beside Approve all and Approve plan (ADR 0028)
+- [ ] `build-batch` parent mission: one queued `studio-code` child per suggestion, durable positions, quota refusals wait instead of failing (ADR 0028)
+- [ ] Larger code budgets on the visitor's own model (`CODE_BUDGETS_BYOK`, 80 files of 48 KB) (ADR 0028)
+- [ ] Bring your own Vercel Sandbox for code builds (ADR 0028)
+- [ ] New code templates: `next-fullstack` (ADR 0025), `node-api`, `node-cli`, `browser-extension`
 - [ ] *Done when:* **Demo B works end to end**
 
 ### M8 · Launch polish
