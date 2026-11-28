@@ -130,7 +130,7 @@ async function resumeRun(
   if (!(await lease.acquire())) return;
   const events = await readAllEvents(app, userId, record.id);
   const handedOff = endedWithHandoff(events);
-  if (mode === "continue" && handoffLimitReached(record.mission, events)) {
+  if (mode === "continue" && handoffLimitReached(events)) {
     await lease.release();
     await failWorkerLost(
       app,

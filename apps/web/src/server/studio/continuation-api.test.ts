@@ -193,7 +193,7 @@ function slicingMission(options: SlicingOptions): MissionRunner {
     const startedAt = Date.now();
     for (const [index, id] of remaining.entries()) {
       if (args.signal.aborted) return { status: "failed" };
-      if (sliceExpired({ startedAt, sliceMs: options.sliceMs, now: Date.now })) {
+      if (index > 0 && sliceExpired({ startedAt, sliceMs: options.sliceMs, now: Date.now })) {
         const marker = yieldMarkerDraft(args.runId, {
           settled: settled.size + index,
           remaining: remaining.length - index,
@@ -213,6 +213,19 @@ function yieldingMission(yieldsBeforeDone: number, seen: MissionRunArgs[]): Miss
   return async (args) => {
     seen.push(args);
     if (seen.length > yieldsBeforeDone) return { status: "completed" };
+    await args.emit({
+      type: "studio.unit.settled",
+      payload: {
+        unitId: unitId(seen.length),
+        step: "fill",
+        kind: "fill",
+        source: "model",
+        attempts: 1,
+        modelsTried: 1,
+        failures: [],
+        ops: [],
+      },
+    });
     const marker = yieldMarkerDraft(args.runId, { settled: 1, remaining: 1, elapsedMs: 240_000 });
     await args.emit({ type: "policy.decided", payload: marker.payload });
     return { status: "yielded" };
@@ -330,6 +343,28 @@ describe("a yielded run read by a page", () => {
     expect(resumeNotices(log)).toEqual([]);
     expect(workerLost(log)).toBe(false);
     expect(log.at(-1)?.type).toBe("run.completed");
+  });
+
+  it("fails a run handed off again and again with no unit settled", async () => {
+    const seen: MissionRunArgs[] = [];
+    const stalling: MissionRunner = async (args) => {
+      seen.push(args);
+      const marker = yieldMarkerDraft(args.runId, { settled: 0, remaining: 1, elapsedMs: 275_000 });
+      await args.emit({ type: "policy.decided", payload: marker.payload });
+      return { status: "yielded" };
+    };
+    const { deps, studio, runId } = await startYielded(stalling);
+    for (let wake = 0; wake < 6; wake += 1) {
+      const record = await read(studio, runId);
+      if (record.status === "failed") break;
+      await reviveOrSweep(app, studio.session.userId, record, deps);
+      await drain(deps);
+    }
+    const log = await events(studio, runId);
+    expect(log.at(-1)?.type).toBe("run.failed");
+    expect(log.at(-1)).toMatchObject({ payload: { error: { code: "handoff_limit" } } });
+    expect(countYields(log)).toBe(3);
+    expect(seen).toHaveLength(3);
   });
 
   it("is resumed, not swept, when it is twenty hours old", async () => {

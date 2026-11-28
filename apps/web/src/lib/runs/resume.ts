@@ -21,8 +21,6 @@ export const HANDOFF_POLICY_ID = "durable-yield";
 export const HANDOFF_TOOL = "run.yield";
 export const MAX_HANDOFFS = 12;
 
-const SELF_SLICING_MISSIONS: ReadonlySet<string> = new Set(["studio", "studio-ship"]);
-
 export type PlanWait = "pending" | "due";
 
 export interface ResumeCandidate {
@@ -148,10 +146,8 @@ export function stalledHandoffs(events: readonly Pick<RunEvent, "type" | "payloa
 }
 
 export function handoffLimitReached(
-  mission: string,
   events: readonly Pick<RunEvent, "type" | "payload">[],
 ): boolean {
-  if (SELF_SLICING_MISSIONS.has(mission)) return false;
   return countHandoffs(events) >= MAX_HANDOFFS || stalledHandoffs(events) >= 2;
 }
 
