@@ -1,4 +1,5 @@
 import {
+  AgentLimitError,
   AgentNotFoundError,
   AgentSlugTakenError,
   AgentVersionConflictError,
@@ -15,7 +16,13 @@ import type { AgentSpec } from "@delegate/runtime";
 import type { AppDatabase } from "../db";
 import type { GuestSession } from "../session";
 
-export { AgentNotFoundError, AgentSlugTakenError, AgentVersionConflictError, type CustomAgent };
+export {
+  AgentLimitError,
+  AgentNotFoundError,
+  AgentSlugTakenError,
+  AgentVersionConflictError,
+  type CustomAgent,
+};
 
 export interface AgentStore {
   list(): Promise<CustomAgent[]>;

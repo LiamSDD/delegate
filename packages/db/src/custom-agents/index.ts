@@ -16,6 +16,7 @@ import { customAgents, type CustomAgentStatus } from "../schema";
 
 export const AGENT_WEBHOOK_TOKEN_PREFIX = "dlgtr_";
 export const AGENT_WEBHOOK_TOKEN_LOOKUP_CHARS = 14;
+export const MAX_ACTIVE_CUSTOM_AGENTS = 25;
 const AGENT_WEBHOOK_TOKEN_PATTERN = /^dlgtr_[A-Za-z0-9_-]{43}$/;
 
 export interface AgentTenant {
@@ -62,6 +63,13 @@ export class AgentSlugTakenError extends Error {
   override readonly name = "AgentSlugTakenError";
   constructor(readonly slug: string) {
     super(`Another agent in this workspace already uses the name ${slug}`);
+  }
+}
+
+export class AgentLimitError extends Error {
+  override readonly name = "AgentLimitError";
+  constructor(readonly limit: number) {
+    super(`A workspace can have at most ${String(limit)} active agents`);
   }
 }
 
@@ -127,6 +135,15 @@ export async function createCustomAgent(
 ): Promise<CustomAgent> {
   const stored = storedSpec(spec);
   return withTenant(db, tenant.userId, async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`custom_agents:${tenant.workspaceId}`}))`,
+    );
+    const [active] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(customAgents)
+      .where(inWorkspace(tenant, eq(customAgents.status, "active")));
+    if ((active?.count ?? 0) >= MAX_ACTIVE_CUSTOM_AGENTS)
+      throw new AgentLimitError(MAX_ACTIVE_CUSTOM_AGENTS);
     try {
       const [row] = await tx
         .insert(customAgents)

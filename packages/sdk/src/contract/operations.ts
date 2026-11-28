@@ -491,6 +491,7 @@ export const OPERATIONS = {
       "invalid_json",
       "unsupported_media_type",
       "slug_taken",
+      "agent_limit",
       "not_found",
     ],
     authenticated: true,

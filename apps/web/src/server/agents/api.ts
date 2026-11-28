@@ -46,6 +46,7 @@ import { executeRun } from "../execute-run";
 import { createDbLease } from "../leases";
 import { siteOrigin } from "../origin";
 import { createRunRecord, type RunContext } from "../runs";
+import { type AgentLimits, agentLimits } from "./limits";
 import {
   type GuestSession,
   readGuest,
@@ -55,6 +56,7 @@ import {
 } from "../session";
 import { readAutomation, readRunsPaused } from "../workspace-settings";
 import {
+  AgentLimitError,
   AgentNotFoundError,
   AgentSlugTakenError,
   agentStore,
@@ -80,13 +82,19 @@ export function agentsEnabled(deps: InteropSwitch | undefined): boolean {
 }
 
 export type AgentErrorCode =
-  "not_found" | "invalid_request" | "slug_taken" | "version_conflict" | "rate_limited";
+  | "not_found"
+  | "invalid_request"
+  | "slug_taken"
+  | "version_conflict"
+  | "agent_limit"
+  | "rate_limited";
 
 const AGENT_ERROR_STATUS: Record<AgentErrorCode, number> = {
   not_found: 404,
   invalid_request: 400,
   slug_taken: 409,
   version_conflict: 409,
+  agent_limit: 409,
   rate_limited: 429,
 };
 
@@ -135,6 +143,11 @@ async function storeCall<T>(work: () => Promise<T>): Promise<T> {
     return await work();
   } catch (error) {
     if (error instanceof AgentNotFoundError) throw agentNotFound();
+    if (error instanceof AgentLimitError)
+      throw new AgentApiError(
+        "agent_limit",
+        `A workspace can have at most ${String(error.limit)} agents. Archive one to make room.`,
+      );
     if (error instanceof AgentSlugTakenError)
       throw new AgentApiError("slug_taken", error.message, { issues: ["spec.slug: already used"] });
     if (error instanceof AgentVersionConflictError)
@@ -231,13 +244,25 @@ export function agentRunInput(agent: CustomAgent, request: RunAgentRequest) {
   });
 }
 
+function limitsOf(deps: ApiDeps): AgentLimits {
+  return deps.agentLimits ?? agentLimits();
+}
+
+export function takeAgentChange(
+  deps: ApiDeps,
+  request: Request,
+): { ok: true } | { ok: false; retryAfterMs: number } {
+  return limitsOf(deps).changes.take(clientIp(request));
+}
+
+function busyResponse(headers: Record<string, string>, retryAfterMs: number): Response {
+  return apiError(429, "rate_limited", AGENT_BUSY_MESSAGE, {
+    headers: { "Retry-After": retryAfterSeconds(retryAfterMs), ...headers },
+  });
+}
+
 export function busy(headers: Record<string, string>, retryAfterMs: number): StartRunResult {
-  return {
-    ok: false,
-    response: apiError(429, "rate_limited", AGENT_BUSY_MESSAGE, {
-      headers: { "Retry-After": retryAfterSeconds(retryAfterMs), ...headers },
-    }),
-  };
+  return { ok: false, response: busyResponse(headers, retryAfterMs) };
 }
 
 interface ScheduledRun {
@@ -303,10 +328,11 @@ export async function startAgentRun(
 ): Promise<StartRunResult> {
   if ((await readRunsPaused(app, session)) !== null)
     return { ok: false, response: runsPausedResponse(headers) };
-  if (options.quota === "session") {
-    const quota = deps.guestLimiter.take(session.userId);
-    if (!quota.ok) return busy(headers, quota.retryAfterMs);
-  }
+  const quota =
+    options.quota === "session"
+      ? deps.guestLimiter.take(session.userId)
+      : limitsOf(deps).triggers.take(session.workspaceId);
+  if (!quota.ok) return busy(headers, quota.retryAfterMs);
   const input = agentRunInput(agent, request);
   const runId = await scheduleRun(
     app,
@@ -535,6 +561,8 @@ export function handleListAgents(request: Request, deps: AgentsDeps): Promise<Re
 
 export function handleCreateAgent(request: Request, deps: AgentsDeps): Promise<Response> {
   return guarded(request, deps, "create", async ({ app, session, headers }) => {
+    const change = takeAgentChange(deps.api, request);
+    if (!change.ok) return busyResponse(headers, change.retryAfterMs);
     const { agent, indexRunId } = await createAgent(
       app,
       session,
@@ -582,6 +610,8 @@ export function handleRotateWebhookToken(
   return guarded(request, deps, "write", async ({ app, session, headers }) => {
     if (!isInteropEnabled("agentTriggers", deps.env, deps.flags)) throw agentNotFound();
     const agent = await readAgent(app, session, ref);
+    const change = takeAgentChange(deps.api, request);
+    if (!change.ok) return busyResponse(headers, change.retryAfterMs);
     const token = await storeCall(() => agentStore(app, session).rotateWebhookToken(agent.id));
     return json(
       {
@@ -598,10 +628,7 @@ export function handleRotateWebhookToken(
 export function handleRunAgent(request: Request, ref: string, deps: AgentsDeps): Promise<Response> {
   return guarded(request, deps, "write", async ({ app, session, headers }) => {
     const network = deps.api.ipLimiter.take(clientIp(request));
-    if (!network.ok) {
-      const refused = busy(headers, network.retryAfterMs);
-      if (!refused.ok) return refused.response;
-    }
+    if (!network.ok) return busyResponse(headers, network.retryAfterMs);
     const started = await runAgent(
       app,
       session,

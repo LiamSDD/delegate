@@ -12,6 +12,7 @@ export const API_ERROR_STATUS = {
   no_pending_plan: 409,
   version_conflict: 409,
   slug_taken: 409,
+  agent_limit: 409,
   endpoint_exists: 409,
   endpoint_limit: 409,
   idempotency_in_progress: 409,
@@ -41,6 +42,7 @@ export const API_ERROR_MEANINGS: Record<ApiErrorCode, string> = {
   version_conflict:
     "Someone saved this agent since you read it; read it again and reapply your edit.",
   slug_taken: "Another agent in this workspace already uses this slug.",
+  agent_limit: "The workspace has as many active agents as it may have; archive one first.",
   endpoint_exists: "This URL already receives the workspace's webhooks.",
   endpoint_limit:
     "The workspace has as many webhook endpoints as it may have; unsubscribe one first.",

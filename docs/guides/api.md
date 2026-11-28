@@ -51,6 +51,7 @@ Branch on `code`, never on `message`.
 | `no_pending_plan` | 409 | The run has no plan waiting for a decision. |
 | `version_conflict` | 409 | Someone saved this agent since you read it; read it again and reapply your edit. |
 | `slug_taken` | 409 | Another agent in this workspace already uses this slug. |
+| `agent_limit` | 409 | The workspace has as many active agents as it may have (25); archive one first. |
 | `endpoint_exists` | 409 | This URL already receives the workspace's webhooks. |
 | `endpoint_limit` | 409 | The workspace has as many webhook endpoints as it may have (5); unsubscribe one first. |
 | `idempotency_in_progress` | 409 | A request with this `Idempotency-Key` is still being processed; retry shortly. |

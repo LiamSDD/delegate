@@ -101,6 +101,10 @@ export function testApiDeps(
       background.tasks.push(task());
     },
     production: false,
+    agentLimits: {
+      changes: createRateLimiter({ limit: 500, windowMs: 3_600_000 }),
+      triggers: createRateLimiter({ limit: 500, windowMs: 3_600_000 }),
+    },
     stream: { pollMs: 5, heartbeatMs: 60_000, idleHookMs: 60_000 },
     ...overrides,
   };

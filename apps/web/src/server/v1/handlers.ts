@@ -50,6 +50,7 @@ import {
   listAgents as listSavedAgents,
   readAgent,
   runAgent as startSavedAgentRun,
+  takeAgentChange,
   updateAgent as updateSavedAgent,
 } from "../agents/api";
 
@@ -492,6 +493,11 @@ const listAgentsHandler: Handler<"listAgents"> = async (ctx) => {
 
 const createAgentHandler: Handler<"createAgent"> = async (ctx) => {
   agentsOn(ctx);
+  const change = takeAgentChange(ctx.deps.api, ctx.request);
+  if (!change.ok)
+    throw new V1Error("rate_limited", "Busy right now, try again in a minute.", {
+      headers: { "Retry-After": retryAfterSeconds(change.retryAfterMs) },
+    });
   const { agent, indexRunId } = await agentCall(() =>
     createAgent(ctx.app, ctx.session, ctx.body, ctx.deps.api),
   );

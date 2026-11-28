@@ -28,15 +28,23 @@ import {
   v1Request,
   workspaceWithToken,
 } from "../v1/testing";
-import { SESSION_COOKIE, signSession } from "../session";
+import { createRateLimiter, SESSION_COOKIE, signSession } from "../session";
 import {
   type AgentsDeps,
   type InteropSwitch,
   handleCreateAgent,
   handleGetAgent,
   handleListAgents,
+  handleRotateWebhookToken,
   handleRunAgent,
 } from "./api";
+import {
+  AGENT_CHANGES_PER_ADDRESS_PER_HOUR,
+  AGENT_TRIGGER_RUNS_PER_WORKSPACE_PER_HOUR,
+  agentLimits,
+} from "./limits";
+import { AGENT_HOOK_RUNS_PER_HOUR } from "./hooks";
+import { agentStore } from "./store";
 
 const ON: InteropSwitch = { env: { DELEGATE_INTEROP: "1", NODE_ENV: "test" } };
 
@@ -357,5 +365,116 @@ describe("agents session routes", () => {
       deps,
     );
     expect(response.status).toBe(404);
+  });
+});
+
+describe("agent limits", () => {
+  const roomy = () => createRateLimiter({ limit: 500, windowMs: 3_600_000 });
+
+  it("refuses the agent past the workspace's active agent limit with agent_limit", async () => {
+    const { session, token } = await workspaceWithToken(app, "full");
+    const store = agentStore(app, session);
+    for (let index = 0; index < 25; index += 1) await store.create(spec(`full-${String(index)}`));
+    const response = await send("POST", "/agents", { token, body: { spec: spec("full-26") } });
+    expect(response.status).toBe(409);
+    const body = ErrorEnvelopeSchema.parse(await response.json());
+    expect(body.error.code).toBe("agent_limit");
+    expect(body.error.message).toBe(
+      "A workspace can have at most 25 agents. Archive one to make room.",
+    );
+  });
+
+  it("limits agent creation and token rotation per network address, with neutral copy", async () => {
+    const deps: AgentsDeps = {
+      api: testApiDeps(app, background, {
+        agentLimits: {
+          changes: createRateLimiter({ limit: 2, windowMs: 3_600_000 }),
+          triggers: roomy(),
+        },
+      }),
+      ...ON,
+    };
+    const browser = (path: string, address: string, cookie: string | null, body?: unknown) =>
+      new Request(`${TEST_ORIGIN}${path}`, {
+        method: "POST",
+        headers: {
+          host: new URL(TEST_ORIGIN).host,
+          origin: TEST_ORIGIN,
+          "content-type": "application/json",
+          "x-forwarded-for": address,
+          ...(cookie === null ? {} : { cookie }),
+        },
+        body: JSON.stringify(body ?? {}),
+      });
+    const first = await handleCreateAgent(
+      browser("/api/agents", "198.51.100.20", null, { spec: spec("limited-1") }),
+      deps,
+    );
+    expect(first.status).toBe(201);
+    const cookie = (first.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    const { id } = CreatedAgentSchema.parse(await first.json());
+    const rotated = await handleRotateWebhookToken(
+      browser(`/api/agents/${id}/webhook-token`, "198.51.100.20", cookie),
+      id,
+      deps,
+    );
+    expect(rotated.status).toBe(201);
+    const refused = await handleCreateAgent(
+      browser("/api/agents", "198.51.100.20", cookie, { spec: spec("limited-2") }),
+      deps,
+    );
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    const body = (await refused.json()) as { error: { message: string } };
+    expect(body.error.message).toBe("Busy right now, try again in a minute.");
+    const again = await handleRotateWebhookToken(
+      browser(`/api/agents/${id}/webhook-token`, "198.51.100.20", cookie),
+      id,
+      deps,
+    );
+    expect(again.status).toBe(429);
+    const elsewhere = await handleCreateAgent(
+      browser("/api/agents", "198.51.100.21", cookie, { spec: spec("limited-3") }),
+      deps,
+    );
+    expect(elsewhere.status).toBe(201);
+  });
+
+  it("limits v1 agent creation per network address", async () => {
+    const using = v1({
+      api: {
+        agentLimits: {
+          changes: createRateLimiter({ limit: 1, windowMs: 3_600_000 }),
+          triggers: roomy(),
+        },
+      },
+    });
+    const { token } = await workspaceWithToken(app, "v1-limited");
+    await created(token, "v1-limited-1", using);
+    const refused = await send(
+      "POST",
+      "/agents",
+      { token, body: { spec: spec("v1-limited-2") } },
+      using,
+    );
+    expect(refused.status).toBe(429);
+    expect(await errorCode(refused)).toBe("rate_limited");
+  });
+
+  it("the shared limits default to the published budgets", () => {
+    expect(AGENT_CHANGES_PER_ADDRESS_PER_HOUR).toBe(30);
+    expect(AGENT_TRIGGER_RUNS_PER_WORKSPACE_PER_HOUR).toBeGreaterThanOrEqual(
+      AGENT_HOOK_RUNS_PER_HOUR,
+    );
+    const limits = agentLimits();
+    expect(agentLimits()).toBe(limits);
+    const address = `test-${crypto.randomUUID()}`;
+    for (let index = 0; index < AGENT_CHANGES_PER_ADDRESS_PER_HOUR; index += 1)
+      expect(limits.changes.take(address).ok).toBe(true);
+    expect(limits.changes.take(address).ok).toBe(false);
+    const workspace = crypto.randomUUID();
+    for (let index = 0; index < AGENT_TRIGGER_RUNS_PER_WORKSPACE_PER_HOUR; index += 1)
+      expect(limits.triggers.take(workspace).ok).toBe(true);
+    expect(limits.triggers.take(workspace).ok).toBe(false);
   });
 });

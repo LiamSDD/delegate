@@ -6,7 +6,7 @@ import { INTEROP } from "@/flags";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import type { MissionRunArgs, MissionRunner } from "../mission-runner";
 import { getRunRecord } from "../runs";
-import { createRateLimiter } from "../session";
+import { createRateLimiter, type RateLimiter } from "../session";
 import { createBackground, TEST_ORIGIN, testApiDeps, workspaceWithToken } from "../v1/testing";
 import { handleCreateAgent, handleRotateWebhookToken, type InteropSwitch } from "./api";
 import { agentStore } from "./store";
@@ -50,10 +50,18 @@ function recorder(seen: MissionRunArgs[]): MissionRunner {
   };
 }
 
-function hookDeps(seen: MissionRunArgs[] = []): HookDeps {
+function hookDeps(seen: MissionRunArgs[] = [], triggers?: RateLimiter): HookDeps {
   return {
     api: testApiDeps(app, background, {
       runner: () => ({ execution: "live", run: recorder(seen) }),
+      ...(triggers === undefined
+        ? {}
+        : {
+            agentLimits: {
+              changes: createRateLimiter({ limit: 500, windowMs: 3_600_000 }),
+              triggers,
+            },
+          }),
     }),
     ...ON,
     hookLimiter: createRateLimiter({ limit: AGENT_HOOK_RUNS_PER_HOUR, windowMs: 3_600_000 }),
@@ -145,6 +153,27 @@ describe("webhook trigger", () => {
     await background.settle();
   });
 
+  it("hooks of every agent in a workspace share one hourly ceiling", async () => {
+    const { session, agent, token } = await agentWithToken("shared-a");
+    const store = agentStore(app, session);
+    const second = await store.create(spec("shared-b"));
+    const secondToken = await store.rotateWebhookToken(second.id);
+    const deps = hookDeps([], createRateLimiter({ limit: 3, windowMs: 3_600_000 }));
+    expect((await handleAgentHook(hook(agent.id, token), agent.id, deps)).status).toBe(202);
+    expect((await handleAgentHook(hook(agent.id, token), agent.id, deps)).status).toBe(202);
+    expect((await handleAgentHook(hook(second.id, secondToken), second.id, deps)).status).toBe(202);
+    const refused = await handleAgentHook(hook(second.id, secondToken), second.id, deps);
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    const body = (await refused.json()) as { error: { message: string } };
+    expect(body.error.message).toBe("Busy right now, try again in a minute.");
+    const other = await agentWithToken("shared-other");
+    expect(
+      (await handleAgentHook(hook(other.agent.id, other.token), other.agent.id, deps)).status,
+    ).toBe(202);
+    await background.settle();
+  });
+
   it("creates a trigger token from the browser session, shown once, that the hook accepts", async () => {
     const deps = hookDeps();
     const browser = (path: string, cookie: string | null, body?: unknown) =>
@@ -216,6 +245,18 @@ describe("schedule trigger", () => {
     const nextDay = new Date(now.getTime() + 86_400_000);
     expect(await runDueScheduledAgents(app, nextDay, deps)).toBe(1);
     await background.settle();
+  });
+
+  it("a scheduled run takes from the workspace's trigger budget", async () => {
+    const { agent } = await agentWithToken("budgeted-daily", {
+      triggers: [{ kind: "schedule", time: "09:00", timezone: "UTC" }],
+    });
+    const spent = createRateLimiter({ limit: 1, windowMs: 3_600_000 });
+    expect(spent.take(agent.workspaceId).ok).toBe(true);
+    const deps = hookDeps([], spent).api;
+    const now = new Date(agent.createdAt.getTime() + 2 * 86_400_000);
+    now.setUTCHours(18, 0, 0, 0);
+    expect(await runDueScheduledAgents(app, now, deps)).toBe(0);
   });
 
   it("the daily sweep adds the scheduled runs it started to its report, only while triggers are on", async () => {

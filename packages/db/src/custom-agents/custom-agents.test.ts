@@ -15,6 +15,7 @@ import {
 } from "../testing/pglite";
 import {
   AGENT_WEBHOOK_TOKEN_PREFIX,
+  AgentLimitError,
   AgentNotFoundError,
   AgentSlugTakenError,
   AgentVersionConflictError,
@@ -24,6 +25,7 @@ import {
   dueScheduledAgents,
   getCustomAgent,
   listCustomAgents,
+  MAX_ACTIVE_CUSTOM_AGENTS,
   resolveAgentWebhookToken,
   rotateAgentWebhookToken,
   updateCustomAgent,
@@ -270,6 +272,28 @@ describe("custom agents", () => {
     expect((await asApp(() => dueScheduledAgents(db, nextDay))).map((row) => row.agentId)).toEqual([
       morning.id,
     ]);
+  });
+
+  it("refuses an agent past the workspace's active agent limit until one is archived", async () => {
+    expect(MAX_ACTIVE_CUSTOM_AGENTS).toBe(25);
+    const guest = await asApp(() => createGuestWorkspace(db));
+    const saved: string[] = [];
+    for (let index = 0; index < MAX_ACTIVE_CUSTOM_AGENTS; index += 1)
+      saved.push(
+        (await asApp(() => createCustomAgent(db, guest, spec(`capped-${String(index)}`)))).id,
+      );
+    await expect(
+      asApp(() => createCustomAgent(db, guest, spec("one-too-many"))),
+    ).rejects.toBeInstanceOf(AgentLimitError);
+    expect((await asApp(() => listCustomAgents(db, guest))).length).toBe(MAX_ACTIVE_CUSTOM_AGENTS);
+    const other = await asApp(() => createGuestWorkspace(db));
+    await expect(
+      asApp(() => createCustomAgent(db, other, spec("elsewhere"))),
+    ).resolves.toBeDefined();
+    expect(await asApp(() => archiveCustomAgent(db, guest, saved[0] ?? ""))).toBe(true);
+    await expect(
+      asApp(() => createCustomAgent(db, guest, spec("one-too-many"))),
+    ).resolves.toMatchObject({ slug: "one-too-many" });
   });
 
   it("works for a no-login workspace", async () => {
