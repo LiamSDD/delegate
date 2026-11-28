@@ -4,7 +4,7 @@ import { createRunContext, type RunContext } from "../agent/context";
 import { createRunEmitter } from "../agent/emitter";
 import { Budget } from "../budget";
 import { type RunEventDraft } from "../events";
-import { parseModelsConfig, type ModelsConfig } from "../models";
+import { parseModelsConfig, type ChainEntry, type ModelsConfig } from "../models";
 import { type ToolApprovalGate } from "../tools/approvals";
 import {
   type ModelProvider,
@@ -100,6 +100,7 @@ export interface TestRun {
 
 export function testRun(options: {
   provider: ModelProvider;
+  createProvider?: (entry: ChainEntry) => ModelProvider;
   config?: ModelsConfig;
   policies?: Policy[];
   maxTokens?: number;
@@ -126,7 +127,7 @@ export function testRun(options: {
       steps: {},
     }),
     policies: options.policies ?? [defaultPolicy],
-    createProvider: () => options.provider,
+    createProvider: options.createProvider ?? (() => options.provider),
     now: () => new Date(clock()),
     sleep: (ms) => {
       sleeps.push(ms);

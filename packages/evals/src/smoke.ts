@@ -13,7 +13,7 @@ export interface SmokeLine {
   detail: string;
 }
 
-function smokeCase(mission: EvalMission): string {
+export function smokeCase(mission: EvalMission): string {
   const cases = missionAdapter(mission).loadCases();
   const chosen = cases.find((c) => c.tags.includes("gate")) ?? cases[0];
   if (chosen === undefined) throw new Error(`${mission} has no cases`);
