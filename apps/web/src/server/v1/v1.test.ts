@@ -8,6 +8,7 @@ import {
   ErrorEnvelopeSchema,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_REPLAYED_HEADER,
+  META_OPERATION_IDS,
   MISSION_IDS,
   OPERATIONS,
   PlanDecisionResultSchema,
@@ -144,7 +145,7 @@ describe("v1 authentication", () => {
       ["DELETE", `/agents/${run.id}`],
       ["POST", `/agents/${run.id}/runs`, { message: "hi" }],
     ];
-    expect(calls).toHaveLength(Object.keys(OPERATIONS).length - 1);
+    expect(calls).toHaveLength(Object.keys(OPERATIONS).length - META_OPERATION_IDS.length);
     for (const bad of ["nope", `${token.slice(0, -2)}xx`, ""]) {
       for (const [method, path, body] of calls) {
         const response = await send(method, path, { token: bad, body });

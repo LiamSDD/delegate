@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { API_ERROR_CODES, API_ERROR_STATUS } from "./errors";
 import { COMPONENT_SCHEMAS, buildOpenApiDocument, openApiRoutes } from "./openapi";
-import { OPERATION_IDS, OPERATIONS, operationErrors, operationPath } from "./operations";
+import {
+  META_OPERATION_IDS,
+  OPERATION_IDS,
+  OPERATIONS,
+  operationErrors,
+  operationPath,
+} from "./operations";
 import { WEBHOOK_EVENT_TYPES } from "./webhooks";
 
 const document = buildOpenApiDocument();
@@ -89,13 +95,15 @@ describe("OpenAPI document", () => {
     }
   });
 
-  it("requires a bearer token everywhere except for the document itself", () => {
+  it("requires a bearer token everywhere except for the documents themselves", () => {
     for (const id of OPERATION_IDS) {
       const spec = OPERATIONS[id];
       const operation = document.paths[spec.path]?.[spec.method.toLowerCase()];
       expect(operation?.security, id).toEqual(spec.authenticated ? [{ bearerAuth: [] }] : []);
     }
-    expect(OPERATION_IDS.filter((id) => !OPERATIONS[id].authenticated)).toEqual(["getOpenApi"]);
+    expect(OPERATION_IDS.filter((id) => !OPERATIONS[id].authenticated)).toEqual([
+      ...META_OPERATION_IDS,
+    ]);
   });
 
   it("offers Idempotency-Key on every POST and nowhere else", () => {

@@ -3,6 +3,7 @@
 Everything the web app does with runs can be done over HTTP: start a mission, follow it, decide its plan, read its deliverable, and talk to the assistants it built. The API is versioned under `/api/v1`; its shapes come from one set of schemas that the server, the SDK and the OpenAPI document share ([ADR 0018](../adr/0018-platform-interfaces.md)).
 
 - OpenAPI 3.1: `GET /api/v1/openapi.json` (no token needed)
+- OpenAPI 3.0 and Swagger 2.0, for importers that do not read 3.1: `GET /api/v1/openapi-3.0.json` and `GET /api/v1/swagger.json`, generated from the 3.1 document with the same `operationId`s (off until this deployment switches them on)
 - TypeScript SDK: `@delegate/sdk`
 - CLI: [`delegate`](./cli.md)
 - Push instead of polling: [webhooks](./webhooks.md)
@@ -100,6 +101,8 @@ Another workspace's run is `not_found`, not `forbidden`: the API does not reveal
 | `DELETE /api/v1/agents/{agentId}` | Archive it (204); its trigger token stops working |
 | `POST /api/v1/agents/{agentId}/runs` | Send it a message (`{ "message": "..." }`); the saved definition is the one that runs |
 | `GET /api/v1/openapi.json` | This API as OpenAPI 3.1 |
+| `GET /api/v1/openapi-3.0.json` | This API as OpenAPI 3.0.3; webhooks under `x-webhooks` |
+| `GET /api/v1/swagger.json` | This API as Swagger 2.0, for Power Automate and Copilot Studio custom connectors |
 
 Approving side effects (a connector tool call, opening a pull request) is deliberately **not** in the API. Those decisions are made by a person in the web app, where the full arguments or the diff are shown. A run that waits for one lists it in `pendingApprovals` and links to the page in `webUrl`.
 

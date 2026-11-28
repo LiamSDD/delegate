@@ -1,8 +1,8 @@
-import type { OperationId } from "@delegate/sdk/contract";
+import type { MetaOperationId, OperationId } from "@delegate/sdk/contract";
 
 import { v1Deps } from "./deps";
 import type { AuthenticatedOperationId } from "./handlers";
-import { handleOpenApi, handleUnknownRoute, handleV1 } from "./router";
+import { handleMetaDocument, handleUnknownRoute, handleV1 } from "./router";
 
 type RawParams = Record<string, string | string[] | undefined>;
 
@@ -31,10 +31,11 @@ export function v1Route(id: AuthenticatedOperationId): V1RouteHandler {
   );
 }
 
-export function v1OpenApiRoute(): V1RouteHandler {
-  return Object.assign(() => Promise.resolve(handleOpenApi()), {
-    operationId: "getOpenApi" as const,
-  });
+export function v1OpenApiRoute(id: MetaOperationId = "getOpenApi"): V1RouteHandler {
+  return Object.assign(
+    (request: Request) => Promise.resolve(handleMetaDocument(id, request, { env: process.env })),
+    { operationId: id },
+  );
 }
 
 export function v1UnknownRoute(): (request: Request) => Promise<Response> {

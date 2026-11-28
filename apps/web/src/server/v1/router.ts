@@ -3,12 +3,19 @@ import {
   buildOpenApiDocument,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_REPLAYED_HEADER,
+  type MetaOperationId,
+  type OpenApiDocument,
   OPERATIONS,
   type OperationSpec,
   REQUEST_ID_HEADER,
+  toOpenApi30,
+  toSwagger2,
 } from "@delegate/sdk/contract";
 import type { z } from "zod";
 
+import { isInteropEnabled } from "@/flags";
+
+import type { InteropSwitch } from "../agents/api";
 import { authenticateBearer, bearerToken } from "../api-tokens";
 import { siteOrigin } from "../mcp-endpoint";
 import { flushSoon } from "../webhooks/dispatch";
@@ -210,17 +217,42 @@ export async function handleV1(
 
 export const OPENAPI_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=86400";
 
-const openApi: { json?: string } = {};
+const openApi: { document?: OpenApiDocument; json?: string; json30?: string } = {};
 
-export function handleOpenApi(): Response {
-  openApi.json ??= JSON.stringify(buildOpenApiDocument());
-  return new Response(openApi.json, {
+function openApiDocument(): OpenApiDocument {
+  openApi.document ??= buildOpenApiDocument();
+  return openApi.document;
+}
+
+function documentResponse(json: string): Response {
+  return new Response(json, {
     headers: {
       "Content-Type": "application/json",
       "Cache-Control": OPENAPI_CACHE_CONTROL,
       [REQUEST_ID_HEADER]: newRequestId(),
     },
   });
+}
+
+export function handleOpenApi(): Response {
+  openApi.json ??= JSON.stringify(openApiDocument());
+  return documentResponse(openApi.json);
+}
+
+export function handleMetaDocument(
+  id: MetaOperationId,
+  request: Request,
+  interop: InteropSwitch = { env: process.env },
+): Response {
+  if (id === "getOpenApi") return handleOpenApi();
+  if (!isInteropEnabled("openapiLegacy", interop.env, interop.flags))
+    return handleUnknownRoute(request);
+  if (id === "getOpenApi30") {
+    openApi.json30 ??= JSON.stringify(toOpenApi30(openApiDocument()));
+    return documentResponse(openApi.json30);
+  }
+  const host = new URL(siteOrigin(request)).host;
+  return documentResponse(JSON.stringify(toSwagger2(openApiDocument(), { host })));
 }
 
 const UNKNOWN_ROUTE_ECHO_MAX_CHARS = 120;

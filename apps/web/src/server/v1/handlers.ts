@@ -3,6 +3,7 @@ import {
   API_BASE_PATH,
   type ArtifactRef,
   type ChatAnswer,
+  type MetaOperationId,
   type OperationBody,
   type OperationId,
   type OperationParams,
@@ -82,7 +83,7 @@ export interface V1Deps {
   };
 }
 
-export type AuthenticatedOperationId = Exclude<OperationId, "getOpenApi">;
+export type AuthenticatedOperationId = Exclude<OperationId, MetaOperationId>;
 
 export interface V1Context<Id extends AuthenticatedOperationId> {
   request: Request;

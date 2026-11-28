@@ -110,6 +110,14 @@ export const OpenApiDocumentSchema = z
   .record(z.string(), z.unknown())
   .describe("An OpenAPI 3.1 document.");
 
+export const OpenApi30DocumentSchema = z
+  .record(z.string(), z.unknown())
+  .describe("An OpenAPI 3.0 document.");
+
+export const Swagger2DocumentSchema = z
+  .record(z.string(), z.unknown())
+  .describe("A Swagger 2.0 document.");
+
 export const OPERATIONS = {
   createRun: operation({
     method: "POST",
@@ -583,7 +591,48 @@ export const OPERATIONS = {
     idempotencyKey: false,
     eventStream: null,
   }),
+  getOpenApi30: operation({
+    method: "GET",
+    path: "/openapi-3.0.json",
+    tag: "Meta",
+    summary: "This API as OpenAPI 3.0",
+    description:
+      "The same operations converted to OpenAPI 3.0.3, for importers that do not read 3.1, such as Azure AI Foundry and older code generators. Webhooks are under `x-webhooks`. No token needed. Answers `not_found` while this deployment has it switched off.",
+    params: undefined,
+    query: undefined,
+    body: undefined,
+    bodyRequired: false,
+    maxBodyBytes: 0,
+    response: OpenApi30DocumentSchema,
+    status: 200,
+    errors: ["not_found"],
+    authenticated: false,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
+  getSwagger2: operation({
+    method: "GET",
+    path: "/swagger.json",
+    tag: "Meta",
+    summary: "This API as Swagger 2.0",
+    description:
+      "The same operations converted to Swagger 2.0, for Power Automate and Copilot Studio custom connectors. The bearer token is an `Authorization` header holding `Bearer dlg_…`. No token needed. Answers `not_found` while this deployment has it switched off.",
+    params: undefined,
+    query: undefined,
+    body: undefined,
+    bodyRequired: false,
+    maxBodyBytes: 0,
+    response: Swagger2DocumentSchema,
+    status: 200,
+    errors: ["not_found"],
+    authenticated: false,
+    idempotencyKey: false,
+    eventStream: null,
+  }),
 } as const;
+
+export const META_OPERATION_IDS = ["getOpenApi", "getOpenApi30", "getSwagger2"] as const;
+export type MetaOperationId = (typeof META_OPERATION_IDS)[number];
 
 export type OperationId = keyof typeof OPERATIONS;
 export const OPERATION_IDS = Object.keys(OPERATIONS) as OperationId[];
