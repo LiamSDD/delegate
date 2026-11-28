@@ -1,0 +1,32 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "endpointUrl": "https://delegate.example/api/mcp",
+        "serverTransport": "httpStreamable",
+        "authentication": "bearerAuth",
+        "include": "selected",
+        "includeTools": [
+          "agent_support-bot",
+          "get_run",
+          "wait_for_run"
+        ],
+        "options": {}
+      },
+      "name": "Delegate MCP",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "Delegate"
+        }
+      },
+      "notes": "Bearer Auth credential named Delegate, token <DELEGATE_TOKEN>."
+    }
+  ],
+  "connections": {}
+}

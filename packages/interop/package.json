@@ -12,6 +12,10 @@
     "./a2a": {
       "types": "./src/a2a/index.ts",
       "default": "./src/a2a/index.ts"
+    },
+    "./export": {
+      "types": "./src/export/index.ts",
+      "default": "./src/export/index.ts"
     }
   },
   "scripts": {

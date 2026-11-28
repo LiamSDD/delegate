@@ -1,0 +1,13 @@
+{
+  "mcp": {
+    "servers": {
+      "delegate": {
+        "url": "https://delegate.example/api/mcp",
+        "transport": "streamable-http",
+        "headers": {
+          "Authorization": "Bearer <DELEGATE_TOKEN>"
+        }
+      }
+    }
+  }
+}
