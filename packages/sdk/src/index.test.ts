@@ -692,3 +692,76 @@ describe("methods kept for the MCP server", () => {
     expect(client.runUrl(RUN_ID)).toBe(`${BASE}/runs/${RUN_ID}`);
   });
 });
+
+describe("modelCredentials", () => {
+  const CREDENTIAL_ID = "5e1d2c3b-4a5f-4e6d-8c7b-9a0f1e2d3c4b";
+  const summary = {
+    id: CREDENTIAL_ID,
+    providerId: "openai",
+    label: "Work",
+    keyTail: "1234",
+    fieldNames: ["apiKey"],
+    createdAt: "2026-11-28T10:00:00.000Z",
+    expiresAt: null,
+    lastStatus: "valid",
+  };
+  const check = { status: "valid", message: "OpenAI accepted this key.", models: [], warnings: [] };
+
+  it("sdk create posts to /api/v1/model-credentials", async () => {
+    const { client, calls } = clientFor(() => Response.json({ summary, check }, { status: 201 }));
+    const saved = await client.modelCredentials.create({
+      providerId: "openai",
+      label: "Work",
+      values: { apiKey: "k" },
+    });
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url.pathname).toBe("/api/v1/model-credentials");
+    expect(calls[0]?.body).toEqual({
+      providerId: "openai",
+      label: "Work",
+      values: { apiKey: "k" },
+    });
+    expect(saved.summary.keyTail).toBe("1234");
+  });
+
+  it("tests, deletes and sets roles on the documented paths", async () => {
+    const overview = {
+      credentials: [summary],
+      roles: {
+        planner: [],
+        worker: [{ credentialId: CREDENTIAL_ID, model: "gpt-6.2-astra" }],
+        fast: [],
+      },
+      settings: {
+        fallbackToFree: false,
+        useFreeModels: false,
+        runCapUsd: 2,
+        monthCapUsd: 20,
+        unpricedTokenCap: 300000,
+        monthSpentUsd: 0,
+      },
+    };
+    const { client, calls } = clientFor((call) => {
+      if (call.method === "DELETE") return Response.json({ deleted: true });
+      if (call.url.pathname.endsWith("/test")) return Response.json({ check });
+      return Response.json(overview);
+    });
+    expect((await client.modelCredentials.test(CREDENTIAL_ID)).status).toBe("valid");
+    expect(await client.modelCredentials.delete(CREDENTIAL_ID)).toBe(true);
+    await client.modelCredentials.setRoles({
+      roles: overview.roles,
+      fallbackToFree: false,
+      useFreeModels: true,
+      runCapUsd: 2,
+      monthCapUsd: 20,
+      unpricedTokenCap: 300000,
+    });
+    expect((await client.modelCredentials.list()).roles.worker[0]?.model).toBe("gpt-6.2-astra");
+    expect(calls.map((call) => `${call.method} ${call.url.pathname}`)).toEqual([
+      `POST /api/v1/model-credentials/${CREDENTIAL_ID}/test`,
+      `DELETE /api/v1/model-credentials/${CREDENTIAL_ID}`,
+      "PUT /api/v1/model-credentials/settings",
+      "GET /api/v1/model-credentials",
+    ]);
+  });
+});

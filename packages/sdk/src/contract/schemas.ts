@@ -558,3 +558,125 @@ export const SSE_CONTROL_EVENTS = [
   "stream.end",
   "stream.error",
 ] as const;
+
+export const MODEL_CREDENTIAL_STATUSES = [
+  "valid",
+  "invalid",
+  "no_credit",
+  "needs_field",
+  "unreachable",
+] as const;
+
+export const ModelCredentialIdParamsSchema = z.strictObject({
+  credentialId: z.uuid().describe("The saved model key's id."),
+});
+
+export const SaveModelCredentialRequestSchema = z
+  .strictObject({
+    providerId: z
+      .string()
+      .regex(/^[a-z0-9-]{1,64}$/)
+      .describe("A provider id from the catalogue, for example `anthropic` or `openai`."),
+    label: z.string().trim().min(1).max(60).describe("A name you will recognise."),
+    values: z
+      .record(z.string().regex(/^[A-Za-z]{1,32}$/), z.string().max(8192))
+      .describe(
+        "The provider's fields by name (`apiKey`, `region`, `endpoint`…). Values are sealed on the server and never returned.",
+      ),
+  })
+  .describe("A model key to save for this workspace.");
+export type SaveModelCredentialRequest = z.input<typeof SaveModelCredentialRequestSchema>;
+
+export const ModelCredentialSummarySchema = z.object({
+  id: z.uuid(),
+  providerId: z.string(),
+  label: z.string(),
+  keyTail: z.string().describe("The last four characters of the key, for recognition."),
+  fieldNames: z.array(z.string()),
+  createdAt: z.string(),
+  expiresAt: z.string().nullable().describe("Set for guest workspaces, which keep keys 7 days."),
+  lastStatus: z.enum(MODEL_CREDENTIAL_STATUSES).nullable(),
+});
+export type ModelCredentialSummary = z.infer<typeof ModelCredentialSummarySchema>;
+
+export const ModelCredentialCheckSchema = z.object({
+  status: z.enum(MODEL_CREDENTIAL_STATUSES),
+  message: z.string(),
+  models: z
+    .array(z.string())
+    .describe("Model ids the key can see, fetched live from the provider."),
+  credit: z
+    .object({
+      remaining: z.number().nullable(),
+      currency: z.string().nullable(),
+      freeDailyRemaining: z.number().optional(),
+    })
+    .optional(),
+  warnings: z.array(z.string()),
+});
+export type ModelCredentialCheck = z.infer<typeof ModelCredentialCheckSchema>;
+
+export const SavedModelCredentialSchema = z.object({
+  summary: ModelCredentialSummarySchema,
+  check: ModelCredentialCheckSchema,
+});
+
+export const ModelCredentialTestSchema = z.object({ check: ModelCredentialCheckSchema });
+
+export const DeletedSchema = z.object({ deleted: z.literal(true) });
+
+const RoleModelSchema = z.strictObject({
+  credentialId: z.uuid(),
+  model: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .describe("Any model id the provider serves, including new ones."),
+  contextWindow: z.number().int().positive().max(100_000_000).optional(),
+  supportsTools: z.boolean().optional(),
+});
+
+export const ModelSettingsRequestSchema = z
+  .strictObject({
+    roles: z.strictObject({
+      planner: z.array(RoleModelSchema).max(3),
+      worker: z.array(RoleModelSchema).max(3),
+      fast: z.array(RoleModelSchema).max(3),
+    }),
+    fallbackToFree: z
+      .boolean()
+      .describe("When a saved model fails, try the free models instead of failing the run."),
+    useFreeModels: z
+      .boolean()
+      .describe("Ignore every saved key and use the free models across the whole workspace."),
+    runCapUsd: z.number().min(0.1).max(500),
+    monthCapUsd: z.number().min(1).max(5000),
+    unpricedTokenCap: z.number().int().min(10_000).max(2_000_000),
+  })
+  .refine((body) => body.runCapUsd <= body.monthCapUsd, {
+    error: "The run cap cannot be above the month cap.",
+    path: ["runCapUsd"],
+  })
+  .describe("Which saved model each role uses, the free-models switches and the spend caps.");
+export type ModelSettingsRequest = z.input<typeof ModelSettingsRequestSchema>;
+
+export const ModelsOverviewSchema = z.object({
+  credentials: z.array(ModelCredentialSummarySchema),
+  roles: z.object({
+    planner: z.array(z.object({ credentialId: z.string(), model: z.string() })),
+    worker: z.array(z.object({ credentialId: z.string(), model: z.string() })),
+    fast: z.array(z.object({ credentialId: z.string(), model: z.string() })),
+  }),
+  settings: z
+    .object({
+      fallbackToFree: z.boolean(),
+      useFreeModels: z.boolean(),
+      runCapUsd: z.number(),
+      monthCapUsd: z.number(),
+      unpricedTokenCap: z.number(),
+      monthSpentUsd: z.number(),
+    })
+    .nullable(),
+});
+export type ModelsOverview = z.infer<typeof ModelsOverviewSchema>;

@@ -1,6 +1,6 @@
 import { assistantStores } from "../assistants";
 import { chatDeps } from "../chat-deps";
-import { apiDeps } from "../deps";
+import { apiDeps, modelSettingsDeps } from "../deps";
 import type { V1Deps } from "./handlers";
 import { v1RequestLimiter } from "./rate-limit";
 
@@ -10,5 +10,6 @@ export function v1Deps(): V1Deps {
     api: apiDeps(),
     limiter: v1RequestLimiter(),
     chat: { limiter: chat.guestLimiter, answer: chat.answer, stores: assistantStores },
+    models: modelSettingsDeps(),
   };
 }

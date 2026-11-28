@@ -34,7 +34,7 @@ describe("docs/guides/api.md", () => {
   });
 
   it("lists every operation, and no operation the contract does not have", () => {
-    const documented = [...guide.matchAll(/^\| `(GET|POST) (\/api\/v1[^`]*)` \|/gm)].map(
+    const documented = [...guide.matchAll(/^\| `(GET|POST|PUT|DELETE) (\/api\/v1[^`]*)` \|/gm)].map(
       (match) => `${match[1] ?? ""} ${match[2] ?? ""}`,
     );
     const contract = Object.values(OPERATIONS).map(

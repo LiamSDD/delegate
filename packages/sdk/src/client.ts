@@ -45,6 +45,11 @@ import {
   type RunStatus,
   type RunSummary,
   isTerminalEventType,
+  type ModelCredentialCheck,
+  type ModelCredentialSummary,
+  type ModelSettingsRequest,
+  type ModelsOverview,
+  type SaveModelCredentialRequest,
 } from "./contract/schemas";
 import {
   DelegateApiError,
@@ -139,11 +144,29 @@ export interface AssistantsApi {
   ): AsyncGenerator<ChatStreamEvent>;
 }
 
+export interface ModelCredentialsApi {
+  list(options?: Pick<RequestOptions, "signal">): Promise<ModelsOverview>;
+  create(
+    body: SaveModelCredentialRequest,
+    options?: Pick<RequestOptions, "signal">,
+  ): Promise<{ summary: ModelCredentialSummary; check: ModelCredentialCheck }>;
+  test(
+    credentialId: string,
+    options?: Pick<RequestOptions, "signal">,
+  ): Promise<ModelCredentialCheck>;
+  delete(credentialId: string, options?: Pick<RequestOptions, "signal">): Promise<boolean>;
+  setRoles(
+    body: ModelSettingsRequest,
+    options?: Pick<RequestOptions, "signal">,
+  ): Promise<ModelsOverview>;
+}
+
 export interface DelegateClient {
   readonly baseUrl: string;
   readonly runs: RunsApi;
   readonly artifacts: ArtifactsApi;
   readonly assistants: AssistantsApi;
+  readonly modelCredentials: ModelCredentialsApi;
   waitForRun(runId: string, options?: WaitForRunOptions): Promise<Run>;
   openapi(options?: Pick<RequestOptions, "signal">): Promise<Record<string, unknown>>;
   rateLimit(): RateLimitState | null;
@@ -564,11 +587,24 @@ export function createDelegateClient(options: DelegateClientOptions): DelegateCl
     },
   };
 
+  const modelCredentials: ModelCredentialsApi = {
+    list: (options) => call("listModelCredentials", { signal: options?.signal }),
+    create: (body, options) => call("createModelCredential", { body, signal: options?.signal }),
+    test: async (credentialId, options) =>
+      (await call("testModelCredential", { params: { credentialId }, signal: options?.signal }))
+        .check,
+    delete: async (credentialId, options) =>
+      (await call("deleteModelCredential", { params: { credentialId }, signal: options?.signal }))
+        .deleted,
+    setRoles: (body, options) => call("setModelSettings", { body, signal: options?.signal }),
+  };
+
   return {
     baseUrl,
     runs,
     artifacts,
     assistants,
+    modelCredentials,
     waitForRun,
     openapi: (options) => call("getOpenApi", { signal: options?.signal }),
     rateLimit: () => lastRateLimit,

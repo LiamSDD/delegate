@@ -37,12 +37,25 @@ import {
 } from "../runs";
 import type { RateLimiter } from "../session";
 import { createRunEventStream, parseResumeSeq, SSE_HEADERS } from "../sse";
+import { isByokEnabled } from "@/flags";
+
+import {
+  assignRoleModels,
+  deleteCredential,
+  ModelCredentialError,
+  modelsOverview,
+  saveCredential,
+  testCredential,
+  updateModelSettings,
+  type StoreDeps,
+} from "../model-credentials";
 import { fromLegacyResponse, V1Error, zodIssues } from "./errors";
 import type { RequestLimiter } from "./rate-limit";
 import { listRunsPage } from "./run-list";
 
 export interface V1Deps {
   api: ApiDeps;
+  models?: { env: Record<string, string | undefined>; store: (app: AppDatabase) => StoreDeps };
   limiter: RequestLimiter;
   chat: {
     limiter: RateLimiter;
@@ -364,6 +377,75 @@ const chatWithAssistant: Handler<"chatWithAssistant"> = async (ctx) => {
   return { body: await collectAnswer(events) };
 };
 
+function modelStore(ctx: AnyContext): StoreDeps {
+  const models = ctx.deps.models;
+  if (models === undefined || !isByokEnabled(models.env))
+    throw new V1Error("not_found", "Model keys are not available on this deployment.");
+  return models.store(ctx.app);
+}
+
+function modelStoreError(failure: unknown): never {
+  if (failure instanceof ModelCredentialError) {
+    if (failure.code === "encryption_key_missing")
+      throw new V1Error("unavailable", failure.message);
+    if (failure.code === "not_found") throw notFound("model key");
+    throw new V1Error("invalid_request", failure.message);
+  }
+  if (failure instanceof Error && failure.message.startsWith("Unknown provider"))
+    throw new V1Error("invalid_request", failure.message);
+  throw failure;
+}
+
+const listModelCredentials: Handler<"listModelCredentials"> = async (ctx) => ({
+  body: await modelsOverview(modelStore(ctx), ctx.session, new Date()),
+});
+
+const createModelCredential: Handler<"createModelCredential"> = async (ctx) => {
+  const store = modelStore(ctx);
+  try {
+    return {
+      body: await saveCredential(store, {
+        workspaceId: ctx.session.workspaceId,
+        actorId: ctx.session.userId,
+        providerId: ctx.body.providerId,
+        label: ctx.body.label,
+        values: ctx.body.values,
+      }),
+    };
+  } catch (failure) {
+    return modelStoreError(failure);
+  }
+};
+
+const testModelCredential: Handler<"testModelCredential"> = async (ctx) => {
+  const store = modelStore(ctx);
+  try {
+    return { body: { check: await testCredential(store, ctx.session, ctx.params.credentialId) } };
+  } catch (failure) {
+    return modelStoreError(failure);
+  }
+};
+
+const deleteModelCredential: Handler<"deleteModelCredential"> = async (ctx) => {
+  const store = modelStore(ctx);
+  if (!(await deleteCredential(store, ctx.session, ctx.params.credentialId)))
+    throw notFound("model key");
+  return { body: { deleted: true } };
+};
+
+const setModelSettings: Handler<"setModelSettings"> = async (ctx) => {
+  const store = modelStore(ctx);
+  try {
+    await assignRoleModels(store, ctx.session, ctx.body.roles);
+  } catch (failure) {
+    if (failure instanceof ModelCredentialError && failure.code === "not_found")
+      throw new V1Error("invalid_request", "Unknown credential.");
+    return modelStoreError(failure);
+  }
+  await updateModelSettings(store, ctx.session, ctx.body);
+  return { body: await modelsOverview(store, ctx.session, new Date()) };
+};
+
 export const HANDLERS: { [Id in AuthenticatedOperationId]: Handler<Id> } = {
   createRun,
   listRuns,
@@ -376,4 +458,9 @@ export const HANDLERS: { [Id in AuthenticatedOperationId]: Handler<Id> } = {
   getArtifact,
   listAssistants: listAssistantsHandler,
   chatWithAssistant,
+  listModelCredentials,
+  createModelCredential,
+  testModelCredential,
+  deleteModelCredential,
+  setModelSettings,
 };

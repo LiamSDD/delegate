@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import {
   ArtifactListSchema,
   ArtifactSchema,
@@ -19,6 +21,7 @@ import {
 import { parseSse } from "@delegate/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import { createSecretBox } from "../secrets";
 import { handleCreateRun } from "../api";
 import { revokeApiToken } from "../api-tokens";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
@@ -64,7 +67,7 @@ function deps(overrides: Parameters<typeof testV1Deps>[2] = {}): V1Deps {
 }
 
 function send(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
   options: SendOptions = {},
   using: V1Deps = deps(),
@@ -117,7 +120,7 @@ describe("v1 authentication", () => {
   it("rejects malformed, unknown and revoked tokens on every operation", async () => {
     const { session, token, tokenId } = await workspaceWithToken(app);
     const run = await createRun(token, XRAY);
-    const calls: ["GET" | "POST", string, unknown?][] = [
+    const calls: ["GET" | "POST" | "PUT" | "DELETE", string, unknown?][] = [
       ["POST", "/runs", XRAY],
       ["GET", "/runs"],
       ["GET", `/runs/${run.id}`],
@@ -129,6 +132,11 @@ describe("v1 authentication", () => {
       ["GET", `/runs/${run.id}/artifacts/brief`],
       ["GET", "/assistants"],
       ["POST", `/assistants/${run.id}/chat`, { question: "hi" }],
+      ["GET", "/model-credentials"],
+      ["POST", "/model-credentials", { providerId: "openai", label: "x", values: {} }],
+      ["POST", `/model-credentials/${run.id}/test`],
+      ["DELETE", `/model-credentials/${run.id}`],
+      ["PUT", "/model-credentials/settings", {}],
     ];
     expect(calls).toHaveLength(Object.keys(OPERATIONS).length - 1);
     for (const bad of ["nope", `${token.slice(0, -2)}xx`, ""]) {
@@ -911,5 +919,78 @@ describe("the unversioned routes", () => {
     );
     expect(response.status).toBe(201);
     expect(Object.keys((await response.json()) as object)).toContain("runId");
+  });
+});
+
+describe("v1 model credentials", () => {
+  const KEY = ["sk-proj-", "abcd1234"].join("");
+  const modelDeps = (env: Record<string, string | undefined> = { DELEGATE_BYOK: "1" }) => ({
+    ...deps(),
+    models: {
+      env,
+      store: (database: typeof app) => ({
+        app: database,
+        box: createSecretBox(randomBytes(32)),
+        fetchImpl: () =>
+          Promise.resolve(new Response(JSON.stringify({ data: [{ id: "gpt-6.2-astra" }] }))),
+      }),
+    },
+  });
+
+  it("saves, lists, routes, tests and deletes a key with a token, never echoing it", async () => {
+    const { token } = await workspaceWithToken(app);
+    const using = modelDeps();
+    const created = await send(
+      "POST",
+      "/model-credentials",
+      { token, body: { providerId: "openai", label: "Work", values: { apiKey: KEY } } },
+      using,
+    );
+    expect(created.status).toBe(201);
+    const text = await created.text();
+    expect(text).not.toContain(KEY);
+    const { summary } = JSON.parse(text) as { summary: { id: string; keyTail: string } };
+    expect(summary.keyTail).toBe("1234");
+    const settings = await send(
+      "PUT",
+      "/model-credentials/settings",
+      {
+        token,
+        body: {
+          roles: {
+            planner: [],
+            worker: [{ credentialId: summary.id, model: "gpt-6.2-astra" }],
+            fast: [],
+          },
+          fallbackToFree: false,
+          useFreeModels: false,
+          runCapUsd: 2,
+          monthCapUsd: 20,
+          unpricedTokenCap: 300000,
+        },
+      },
+      using,
+    );
+    expect(settings.status).toBe(200);
+    const listed = await send("GET", "/model-credentials", { token }, using);
+    expect(await listed.json()).toMatchObject({
+      roles: { worker: [{ credentialId: summary.id, model: "gpt-6.2-astra" }] },
+    });
+    const deleted = await send("DELETE", `/model-credentials/${summary.id}`, { token }, using);
+    expect(await deleted.json()).toEqual({ deleted: true });
+    expect(
+      (await send("DELETE", `/model-credentials/${summary.id}`, { token }, using)).status,
+    ).toBe(404);
+  });
+
+  it("answers 404 while the flag is off", async () => {
+    const { token } = await workspaceWithToken(app);
+    const response = await send(
+      "GET",
+      "/model-credentials",
+      { token },
+      modelDeps({ NODE_ENV: "production" }),
+    );
+    expect(response.status).toBe(404);
   });
 });
