@@ -6,6 +6,8 @@ export interface RunByokCredential {
   credentialId: string;
   providerId: string;
   values: Readonly<Partial<Record<CredentialFieldName, string>>>;
+  pinnedAddresses?: readonly string[];
+  loopback?: boolean;
 }
 
 export interface RunByokEntry {

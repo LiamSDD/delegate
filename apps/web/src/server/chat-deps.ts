@@ -7,6 +7,7 @@ import { readCookie } from "./api";
 import { assistantStores, ensureLoaded, findAssistant, workspaceKnowledge } from "./assistants";
 import type { ChatDeps } from "./chat";
 import { getAppDatabase } from "./db";
+import { modelEndpointPolicy } from "./deps";
 import { loadRunCredentials } from "./model-credentials";
 import { loadRepoPrompts } from "./runtime-runner";
 import { secretBoxFromEnv } from "./secrets";
@@ -57,7 +58,11 @@ export function chatDeps(): ChatDeps {
       const byok =
         scope !== undefined && isByokEnabled(env)
           ? await getAppDatabase().then((app) =>
-              loadRunCredentials({ app, box: secretBoxFromEnv(env) }, scope, new Date()),
+              loadRunCredentials(
+                { app, box: secretBoxFromEnv(env), endpoint: modelEndpointPolicy(env) },
+                scope,
+                new Date(),
+              ),
             )
           : null;
       yield* answerQuestion({

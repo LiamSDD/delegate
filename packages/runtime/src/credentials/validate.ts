@@ -22,7 +22,7 @@ export interface CredentialCheck {
 export interface ValidateDeps {
   fetchImpl?: typeof fetch;
   now?: () => Date;
-  guardUrl?: (url: string) => Promise<void>;
+  guardUrl?: (url: string) => Promise<typeof fetch | undefined>;
 }
 
 const VALIDATION_TIMEOUT_MS = 10_000;
@@ -242,13 +242,14 @@ export async function validateCredential(
     );
   const secrets = knownSecrets(provider, values);
   let url: string;
+  let guarded: typeof fetch | undefined;
   try {
     url = validationUrl(provider, values);
-    if (provider.custom === true && deps.guardUrl !== undefined) await deps.guardUrl(url);
+    if (provider.custom === true && deps.guardUrl !== undefined) guarded = await deps.guardUrl(url);
   } catch {
     return result("unreachable", "That address is not allowed.", warnings);
   }
-  const fetchImpl = deps.fetchImpl ?? globalThis.fetch;
+  const fetchImpl = guarded ?? deps.fetchImpl ?? globalThis.fetch;
   let response: Response;
   try {
     const headers = await authFor(provider, values, deps).headers({

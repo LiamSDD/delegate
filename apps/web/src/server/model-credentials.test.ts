@@ -253,4 +253,50 @@ describe("model credential store", () => {
       }),
     ).rejects.toBeInstanceOf(ModelCredentialError);
   });
+
+  it("checks a custom endpoint before saving and pins it for runs", async () => {
+    const session = await guest();
+    const endpoint = {
+      production: true,
+      selfHostedOwner: false,
+      resolveDns: (host: string) =>
+        Promise.resolve(host === "models.example" ? ["93.184.216.34"] : ["10.0.0.1"]),
+    };
+    const store = deps({ endpoint });
+    const base = { workspaceId: session.workspaceId, actorId: session.userId, label: "Proxy" };
+    await expect(
+      saveCredential(store, {
+        ...base,
+        providerId: "custom-openai-compatible",
+        values: { baseUrl: "http://169.254.169.254/v1" },
+      }),
+    ).rejects.toMatchObject({ code: "invalid_field", message: "That address is not allowed." });
+    await expect(
+      saveCredential(deps(), {
+        ...base,
+        providerId: "custom-openai-compatible",
+        values: { baseUrl: "https://models.example/v1" },
+      }),
+    ).rejects.toMatchObject({ code: "invalid_field" });
+    const { summary } = await saveCredential(store, {
+      ...base,
+      providerId: "custom-openai-compatible",
+      values: { baseUrl: "https://models.example/v1", apiKey: "k" },
+    });
+    await assignRoleModels(store, session, {
+      planner: [],
+      worker: [{ credentialId: summary.id, model: "my-future-model-9" }],
+      fast: [],
+    });
+    const byok = await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z"));
+    expect(byok?.credentials[0]).toMatchObject({
+      pinnedAddresses: ["93.184.216.34"],
+      loopback: false,
+    });
+    expect(byok?.roles.worker[0]).toMatchObject({
+      model: "my-future-model-9",
+      contextWindow: 128_000,
+      price: null,
+    });
+  });
 });

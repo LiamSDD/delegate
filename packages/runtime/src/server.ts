@@ -82,6 +82,7 @@ export * from "./index";
 export * from "./providers/cloud-auth";
 export * from "./credentials/validate";
 export * from "./byok-provider";
+export * from "./credentials/base-url";
 export {
   createRepoXrayMission,
   runRepoXray,
@@ -288,7 +289,7 @@ export function loadCompanyXrayPrompts(): Pick<
 export function byokCredentialFor(
   byok: RunByok | undefined,
   entry: ChainEntry,
-): { providerId: string; values: CredentialValues } | undefined {
+): RunByok["credentials"][number] | undefined {
   if (entry.credentialId === undefined || byok === undefined) return undefined;
   return byok.credentials.find((credential) => credential.credentialId === entry.credentialId);
 }
@@ -303,7 +304,12 @@ export function createServerProvider(
   entry: ChainEntry,
   env: Env,
   fetchImpl?: typeof fetch,
-  credential?: { providerId: string; values: CredentialValues },
+  credential?: {
+    providerId: string;
+    values: CredentialValues;
+    pinnedAddresses?: readonly string[];
+    loopback?: boolean;
+  },
 ): ModelProvider {
   if (entry.credentialId !== undefined) {
     if (credential === undefined)

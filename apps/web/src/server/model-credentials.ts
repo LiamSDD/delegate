@@ -20,8 +20,12 @@ import {
   type RunByokEntry,
 } from "@delegate/runtime";
 import {
+  baseUrlFor,
+  CustomBaseUrlError,
   missingFields,
+  pinnedFetchFor,
   validateCredential,
+  validateCustomBaseUrl,
   type CredentialCheck,
   type CredentialValues,
 } from "@delegate/runtime/server";
@@ -35,7 +39,38 @@ export interface StoreDeps {
   box: SecretBox | null;
   fetchImpl?: typeof fetch;
   now?: () => Date;
-  guardUrl?: (url: string) => Promise<void>;
+  endpoint?: {
+    production: boolean;
+    selfHostedOwner: boolean;
+    resolveDns: (host: string) => Promise<string[]>;
+  };
+}
+
+async function checkedEndpoint(
+  deps: StoreDeps,
+  provider: CatalogProvider,
+  values: CredentialValues,
+): Promise<{ addresses: string[]; loopback: boolean; fetchImpl: typeof fetch } | null> {
+  if (provider.custom !== true) return null;
+  if (deps.endpoint === undefined)
+    throw new ModelCredentialError(
+      "invalid_field",
+      "Custom model addresses are not available here.",
+    );
+  try {
+    const checked = await validateCustomBaseUrl(baseUrlFor(provider, values), deps.endpoint);
+    return {
+      addresses: checked.addresses,
+      loopback: checked.loopback,
+      fetchImpl:
+        deps.fetchImpl ??
+        pinnedFetchFor(checked.url, checked.addresses, { loopback: checked.loopback }),
+    };
+  } catch (error) {
+    if (error instanceof CustomBaseUrlError)
+      throw new ModelCredentialError("invalid_field", error.message);
+    throw error;
+  }
 }
 
 export interface StoreScope {
@@ -123,11 +158,11 @@ function summaryOf(row: CredentialRow): CredentialSummary {
   };
 }
 
-function validateDeps(deps: StoreDeps) {
+function validateDeps(deps: StoreDeps, endpoint: { fetchImpl: typeof fetch } | null = null) {
+  const fetchImpl = endpoint?.fetchImpl ?? deps.fetchImpl;
   return {
-    ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+    ...(fetchImpl === undefined ? {} : { fetchImpl }),
     ...(deps.now === undefined ? {} : { now: deps.now }),
-    ...(deps.guardUrl === undefined ? {} : { guardUrl: deps.guardUrl }),
   };
 }
 
@@ -158,7 +193,8 @@ export async function saveCredential(
       "limit",
       `A workspace can save at most ${String(MAX_CREDENTIALS)} model keys.`,
     );
-  const check = await validateCredential(provider, values, validateDeps(deps));
+  const endpoint = await checkedEndpoint(deps, provider, values);
+  const check = await validateCredential(provider, values, validateDeps(deps, endpoint));
   const id = crypto.randomUUID();
   const label = input.label.trim().slice(0, 80) || provider.name;
   const [row] = await withTenant(deps.app.db, input.actorId, (tx) =>
@@ -248,6 +284,22 @@ async function credentialRow(
   return row;
 }
 
+async function validateStored(
+  deps: StoreDeps,
+  providerId: string,
+  values: CredentialValues,
+): Promise<CredentialCheck> {
+  const provider = catalogProvider(loadProviderCatalog(), providerId);
+  try {
+    const endpoint = await checkedEndpoint(deps, provider, values);
+    return await validateCredential(provider, values, validateDeps(deps, endpoint));
+  } catch (error) {
+    if (error instanceof ModelCredentialError)
+      return { status: "unreachable", message: error.message, models: [], warnings: [] };
+    throw error;
+  }
+}
+
 export async function testCredential(
   deps: StoreDeps,
   scope: StoreScope,
@@ -264,11 +316,7 @@ export async function testCredential(
           models: [],
           warnings: [],
         }
-      : await validateCredential(
-          catalogProvider(loadProviderCatalog(), row.providerId),
-          values,
-          validateDeps(deps),
-        );
+      : await validateStored(deps, row.providerId, values);
   await withTenant(deps.app.db, scope.userId, (tx) =>
     tx
       .update(modelCredentials)
@@ -362,11 +410,27 @@ export async function loadRunCredentials(
   }));
   if (loaded.assignments.length === 0 || loaded.settings[0]?.useFreeModels === true) return null;
   const catalog = loadProviderCatalog();
-  const opened = new Map<string, { providerId: string; values: CredentialValues }>();
+  const opened = new Map<string, RunByok["credentials"][number]>();
   for (const row of loaded.credentials) {
     if (row.expiresAt !== null && row.expiresAt.getTime() <= now.getTime()) continue;
     const values = openValues(box, row);
-    if (values !== null) opened.set(row.id, { providerId: row.providerId, values });
+    if (values === null) continue;
+    const provider = catalog.providers.find((candidate) => candidate.id === row.providerId);
+    if (provider === undefined) continue;
+    let endpoint: Awaited<ReturnType<typeof checkedEndpoint>>;
+    try {
+      endpoint = await checkedEndpoint(deps, provider, values);
+    } catch {
+      continue;
+    }
+    opened.set(row.id, {
+      credentialId: row.id,
+      providerId: row.providerId,
+      values,
+      ...(endpoint === null
+        ? {}
+        : { pinnedAddresses: endpoint.addresses, loopback: endpoint.loopback }),
+    });
   }
   const roles: Record<ModelRole, RunByokEntry[]> = { planner: [], worker: [], fast: [] };
   for (const assignment of loaded.assignments) {
@@ -390,13 +454,9 @@ export async function loadRunCredentials(
   const monthCap = settings?.monthCapMicroUsd ?? 20_000_000;
   const spent = loaded.spend[0]?.microUsd ?? 0;
   return {
-    credentials: [...used].map((credentialId) => {
+    credentials: [...used].flatMap((credentialId) => {
       const credential = opened.get(credentialId);
-      return {
-        credentialId,
-        providerId: credential?.providerId ?? "",
-        values: credential?.values ?? {},
-      };
+      return credential === undefined ? [] : [credential];
     }),
     roles,
     fallbackToFree: settings?.fallbackToFree ?? false,

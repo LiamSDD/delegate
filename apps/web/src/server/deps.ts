@@ -1,8 +1,9 @@
 import { createDbPlaybookStore } from "@delegate/db";
 import type { PlaybookStore } from "@delegate/runtime";
+import { systemResolveDns } from "@delegate/runtime/server";
 import { after } from "next/server";
 
-import { isFakeRunnerEnabled, isShipAPrEnabled } from "@/flags";
+import { isFakeRunnerEnabled, isOwnerModeEnabled, isShipAPrEnabled } from "@/flags";
 
 import type { ApiDeps } from "./api";
 import type { ConnectionsDeps } from "./connections-api";
@@ -39,13 +40,25 @@ export function selectRunner(env: Record<string, string | undefined>): {
         mirroredKnowledge(workspaceKnowledge(getAppDatabase, scope), assistantStores().knowledge),
       byok: (scope) =>
         getAppDatabase().then((app) =>
-          loadRunCredentials({ app, box: secretBoxFromEnv(env) }, scope, new Date()),
+          loadRunCredentials(
+            { app, box: secretBoxFromEnv(env), endpoint: modelEndpointPolicy(env) },
+            scope,
+            new Date(),
+          ),
         ),
       settleSpend: (scope, spend) =>
         getAppDatabase().then((app) =>
           settleRunSpend({ app }, { ...scope, ...spend, at: new Date() }),
         ),
     }),
+  };
+}
+
+export function modelEndpointPolicy(env: Record<string, string | undefined>) {
+  return {
+    production: env.NODE_ENV === "production",
+    selfHostedOwner: isOwnerModeEnabled(env),
+    resolveDns: systemResolveDns,
   };
 }
 
