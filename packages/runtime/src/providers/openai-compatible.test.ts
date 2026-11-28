@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { parseModelsConfig, type ChainEntry } from "../models";
 import { ModelRouter } from "../router";
+import { headerAuth, ProviderAuthError } from "./auth";
 import { createOpenAICompatibleProvider } from "./openai-compatible";
 import { SseLimitError, SseLineSplitter, SseTimeoutError, parseSse } from "./sse";
 import {
@@ -709,6 +710,57 @@ describe("OpenAI-compatible adapter", () => {
       role: "assistant",
       content: "Done",
       reasoning_content: "",
+    });
+  });
+});
+
+describe("pluggable auth", () => {
+  it("azure sends api-key and no Authorization", async () => {
+    const seen: Captured[] = [];
+    const provider = createOpenAICompatibleProvider({
+      id: "azure-openai",
+      baseUrl: "https://r.openai.azure.com/openai/v1",
+      auth: headerAuth("api-key", "k"),
+      fetch: fakeFetch(() => sseResponse(fixture("text.sse")), seen),
+    });
+    await collect(provider.stream(request, {}));
+    expect(seen[0]?.headers.get("api-key")).toBe("k");
+    expect(seen[0]?.headers.get("authorization")).toBeNull();
+    expect(seen[0]?.url).toBe("https://r.openai.azure.com/openai/v1/chat/completions");
+  });
+
+  it("signs the exact body it sends and lets auth win over apiKey", async () => {
+    const seen: Captured[] = [];
+    const bodies: string[] = [];
+    const provider = createOpenAICompatibleProvider({
+      id: "bedrock",
+      baseUrl: "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1",
+      apiKey: "ignored",
+      auth: {
+        headers: (input) => {
+          bodies.push(input.body);
+          return Promise.resolve({ authorization: `Signed ${input.method} ${input.url}` });
+        },
+      },
+      fetch: fakeFetch(() => sseResponse(fixture("text.sse")), seen),
+    });
+    await collect(provider.stream(request, {}));
+    expect(seen[0]?.headers.get("authorization")).toBe(
+      "Signed POST https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/chat/completions",
+    );
+    expect(JSON.parse(bodies[0] ?? "{}")).toEqual(seen[0]?.body);
+  });
+
+  it("turns an auth failure into a provider error", async () => {
+    const provider = createOpenAICompatibleProvider({
+      id: "vertex",
+      baseUrl: "https://aiplatform.googleapis.com/v1",
+      auth: { headers: () => Promise.reject(new ProviderAuthError(401, "expired")) },
+      fetch: fakeFetch(() => sseResponse(fixture("text.sse"))),
+    });
+    await expect(collect(provider.stream(request, {}))).rejects.toMatchObject({
+      name: "ProviderHttpError",
+      status: 401,
     });
   });
 });

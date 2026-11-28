@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ProviderAuthError, type ProviderAuth } from "./auth";
 import { SseLimitError, SseTimeoutError, parseSse, readBoundedText } from "./sse";
 import {
   ProviderHttpError,
@@ -25,6 +26,7 @@ export interface OpenAICompatibleOptions {
   baseUrl: string;
   chatPath?: string;
   apiKey?: string;
+  auth?: ProviderAuth;
   fetch?: typeof fetch;
   timeoutMs?: number;
   idleTimeoutMs?: number;
@@ -192,13 +194,23 @@ export function createOpenAICompatibleProvider(options: OpenAICompatibleOptions)
       "content-type": "application/json",
       accept: "text/event-stream",
     };
-    if (options.apiKey !== undefined && options.apiKey !== "")
+    const body = JSON.stringify(toWireBody(request, jsonMode));
+    if (options.auth !== undefined) {
+      try {
+        Object.assign(headers, await options.auth.headers({ method: "POST", url, body }));
+      } catch (error) {
+        clearTimeout(timer);
+        if (error instanceof ProviderAuthError)
+          throw new ProviderHttpError(options.id, error.status, error.message);
+        throw error;
+      }
+    } else if (options.apiKey !== undefined && options.apiKey !== "")
       headers.authorization = `Bearer ${options.apiKey}`;
     try {
       return await fetchImpl(url, {
         method: "POST",
         headers,
-        body: JSON.stringify(toWireBody(request, jsonMode)),
+        body,
         redirect: "error",
         signal,
       });

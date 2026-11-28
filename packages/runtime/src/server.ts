@@ -76,6 +76,7 @@ import { type ToolApprovalGate } from "./tools/approvals";
 import { type RegisteredTool } from "./tools/registry";
 
 export * from "./index";
+export * from "./providers/cloud-auth";
 export {
   createRepoXrayMission,
   runRepoXray,
