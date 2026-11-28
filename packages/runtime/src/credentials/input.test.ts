@@ -14,6 +14,19 @@ describe("normaliseSecretInput", () => {
     expect(normaliseSecretInput('OPENAI_API_KEY="sk-proj-x"\r\n')).toBe("sk-proj-x");
   });
 
+  it("unwraps a shell export line", () => {
+    expect(normaliseSecretInput("export OPENAI_API_KEY=sk-proj-x")).toBe("sk-proj-x");
+    expect(normaliseSecretInput("  export  GROQ_API_KEY='gsk_abc'\n")).toBe("gsk_abc");
+    expect(normaliseSecretInput('export ANTHROPIC_API_KEY = "sk-ant-x"')).toBe("sk-ant-x");
+  });
+
+  it("drops zero-width characters and line breaks a copy left inside the key", () => {
+    expect(normaliseSecretInput("\uFEFFsk-ab\u200Bc\u200D\u2060")).toBe("sk-abc");
+    expect(normaliseSecretInput("sk-proj-abc\ndef\r\nghi")).toBe("sk-proj-abcdefghi");
+    expect(normaliseSecretInput('"sk-proj-abc\n  def"')).toBe("sk-proj-abcdef");
+    expect(normaliseSecretInput("Bearer\u200B sk-abc")).toBe("sk-abc");
+  });
+
   it("keeps a value with unmatched quotes or inner spaces as typed", () => {
     expect(normaliseSecretInput("\"sk-abc'")).toBe("\"sk-abc'");
     expect(normaliseSecretInput("a b")).toBe("a b");

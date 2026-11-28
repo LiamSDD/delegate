@@ -5,8 +5,10 @@ export interface KeyHint {
   message: string;
 }
 
-const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\s*=\s*/;
+const ENV_ASSIGNMENT = /^(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=\s*/;
 const BEARER_PREFIX = /^bearer\s+/i;
+const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF]/g;
+const LINE_BREAK = /\s*[\r\n]+\s*/g;
 
 function unquote(value: string): string {
   const first = value.at(0);
@@ -16,9 +18,9 @@ function unquote(value: string): string {
 }
 
 export function normaliseSecretInput(raw: string): string {
-  let value = raw.trim().replace(ENV_ASSIGNMENT, "");
+  let value = raw.replace(ZERO_WIDTH, "").trim().replace(ENV_ASSIGNMENT, "");
   value = unquote(value.trim()).trim();
-  return value.replace(BEARER_PREFIX, "").trim();
+  return value.replace(BEARER_PREFIX, "").trim().replace(LINE_BREAK, "");
 }
 
 const sentence = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
