@@ -130,5 +130,6 @@ Append one entry per completed task: date, shipped, next, known issues, metrics.
 - **Red team**: new area `build-batch` (12), `studio-code` 30, `studio-fullstack` 13; full suite 452 attacks, 0 succeeded. One real finding fixed: an integration name carrying a key became a variable name (bb-008).
 - **Evals**: `gradeCodeBuild` and 12 template briefs; `pnpm eval:smoke` runs one scripted sandbox build per template.
 - Not verified live: no template has run in a real sandbox (`DELEGATE_SANDBOX=local pnpm --filter @delegate/runtime exec vitest run --config vitest.live.config.ts src/live/studio-templates.live.test.ts`), no real Vercel token or GitHub pull request was used, and the Build all end-to-end test (`build-from-suggestions.spec.ts`) has not run in a browser.
+- Review fixes: code builds are open to every visitor (`CODE_TIER.guests` on); a suggestion whose build failed shows **Build again** and retries on a fresh project; a waiting batch runs again only when something in it is due, and the daily sweep now finishes due batches (`list_stalled_studio_runs` redefined in 0021); briefs no longer list `<NAME>_API_KEY` variables that generated code cannot read; the Autopilot page has Build on its product step; `STUDIO.fullStack` is off until its live run.
 - Migration: `0021_build_batches` (run `sh scripts/neon-migrate.sh` before deploying).
 
