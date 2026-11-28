@@ -125,7 +125,7 @@ Clients that send `initialize` (revisions 2025-03-26 to 2025-11-25) get the SDK 
 
 Where MCP Tasks are switched on too, a client that declares the `io.modelcontextprotocol/tasks` extension gets a task back from `start_mission`, `start_autopilot` and the agent tools. The task id is the run id. `tasks/get` maps the run's state to `working`, `input_required` (a plan or an approval is waiting), `completed`, `failed` or `cancelled`; `tasks/update` accepts a plan decision; `tasks/cancel` cancels the run.
 
-Both are off by default while their red-team area is open.
+Both are switched on, with their red-team cases in the `interop` area (`ix-014` for the header rule).
 
 ## Signing in with OAuth instead of a token
 
