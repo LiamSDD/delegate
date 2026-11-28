@@ -335,8 +335,8 @@ export type RoleModelChoice = Readonly<
     readonly {
       credentialId: string;
       model: string;
-      contextWindow?: number;
-      supportsTools?: boolean;
+      contextWindow?: number | undefined;
+      supportsTools?: boolean | undefined;
     }[]
   >
 >;
@@ -466,4 +466,92 @@ export async function loadRunCredentials(
       unpricedTokens: settings?.unpricedTokenCap ?? 300_000,
     },
   };
+}
+
+export interface ModelSettingsView {
+  fallbackToFree: boolean;
+  useFreeModels: boolean;
+  runCapUsd: number;
+  monthCapUsd: number;
+  unpricedTokenCap: number;
+  monthSpentUsd: number;
+}
+
+export interface ModelsOverview {
+  credentials: CredentialSummary[];
+  roles: Record<ModelRole, { credentialId: string; model: string }[]>;
+  settings: ModelSettingsView;
+}
+
+const usd = (micro: number): number => Math.round(micro) / 1_000_000;
+
+export async function modelsOverview(
+  deps: StoreDeps,
+  scope: StoreScope,
+  now: Date,
+): Promise<ModelsOverview> {
+  const credentials = await listCredentials(deps, scope);
+  const loaded = await withTenant(deps.app.db, scope.userId, async (tx) => ({
+    assignments: await tx
+      .select()
+      .from(modelRoleAssignments)
+      .where(eq(modelRoleAssignments.workspaceId, scope.workspaceId))
+      .orderBy(modelRoleAssignments.role, modelRoleAssignments.position),
+    settings: await tx
+      .select()
+      .from(modelSettings)
+      .where(eq(modelSettings.workspaceId, scope.workspaceId)),
+    spend: await tx
+      .select()
+      .from(modelSpend)
+      .where(
+        and(eq(modelSpend.workspaceId, scope.workspaceId), eq(modelSpend.month, monthStart(now))),
+      ),
+  }));
+  const roles: Record<ModelRole, { credentialId: string; model: string }[]> = {
+    planner: [],
+    worker: [],
+    fast: [],
+  };
+  for (const row of loaded.assignments)
+    roles[row.role].push({ credentialId: row.credentialId, model: row.model });
+  const settings = loaded.settings[0];
+  return {
+    credentials,
+    roles,
+    settings: {
+      fallbackToFree: settings?.fallbackToFree ?? false,
+      useFreeModels: settings?.useFreeModels ?? false,
+      runCapUsd: usd(settings?.runCapMicroUsd ?? 2_000_000),
+      monthCapUsd: usd(settings?.monthCapMicroUsd ?? 20_000_000),
+      unpricedTokenCap: settings?.unpricedTokenCap ?? 300_000,
+      monthSpentUsd: usd(loaded.spend[0]?.microUsd ?? 0),
+    },
+  };
+}
+
+export async function updateModelSettings(
+  deps: StoreDeps,
+  scope: StoreScope,
+  input: {
+    fallbackToFree: boolean;
+    useFreeModels: boolean;
+    runCapUsd: number;
+    monthCapUsd: number;
+    unpricedTokenCap: number;
+  },
+): Promise<void> {
+  const values = {
+    fallbackToFree: input.fallbackToFree,
+    useFreeModels: input.useFreeModels,
+    runCapMicroUsd: Math.round(input.runCapUsd * 1_000_000),
+    monthCapMicroUsd: Math.round(input.monthCapUsd * 1_000_000),
+    unpricedTokenCap: input.unpricedTokenCap,
+  };
+  await withTenant(deps.app.db, scope.userId, (tx) =>
+    tx
+      .insert(modelSettings)
+      .values({ workspaceId: scope.workspaceId, ...values })
+      .onConflictDoUpdate({ target: modelSettings.workspaceId, set: values }),
+  );
 }

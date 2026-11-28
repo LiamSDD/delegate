@@ -23,6 +23,7 @@ import { studioCodeMissionDeps } from "./studio/code-deps";
 import { studioMissionDeps } from "./studio/deps";
 import { studioPublicMissionDeps } from "./studio/public-deps";
 import { loadRunCredentials } from "./model-credentials";
+import type { ModelSettingsDeps } from "./model-settings-api";
 import { settleRunSpend } from "./model-spend";
 import { createToolApprovalGate } from "./tool-approval";
 
@@ -114,5 +115,22 @@ export function connectionsDeps(): ConnectionsDeps {
     connectors: () => connectorDeps(process.env),
     github: () => githubAppConfig(process.env),
     fetch,
+  };
+}
+
+export function modelSettingsDeps(): ModelSettingsDeps {
+  const env = process.env;
+  return {
+    api: {
+      app: getAppDatabase,
+      secret: sessionSecret,
+      production: env.NODE_ENV === "production",
+    },
+    env,
+    store: (app) => ({
+      app,
+      box: secretBoxFromEnv(env),
+      endpoint: modelEndpointPolicy(env),
+    }),
   };
 }

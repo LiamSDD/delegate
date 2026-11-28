@@ -88,9 +88,13 @@ export function guardMutation(request: Request): Response | null {
   return null;
 }
 
+export interface SessionDeps {
+  api: Pick<ApiDeps, "app" | "secret" | "production">;
+}
+
 export async function existingSession(
   request: Request,
-  deps: Pick<ConnectionsDeps, "api">,
+  deps: SessionDeps,
 ): Promise<{ app: AppDatabase; session: GuestSession | null }> {
   const app = await deps.api.app();
   return {
@@ -101,7 +105,7 @@ export async function existingSession(
 
 export async function ensuredSession(
   request: Request,
-  deps: Pick<ConnectionsDeps, "api">,
+  deps: SessionDeps,
 ): Promise<{ app: AppDatabase; session: GuestSession; headers: Record<string, string> }> {
   const app = await deps.api.app();
   const secret = deps.api.secret();

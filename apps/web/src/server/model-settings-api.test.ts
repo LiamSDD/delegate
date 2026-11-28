@@ -1,0 +1,211 @@
+import { randomBytes } from "node:crypto";
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { type AppDatabase, createPgliteAppDatabase } from "./db";
+import {
+  handleDeleteCredential,
+  handleModelsOverview,
+  handleSaveCredential,
+  handleSetRoles,
+  handleTestCredential,
+  type ModelSettingsDeps,
+} from "./model-settings-api";
+import { createSecretBox } from "./secrets";
+import { resolveGuest, signSession } from "./session";
+
+const ORIGIN = "http://localhost:3000";
+const secret = "s".repeat(32);
+const box = createSecretBox(randomBytes(32));
+let app: AppDatabase;
+
+beforeAll(async () => {
+  app = await createPgliteAppDatabase();
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+function deps(env: Record<string, string | undefined> = { DELEGATE_BYOK: "1" }): ModelSettingsDeps {
+  return {
+    api: { app: () => Promise.resolve(app), secret: () => secret, production: false },
+    env,
+    store: (database) => ({
+      app: database,
+      box,
+      fetchImpl: () =>
+        Promise.resolve(new Response(JSON.stringify({ data: [{ id: "gpt-6.2-astra" }] }))),
+    }),
+  };
+}
+
+async function cookieFor() {
+  const { session } = await resolveGuest(app, undefined, secret);
+  return { session, cookie: `delegate_session=${signSession(session, secret)}` };
+}
+
+const request = (path: string, method: string, cookie: string, body?: unknown) =>
+  new Request(`${ORIGIN}${path}`, {
+    method,
+    headers: {
+      origin: ORIGIN,
+      host: "localhost:3000",
+      cookie,
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+const KEY = ["sk-proj-", "abcd1234"].join("");
+
+const roles = (credentialId: string) => ({
+  roles: { planner: [], worker: [{ credentialId, model: "gpt-6.2-astra" }], fast: [] },
+  fallbackToFree: false,
+  useFreeModels: false,
+  runCapUsd: 2,
+  monthCapUsd: 20,
+  unpricedTokenCap: 300_000,
+});
+
+describe("model settings API", () => {
+  it("404 while the flag is off", async () => {
+    const { cookie } = await cookieFor();
+    const off = deps({ NODE_ENV: "production" });
+    expect(
+      (await handleModelsOverview(request("/api/settings/models", "GET", cookie), off)).status,
+    ).toBe(404);
+    expect(
+      (await handleSaveCredential(request("/api/settings/models", "POST", cookie, {}), off)).status,
+    ).toBe(404);
+  });
+
+  it("save returns the summary and the check, never the key", async () => {
+    const { cookie } = await cookieFor();
+    const res = await handleSaveCredential(
+      request("/api/settings/models", "POST", cookie, {
+        providerId: "openai",
+        label: "Work",
+        values: { apiKey: KEY },
+      }),
+      deps(),
+    );
+    expect(res.status).toBe(201);
+    const text = await res.text();
+    expect(text).not.toContain(KEY);
+    const body = JSON.parse(text) as {
+      summary: { keyTail: string; id: string };
+      check: { status: string };
+    };
+    expect(body.summary.keyTail).toBe("1234");
+    expect(body.check.status).toBe("valid");
+    const overview = await handleModelsOverview(
+      request("/api/settings/models", "GET", cookie),
+      deps(),
+    );
+    expect(await overview.text()).not.toContain(KEY);
+  });
+
+  it("sets roles and the free-models toggle, then tests and deletes the key", async () => {
+    const { cookie } = await cookieFor();
+    const saved = (await (
+      await handleSaveCredential(
+        request("/api/settings/models", "POST", cookie, {
+          providerId: "openai",
+          label: "Work",
+          values: { apiKey: KEY },
+        }),
+        deps(),
+      )
+    ).json()) as { summary: { id: string } };
+    const id = saved.summary.id;
+    const set = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", cookie, { ...roles(id), useFreeModels: true }),
+      deps(),
+    );
+    expect(set.status).toBe(200);
+    expect(await set.json()).toMatchObject({
+      roles: { worker: [{ credentialId: id, model: "gpt-6.2-astra" }] },
+      settings: { useFreeModels: true, runCapUsd: 2, monthCapUsd: 20, monthSpentUsd: 0 },
+    });
+    const tested = await handleTestCredential(
+      request(`/api/settings/models/${id}/test`, "POST", cookie),
+      id,
+      deps(),
+    );
+    expect(await tested.json()).toMatchObject({ check: { status: "valid" } });
+    const deleted = await handleDeleteCredential(
+      request(`/api/settings/models/${id}`, "DELETE", cookie),
+      id,
+      deps(),
+    );
+    expect(deleted.status).toBe(200);
+  });
+
+  it("a role pointing at another workspace's credential is refused", async () => {
+    const a = await cookieFor();
+    const b = await cookieFor();
+    const saved = (await (
+      await handleSaveCredential(
+        request("/api/settings/models", "POST", a.cookie, {
+          providerId: "openai",
+          label: "A",
+          values: { apiKey: KEY },
+        }),
+        deps(),
+      )
+    ).json()) as { summary: { id: string } };
+    const res = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", b.cookie, roles(saved.summary.id)),
+      deps(),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: { message: "Unknown credential." } });
+  });
+
+  it("caps are validated", async () => {
+    const { cookie } = await cookieFor();
+    const id = "11111111-1111-4111-8111-111111111111";
+    const zero = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", cookie, { ...roles(id), runCapUsd: 0 }),
+      deps(),
+    );
+    expect(zero.status).toBe(400);
+    expect(JSON.stringify(await zero.json())).toContain("runCapUsd");
+    const inverted = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", cookie, {
+        ...roles(id),
+        runCapUsd: 50,
+        monthCapUsd: 10,
+      }),
+      deps(),
+    );
+    expect(JSON.stringify(await inverted.json())).toContain(
+      "The run cap cannot be above the month cap.",
+    );
+  });
+
+  it("refuses cross-origin writes and unknown fields", async () => {
+    const { cookie } = await cookieFor();
+    const cross = new Request(`${ORIGIN}/api/settings/models`, {
+      method: "POST",
+      headers: {
+        origin: "https://evil.example",
+        host: "localhost:3000",
+        cookie,
+        "content-type": "application/json",
+      },
+      body: "{}",
+    });
+    expect((await handleSaveCredential(cross, deps())).status).toBe(403);
+    const unknown = await handleSaveCredential(
+      request("/api/settings/models", "POST", cookie, {
+        providerId: "openai",
+        label: "x",
+        values: { password: "p" },
+      }),
+      deps(),
+    );
+    expect(unknown.status).toBe(400);
+  });
+});
