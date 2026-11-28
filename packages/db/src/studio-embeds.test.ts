@@ -236,6 +236,33 @@ const resolvedCount = async (embedId: string) =>
     )
   ).length;
 
+const countOf = async (statement: ReturnType<typeof sql>) =>
+  (await rowsOf(z.object({ count: z.coerce.number() }), db.execute(statement)))[0]?.count ?? 0;
+const snapshotCount = (tenant: Tenant) =>
+  countOf(
+    sql`select count(*) as count from studio_embed_snapshots where workspace_id = ${tenant.workspaceId}::uuid`,
+  );
+const embedRows = (embedId: string) =>
+  countOf(sql`select count(*) as count from studio_embeds where id = ${embedId}::uuid`);
+const storedBytes = () => countOf(sql`select coalesce(sum(bytes), 0) as count from studio_totals`);
+const bytesOf = (files: readonly BuildFile[]) =>
+  files.reduce((sum, entry) => sum + entry.bytes.byteLength, 0);
+
+async function activate(
+  tenant: Tenant,
+  embedId: string,
+  versionId: string,
+  files: readonly BuildFile[],
+) {
+  const outputHash = embedOutputHash(files);
+  const runId = await activationRun(tenant, embedId, versionId, outputHash);
+  const active = await inApp(() =>
+    store(tenant).activate({ embedId, versionId, outputHash, files, runId }),
+  );
+  if (!active.ok) throw new Error(active.refusal);
+  return active.value;
+}
+
 describe("migration 0022: studio_embeds", () => {
   it("refuses a row with 11 origins with a check violation", async () => {
     const { owner, target } = await pendingKitEmbed();
@@ -401,11 +428,19 @@ describe("migration 0022: studio_embeds", () => {
     );
     await expect(
       as(owner, (tx) =>
-        tx.execute(sql`update studio_embeds set files = '{}'::jsonb where id = ${embed.id}`),
+        tx.execute(
+          sql`insert into studio_embed_snapshots (workspace_id, output_hash, files, bytes)
+              values (${owner.workspaceId}::uuid, ${"c".repeat(64)}, '{}'::jsonb, 1)`,
+        ),
       ),
     ).rejects.toSatisfy(denied);
     await expect(
-      as(owner, (tx) => tx.execute(sql`select files from studio_embeds where id = ${embed.id}`)),
+      as(owner, (tx) =>
+        tx.execute(sql`update studio_embed_snapshots set files = '{}'::jsonb where true`),
+      ),
+    ).rejects.toSatisfy(denied);
+    await expect(
+      as(owner, (tx) => tx.execute(sql`select files from studio_embed_snapshots`)),
     ).rejects.toSatisfy(denied);
   });
 
@@ -522,6 +557,99 @@ describe("migration 0022: studio_embeds", () => {
     });
   });
 
+  it("stores the bytes of one build once per workspace and charges them once", async () => {
+    const { owner, target, embed } = await pendingKitEmbed();
+    const before = await storedBytes();
+    await activate(owner, embed.id, target.versionId, SITE);
+    const twin = await inApp(() =>
+      store(owner).create({
+        projectId: target.projectId,
+        kind: "static",
+        versionId: target.versionId,
+        deploymentUrl: null,
+        origins: ["https://blog.example.com"],
+        createdBy: owner.userId,
+      }),
+    );
+    if (!twin.ok) throw new Error(twin.refusal);
+    await activate(owner, twin.value.id, target.versionId, SITE);
+    expect(await snapshotCount(owner)).toBe(1);
+    expect((await storedBytes()) - before).toBe(bytesOf(SITE));
+
+    await inApp(() => store(owner).setStatus(embed.id, "revoked"));
+    expect(await snapshotCount(owner)).toBe(1);
+    const served = await inApp(() => store(owner).readPublicFile(twin.value.id, "index.html"));
+    expect(served?.sha256).toBe(SITE[0]?.sha256);
+    await inApp(() => store(owner).setStatus(twin.value.id, "revoked"));
+    expect(await snapshotCount(owner)).toBe(0);
+    expect(await storedBytes()).toBe(before);
+  });
+
+  it("keeps one workspace's copy of a build out of another's", async () => {
+    const first = await activeKitEmbed();
+    const second = await activeKitEmbed();
+    expect(second.outputHash).toBe(first.outputHash);
+    expect(await snapshotCount(first.owner)).toBe(1);
+    expect(await snapshotCount(second.owner)).toBe(1);
+    await inApp(() => store(first.owner).setStatus(first.embed.id, "revoked"));
+    const served = await inApp(() =>
+      store(second.owner).readPublicFile(second.embed.id, "index.html"),
+    );
+    expect(served?.sha256).toBe(SITE[0]?.sha256);
+  });
+
+  it("frees the old bytes when an embed is pointed at another build", async () => {
+    const { owner, target, embed } = await activeKitEmbed();
+    const before = await storedBytes();
+    const next = [
+      file("index.html", "<!doctype html><title>Paws</title><p>Walks across Leeds</p>"),
+    ];
+    const moved = await activate(owner, embed.id, target.versionId, next);
+    expect(moved.outputHash).toBe(embedOutputHash(next));
+    expect(await snapshotCount(owner)).toBe(1);
+    const served = await inApp(() => store(owner).readPublicFile(embed.id, "index.html"));
+    expect(served?.sha256).toBe(next[0]?.sha256);
+    expect(await inApp(() => store(owner).readPublicFile(embed.id, "assets/kit.css"))).toBeNull();
+    expect((await storedBytes()) - before).toBe(bytesOf(next) - bytesOf(SITE));
+  });
+
+  it("is swept with an expired code project or an archived kit project, freeing its bytes", async () => {
+    const owner = await guest();
+    const vite = await codeProject(owner, "vite-react");
+    const created = await inApp(() =>
+      store(owner).create({
+        projectId: vite.projectId,
+        kind: "static",
+        versionId: vite.versionId,
+        deploymentUrl: null,
+        origins: ORIGINS,
+        createdBy: owner.userId,
+      }),
+    );
+    if (!created.ok) throw new Error(created.refusal);
+    const before = await storedBytes();
+    const codeEmbed = await activate(owner, created.value.id, vite.versionId, SITE);
+    expect((await storedBytes()) - before).toBe(bytesOf(SITE));
+    const archived = await activeKitEmbed();
+    const live = await activeKitEmbed();
+    await db.execute(
+      sql`update studio_code_projects set expires_at = now() - interval '1 minute' where id = ${vite.projectId}::uuid`,
+    );
+    await as(archived.owner, (tx) =>
+      tx.execute(
+        sql`update studio_projects set status = 'archived' where id = ${archived.embed.projectId}`,
+      ),
+    );
+    await as(owner, (tx) => tx.execute(sql`select * from run_retention_sweep()`));
+    expect(await embedRows(codeEmbed.id)).toBe(0);
+    expect(await embedRows(archived.embed.id)).toBe(0);
+    expect(await snapshotCount(owner)).toBe(0);
+    expect(await snapshotCount(archived.owner)).toBe(0);
+    expect(await embedRows(live.embed.id)).toBe(1);
+    expect(await resolvedCount(live.embed.id)).toBe(1);
+    expect(await snapshotCount(live.owner)).toBe(1);
+  });
+
   it("stops resolving when the project is archived", async () => {
     const { owner, embed } = await activeKitEmbed();
     await as(owner, (tx) =>
@@ -540,5 +668,6 @@ describe("migration 0022: studio_embeds", () => {
       db.execute(sql`select count(*) as count from studio_embeds where id = ${embed.id}`),
     );
     expect(row?.count).toBe(0);
+    expect(await snapshotCount(owner)).toBe(0);
   });
 });

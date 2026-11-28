@@ -1,4 +1,4 @@
-import { integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { definerPolicies, operators, readers, tenantPolicies } from "./rls";
 import { workspaces } from "./tenancy";
@@ -25,7 +25,6 @@ export const studioEmbeds = pgTable(
       .notNull()
       .default("pending"),
     outputHash: text("output_hash"),
-    files: jsonb("files"),
     bytes: integer("bytes").notNull().default(0),
     activatedRunId: uuid("activated_run_id"),
     createdBy: text("created_by").notNull(),

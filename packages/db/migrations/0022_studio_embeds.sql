@@ -9,7 +9,6 @@ CREATE TABLE "studio_embeds" (
 	"origins" text[] NOT NULL,
 	"status" text DEFAULT 'pending' NOT NULL,
 	"output_hash" text,
-	"files" jsonb,
 	"bytes" integer DEFAULT 0 NOT NULL,
 	"activated_run_id" uuid,
 	"created_by" text NOT NULL,
@@ -22,12 +21,11 @@ CREATE TABLE "studio_embeds" (
 	CONSTRAINT "studio_embeds_origins_format" CHECK (array_to_string("origins", ' ') ~ '^https://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:[0-9]{1,5})?( https://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:[0-9]{1,5})?)*$'),
 	CONSTRAINT "studio_embeds_kind_fields" CHECK (
 		("kind" = 'static' AND "version_id" IS NOT NULL AND "deployment_url" IS NULL)
-		OR ("kind" = 'deployment' AND "version_id" IS NULL AND "deployment_url" IS NOT NULL AND "output_hash" IS NULL AND "files" IS NULL)
+		OR ("kind" = 'deployment' AND "version_id" IS NULL AND "deployment_url" IS NOT NULL AND "output_hash" IS NULL)
 	),
 	CONSTRAINT "studio_embeds_deployment_url_https" CHECK ("deployment_url" IS NULL OR (char_length("deployment_url") <= 2048 AND "deployment_url" ~ '^https://[a-z0-9.-]+(:[0-9]{1,5})?(/[^[:space:]]*)?$')),
-	CONSTRAINT "studio_embeds_active_bytes" CHECK ("kind" = 'deployment' OR "status" <> 'active' OR ("output_hash" IS NOT NULL AND "files" IS NOT NULL)),
+	CONSTRAINT "studio_embeds_active_bytes" CHECK ("kind" = 'deployment' OR "status" <> 'active' OR "output_hash" IS NOT NULL),
 	CONSTRAINT "studio_embeds_hash_format" CHECK ("output_hash" IS NULL OR "output_hash" ~ '^[0-9a-f]{64}$'),
-	CONSTRAINT "studio_embeds_files_object" CHECK ("files" IS NULL OR jsonb_typeof("files") = 'object'),
 	CONSTRAINT "studio_embeds_bytes_bounded" CHECK ("bytes" between 0 and 2097152),
 	CONSTRAINT "studio_embeds_created_by_length" CHECK (char_length("created_by") between 1 and 200)
 );
@@ -62,7 +60,33 @@ GRANT UPDATE (origins, status) ON TABLE studio_embeds TO delegate_app;
 --> statement-breakpoint
 GRANT SELECT, DELETE ON TABLE studio_embeds TO delegate_definer;
 --> statement-breakpoint
-GRANT UPDATE (version_id, output_hash, files, bytes, status, activated_run_id, updated_at) ON TABLE studio_embeds TO delegate_definer;
+GRANT UPDATE (version_id, output_hash, bytes, status, activated_run_id, updated_at) ON TABLE studio_embeds TO delegate_definer;
+--> statement-breakpoint
+CREATE TABLE "studio_embed_snapshots" (
+	"workspace_id" uuid NOT NULL,
+	"output_hash" text NOT NULL,
+	"files" jsonb NOT NULL,
+	"bytes" integer NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "studio_embed_snapshots_pkey" PRIMARY KEY ("workspace_id", "output_hash"),
+	CONSTRAINT "studio_embed_snapshots_hash_format" CHECK ("output_hash" ~ '^[0-9a-f]{64}$'),
+	CONSTRAINT "studio_embed_snapshots_files_object" CHECK (jsonb_typeof("files") = 'object'),
+	CONSTRAINT "studio_embed_snapshots_bytes_bounded" CHECK ("bytes" between 1 and 2097152)
+);
+--> statement-breakpoint
+ALTER TABLE "studio_embed_snapshots" ADD CONSTRAINT "studio_embed_snapshots_workspace_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE studio_embed_snapshots ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE studio_embed_snapshots FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY "studio_embed_snapshots_definer_select" ON "studio_embed_snapshots" AS PERMISSIVE FOR SELECT TO "delegate_definer" USING (true);
+--> statement-breakpoint
+CREATE POLICY "studio_embed_snapshots_definer_insert" ON "studio_embed_snapshots" AS PERMISSIVE FOR INSERT TO "delegate_definer" WITH CHECK (true);
+--> statement-breakpoint
+CREATE POLICY "studio_embed_snapshots_definer_delete" ON "studio_embed_snapshots" AS PERMISSIVE FOR DELETE TO "delegate_definer" USING (true);
+--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE ON TABLE studio_embed_snapshots TO delegate_definer;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION studio_embed_quota_ok(p_workspace_id uuid, p_project_id uuid)
 RETURNS boolean
@@ -137,7 +161,6 @@ BEGIN
   END IF;
   NEW.status := CASE WHEN NEW.kind = 'deployment' THEN 'active' ELSE 'pending' END;
   NEW.output_hash := NULL;
-  NEW.files := NULL;
   NEW.bytes := 0;
   NEW.activated_run_id := NULL;
   NEW.created_by := coalesce(nullif(current_setting('app.user_id', true), ''), NEW.created_by);
@@ -173,13 +196,12 @@ BEGIN
       RAISE EXCEPTION 'studio embed: a deployment embed is active or revoked' USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.version_id IS DISTINCT FROM OLD.version_id OR NEW.output_hash IS DISTINCT FROM OLD.output_hash
-       OR NEW.files IS DISTINCT FROM OLD.files OR NEW.bytes <> OLD.bytes
+       OR NEW.bytes <> OLD.bytes
        OR NEW.activated_run_id IS DISTINCT FROM OLD.activated_run_id THEN
       RAISE EXCEPTION 'studio embed: only a scanned and approved activation changes what an embed serves' USING ERRCODE = '42501';
     END IF;
   END IF;
   IF NEW.status = 'revoked' THEN
-    NEW.files := NULL;
     NEW.bytes := 0;
   END IF;
   NEW.updated_at := now();
@@ -213,9 +235,39 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
-CREATE TRIGGER studio_embeds_count_bytes
-AFTER INSERT OR UPDATE OR DELETE ON studio_embeds
+CREATE TRIGGER studio_embed_snapshots_count_bytes
+AFTER INSERT OR UPDATE OR DELETE ON studio_embed_snapshots
 FOR EACH ROW EXECUTE FUNCTION studio_embed_count_bytes();
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION studio_embed_release_snapshot()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF OLD.output_hash IS NULL THEN
+    RETURN NULL;
+  END IF;
+  IF TG_OP = 'UPDATE' AND NEW.output_hash IS NOT DISTINCT FROM OLD.output_hash
+     AND (NEW.status = 'active' OR OLD.status <> 'active') THEN
+    RETURN NULL;
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('studio_embed_snapshots:' || OLD.workspace_id::text, 0));
+  DELETE FROM public.studio_embed_snapshots s
+  WHERE s.workspace_id = OLD.workspace_id AND s.output_hash = OLD.output_hash
+    AND NOT EXISTS (
+      SELECT 1 FROM public.studio_embeds e
+      WHERE e.workspace_id = OLD.workspace_id AND e.output_hash = OLD.output_hash
+        AND e.status = 'active'
+    );
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER studio_embeds_release_snapshot
+AFTER UPDATE OR DELETE ON studio_embeds
+FOR EACH ROW EXECUTE FUNCTION studio_embed_release_snapshot();
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION studio_embed_project_removed()
 RETURNS trigger
@@ -263,6 +315,8 @@ DECLARE
   bad integer;
   total_bytes integer;
   computed text;
+  fresh boolean;
+  freed integer := 0;
 BEGIN
   SELECT * INTO embed FROM public.studio_embeds e WHERE e.id = p_embed_id FOR UPDATE;
   IF caller IS NULL OR NOT FOUND
@@ -350,12 +404,29 @@ BEGIN
   IF computed <> p_output_hash THEN
     RAISE EXCEPTION 'studio embed: the output hash does not match the files' USING ERRCODE = 'check_violation';
   END IF;
-  SELECT * INTO workspace_tier FROM public.studio_workspace_tier(embed.workspace_id);
-  IF workspace_tier.is_demo AND total_bytes > embed.bytes THEN
-    PERFORM public.studio_require_storage(workspace_tier.github_user_id IS NULL, total_bytes - embed.bytes);
+  PERFORM pg_advisory_xact_lock(hashtextextended('studio_embed_snapshots:' || embed.workspace_id::text, 0));
+  fresh := NOT EXISTS (
+    SELECT 1 FROM public.studio_embed_snapshots s
+    WHERE s.workspace_id = embed.workspace_id AND s.output_hash = p_output_hash
+  );
+  IF embed.status = 'active' AND embed.output_hash IS NOT NULL AND embed.output_hash <> p_output_hash
+     AND NOT EXISTS (
+       SELECT 1 FROM public.studio_embeds e
+       WHERE e.workspace_id = embed.workspace_id AND e.output_hash = embed.output_hash
+         AND e.status = 'active' AND e.id <> embed.id
+     ) THEN
+    SELECT coalesce(max(s.bytes), 0) INTO freed FROM public.studio_embed_snapshots s
+    WHERE s.workspace_id = embed.workspace_id AND s.output_hash = embed.output_hash;
   END IF;
+  SELECT * INTO workspace_tier FROM public.studio_workspace_tier(embed.workspace_id);
+  IF workspace_tier.is_demo AND fresh AND total_bytes > freed THEN
+    PERFORM public.studio_require_storage(workspace_tier.github_user_id IS NULL, total_bytes - freed);
+  END IF;
+  INSERT INTO public.studio_embed_snapshots AS s (workspace_id, output_hash, files, bytes)
+  VALUES (embed.workspace_id, p_output_hash, p_files, total_bytes)
+  ON CONFLICT ON CONSTRAINT studio_embed_snapshots_pkey DO NOTHING;
   UPDATE public.studio_embeds e
-  SET version_id = p_version_id, output_hash = p_output_hash, files = p_files, bytes = total_bytes,
+  SET version_id = p_version_id, output_hash = p_output_hash, bytes = total_bytes,
       status = 'active', activated_run_id = p_run_id, updated_at = now()
   WHERE e.id = p_embed_id;
   RETURN QUERY
@@ -418,9 +489,35 @@ BEGIN
   RETURN QUERY
   SELECT f.entry->>'mediaType', f.entry->>'sha256', decode(f.entry->>'base64', 'base64')
   FROM public.studio_embeds e
-  CROSS JOIN LATERAL (SELECT e.files -> p_path AS entry) f
+  JOIN public.studio_embed_snapshots s
+    ON s.workspace_id = e.workspace_id AND s.output_hash = e.output_hash
+  CROSS JOIN LATERAL (SELECT s.files -> p_path AS entry) f
   WHERE e.id = p_embed_id AND e.status = 'active' AND e.kind = 'static' AND f.entry IS NOT NULL
     AND public.studio_embed_project_live(e.tier, e.project_id);
+END
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION run_retention_sweep()
+RETURNS TABLE (purged_runs integer, expired_projects integer, expired_publications integer)
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  runs_gone integer;
+  projects_gone integer;
+  links_gone integer;
+BEGIN
+  runs_gone := public.purge_expired_demo_runs();
+  UPDATE public.studio_publications SET status = 'expired'
+  WHERE status IN ('live', 'suspended') AND expires_at <= now();
+  GET DIAGNOSTICS links_gone = ROW_COUNT;
+  DELETE FROM public.studio_projects p WHERE p.expires_at IS NOT NULL AND p.expires_at <= now();
+  GET DIAGNOSTICS projects_gone = ROW_COUNT;
+  DELETE FROM public.studio_embeds e WHERE NOT public.studio_embed_project_live(e.tier, e.project_id);
+  DELETE FROM public.studio_usage u WHERE u.expires_at < now() - interval '1 hour';
+  RETURN QUERY SELECT runs_gone, projects_gone, links_gone;
 END
 $$;
 --> statement-breakpoint
@@ -477,6 +574,7 @@ BEGIN
     'studioCodeVersions', (SELECT count(*) FROM public.studio_code_versions v WHERE v.workspace_id = p_workspace_id),
     'studioCodeBuilds', (SELECT count(*) FROM public.studio_code_builds b WHERE b.workspace_id = p_workspace_id),
     'studioEmbeds', (SELECT count(*) FROM public.studio_embeds e WHERE e.workspace_id = p_workspace_id),
+    'studioEmbedSnapshots', (SELECT count(*) FROM public.studio_embed_snapshots s WHERE s.workspace_id = p_workspace_id),
     'modelCredentials', (SELECT count(*) FROM public.model_credentials c WHERE c.workspace_id = p_workspace_id),
     'modelRoleAssignments', (SELECT count(*) FROM public.model_role_assignments a WHERE a.workspace_id = p_workspace_id),
     'modelSettings', (SELECT count(*) FROM public.model_settings s WHERE s.workspace_id = p_workspace_id),
@@ -497,6 +595,7 @@ BEGIN
   DELETE FROM public.audit_log l
   WHERE l.workspace_id = p_workspace_id AND l.action <> 'workspace.data_deleted';
   DELETE FROM public.studio_embeds e WHERE e.workspace_id = p_workspace_id;
+  DELETE FROM public.studio_embed_snapshots s WHERE s.workspace_id = p_workspace_id;
   DELETE FROM public.runs r WHERE r.workspace_id = p_workspace_id;
   DELETE FROM public.studio_projects p WHERE p.workspace_id = p_workspace_id;
   DELETE FROM public.studio_code_projects p WHERE p.workspace_id = p_workspace_id;
@@ -529,6 +628,8 @@ ALTER FUNCTION studio_embed_defaults() OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION studio_embed_count_bytes() OWNER TO delegate_definer;
 --> statement-breakpoint
+ALTER FUNCTION studio_embed_release_snapshot() OWNER TO delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION studio_embed_project_removed() OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION activate_studio_embed(uuid, uuid, uuid, text, jsonb) OWNER TO delegate_definer;
@@ -539,6 +640,8 @@ ALTER FUNCTION resolve_studio_embed(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
 ALTER FUNCTION read_studio_embed_file(uuid, text) OWNER TO delegate_definer;
 --> statement-breakpoint
+ALTER FUNCTION run_retention_sweep() OWNER TO delegate_definer;
+--> statement-breakpoint
 ALTER FUNCTION delete_workspace_data(uuid) OWNER TO delegate_definer;
 --> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM delegate_definer;
@@ -548,6 +651,7 @@ REVOKE ALL ON FUNCTION
   studio_embed_defaults(),
   studio_embed_guard(),
   studio_embed_count_bytes(),
+  studio_embed_release_snapshot(),
   studio_embed_project_removed(),
   activate_studio_embed(uuid, uuid, uuid, text, jsonb),
   studio_embed_project_live(text, uuid),
