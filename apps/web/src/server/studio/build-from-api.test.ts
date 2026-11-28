@@ -454,6 +454,97 @@ describe("GET /api/runs/:id/build", () => {
   });
 });
 
+const SHIPPED = { NODE_ENV: "production" };
+
+async function runBatchOnce(
+  wired: Wired,
+  session: GuestSession,
+  batchRunId: string,
+  env: Record<string, string>,
+): Promise<{ status: string; log: RunEvent[] }> {
+  const record = await getRunRecord(app, session.userId, batchRunId);
+  if (record === null) throw new Error("no batch run");
+  const ctx = { runId: record.id, workspaceId: session.workspaceId, userId: session.userId };
+  const log: RunEvent[] = await readAllEvents(app, session.userId, record.id);
+  const result = await runMission({
+    runId: record.id,
+    missionId: "build-batch",
+    input: record.input,
+    context: { audience: "public-demo", classification: "public" },
+    env: {},
+    emit: async (event) => {
+      log.push(
+        await appendEvent(app, ctx, {
+          type: event.type,
+          payload: event.payload,
+          ...(event.stepId === undefined ? {} : { stepId: event.stepId }),
+          ...(event.agentId === undefined ? {} : { agentId: event.agentId }),
+        }),
+      );
+    },
+    workspaceId: session.workspaceId,
+    buildBatch: buildBatchMissionDeps(app, ctx, wired.deps, env),
+  });
+  return { status: result.status, log };
+}
+
+describe("building with the flags this deployment ships", () => {
+  it("builds one suggestion for a visitor with no opt-in switch", async () => {
+    const wired = wire();
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const response = await handleBuild(
+      post(
+        `/api/runs/${runId}/build`,
+        { kind: "opportunity", opportunityId: opportunity(0).id },
+        cookie,
+      ),
+      runId,
+      wired.deps,
+      SHIPPED,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ reused: false });
+    expect(wired.deps.tasks).toHaveLength(1);
+  });
+
+  it("queues every item of a visitor's Build all when the build quota is spent", async () => {
+    const wired = wire({ quotaSpent: true });
+    const { session, cookie } = await guest();
+    const runId = await auditRun(session);
+    const started = (await (
+      await handleBuildAll(
+        post(`/api/runs/${runId}/build-all`, {}, cookie),
+        runId,
+        wired.deps,
+        SHIPPED,
+      )
+    ).json()) as { batchRunId: string; items: number };
+    expect(started.items).toBe(6);
+    const { status: outcome, log } = await runBatchOnce(
+      wired,
+      session,
+      started.batchRunId,
+      SHIPPED,
+    );
+    expect(outcome).toBe("yielded");
+    expect(log.some((event) => event.type === "build.item.settled")).toBe(false);
+    const body = BuildStatusResponseSchema.parse(
+      await (
+        await handleBuildStatus(
+          studioTestRequest(`/api/runs/${runId}/build`, { method: "GET", headers: { cookie } }),
+          runId,
+          wired.deps,
+          SHIPPED,
+        )
+      ).json(),
+    );
+    expect(body.builds.map((row) => [row.state, row.position])).toEqual(
+      Array.from({ length: 6 }, (_, index) => ["queued", index + 1]),
+    );
+  });
+});
+
 describe("POST /api/runs/:id/build-all", () => {
   it("build-all starts one build-batch run with every opportunity", async () => {
     const wired = wire();

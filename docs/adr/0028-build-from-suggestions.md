@@ -35,7 +35,7 @@ The owner asked for a **Build** button on every suggestion Delegate makes and a 
 - `CHILD_MISSION_IDS` gains `studio-code`; `build-batch` is not a child mission, so batches never nest and Autopilot cannot start one.
 - Policy `build-batch`: artifact writes only, publishing and pull requests denied, zero spend of Delegate's money. Starting a child is a system action recorded as `policy.decided` with tool `build.start_child`; the child runs under its own `studio-code` policy.
 
-**Copy.** Owner decision of 2026-11-28: no screen distinguishes guests, demo visitors or signed-in users, every feature is open to every visitor, and abuse limits stay on the server with neutral copy. Queue rows say `Waiting for a build slot (position N)`, `Building…` and `Open build`; a refusal that cannot wait says "Busy right now, try again in a minute". No row says why a slot is busy in terms of who the visitor is.
+**Copy.** Owner decision of 2026-11-28: no screen distinguishes guests, demo visitors or signed-in users, every feature is open to every visitor, and abuse limits stay on the server with neutral copy. Queue rows say `Waiting for a build slot (position N)`, `Building…` and `Open build`; a refusal that cannot wait says "Busy right now, try again in a minute". No row says why a slot is busy in terms of who the visitor is. Code builds are open to every visitor (`CODE_TIER.guests` in `apps/web/src/flags.ts` is on), so a visitor's Build and Build all reach the sandbox quotas, and a spent quota queues the item instead of failing it.
 
 **D7. Bigger budgets on the visitor's own model.** When the run audience is `byok` (at least one role resolves to a credential the visitor saved, ADR 0027), the code tier uses
 

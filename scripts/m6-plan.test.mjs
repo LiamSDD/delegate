@@ -449,7 +449,7 @@ describe("the plan, the ADR and the code say the same thing", () => {
     expect(flags.publicLinks).toBe(false);
     expect(caseIds("studio-fullstack").length).toBeGreaterThanOrEqual(flags.fullStack ? 8 : 0);
     expect(read("apps/web/src/flags.ts")).toContain(
-      "CODE_TIER: Readonly<{ guests: boolean }> = { guests: false }",
+      "CODE_TIER: Readonly<{ guests: boolean }> = { guests: true }",
     );
     const deps = read("packages/studio/src/fullstack.ts");
     expect(

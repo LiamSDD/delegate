@@ -2,7 +2,7 @@ import { SANDBOX_CPU, STUDIO_CODE_COPY, type StudioCodeMissionDeps } from "@dele
 import { createFakeStudioCodeDeps } from "@delegate/studio/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { STUDIO } from "@/flags";
+import { CODE_TIER, STUDIO } from "@/flags";
 
 import type { ApiDeps } from "../api";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
@@ -310,23 +310,40 @@ describe("code tier API", () => {
   });
 });
 
-describe("the code tier for guests", () => {
-  it("refuses a guest before any sandbox is reserved", async () => {
-    const wired = wire();
-    const response = await handleCreateCodeProject(
-      studioTestRequest(
-        "/api/studio/code/projects",
-        json({ brief: "a habit tracker", templateId: "vite-react" }),
-      ),
-      wired.deps,
-      { NODE_ENV: "development", DELEGATE_STUDIO: "1" },
+describe("the code tier for every visitor", () => {
+  const habit = () =>
+    studioTestRequest(
+      "/api/studio/code/projects",
+      json({ brief: "a habit tracker", templateId: "vite-react" }),
     );
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({
-      error: { message: STUDIO_CODE_COPY.guestsSignIn },
-      fallback: { tier: "kit" },
+
+  it("starts a code build for a workspace without GitHub and with no opt-in switch", async () => {
+    const wired = wire();
+    const response = await handleCreateCodeProject(habit(), wired.deps, {
+      NODE_ENV: "production",
     });
-    expect(wired.runs).toHaveLength(0);
-    expect(wired.deps.tasks).toHaveLength(0);
+    expect(response.status).toBe(202);
+    expect(wired.deps.tasks).toHaveLength(1);
+  });
+
+  it("refuses a workspace without GitHub before any sandbox is reserved when the switch is off", async () => {
+    const shipped = CODE_TIER as { guests: boolean };
+    shipped.guests = false;
+    try {
+      const wired = wire();
+      const response = await handleCreateCodeProject(habit(), wired.deps, {
+        NODE_ENV: "development",
+        DELEGATE_STUDIO: "1",
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: { message: STUDIO_CODE_COPY.guestsSignIn },
+        fallback: { tier: "kit" },
+      });
+      expect(wired.runs).toHaveLength(0);
+      expect(wired.deps.tasks).toHaveLength(0);
+    } finally {
+      shipped.guests = true;
+    }
   });
 });
