@@ -6,7 +6,7 @@ Design and trade-offs: [ADR 0018](../adr/0018-platform-interfaces.md).
 
 ## Register an endpoint
 
-Open **Settings → Webhooks** (`/settings/webhooks`) in the web app, enter the URL and choose the events. Only workspace owners and admins can do this, and only from the web app: API tokens cannot manage endpoints.
+Open **Settings → Webhooks** (`/settings/webhooks`) in the web app, enter the URL and choose the events. Only workspace owners and admins can do this. The one thing an API token can do is a [REST Hook subscription](#rest-hook-subscriptions): add an endpoint for one event and remove it again.
 
 The signing secret (`dlgwh_…`) is shown **once**, when the endpoint is created or its secret is rotated. Delegate stores it encrypted (AES-256-GCM under `DELEGATE_ENCRYPTION_KEY`) and cannot show it again. A deployment without `DELEGATE_ENCRYPTION_KEY` refuses to create endpoints.
 
@@ -168,6 +168,37 @@ export async function POST(request: Request): Promise<Response> {
 ```
 
 `error.reason` is one of `missing_headers`, `malformed_timestamp`, `timestamp_out_of_tolerance`, `malformed_signature`, `signature_mismatch`, `malformed_body`. `secret` accepts an array, which is how you accept an old and a new secret while you roll one out on your side.
+
+## Standard Webhooks headers
+
+Where the deployment has switched them on, every delivery also carries the three [Standard Webhooks](https://www.standardwebhooks.com) headers, so a receiver built on a Standard Webhooks library verifies Delegate without custom code:
+
+```http
+webhook-id: 3f0c1c0e-7f5b-4f0e-9a43-0f9d2b0f6f11
+webhook-timestamp: 1795608000
+webhook-signature: v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=
+```
+
+- `webhook-id` is the delivery id (the body's `id`, the same on every retry) and `webhook-timestamp` is the same second as `Delegate-Timestamp`.
+- `webhook-signature` is `v1,` followed by the base64 HMAC-SHA256 of `webhook-id`, a full stop, `webhook-timestamp`, a full stop and the raw body. Several space-separated values may come; accept the delivery when any `v1` value matches.
+- The key is the same endpoint secret. Standard Webhooks libraries expect it as `whsec_` followed by the base64 of the key, so pass `whsec_` + base64 of your `dlgwh_…` secret's UTF-8 bytes. `standardWebhookSecret(secret)` in `@delegate/sdk/webhooks` does that conversion, `standardWebhookSignature` signs, and `verifyWebhook` accepts either header set and either form of the secret.
+
+## REST Hook subscriptions
+
+Zapier, Make and Activepieces subscribe to an event with a REST Hook. Delegate answers it under v1, with a workspace API token, where the deployment has switched it on:
+
+```bash
+curl -s -X POST "$DELEGATE_URL/api/v1/hooks" \
+  -H "Authorization: Bearer $DELEGATE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"target_url":"https://hooks.zapier.com/hooks/standard/123/abc","event":"run.completed"}'
+# 201 {"id":"…","event":"run.completed","targetUrl":"https://hooks.zapier.com/…"}
+
+curl -s -X DELETE "$DELEGATE_URL/api/v1/hooks/$HOOK_ID" -H "Authorization: Bearer $DELEGATE_TOKEN"
+# 204
+```
+
+A subscription is an ordinary endpoint: the URL rules and the limit of 5 above apply (`invalid_url`, `endpoint_exists`, `endpoint_limit`), it is listed under **Settings → Webhooks**, and its deliveries are signed. The answer never contains the signing secret, because v1 keeps POST answers for idempotent replays; rotate the secret on the settings page to read one if your receiver verifies signatures. Another workspace's hook id answers `not_found`.
 
 ## Answering, retries and the delivery log
 

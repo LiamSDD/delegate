@@ -223,6 +223,7 @@ export interface TestWebhooks {
   respond: (request: WebhookRequest) => WebhookSendOutcome | Promise<WebhookSendOutcome>;
   dns: Map<string, string[]>;
   sealed: string[];
+  standardHeaders: boolean;
 }
 
 export function createTestWebhooks(
@@ -248,6 +249,7 @@ export function createTestWebhooks(
     clock: { now: new Date() },
     respond: () => ({ kind: "response", status: 200, excerpt: "ok", retryAfterMs: null }),
     dns: new Map(),
+    standardHeaders: false,
     runtime: {
       schedule: (task) => {
         background.tasks.push(task());
@@ -259,6 +261,7 @@ export function createTestWebhooks(
       resolveDns: (host) => Promise.resolve(state.dns.get(host) ?? [PUBLIC_TEST_ADDRESS]),
       box: () => box,
       now: () => state.clock.now,
+      standardHeaders: () => state.standardHeaders,
     },
   };
   return state;

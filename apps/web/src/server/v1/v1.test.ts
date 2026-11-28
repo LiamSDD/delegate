@@ -144,6 +144,8 @@ describe("v1 authentication", () => {
       ["PATCH", `/agents/${run.id}`, { spec: {}, version: 1 }],
       ["DELETE", `/agents/${run.id}`],
       ["POST", `/agents/${run.id}/runs`, { message: "hi" }],
+      ["POST", "/hooks", { target_url: "https://hooks.example.com/x", event: "run.completed" }],
+      ["DELETE", `/hooks/${run.id}`],
     ];
     expect(calls).toHaveLength(Object.keys(OPERATIONS).length - META_OPERATION_IDS.length);
     for (const bad of ["nope", `${token.slice(0, -2)}xx`, ""]) {

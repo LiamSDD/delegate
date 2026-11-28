@@ -1,0 +1,9 @@
+{
+  "source": "https://github.com/standard-webhooks/standard-webhooks/blob/3d65b1824b6697f05a5a4584e7062bd23512fc8e/libraries/javascript/src/webhook.test.ts",
+  "test": "sign function works",
+  "key": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+  "msgId": "msg_p5jXN8AQM9LWM0D4loKWxJek",
+  "timestamp": 1614265330,
+  "payload": "{\"test\": 2432232314}",
+  "expected": "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="
+}

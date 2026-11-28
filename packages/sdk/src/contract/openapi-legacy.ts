@@ -27,6 +27,8 @@ export const STABLE_OPERATION_IDS: readonly string[] = Object.freeze([
   "updateAgent",
   "archiveAgent",
   "runAgent",
+  "subscribeHook",
+  "unsubscribeHook",
   "getOpenApi",
   "getOpenApi30",
   "getSwagger2",

@@ -54,6 +54,8 @@ import {
   RunCancelledWebhookSchema,
   RunCompletedWebhookSchema,
   RunFailedWebhookSchema,
+  HookSubscriptionSchema,
+  SubscribeHookRequestSchema,
   TestWebhookSchema,
   WEBHOOK_EVENT_MEANINGS,
   WEBHOOK_EVENT_TYPES,
@@ -105,6 +107,8 @@ export const COMPONENT_SCHEMAS = {
   RunCancelledWebhook: RunCancelledWebhookSchema,
   ApprovalRequestedWebhook: ApprovalRequestedWebhookSchema,
   TestWebhook: TestWebhookSchema,
+  SubscribeHookRequest: SubscribeHookRequestSchema,
+  HookSubscription: HookSubscriptionSchema,
 } as const satisfies Record<string, z.ZodType>;
 
 type ComponentName = keyof typeof COMPONENT_SCHEMAS;

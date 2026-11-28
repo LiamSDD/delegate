@@ -1,4 +1,7 @@
 import {
+  STANDARD_WEBHOOK_HEADERS,
+  STANDARD_WEBHOOK_SECRET_PREFIX,
+  STANDARD_WEBHOOK_SIGNATURE_VERSION,
   type UnknownWebhookEvent,
   UnknownWebhookEventSchema,
   WEBHOOK_EVENT_TYPES,
@@ -30,6 +33,7 @@ export class WebhookVerificationError extends Error {
 
 const TIMESTAMP_PATTERN = /^[0-9]{1,12}$/;
 const SIGNATURE_PATTERN = /^[0-9a-f]{64}$/;
+const STANDARD_SIGNATURE_PATTERN = /^[A-Za-z0-9+/]{43}=$/;
 const KNOWN_TYPES: ReadonlySet<string> = new Set([...WEBHOOK_EVENT_TYPES, WEBHOOK_TEST_EVENT_TYPE]);
 const encoder = new TextEncoder();
 
@@ -50,18 +54,59 @@ function fromHex(hex: string): Bytes {
   return bytes;
 }
 
-function signedContent(timestamp: string, body: Uint8Array): Bytes {
-  const prefix = encoder.encode(`${timestamp}.`);
-  const content = new Uint8Array(prefix.byteLength + body.byteLength);
-  content.set(prefix, 0);
-  content.set(body, prefix.byteLength);
+function toBase64(bytes: Uint8Array): string {
+  return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+}
+
+function fromBase64(text: string): Bytes {
+  return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+}
+
+function prefixed(prefix: string, body: Uint8Array): Bytes {
+  const head = encoder.encode(prefix);
+  const content = new Uint8Array(head.byteLength + body.byteLength);
+  content.set(head, 0);
+  content.set(body, head.byteLength);
   return content;
 }
 
+function signedContent(timestamp: string, body: Uint8Array): Bytes {
+  return prefixed(`${timestamp}.`, body);
+}
+
+function importHmac(raw: Bytes, usage: "sign" | "verify"): Promise<CryptoKey> {
+  return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, [usage]);
+}
+
 function hmacKey(secret: string, usage: "sign" | "verify"): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", toBytes(secret), { name: "HMAC", hash: "SHA-256" }, false, [
-    usage,
-  ]);
+  return importHmac(toBytes(secret), usage);
+}
+
+function standardKeyBytes(secret: string): Bytes {
+  return secret.startsWith(STANDARD_WEBHOOK_SECRET_PREFIX)
+    ? fromBase64(secret.slice(STANDARD_WEBHOOK_SECRET_PREFIX.length))
+    : toBytes(secret);
+}
+
+export function standardWebhookSecret(secret: string): string {
+  if (secret.startsWith(STANDARD_WEBHOOK_SECRET_PREFIX)) return secret;
+  return `${STANDARD_WEBHOOK_SECRET_PREFIX}${toBase64(toBytes(secret))}`;
+}
+
+export async function standardWebhookSignature(
+  secret: string,
+  id: string,
+  timestamp: number,
+  body: string,
+): Promise<string> {
+  if (!Number.isInteger(timestamp) || timestamp < 0)
+    throw new TypeError("The webhook timestamp must be whole seconds since the Unix epoch.");
+  const mac = await crypto.subtle.sign(
+    "HMAC",
+    await importHmac(standardKeyBytes(secret), "sign"),
+    prefixed(`${id}.${timestamp}.`, encoder.encode(body)),
+  );
+  return `${STANDARD_WEBHOOK_SIGNATURE_VERSION},${toBase64(new Uint8Array(mac))}`;
 }
 
 export async function signWebhookPayload(
@@ -110,16 +155,61 @@ function candidateSignatures(value: string): Bytes[] {
     .map(fromHex);
 }
 
+function standardCandidates(value: string): Bytes[] {
+  const prefix = `${STANDARD_WEBHOOK_SIGNATURE_VERSION},`;
+  return value
+    .split(" ")
+    .map((part) => part.trim())
+    .filter((part) => part.startsWith(prefix))
+    .map((part) => part.slice(prefix.length))
+    .filter((encoded) => STANDARD_SIGNATURE_PATTERN.test(encoded))
+    .map(fromBase64);
+}
+
+interface SignedDelivery {
+  timestamp: string;
+  candidates: (value: string) => Bytes[];
+  signature: string;
+  scheme: string;
+  content: (body: Uint8Array) => Bytes;
+  key: (secret: string) => Bytes;
+}
+
+function signedDelivery(headers: WebhookHeaders): SignedDelivery {
+  const timestamp = header(headers, WEBHOOK_HEADERS.timestamp);
+  const signature = header(headers, WEBHOOK_HEADERS.signature);
+  if (timestamp !== null && signature !== null)
+    return {
+      timestamp,
+      signature,
+      candidates: candidateSignatures,
+      scheme: `${WEBHOOK_SIGNATURE_VERSION}= value of 64 hex characters`,
+      content: (body) => signedContent(timestamp, body),
+      key: toBytes,
+    };
+  const id = header(headers, STANDARD_WEBHOOK_HEADERS.id);
+  const standardTimestamp = header(headers, STANDARD_WEBHOOK_HEADERS.timestamp);
+  const standardSignature = header(headers, STANDARD_WEBHOOK_HEADERS.signature);
+  if (id !== null && standardTimestamp !== null && standardSignature !== null)
+    return {
+      timestamp: standardTimestamp,
+      signature: standardSignature,
+      candidates: standardCandidates,
+      scheme: `${STANDARD_WEBHOOK_SIGNATURE_VERSION}, value of a base64 HMAC-SHA256`,
+      content: (body) => prefixed(`${id}.${standardTimestamp}.`, body),
+      key: standardKeyBytes,
+    };
+  throw new WebhookVerificationError(
+    "missing_headers",
+    `The ${WEBHOOK_HEADERS.timestamp} and ${WEBHOOK_HEADERS.signature} headers, or the ${STANDARD_WEBHOOK_HEADERS.id}, ${STANDARD_WEBHOOK_HEADERS.timestamp} and ${STANDARD_WEBHOOK_HEADERS.signature} headers, are required.`,
+  );
+}
+
 export async function verifyWebhook(
   input: VerifyWebhookInput,
 ): Promise<WebhookEvent | UnknownWebhookEvent> {
-  const timestamp = header(input.headers, WEBHOOK_HEADERS.timestamp);
-  const signature = header(input.headers, WEBHOOK_HEADERS.signature);
-  if (timestamp === null || signature === null)
-    throw new WebhookVerificationError(
-      "missing_headers",
-      `The ${WEBHOOK_HEADERS.timestamp} and ${WEBHOOK_HEADERS.signature} headers are required.`,
-    );
+  const delivery = signedDelivery(input.headers);
+  const { timestamp } = delivery;
   if (!TIMESTAMP_PATTERN.test(timestamp))
     throw new WebhookVerificationError(
       "malformed_timestamp",
@@ -132,11 +222,11 @@ export async function verifyWebhook(
       "timestamp_out_of_tolerance",
       `The delivery was signed more than ${tolerance} seconds from now, so it may be a replay.`,
     );
-  const candidates = candidateSignatures(signature);
+  const candidates = delivery.candidates(delivery.signature);
   if (candidates.length === 0)
     throw new WebhookVerificationError(
       "malformed_signature",
-      `The signature header carries no ${WEBHOOK_SIGNATURE_VERSION}= value of 64 hex characters.`,
+      `The signature header carries no ${delivery.scheme}.`,
     );
   const body =
     typeof input.payload === "string"
@@ -144,11 +234,11 @@ export async function verifyWebhook(
       : input.payload instanceof Uint8Array
         ? input.payload
         : new Uint8Array(input.payload);
-  const content = signedContent(timestamp, body);
+  const content = delivery.content(body);
   const secrets = typeof input.secret === "string" ? [input.secret] : input.secret;
   let matched = false;
   for (const secret of secrets) {
-    const key = await hmacKey(secret, "verify");
+    const key = await importHmac(delivery.key(secret), "verify");
     for (const candidate of candidates)
       if (await crypto.subtle.verify("HMAC", key, candidate, content)) matched = true;
   }

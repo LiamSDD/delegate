@@ -42,7 +42,7 @@ Branch on `code`, never on `message`.
 |---|---|---|
 | `invalid_request` | 400 | The path, query or body does not match the contract; `issues` lists why. |
 | `invalid_json` | 400 | The body is not valid JSON. |
-| `invalid_url` | 400 | The target is not a public company website or GitHub repository. |
+| `invalid_url` | 400 | The target is not allowed: not a public company website or GitHub repository for a run, not a public `https` host for a webhook. |
 | `invalid_idempotency_key` | 400 | `Idempotency-Key` is empty, longer than 255 characters or not printable ASCII. |
 | `unauthorized` | 401 | The token is missing, malformed, unknown or revoked. |
 | `forbidden` | 403 | The token's user is not allowed to do this. |
@@ -51,6 +51,8 @@ Branch on `code`, never on `message`.
 | `no_pending_plan` | 409 | The run has no plan waiting for a decision. |
 | `version_conflict` | 409 | Someone saved this agent since you read it; read it again and reapply your edit. |
 | `slug_taken` | 409 | Another agent in this workspace already uses this slug. |
+| `endpoint_exists` | 409 | This URL already receives the workspace's webhooks. |
+| `endpoint_limit` | 409 | The workspace has as many webhook endpoints as it may have (5); unsubscribe one first. |
 | `idempotency_in_progress` | 409 | A request with this `Idempotency-Key` is still being processed; retry shortly. |
 | `payload_too_large` | 413 | The body is larger than the operation accepts (8 KB; 64 KB for chat). |
 | `unsupported_media_type` | 415 | The body must be `application/json`. |
@@ -100,6 +102,8 @@ Another workspace's run is `not_found`, not `forbidden`: the API does not reveal
 | `PATCH /api/v1/agents/{agentId}` | Replace its definition (`{ "spec": ..., "version": n }`); a stale version answers `version_conflict` |
 | `DELETE /api/v1/agents/{agentId}` | Archive it (204); its trigger token stops working |
 | `POST /api/v1/agents/{agentId}/runs` | Send it a message (`{ "message": "..." }`); the saved definition is the one that runs |
+| `POST /api/v1/hooks` | REST Hook subscribe (`{ "target_url": "https://...", "event": "run.completed" }`), answers `201` with `{ "id" }`; see [webhooks](./webhooks.md#rest-hook-subscriptions) |
+| `DELETE /api/v1/hooks/{hookId}` | REST Hook unsubscribe (204) |
 | `GET /api/v1/openapi.json` | This API as OpenAPI 3.1 |
 | `GET /api/v1/openapi-3.0.json` | This API as OpenAPI 3.0.3; webhooks under `x-webhooks` |
 | `GET /api/v1/swagger.json` | This API as Swagger 2.0, for Power Automate and Copilot Studio custom connectors |

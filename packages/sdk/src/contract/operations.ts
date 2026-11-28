@@ -39,6 +39,7 @@ import {
   RunListSchema,
   RunSchema,
 } from "./schemas";
+import { HookIdParamsSchema, HookSubscriptionSchema, SubscribeHookRequestSchema } from "./webhooks";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -56,6 +57,11 @@ export const OPERATION_TAGS = [
   {
     name: "Models",
     description: "Saved model keys for any provider, which model each role uses, and spend caps.",
+  },
+  {
+    name: "Hooks",
+    description:
+      "REST Hook subscriptions: Zapier, Make and Activepieces subscribe a URL to one event and unsubscribe it later.",
   },
   { name: "Meta", description: "This document." },
 ] as const;
@@ -571,6 +577,53 @@ export const OPERATIONS = {
     errors: ["invalid_request", "invalid_json", "unsupported_media_type", "not_found"],
     authenticated: true,
     idempotencyKey: true,
+    eventStream: null,
+  }),
+  subscribeHook: operation({
+    method: "POST",
+    path: "/hooks",
+    tag: "Hooks",
+    summary: "Subscribe a URL to an event",
+    description:
+      "Adds a webhook endpoint for one event, the REST Hook pattern of Zapier, Make and Activepieces. The URL rules and the limit of 5 endpoints per workspace are those of Settings → Webhooks, and deliveries are signed the same way. Answers `not_found` while this deployment has it switched off.",
+    params: undefined,
+    query: undefined,
+    body: SubscribeHookRequestSchema,
+    bodyRequired: true,
+    maxBodyBytes: SMALL_BODY_BYTES,
+    response: HookSubscriptionSchema,
+    status: 201,
+    errors: [
+      "invalid_request",
+      "invalid_json",
+      "invalid_url",
+      "unsupported_media_type",
+      "endpoint_exists",
+      "endpoint_limit",
+      "not_found",
+      "unavailable",
+    ],
+    authenticated: true,
+    idempotencyKey: true,
+    eventStream: null,
+  }),
+  unsubscribeHook: operation({
+    method: "DELETE",
+    path: "/hooks/{hookId}",
+    tag: "Hooks",
+    summary: "Unsubscribe",
+    description:
+      "Deletes the endpoint subscribe created, with its delivery history. Another workspace's id answers `not_found`.",
+    params: HookIdParamsSchema,
+    query: undefined,
+    body: undefined,
+    bodyRequired: false,
+    maxBodyBytes: 0,
+    response: NoContentSchema,
+    status: 204,
+    errors: ["not_found"],
+    authenticated: true,
+    idempotencyKey: false,
     eventStream: null,
   }),
   getOpenApi: operation({

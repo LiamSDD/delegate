@@ -64,6 +64,7 @@ import {
   type StoreDeps,
 } from "../model-credentials";
 import { fromLegacyResponse, V1Error, zodIssues } from "./errors";
+import { subscribeHook, unsubscribeHook } from "./hooks";
 import type { RequestLimiter } from "./rate-limit";
 import { listRunsPage } from "./run-list";
 
@@ -562,4 +563,6 @@ export const HANDLERS: { [Id in AuthenticatedOperationId]: Handler<Id> } = {
   updateAgent: updateAgentHandler,
   archiveAgent: archiveAgentHandler,
   runAgent: runAgentHandler,
+  subscribeHook,
+  unsubscribeHook,
 };

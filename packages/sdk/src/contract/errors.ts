@@ -12,6 +12,8 @@ export const API_ERROR_STATUS = {
   no_pending_plan: 409,
   version_conflict: 409,
   slug_taken: 409,
+  endpoint_exists: 409,
+  endpoint_limit: 409,
   idempotency_in_progress: 409,
   payload_too_large: 413,
   unsupported_media_type: 415,
@@ -28,7 +30,8 @@ export const API_ERROR_CODES = Object.keys(API_ERROR_STATUS) as [ApiErrorCode, .
 export const API_ERROR_MEANINGS: Record<ApiErrorCode, string> = {
   invalid_request: "The path, query or body does not match the contract; `issues` lists why.",
   invalid_json: "The request body is not valid JSON.",
-  invalid_url: "The target URL is not a public company website or GitHub repository.",
+  invalid_url:
+    "The target URL is not allowed: not a public company website or GitHub repository for a run, not a public https host for a webhook.",
   invalid_idempotency_key: "The Idempotency-Key header is empty, too long or not printable ASCII.",
   unauthorized: "The bearer token is missing, malformed, unknown or revoked.",
   forbidden: "The token's user is not allowed to do this.",
@@ -38,6 +41,9 @@ export const API_ERROR_MEANINGS: Record<ApiErrorCode, string> = {
   version_conflict:
     "Someone saved this agent since you read it; read it again and reapply your edit.",
   slug_taken: "Another agent in this workspace already uses this slug.",
+  endpoint_exists: "This URL already receives the workspace's webhooks.",
+  endpoint_limit:
+    "The workspace has as many webhook endpoints as it may have; unsubscribe one first.",
   idempotency_in_progress: "A request with this Idempotency-Key is still being processed.",
   payload_too_large: "The request body is larger than this operation accepts.",
   unsupported_media_type: "The request body must be application/json.",
