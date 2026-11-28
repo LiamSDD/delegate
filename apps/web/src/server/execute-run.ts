@@ -3,6 +3,7 @@ import {
   type FindInstallation,
   holdLease,
   type RunLease,
+  type ToolApprovalGate,
 } from "@delegate/runtime/server";
 import {
   type AwaitShipApproval,
@@ -34,6 +35,7 @@ import type { RunRegistry } from "./run-registry";
 import { createShipApprovalWaiter } from "./ship-approval";
 import { studioContinuation } from "./studio/continuation";
 import { createStudioShipApprovalWaiter } from "./studio/ship-approval";
+import { createToolApprovalGate } from "./tool-approval";
 import {
   appendEvent,
   type EventDraft,
@@ -79,6 +81,7 @@ export interface ExecuteRunOptions {
   studio?: StudioMissionDeps;
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
+  codeShipApprovals?: ToolApprovalGate;
   studioPublic?: StudioPublicMissionDeps;
   buildBatch?: BuildBatchMissionDeps;
   continuation?: ContinuationDriver;
@@ -264,6 +267,12 @@ async function executeHeld(
         ? {
             awaitStudioShipApproval:
               options.awaitStudioShipApproval ?? createStudioShipApprovalWaiter({ app, ctx }),
+          }
+        : {}),
+      ...(options.missionId === STUDIO_CODE_SHIP_MISSION_ID
+        ? {
+            codeShipApprovals:
+              options.codeShipApprovals ?? createToolApprovalGate({ app, ctx, signal }),
           }
         : {}),
     });

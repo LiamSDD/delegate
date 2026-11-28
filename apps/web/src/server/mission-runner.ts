@@ -3,6 +3,7 @@ import type {
   AwaitStudioShipApproval,
   FindInstallation,
   MissionConnections,
+  ToolApprovalGate,
 } from "@delegate/runtime/server";
 import type {
   StudioCodeMissionDeps,
@@ -31,6 +32,7 @@ export interface MissionRunArgs {
   studio?: StudioMissionDeps;
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
+  codeShipApprovals?: ToolApprovalGate;
   studioPublic?: StudioPublicMissionDeps;
   buildBatch?: BuildBatchMissionDeps;
 }

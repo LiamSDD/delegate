@@ -324,13 +324,20 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
     policies: (audience, connected) => studioCodeShipPolicies(audience, connected),
     connected: (options) => options.studioCode?.connectedGithubLogin !== undefined,
     async execute(execution) {
-      const { options, ctx, run } = execution;
+      const { options, ctx, audience, run } = execution;
       const input = MISSIONS["studio-code-ship"].inputSchema.parse(execution.input);
       return done(
         await runStudioCodeShip({
           ctx,
           input,
           deps: options.studioCode,
+          github: githubFor(options, audience),
+          ...(options.findInstallation === undefined
+            ? {}
+            : { findInstallation: options.findInstallation }),
+          ...(options.codeShipApprovals === undefined
+            ? {}
+            : { approvals: options.codeShipApprovals }),
           ...existing(execution),
           run,
         }),

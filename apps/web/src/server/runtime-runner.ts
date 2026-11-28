@@ -134,6 +134,7 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
     studio,
     awaitStudioShipApproval,
     studioCode,
+    codeShipApprovals,
     studioPublic,
     buildBatch,
   }) => {
@@ -206,6 +207,7 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       ...(studio === undefined ? {} : { studio }),
       ...(awaitStudioShipApproval === undefined ? {} : { awaitStudioShipApproval }),
       ...(studioCode === undefined ? {} : { studioCode }),
+      ...(codeShipApprovals === undefined ? {} : { codeShipApprovals }),
       ...(studioPublic === undefined ? {} : { studioPublic }),
       ...(buildBatch === undefined ? {} : { buildBatch }),
       ...learning,

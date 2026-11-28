@@ -290,6 +290,7 @@ export interface CodeTemplates {
   list(): readonly CodeTemplateManifest[];
   get(id: CodeTemplateId): CodeTemplateManifest | null;
   files(id: CodeTemplateId): readonly CodeFile[];
+  archive?(id: CodeTemplateId): readonly { path: string; bytes: Uint8Array }[];
 }
 
 export interface BuildFile {

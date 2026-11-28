@@ -140,6 +140,7 @@ export interface RunMissionOptions {
   studio?: StudioMissionDeps;
   awaitStudioShipApproval?: AwaitStudioShipApproval;
   studioCode?: StudioCodeMissionDeps;
+  codeShipApprovals?: ToolApprovalGate;
   studioPublic?: StudioPublicMissionDeps;
   buildBatch?: BuildBatchMissionDeps;
 }
@@ -804,13 +805,20 @@ export {
   loadCodeTemplates,
   parseDiagnostics,
 } from "./studio-code";
-export { createDeployHandoff, isFullStackReady, smokeHarnessSource } from "./studio-fullstack";
+export {
+  DeployHandoffError,
+  createDeployHandoff,
+  isFullStackReady,
+  smokeHarnessSource,
+} from "./studio-fullstack";
 export { createPublicPageScanner, isPublicScannerReady } from "./studio-public";
 export {
   STUDIO_CODE_NOT_AVAILABLE,
   type StudioCodeRunDependencies,
 } from "./missions/studio-code/run";
 export {
+  STUDIO_CODE_SHIP_COPY,
+  STUDIO_CODE_SHIP_FAILURES,
   STUDIO_CODE_SHIP_NOT_AVAILABLE,
   type StudioCodeShipRunDependencies,
 } from "./missions/studio-code-ship/run";

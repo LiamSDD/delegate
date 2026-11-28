@@ -51,6 +51,8 @@ export const RUN_EVENT_TYPES = [
   "build.item.queued",
   "build.item.started",
   "build.item.settled",
+  "studio.code.ship.approved",
+  "studio.code.ship.opened",
 ] as const;
 
 export const RUN_EVENT_TYPE_PATTERN = /^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,3}$/;
@@ -522,6 +524,29 @@ export const BuildItemSettledPayloadSchema = z.strictObject({
 });
 export type BuildItemSettledPayload = z.infer<typeof BuildItemSettledPayloadSchema>;
 
+const Sha256HexSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+export const StudioCodeShipApprovedPayloadSchema = z.strictObject({
+  approvalId: z.string().regex(/^codeship-[0-9a-f]{24}$/),
+  projectId: z.uuid(),
+  versionId: z.uuid(),
+  sourceHash: Sha256HexSchema,
+  filesHash: Sha256HexSchema,
+  files: z.number().int().positive().max(512),
+  approvedBy: ActorSchema,
+});
+export type StudioCodeShipApprovedPayload = z.infer<typeof StudioCodeShipApprovedPayloadSchema>;
+
+export const StudioCodeShipOpenedPayloadSchema = z.strictObject({
+  pullRequestUrl: z.url({ protocol: /^https$/ }),
+  number: z.number().int().positive(),
+  repo: z.string().regex(/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/),
+  branch: z.string().min(1).max(250),
+  base: z.string().min(1).max(250),
+  commitSha: z.string().regex(/^[0-9a-f]{40}$/),
+});
+export type StudioCodeShipOpenedPayload = z.infer<typeof StudioCodeShipOpenedPayloadSchema>;
+
 export const RunEventSchema = z.discriminatedUnion("type", [
   event(
     "run.created",
@@ -706,6 +731,8 @@ export const RunEventSchema = z.discriminatedUnion("type", [
   event("build.item.queued", BuildItemQueuedPayloadSchema),
   event("build.item.started", BuildItemStartedPayloadSchema),
   event("build.item.settled", BuildItemSettledPayloadSchema),
+  event("studio.code.ship.approved", StudioCodeShipApprovedPayloadSchema),
+  event("studio.code.ship.opened", StudioCodeShipOpenedPayloadSchema),
 ]);
 
 export type RunEvent = z.infer<typeof RunEventSchema>;
@@ -1160,6 +1187,8 @@ export function foldRun(events: readonly RunEvent[]): RunState {
       case "build.item.queued":
       case "build.item.started":
       case "build.item.settled":
+      case "studio.code.ship.approved":
+      case "studio.code.ship.opened":
         break;
     }
   }
