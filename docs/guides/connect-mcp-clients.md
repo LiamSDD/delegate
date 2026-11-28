@@ -127,6 +127,18 @@ Where MCP Tasks are switched on too, a client that declares the `io.modelcontext
 
 Both are off by default while their red-team area is open.
 
+## Signing in with OAuth instead of a token
+
+ChatGPT, Claude.ai, OpenClaw and Hermes connect through OAuth 2.1 rather than a pasted header. Where OAuth is switched on (it is off by default while its red-team area is open), Delegate is the authorization server for its own MCP endpoint:
+
+- A request without a token gets `401` with `WWW-Authenticate: Bearer realm="delegate", resource_metadata="https://<your-host>/.well-known/oauth-protected-resource", scope="missions:run agents:run"`. The Protected Resource Metadata names `https://<your-host>/api/mcp` as the resource and the same host as the authorization server; its metadata is at `/.well-known/oauth-authorization-server`.
+- Clients identify themselves with a Client ID Metadata Document (an https URL as `client_id`, fetched with SSRF checks, at most 16 KB, 5 seconds, no redirects). Dynamic Client Registration at `/api/oauth/register` remains for older clients. Only public clients with PKCE `S256` are accepted; `plain` is refused.
+- The consent page at `/oauth/authorize` shows the app, the exact redirect URI it returns to and what it may do. The redirect URI must match the client's list character for character. The answer carries `iss` (RFC 9207).
+- Codes are single use and expire after 10 minutes; using one twice also revokes the access it bought. An access token lasts one hour, is bound to the `resource` it was issued for (RFC 8707), is refused by every other endpoint (REST v1 included), and there is no refresh token: the client asks again.
+- Scopes: `missions:run` starts missions and Autopilot runs and decides their plans; `agents:run` talks to saved agents. Reading runs works with either. Live OAuth access is listed under **Settings → Connections**, where it can be revoked like a token.
+
+Static `dlg_` tokens keep working everywhere for clients that only send a header (n8n, GoHighLevel, Copilot Studio, the CLI).
+
 ## Limits
 
 - The transport is stateless. Every POST builds a fresh server object and handles one batch of messages, so there are no sessions, no server-sent notifications and no resumable streams. GET and DELETE answer 405. `wait_for_run` is the progress mechanism.

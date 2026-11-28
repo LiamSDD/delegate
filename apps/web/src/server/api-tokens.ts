@@ -1,5 +1,5 @@
 import { apiTokens, mintApiToken, resolveApiToken, withTenant } from "@delegate/db";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 
 import type { AppDatabase } from "./db";
@@ -9,6 +9,7 @@ export const MAX_ACTIVE_TOKENS = 10;
 
 export interface TokenSession extends GuestSession {
   tokenId: string;
+  scopes?: readonly string[] | null;
 }
 
 export interface ApiTokenListing {
@@ -38,13 +39,19 @@ export function hasBearer(request: Request): boolean {
 export async function authenticateBearer(
   app: AppDatabase,
   request: Request,
+  options: { audience?: string } = {},
 ): Promise<TokenSession | null> {
   const token = bearerToken(request);
   if (token === null || token === "") return null;
   const identity = await resolveApiToken(app.db, token);
-  return identity === null
-    ? null
-    : { userId: identity.userId, workspaceId: identity.workspaceId, tokenId: identity.tokenId };
+  if (identity === null) return null;
+  if (identity.audience !== null && identity.audience !== options.audience) return null;
+  return {
+    userId: identity.userId,
+    workspaceId: identity.workspaceId,
+    tokenId: identity.tokenId,
+    scopes: identity.scopes,
+  };
 }
 
 export class TokenLimitError extends Error {
@@ -61,7 +68,13 @@ export async function createApiToken(
     const active = await tx
       .select({ id: apiTokens.id })
       .from(apiTokens)
-      .where(and(eq(apiTokens.workspaceId, session.workspaceId), isNull(apiTokens.revokedAt)));
+      .where(
+        and(
+          eq(apiTokens.workspaceId, session.workspaceId),
+          isNull(apiTokens.revokedAt),
+          isNull(apiTokens.audience),
+        ),
+      );
     if (active.length >= MAX_ACTIVE_TOKENS)
       throw new TokenLimitError(`A workspace can have at most ${MAX_ACTIVE_TOKENS} active tokens.`);
     const [row] = await tx
@@ -108,7 +121,12 @@ export async function listApiTokens(
         revokedAt: apiTokens.revokedAt,
       })
       .from(apiTokens)
-      .where(eq(apiTokens.workspaceId, session.workspaceId))
+      .where(
+        and(
+          eq(apiTokens.workspaceId, session.workspaceId),
+          or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, new Date())),
+        ),
+      )
       .orderBy(desc(apiTokens.createdAt)),
   );
   return rows.map((row) => ({

@@ -120,6 +120,13 @@
       "when": 1795696844156,
       "tag": "0023_custom_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795696844157,
+      "tag": "0024_oauth",
+      "breakpoints": true
     }
   ]
 }

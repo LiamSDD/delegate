@@ -27,6 +27,8 @@ import {
   modelSettings,
   modelSpend,
   modelSpendRuns,
+  oauthCodes,
+  oauthGrants,
   orgs,
   playbooks,
   policies,
@@ -73,6 +75,8 @@ const ERASED_DIRECTLY = [
   "model_spend",
   "model_spend_runs",
   "custom_agents",
+  "oauth_grants",
+  "oauth_codes",
 ] as const;
 
 const ERASED_BY_CASCADE = [
@@ -145,6 +149,8 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["model_spend", modelSpend, modelSpend.workspaceId],
   ["model_spend_runs", modelSpendRuns, modelSpendRuns.workspaceId],
   ["custom_agents", customAgents, customAgents.workspaceId],
+  ["oauth_grants", oauthGrants, oauthGrants.workspaceId],
+  ["oauth_codes", oauthCodes, oauthCodes.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {
@@ -463,6 +469,26 @@ describe("delete_workspace_data", () => {
       spec: { slug: "erased" },
       specHash: "e".repeat(64),
     });
+    const [grant] = await db
+      .insert(oauthGrants)
+      .values({
+        workspaceId: a.workspace.id,
+        createdBy: ids.ownerA,
+        clientId: "https://client.example/oauth.json",
+        clientName: "Client",
+        redirectUri: "https://client.example/callback",
+        resource: "https://delegate.example/api/mcp",
+        scopes: ["missions:run"],
+      })
+      .returning({ id: oauthGrants.id });
+    await db.insert(oauthCodes).values({
+      workspaceId: a.workspace.id,
+      createdBy: ids.ownerA,
+      grantId: grant?.id ?? "",
+      codeSha256: "c".repeat(64),
+      codeChallenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      expiresAt: new Date(Date.now() + 60_000),
+    });
 
     const result = await erase(ids.ownerA, a.workspace.id);
     expect(result.counts).toEqual({
@@ -497,6 +523,8 @@ describe("delete_workspace_data", () => {
       modelSpend: 1,
       modelSpendRuns: 0,
       customAgents: 1,
+      oauthGrants: 1,
+      oauthCodes: 1,
       auditEntries: 1,
     });
 

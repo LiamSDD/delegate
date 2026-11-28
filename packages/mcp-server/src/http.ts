@@ -23,7 +23,23 @@ export function mcpMethodNotAllowed(): Response {
   return jsonRpcError(405, -32000, "This MCP endpoint is stateless: send JSON-RPC over POST.");
 }
 
-export function mcpUnauthorized(resourceMetadataUrl?: string): Response {
+function bearerChallenge(
+  resourceMetadataUrl?: string,
+  scope?: string,
+  invalidToken = false,
+): string {
+  return [
+    'Bearer realm="delegate"',
+    ...(invalidToken ? ['error="invalid_token"'] : []),
+    ...(resourceMetadataUrl === undefined ? [] : [`resource_metadata="${resourceMetadataUrl}"`]),
+    ...(scope === undefined ? [] : [`scope="${scope}"`]),
+  ].join(", ");
+}
+
+export function mcpUnauthorized(
+  resourceMetadataUrl?: string,
+  options: { scope?: string; invalidToken?: boolean } = {},
+): Response {
   return new Response(
     JSON.stringify({
       jsonrpc: "2.0",
@@ -39,10 +55,11 @@ export function mcpUnauthorized(resourceMetadataUrl?: string): Response {
       headers: {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
-        "WWW-Authenticate":
-          resourceMetadataUrl === undefined
-            ? 'Bearer realm="delegate"'
-            : `Bearer realm="delegate", resource_metadata="${resourceMetadataUrl}"`,
+        "WWW-Authenticate": bearerChallenge(
+          resourceMetadataUrl,
+          options.scope,
+          options.invalidToken === true,
+        ),
       },
     },
   );

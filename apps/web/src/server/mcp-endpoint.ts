@@ -26,11 +26,12 @@ import {
   listAgents,
   runAgent,
 } from "./agents/api";
-import { authenticateBearer, type TokenSession } from "./api-tokens";
+import { authenticateBearer, bearerToken, type TokenSession } from "./api-tokens";
 import { createRateLimiter, type RateLimiter } from "./session";
 import type { AppDatabase } from "./db";
 import { reviveOrSweep, wakeRun } from "./durable";
 import { pendingPlanApproval, PlanDecisionError, recordPlanDecision } from "./plan-approval";
+import { mcpResource, OAUTH_SCOPES, oauthEnabled, resourceMetadataUrl } from "./oauth/metadata";
 import { buildRunView } from "./run-view-api";
 import { siteOrigin } from "./origin";
 import { artifactContent, getRunRecord, isTerminalEventType, listRuns } from "./runs";
@@ -188,6 +189,50 @@ export function inProcessBackend(
   };
 }
 
+const MISSION_SCOPE = "missions:run";
+const AGENT_SCOPE = "agents:run";
+const MISSION_TOOLS = ["start_mission", "start_autopilot", "approve_plan", "reject_plan"] as const;
+
+function hasScope(session: TokenSession, scope: string): boolean {
+  return session.scopes === null || session.scopes === undefined || session.scopes.includes(scope);
+}
+
+export function scopedBackend(backend: DelegateBackend, session: TokenSession): DelegateBackend {
+  const missions = hasScope(session, MISSION_SCOPE);
+  const agents = hasScope(session, AGENT_SCOPE);
+  if (missions && agents) return backend;
+  const refuse = () =>
+    Promise.reject(new BackendError(`This token was not granted ${MISSION_SCOPE}.`));
+  const scoped: DelegateBackend = {
+    runUrl: (runId) => backend.runUrl(runId),
+    startMission: missions ? (request) => backend.startMission(request) : refuse,
+    startAutopilot: missions ? (request) => backend.startAutopilot(request) : refuse,
+    decidePlan: missions ? (runId, decision) => backend.decidePlan(runId, decision) : refuse,
+    getRun: (runId) => backend.getRun(runId),
+    listRuns: (limit) => backend.listRuns(limit),
+    getArtifact: (runId, artifactId) => backend.getArtifact(runId, artifactId),
+  };
+  const cancel = backend.cancelRun?.bind(backend);
+  if (cancel !== undefined) scoped.cancelRun = cancel;
+  if (missions && backend.studio !== undefined) scoped.studio = backend.studio;
+  const list = backend.listAgents?.bind(backend);
+  const run = backend.runAgent?.bind(backend);
+  if (agents && list !== undefined && run !== undefined) {
+    scoped.listAgents = list;
+    scoped.runAgent = run;
+  }
+  return scoped;
+}
+
+function unauthorized(request: Request, origin: string, interop: InteropSwitch): Response {
+  if (!oauthEnabled(interop)) return mcpUnauthorized();
+  const presented = bearerToken(request);
+  return mcpUnauthorized(resourceMetadataUrl(origin), {
+    scope: OAUTH_SCOPES.join(" "),
+    invalidToken: presented !== null && presented !== "",
+  });
+}
+
 export async function handleMcp(
   request: Request,
   deps: ApiDeps,
@@ -196,8 +241,9 @@ export async function handleMcp(
 ): Promise<Response> {
   if (request.method !== "POST") return mcpMethodNotAllowed();
   const app = await deps.app();
-  const session = await authenticateBearer(app, request);
-  if (session === null) return mcpUnauthorized();
+  const origin = siteOrigin(request);
+  const session = await authenticateBearer(app, request, { audience: mcpResource(origin) });
+  if (session === null) return unauthorized(request, origin, interop);
   const quota = limiter.take(session.tokenId);
   if (!quota.ok)
     return Response.json(
@@ -205,13 +251,16 @@ export async function handleMcp(
       { status: 429, headers: { "Retry-After": String(Math.ceil(quota.retryAfterMs / 1000)) } },
     );
   try {
-    const origin = siteOrigin(request);
     return await handleMcpHttpRequest(
       request,
-      inProcessBackend(app, session, deps, origin, clientIp(request), interop),
+      scopedBackend(
+        inProcessBackend(app, session, deps, origin, clientIp(request), interop),
+        session,
+      ),
       {
         missions: MCP_MISSIONS,
         origin,
+        ...(hasScope(session, MISSION_SCOPE) ? {} : { omitTools: MISSION_TOOLS }),
         revisions: {
           stateless2026: isInteropEnabled("mcp2026", interop.env, interop.flags),
           tasks: isInteropEnabled("mcpTasks", interop.env, interop.flags),

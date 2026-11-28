@@ -10,3 +10,4 @@ export * from "./platform";
 export * from "./studio";
 export * from "./models";
 export * from "./agents";
+export * from "./oauth";

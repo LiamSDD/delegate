@@ -41,4 +41,5 @@ export interface ServerOptions {
   now?: () => number;
   revisions?: { stateless2026?: boolean; tasks?: boolean };
   origin?: string;
+  omitTools?: readonly string[];
 }

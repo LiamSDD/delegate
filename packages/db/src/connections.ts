@@ -32,9 +32,17 @@ export interface ApiTokenIdentity {
   tokenId: string;
   workspaceId: string;
   userId: string;
+  audience: string | null;
+  scopes: string[] | null;
 }
 
-const identityRow = z.object({ token_id: z.uuid(), workspace_id: z.uuid(), user_id: z.uuid() });
+const identityRow = z.object({
+  token_id: z.uuid(),
+  workspace_id: z.uuid(),
+  user_id: z.uuid(),
+  audience: z.string().nullable(),
+  scopes: z.array(z.string()).nullable(),
+});
 
 export async function resolveApiToken(
   db: Database,
@@ -46,10 +54,16 @@ export async function resolveApiToken(
   return db.transaction(async (tx) => {
     await tx.execute(sql`set local role delegate_app`);
     const result = await tx.execute(
-      sql`select token_id, workspace_id, user_id from resolve_api_token(${prefix}, ${tokenHash})`,
+      sql`select token_id, workspace_id, user_id, audience, scopes from resolve_api_token(${prefix}, ${tokenHash})`,
     );
     const [row] = z.object({ rows: z.array(identityRow) }).parse(result).rows;
     if (row === undefined) return null;
-    return { tokenId: row.token_id, workspaceId: row.workspace_id, userId: row.user_id };
+    return {
+      tokenId: row.token_id,
+      workspaceId: row.workspace_id,
+      userId: row.user_id,
+      audience: row.audience,
+      scopes: row.scopes,
+    };
   });
 }

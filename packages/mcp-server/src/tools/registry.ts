@@ -325,9 +325,10 @@ export function delegateTools(
   options: ServerOptions,
   agents: readonly AgentToolSummary[] = [],
 ): DelegateTool[] {
+  const omitted = new Set(options.omitTools ?? []);
   return [
     ...coreTools(backend, options),
     ...(backend.studio === undefined ? [] : studioTools(backend.studio, guarded)),
     ...agentTools(backend, agents),
-  ];
+  ].filter((tool) => !omitted.has(tool.name));
 }
