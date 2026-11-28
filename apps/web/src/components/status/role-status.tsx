@@ -1,6 +1,11 @@
-import type { ModelRole, ProbeFailure } from "@delegate/runtime";
+import type {
+  HealthSummary,
+  ModelRole,
+  ProbeFailure,
+  RoleStatus,
+  StatusLoad,
+} from "@delegate/runtime";
 
-import type { HealthSummary, RoleStatus, StatusLoad } from "@/lib/health/summary";
 import { cn } from "@/lib/utils";
 
 const ROLE_LABEL: Record<ModelRole, string> = {

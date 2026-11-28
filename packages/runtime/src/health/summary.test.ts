@@ -1,7 +1,9 @@
-import { parseModelsConfig, type ModelRole, type ProbeFailure } from "@delegate/runtime";
-import { TEST_MODELS_CONFIG } from "@delegate/runtime/testing";
 import { describe, expect, it } from "vitest";
 
+import { type ModelRole } from "../events";
+import { parseModelsConfig } from "../models";
+import { TEST_MODELS_CONFIG } from "../testing/fakes";
+import { type ProbeFailure } from "./probe";
 import {
   formatAgo,
   STATUS_STALE_AFTER_MS,

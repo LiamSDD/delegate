@@ -1,9 +1,9 @@
+import { summariseHealth, type HealthSummary, type StatusRow } from "@delegate/runtime";
 import { TEST_MODELS_CONFIG } from "@delegate/runtime/testing";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { phoneWidthProblems } from "@/components/control/phone-markup";
-import { summariseHealth, type HealthSummary, type StatusRow } from "@/lib/health/summary";
 
 import { RoleStatusList } from "./role-status";
 
