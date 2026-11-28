@@ -146,7 +146,7 @@ describe("INTEROP", () => {
       agentTriggers: true,
       mcp2026: true,
       mcpTasks: true,
-      mcpOAuth: false,
+      mcpOAuth: true,
       a2a: true,
       openapiLegacy: true,
       standardWebhooks: true,
