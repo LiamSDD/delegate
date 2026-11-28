@@ -13,11 +13,15 @@ const RESUMABLE_MISSIONS: ReadonlySet<string> = new Set([
   "ship-a-pr",
   "repo-xray",
   "custom-goal",
+  "studio",
+  "studio-ship",
 ]);
 
 export const HANDOFF_POLICY_ID = "durable-yield";
 export const HANDOFF_TOOL = "run.yield";
 export const MAX_HANDOFFS = 12;
+
+const SELF_SLICING_MISSIONS: ReadonlySet<string> = new Set(["studio", "studio-ship"]);
 
 export type PlanWait = "pending" | "due";
 
@@ -31,6 +35,7 @@ export interface ResumeCandidate {
   activeHere: boolean;
   resumes: number;
   handedOff?: boolean;
+  yielded?: boolean;
   planWait?: PlanWait;
 }
 
@@ -45,7 +50,7 @@ export function resumeDecision(run: ResumeCandidate, now: Date): ResumeDecision 
   const leased = run.leaseExpiresAt !== null && run.leaseExpiresAt.getTime() > now.getTime();
   if (leased) return "none";
   if (run.planWait === "pending") return "none";
-  if (run.handedOff === true) return continuable(run) ? "continue" : "none";
+  if (run.handedOff === true || run.yielded === true) return continuable(run) ? "continue" : "none";
   if (run.planWait === "due") return continuable(run) ? "continue" : "sweep";
   if (run.leaseExpiresAt === null) {
     const quietFor = now.getTime() - (run.lastEventAt ?? run.createdAt).getTime();
@@ -114,6 +119,13 @@ export function countHandoffs(events: readonly Pick<RunEvent, "type" | "payload"
   return events.filter(isHandoffMarker).length;
 }
 
+const PROGRESS_EVENT_TYPES: ReadonlySet<string> = new Set([
+  "step.completed",
+  "plan.approved",
+  "studio.unit.settled",
+  "studio.code.unit.settled",
+]);
+
 export function stalledHandoffs(events: readonly Pick<RunEvent, "type" | "payload">[]): number {
   let stalled = 0;
   let progressed = false;
@@ -130,9 +142,17 @@ export function stalledHandoffs(events: readonly Pick<RunEvent, "type" | "payloa
       progressed = false;
       continue;
     }
-    if (event.type === "step.completed" || event.type === "plan.approved") progressed = true;
+    if (PROGRESS_EVENT_TYPES.has(event.type)) progressed = true;
   }
   return stalled;
+}
+
+export function handoffLimitReached(
+  mission: string,
+  events: readonly Pick<RunEvent, "type" | "payload">[],
+): boolean {
+  if (SELF_SLICING_MISSIONS.has(mission)) return false;
+  return countHandoffs(events) >= MAX_HANDOFFS || stalledHandoffs(events) >= 2;
 }
 
 export function awaitingPlanApproval(events: readonly RunEvent[]): boolean {

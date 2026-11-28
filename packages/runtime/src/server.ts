@@ -1,15 +1,12 @@
 import { readFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 
+import { defaultPolicy, ownerDefaultPolicy, withConnectorAccess } from "@delegate/policy";
 import {
-  defaultPolicy,
-  ownerDefaultPolicy,
-  shipConnectedPolicy,
-  shipDemoPolicy,
-  shipOwnerPolicy,
-  withConnectorAccess,
-  type Policy,
-} from "@delegate/policy";
+  type StudioCodeMissionDeps,
+  type StudioMissionDeps,
+  type StudioPublicMissionDeps,
+} from "@delegate/studio";
 
 import {
   createRunContext,
@@ -40,29 +37,31 @@ import {
   type LatencyMode,
   type ModelsConfig,
 } from "./models";
+import {
+  MISSION_RUNTIMES,
+  missionPolicies,
+  missionRuntime,
+  type MissionStatus,
+} from "./mission-registry";
 import { MISSIONS, type MissionId } from "./missions";
-import { runAutomationAudit } from "./missions/automation-audit/run";
 import { type AnswerEvent } from "./missions/build-agent/answer";
 import {
   answerWithAssistant,
   type AnswerQuestionInput,
   type RateLimitHook,
 } from "./missions/build-agent/chat";
-import { runBuildAgent } from "./missions/build-agent/run";
 import { createMemoryAssistantStore, type AssistantStore } from "./missions/build-agent/schema";
-import { runCompanyXray } from "./missions/company-xray/run";
-import { runShipAPr, type FindInstallation, type ShipLimits } from "./missions/ship-a-pr/run";
+import { type FindInstallation, type ShipLimits } from "./missions/ship-a-pr/run";
 import { type AwaitShipApproval } from "./missions/ship-a-pr/schema";
-import {
-  createGitHubAppClient,
-  readGitHubAppConfig,
-  type GitHubAppClient,
-  type RepoRef,
-} from "./github/app";
-import { createSandboxProvider } from "./sandbox";
-import { SandboxUnavailableError, type SandboxProvider } from "./sandbox/types";
-import { runCustomGoal } from "./missions/custom-goal/run";
-import { runRepoXray } from "./missions/repo-xray/run";
+import { STUDIO_AI_PROMPT_FILES } from "./missions/studio-assistant/prompt-files";
+import { STUDIO_SHIP_PROMPT_FILES } from "./missions/studio-ship/prompt-files";
+import { type AwaitStudioShipApproval } from "./missions/studio-ship/run";
+import { STUDIO_PROMPT_FILES } from "./missions/studio/prompt-files";
+import { STUDIO_CODE_PROMPT_FILES } from "./missions/studio-code/prompt-files";
+import { STUDIO_CODE_SHIP_PROMPT_FILES } from "./missions/studio-code-ship/prompt-files";
+import { STUDIO_PUBLIC_PROMPT_FILES } from "./missions/studio-public/prompt-files";
+import { type GitHubAppClient, type RepoRef } from "./github/app";
+import { type SandboxProvider } from "./sandbox/types";
 import { type AwaitPlanApproval } from "./plan-approval";
 import { parsePromptFile, type PromptFile } from "./prompts";
 import { createAnthropicProvider } from "./providers/anthropic";
@@ -125,6 +124,10 @@ export interface RunMissionOptions {
   cloneUrl?: (repo: RepoRef) => string;
   shipLimits?: Partial<ShipLimits>;
   connections?: MissionConnections;
+  studio?: StudioMissionDeps;
+  awaitStudioShipApproval?: AwaitStudioShipApproval;
+  studioCode?: StudioCodeMissionDeps;
+  studioPublic?: StudioPublicMissionDeps;
 }
 
 export interface MissionConnections {
@@ -133,17 +136,21 @@ export interface MissionConnections {
   approvals?: ToolApprovalGate;
 }
 
-export function githubAppFromEnv(
-  env: Record<string, string | undefined>,
-  fetchImpl?: typeof fetch,
-): GitHubAppClient | null {
-  const config = readGitHubAppConfig(env);
-  return config === null
-    ? null
-    : createGitHubAppClient({ config, ...(fetchImpl === undefined ? {} : { fetch: fetchImpl }) });
-}
+export {
+  BUILD_AGENT_FETCH_PAGES,
+  githubAppFromEnv,
+  MISSION_RUNTIMES,
+  missionPolicies,
+  missionRuntime,
+  RESEARCH_FETCH_PAGES,
+  type MissionExecution,
+  type MissionExecutionResult,
+  type MissionRuntime,
+  type MissionStatus,
+} from "./mission-registry";
+export { type AwaitStudioShipApproval } from "./missions/studio-ship/run";
 
-export const RUNTIME_PROMPT_FILES = {
+export const CORE_PROMPT_FILES = {
   reader: "quarantine-reader.v1.md",
   researcher: "company-xray.researcher.v1.md",
   synthesis: "company-xray.synthesis.v2.md",
@@ -168,14 +175,18 @@ export const RUNTIME_PROMPT_FILES = {
   goalCoverage: "goal-coverage.v1.md",
 } as const;
 
+export const FEATURE_PROMPT_FILES = {
+  ...STUDIO_PROMPT_FILES,
+  ...STUDIO_SHIP_PROMPT_FILES,
+  ...STUDIO_AI_PROMPT_FILES,
+  ...STUDIO_CODE_PROMPT_FILES,
+  ...STUDIO_CODE_SHIP_PROMPT_FILES,
+  ...STUDIO_PUBLIC_PROMPT_FILES,
+} as const;
+
+export const RUNTIME_PROMPT_FILES = { ...CORE_PROMPT_FILES, ...FEATURE_PROMPT_FILES } as const;
+
 export const REFLECT_BUDGET: RunBudgetLimits = { maxTokens: 20_000, maxMicroUsd: 0 };
-
-export const BUILD_AGENT_FETCH_PAGES = 340;
-export const RESEARCH_FETCH_PAGES = 100;
-
-function fetchPagesFor(missionId: string): number {
-  return missionId === "build-agent" ? BUILD_AGENT_FETCH_PAGES : RESEARCH_FETCH_PAGES;
-}
 
 const inProcess = {
   knowledge: createMemoryKnowledgeStore(),
@@ -186,25 +197,14 @@ export function inProcessStores(): { knowledge: KnowledgeStore; assistants: Assi
   return inProcess;
 }
 
-const RESTORABLE_MISSIONS: ReadonlySet<string> = new Set([
-  "build-agent",
-  "ship-a-pr",
-  "custom-goal",
-  "repo-xray",
-]);
-
-function policiesFor(missionId: MissionId, audience: Audience, connected: boolean): Policy[] {
-  if (missionId === "ship-a-pr")
-    return [
-      audience === "owner" ? shipOwnerPolicy : connected ? shipConnectedPolicy : shipDemoPolicy,
-    ];
-  return [audience === "public-demo" ? defaultPolicy : ownerDefaultPolicy];
+function isRestorable(missionId: string): boolean {
+  return missionRuntime(missionId)?.restorable === true;
 }
 
 export type RuntimePrompts = Record<keyof typeof RUNTIME_PROMPT_FILES, PromptFile>;
 
 export interface RunMissionResult {
-  status: "completed" | "failed";
+  status: MissionStatus;
 }
 
 export const RUN_BUDGETS: Record<Audience, RunBudgetLimits> = {
@@ -391,8 +391,8 @@ async function executeMission(
     ...(learnedRouting === undefined ? {} : { learnedRouting }),
     emitter: createRunEmitter(emit, resume?.events),
     budget: new Budget({ run: RUN_BUDGETS[audience] }),
-    policies: policiesFor(mission.id, audience, options.findInstallation !== undefined).map(
-      (policy) => withConnectorAccess(policy, options.connections?.hosts ?? []),
+    policies: missionPolicies(mission.id, audience, options).map((policy) =>
+      withConnectorAccess(policy, options.connections?.hosts ?? []),
     ),
     ...(options.connections === undefined
       ? {}
@@ -416,7 +416,7 @@ async function executeMission(
       createPinnedFetch(resolveDns, { maxResponseBytes: RESEARCH_MAX_RESPONSE_BYTES }),
     resolveDns,
     now,
-    maxPages: fetchPagesFor(mission.id),
+    maxPages: MISSION_RUNTIMES[mission.id].fetchPages,
     hostGate: new HostPoliteness({
       now: () => now().getTime(),
       ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
@@ -424,7 +424,7 @@ async function executeMission(
     ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
   });
   const prompts = loadRuntimePrompts(options.prompts);
-  const restorable = RESTORABLE_MISSIONS.has(mission.id);
+  const restorable = MISSION_RUNTIMES[mission.id].restorable;
   const point =
     resume?.point === undefined
       ? undefined
@@ -444,98 +444,31 @@ async function executeMission(
   };
   const notes =
     options.memory === undefined ? [] : memoryNotes(await options.memory.read().catch(() => []));
-  let status: "completed" | "failed";
-  if (mission.id === "ship-a-pr") {
-    const input = MISSIONS["ship-a-pr"].inputSchema.parse(parsed.data);
-    let sandboxes: SandboxProvider;
-    let github: GitHubAppClient | null;
-    try {
-      sandboxes = options.sandboxes ?? createSandboxProvider(options.env);
-      github =
-        options.github === undefined
-          ? audience === "owner" || options.findInstallation !== undefined
-            ? githubAppFromEnv(options.env, options.fetchImpl)
-            : null
-          : options.github;
-    } catch (error) {
-      return invalid(
-        options.runId,
-        options.emit,
-        error instanceof SandboxUnavailableError ? "sandbox_unavailable" : "misconfigured",
-        error instanceof Error ? error.message.slice(0, 300) : "Ship-a-PR is misconfigured",
-      );
-    }
-    status = await runShipAPr({
-      ctx,
-      input,
-      prompts: { planner: prompts.planner, engineer: prompts.engineer },
-      sandboxes,
-      github,
-      ...(options.findInstallation === undefined
-        ? {}
-        : { findInstallation: options.findInstallation }),
-      ...(options.cloneUrl === undefined ? {} : { cloneUrl: options.cloneUrl }),
-      ...(options.awaitShipApproval === undefined
-        ? {}
-        : { awaitShipApproval: options.awaitShipApproval }),
-      ...(options.shipLimits === undefined ? {} : { limits: options.shipLimits }),
-      ...(restorable && resume !== undefined ? { existingArtifacts: resume.artifacts } : {}),
-      run,
-    });
-  } else if (mission.id === "automation-audit") {
-    const input = MISSIONS["automation-audit"].inputSchema.parse(parsed.data);
-    status = await runAutomationAudit({ ctx, input, fetcher, prompts, run });
-  } else if (mission.id === "build-agent") {
-    const input = MISSIONS["build-agent"].inputSchema.parse(parsed.data);
-    const embeddings =
-      options.embeddings === null
-        ? undefined
-        : (options.embeddings ??
-          resolveEmbeddings({
-            config,
-            env: options.env,
-            audience,
-            classification: options.context.classification,
-            ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
-          }));
-    status = await runBuildAgent({
-      ctx,
-      input,
-      fetcher,
-      prompts,
+  const outcome = await MISSION_RUNTIMES[mission.id].execute({
+    options,
+    ctx,
+    input: parsed.data,
+    audience,
+    config,
+    fetcher,
+    prompts,
+    run,
+    notes,
+    stores: {
       knowledge: options.knowledge ?? inProcess.knowledge,
       assistants: options.assistants ?? inProcess.assistants,
-      embeddings,
-      memoryNotes: notes,
-      ...(restorable && resume !== undefined ? { existingArtifacts: resume.artifacts } : {}),
-      run,
-    });
-  } else if (mission.id === "custom-goal") {
-    const input = MISSIONS["custom-goal"].inputSchema.parse(parsed.data);
-    status = await runCustomGoal({
-      ctx,
-      input,
-      fetcher,
-      prompts,
-      ...(options.hardDeadlineMs === undefined ? {} : { hardDeadlineMs: options.hardDeadlineMs }),
-      ...(restorable && resume !== undefined ? { existingArtifacts: resume.artifacts } : {}),
-      run,
-    });
-  } else if (mission.id === "repo-xray") {
-    const input = MISSIONS["repo-xray"].inputSchema.parse(options.input);
-    status = await runRepoXray({
-      ctx,
-      input,
-      fetcher,
-      prompts,
-      ...(options.hardDeadlineMs === undefined ? {} : { hardDeadlineMs: options.hardDeadlineMs }),
-      ...(restorable && resume !== undefined ? { existingArtifacts: resume.artifacts } : {}),
-      run,
-    });
-  } else {
-    const input = MISSIONS["company-xray"].inputSchema.parse(parsed.data);
-    status = await runCompanyXray({ ctx, input, fetcher, prompts, run });
-  }
+    },
+    ...(restorable && resume !== undefined
+      ? {
+          existingArtifacts: resume.artifacts,
+          ...(resume.events === undefined ? {} : { priorEvents: resume.events }),
+        }
+      : {}),
+  });
+  if ("invalid" in outcome)
+    return invalid(options.runId, options.emit, outcome.invalid.code, outcome.invalid.message);
+  const status = outcome.status;
+  if (status === "yielded") return { status };
   if (status === "completed" && options.memory !== undefined)
     await recordRunMemory(options.memory, {
       runId: options.runId,
@@ -611,7 +544,7 @@ export interface ResumeMissionOptions extends Omit<RunMissionOptions, "missionId
 }
 
 export interface ResumeMissionResult {
-  status: "completed" | "failed" | "busy";
+  status: MissionStatus | "busy";
   resumed: boolean;
   skippedSteps: string[];
   rerunSteps: string[];
@@ -626,7 +559,7 @@ export async function resumeMission(options: ResumeMissionOptions): Promise<Resu
   const analysis = analyseForResume(options.events);
   if (analysis.kind === "finished")
     return { status: analysis.status, resumed: false, skippedSteps: [], rerunSteps: [] };
-  const restorable = RESTORABLE_MISSIONS.has(analysis.missionId);
+  const restorable = isRestorable(analysis.missionId);
   const skippedSteps = restorable ? analysis.completedSteps : [];
   const rerunSteps = restorable
     ? analysis.rerunSteps
@@ -776,3 +709,50 @@ export {
   type LearnedRoutingSource,
   type RoutingLog,
 } from "./routing/load";
+export { STUDIO_NOT_AVAILABLE, type StudioRunDependencies } from "./missions/studio/run";
+export { type StudioShipRunDependencies } from "./missions/studio-ship/run";
+export {
+  createCodeSandboxRunner,
+  isCodeSandboxReady,
+  loadCodeTemplates,
+  parseDiagnostics,
+} from "./studio-code";
+export { createDeployHandoff, isFullStackReady, smokeHarnessSource } from "./studio-fullstack";
+export { createPublicPageScanner, isPublicScannerReady } from "./studio-public";
+export {
+  STUDIO_CODE_NOT_AVAILABLE,
+  type StudioCodeRunDependencies,
+} from "./missions/studio-code/run";
+export {
+  STUDIO_CODE_SHIP_NOT_AVAILABLE,
+  type StudioCodeShipRunDependencies,
+} from "./missions/studio-code-ship/run";
+export {
+  STUDIO_PUBLIC_NOT_AVAILABLE,
+  type StudioPublicRunDependencies,
+} from "./missions/studio-public/run";
+export {
+  answerFromProject,
+  createProjectKnowledge,
+  isStudioAssistantReady,
+  runAiFeature,
+  type StudioAiCall,
+  type StudioAiResult,
+} from "./missions/studio-assistant";
+export {
+  ASSISTANT_LIMITS,
+  GATEWAY_GUARDS,
+  aiUsageToday,
+  createStudioAiGateway,
+  gatewayError,
+  gatewayPreflight,
+  gatewayResponse,
+  runStudioAi,
+  type AiProjectSource,
+  type AiUsageToday,
+  type GatewayGuard,
+  type GatewayOutcome,
+  type StudioAiGateway,
+  type StudioAiGatewayDeps,
+  type StudioAiPrompts,
+} from "./missions/studio-assistant";

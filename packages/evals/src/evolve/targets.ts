@@ -1,5 +1,6 @@
 import { type RuntimePrompts } from "@delegate/runtime/server";
 
+import { STUDIO_HARD_CHECKS } from "../graders/studio";
 import { EVAL_MISSIONS, type EvalMission } from "../results";
 
 export type PromptKey = keyof RuntimePrompts;
@@ -112,6 +113,15 @@ export const MISSION_TARGETS: Record<EvalMission, MissionTargets> = {
     ],
     prompts: ["goalSynthesis"],
     playbooks: "goal-category",
+  },
+  studio: {
+    mission: "studio",
+    runtimeMissionId: "studio",
+    hardChecks: STUDIO_HARD_CHECKS,
+    regression: REGRESSION,
+    runtimePrompts: ["studioBrief", "studioCompose", "studioFill", "studioFix", "studioEdit"],
+    prompts: ["studioBrief", "studioCompose", "studioFill", "studioFix", "studioEdit"],
+    playbooks: "mission",
   },
 };
 

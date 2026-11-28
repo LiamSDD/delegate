@@ -4,6 +4,7 @@ import { isEmbedPath } from "@/lib/agents/embed";
 import {
   buildContentSecurityPolicy,
   EMBED_REQUEST_HEADER,
+  isHandOffPath,
   createNonce,
   CSP_HEADER,
   NONCE_REQUEST_HEADER,
@@ -16,6 +17,7 @@ export function proxy(request: NextRequest): NextResponse {
     nonce,
     isDev: process.env.NODE_ENV === "development",
     frameable: embed,
+    handOff: isHandOffPath(request.nextUrl.pathname),
   });
 
   const requestHeaders = new Headers(request.headers);

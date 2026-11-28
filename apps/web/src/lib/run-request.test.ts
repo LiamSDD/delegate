@@ -1,8 +1,35 @@
 import { describe, expect, it } from "vitest";
 
 import { detectMission } from "./detect-mission";
-import { runLabelFor, runRequestFor } from "./run-request";
+import { runLabelFor, runRequestFor, startStudioBuild } from "./run-request";
 import { runTarget } from "./runs/target";
+
+describe("the build kind", () => {
+  it("is labelled Build and posts to the Studio projects endpoint, not /api/runs", async () => {
+    const build = detectMission("Build a site for my bakery", { studio: true });
+    if (build?.kind !== "build") throw new Error("expected a build");
+    expect(runLabelFor(build, { companyMission: "automation-audit" })).toBe("Build");
+    const calls: { path: string; body: unknown }[] = [];
+    const result = await startStudioBuild(build, (path, init) => {
+      calls.push({ path, body: JSON.parse(init?.body as string) });
+      return Promise.resolve(
+        Response.json(
+          { error: { code: "not_implemented", message: "Not built yet." } },
+          { status: 501 },
+        ),
+      );
+    });
+    expect(calls).toEqual([
+      { path: "/api/studio/projects", body: { brief: "Build a site for my bakery" } },
+    ]);
+    expect(result).toEqual({
+      ok: false,
+      code: "not_implemented",
+      message: "Not built yet.",
+      retryAfterSeconds: null,
+    });
+  });
+});
 
 function detect(text: string) {
   const detected = detectMission(text);

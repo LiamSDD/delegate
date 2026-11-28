@@ -1,0 +1,27 @@
+export const packageName = "@delegate/studio" as const;
+
+export * from "./ids";
+export * from "./limits";
+export * from "./links";
+export * from "./spec";
+export * from "./catalogue";
+export * from "./app";
+export * from "./datasets";
+export * from "./budget";
+export * from "./ops";
+export * from "./mission";
+export * from "./version";
+export * from "./checks";
+export * from "./ship";
+export * from "./ai";
+export * from "./quota";
+export * from "./events";
+export * from "./rebuild";
+export * from "./bridge";
+export * from "./isolation";
+export * from "./copy";
+export * from "./fullstack";
+export * from "./code";
+export * from "./public";
+export * from "./ports";
+export * from "./api";

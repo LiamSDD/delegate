@@ -1,5 +1,24 @@
-import { type FindInstallation, holdLease, type RunLease } from "@delegate/runtime/server";
-import { type AwaitShipApproval, redactPii, type RunEvent } from "@delegate/runtime";
+import {
+  type AwaitStudioShipApproval,
+  type FindInstallation,
+  holdLease,
+  type RunLease,
+} from "@delegate/runtime/server";
+import {
+  type AwaitShipApproval,
+  countYields,
+  isYieldMarker,
+  redactPii,
+  type RunEvent,
+} from "@delegate/runtime";
+import {
+  STUDIO_CODE_SHIP_MISSION_ID,
+  STUDIO_SHIP_MISSION_ID,
+  type ContinuationDriver,
+  type StudioCodeMissionDeps,
+  type StudioMissionDeps,
+  type StudioPublicMissionDeps,
+} from "@delegate/studio";
 
 import type { AppDatabase } from "./db";
 import { type ExecutableMissionId, SHIP_MISSION_ID } from "@/lib/m2-contract";
@@ -11,6 +30,8 @@ import type { MissionConnections, MissionRunner } from "./mission-runner";
 import { type AwaitPlanApproval, createPlanApprovalWaiter } from "./plan-approval";
 import type { RunRegistry } from "./run-registry";
 import { createShipApprovalWaiter } from "./ship-approval";
+import { studioContinuation } from "./studio/continuation";
+import { createStudioShipApprovalWaiter } from "./studio/ship-approval";
 import {
   appendEvent,
   type EventDraft,
@@ -20,6 +41,12 @@ import {
 } from "./runs";
 
 const MAX_ERROR_MESSAGE = 300;
+
+const NO_HANDOFF_MISSIONS: ReadonlySet<string> = new Set([
+  SHIP_MISSION_ID,
+  STUDIO_SHIP_MISSION_ID,
+  STUDIO_CODE_SHIP_MISSION_ID,
+]);
 
 function publicError(error: unknown): { message: string; redactions: number } {
   const { text, count } = redactPii(error instanceof Error ? error.message : "Unknown error");
@@ -47,6 +74,11 @@ export interface ExecuteRunOptions {
   slice?: Slice | null;
   now?: () => number;
   planWait?: { pollMs?: number; inlineWaitMs?: number };
+  studio?: StudioMissionDeps;
+  awaitStudioShipApproval?: AwaitStudioShipApproval;
+  studioCode?: StudioCodeMissionDeps;
+  studioPublic?: StudioPublicMissionDeps;
+  continuation?: ContinuationDriver;
 }
 
 export class RunHandoffError extends Error {
@@ -60,9 +92,30 @@ export class RunHandoffError extends Error {
   }
 }
 
+interface SliceOutcome {
+  yielded: boolean;
+  yields: number;
+}
+
+const NOT_YIELDED: SliceOutcome = { yielded: false, yields: 0 };
+
+async function enqueueContinuation(options: ExecuteRunOptions, yields: number): Promise<void> {
+  const driver = options.continuation ?? studioContinuation();
+  try {
+    await driver.enqueue({
+      runId: options.ctx.runId,
+      reason: "yield",
+      attempt: Math.max(1, yields),
+    });
+  } catch (error: unknown) {
+    console.error("continuation enqueue failed", options.ctx.runId, publicError(error).message);
+  }
+}
+
 export async function executeRun(options: ExecuteRunOptions): Promise<void> {
   try {
-    await executeLeased(options);
+    const slice = await executeLeased(options);
+    if (slice.yielded) await enqueueContinuation(options, slice.yields);
   } finally {
     if (options.onSettled !== undefined)
       await options.onSettled().catch((error: unknown) => {
@@ -71,18 +124,17 @@ export async function executeRun(options: ExecuteRunOptions): Promise<void> {
   }
 }
 
-async function executeLeased(options: ExecuteRunOptions): Promise<void> {
-  if (options.lease === undefined) {
-    await executeHeld(options, undefined, () => true);
-    return;
-  }
+async function executeLeased(options: ExecuteRunOptions): Promise<SliceOutcome> {
+  if (options.lease === undefined) return executeHeld(options, undefined, () => true);
   try {
     const held = await holdLease(options.lease, undefined, (signal, isHeld) =>
       executeHeld(options, signal, isHeld),
     );
     if (!held.acquired) console.warn("run lease held by another worker", options.ctx.runId);
+    return held.acquired && !held.lost ? held.value : NOT_YIELDED;
   } catch (error: unknown) {
     console.error("run lease failed", options.ctx.runId, publicError(error).message);
+    return NOT_YIELDED;
   }
 }
 
@@ -90,11 +142,13 @@ async function executeHeld(
   options: ExecuteRunOptions,
   leaseSignal: AbortSignal | undefined,
   isHeld: () => boolean,
-): Promise<void> {
+): Promise<SliceOutcome> {
   const { app, ctx, registry } = options;
   const now = options.now ?? Date.now;
   const slice =
-    options.lease === undefined || options.slice === null || options.missionId === SHIP_MISSION_ID
+    options.lease === undefined ||
+    options.slice === null ||
+    NO_HANDOFF_MISSIONS.has(options.missionId)
       ? undefined
       : (options.slice ?? currentSlice());
   const controller = registry.register(ctx.runId);
@@ -104,9 +158,14 @@ async function executeHeld(
     handoff.signal,
     ...(leaseSignal === undefined ? [] : [leaseSignal]),
   ]);
-  const progress: { terminal: boolean; stopped: RunHandoffError["kind"] | null } = {
+  const progress: {
+    terminal: boolean;
+    stopped: RunHandoffError["kind"] | null;
+    yields: number;
+  } = {
     terminal: false,
     stopped: null,
+    yields: countYields(options.resumeFrom ?? []),
   };
   const inflight = new Set<Promise<unknown>>();
   const emit = async (draft: EventDraft) => {
@@ -117,6 +176,7 @@ async function executeHeld(
     try {
       const event = await appending;
       if (isTerminalEventType(event.type)) progress.terminal = true;
+      if (isYieldMarker(event)) progress.yields += 1;
     } finally {
       inflight.delete(appending);
     }
@@ -152,7 +212,7 @@ async function executeHeld(
     if (slice !== undefined) {
       if (!hasRoomForWork(now(), slice)) {
         await stop("handoff");
-        return;
+        return NOT_YIELDED;
       }
       timer = setTimeout(
         () => {
@@ -192,7 +252,21 @@ async function executeHeld(
       ...(options.findInstallation === undefined
         ? {}
         : { findInstallation: options.findInstallation }),
+      ...(options.studio === undefined ? {} : { studio: options.studio }),
+      ...(options.studioCode === undefined ? {} : { studioCode: options.studioCode }),
+      ...(options.studioPublic === undefined ? {} : { studioPublic: options.studioPublic }),
+      ...(options.missionId === STUDIO_SHIP_MISSION_ID
+        ? {
+            awaitStudioShipApproval:
+              options.awaitStudioShipApproval ?? createStudioShipApprovalWaiter({ app, ctx }),
+          }
+        : {}),
     });
+    if (result.status === "yielded")
+      return {
+        yielded: !progress.terminal && !signal.aborted && progress.stopped === null,
+        yields: progress.yields,
+      };
     if (!progress.terminal && !signal.aborted && progress.stopped === null) {
       await finish(
         result.status === "completed"
@@ -226,4 +300,5 @@ async function executeHeld(
     if (timer !== undefined) clearTimeout(timer);
     registry.unregister(ctx.runId);
   }
+  return NOT_YIELDED;
 }

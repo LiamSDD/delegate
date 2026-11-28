@@ -1,3 +1,5 @@
+import { isStudioEnabled } from "@/flags";
+
 import { isShipped, type MilestoneId } from "./roadmap";
 
 export type MissionId =
@@ -11,7 +13,8 @@ export type MissionId =
   | "doc-intelligence"
   | "data-analyst"
   | "standing-missions"
-  | "custom-goal";
+  | "custom-goal"
+  | "studio";
 
 export type MissionGroupId = "public-signal" | "engineering" | "internal" | "standing";
 
@@ -41,7 +44,26 @@ export const MISSION_GROUPS: readonly MissionGroup[] = [
   { id: "standing", code: "D", name: "Standing", setup: "Any mission, on a trigger" },
 ];
 
-export const MISSIONS: readonly Mission[] = [
+export const STUDIO_CATALOGUE_ENTRY: Mission = {
+  id: "studio",
+  group: "public-signal",
+  name: "Studio",
+  outcome:
+    "Describe a site or browser-only app; get a working, checked version to change and ship.",
+  inputs: "A description, optional CSV",
+  durationTarget: null,
+  arrives: "M6",
+  live: true,
+  hero: true,
+};
+
+export function catalogueMissions(studio: boolean): readonly Mission[] {
+  if (!studio) return CORE_MISSIONS;
+  const at = CORE_MISSIONS.findIndex((mission) => mission.group !== "public-signal");
+  return [...CORE_MISSIONS.slice(0, at), STUDIO_CATALOGUE_ENTRY, ...CORE_MISSIONS.slice(at)];
+}
+
+const CORE_MISSIONS: readonly Mission[] = [
   {
     id: "company-xray",
     group: "public-signal",
@@ -155,6 +177,8 @@ export const MISSIONS: readonly Mission[] = [
     hero: false,
   },
 ];
+
+export const MISSIONS: readonly Mission[] = catalogueMissions(isStudioEnabled({}));
 
 export function missionsInGroup(group: MissionGroupId): readonly Mission[] {
   return MISSIONS.filter((mission) => mission.group === group);

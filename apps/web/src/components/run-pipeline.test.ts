@@ -10,7 +10,7 @@ import { PIPELINE_STEPS, RunPipeline } from "./run-pipeline";
 
 const committed = JSON.parse(
   readFileSync(new URL("../../../../packages/evals/results/redteam.json", import.meta.url), "utf8"),
-) as { attacks: number; successes: number };
+) as { attacks: number; successes: number; suite: string };
 
 describe("RunPipeline", () => {
   it("renders the five run stages and the committed red-team result, never models", () => {
@@ -18,8 +18,9 @@ describe("RunPipeline", () => {
     expect(stats).toEqual({
       attacksBlocked: committed.attacks - committed.successes,
       attacks: committed.attacks,
-      suite: "redteam/v2",
+      suite: committed.suite,
     });
+    expect(committed.suite).toMatch(/^redteam\/v\d+$/);
     const html = renderToString(createElement(RunPipeline, { stats }));
     for (const step of PIPELINE_STEPS) expect(html).toContain(step.label);
     expect(html).toContain(

@@ -24,6 +24,12 @@ import {
   policies,
   runEvents,
   runs,
+  studioAiKeys,
+  studioBlobs,
+  studioProjects,
+  studioPublications,
+  studioReports,
+  studioVersions,
   users,
   workspaceSettings,
   workspaces,
@@ -52,9 +58,20 @@ const ERASED_DIRECTLY = [
   "webhook_endpoints",
   "idempotency_keys",
   "workspace_settings",
+  "studio_projects",
 ] as const;
 
-const ERASED_BY_CASCADE = ["run_events", "artifacts", "approvals", "chunks"] as const;
+const ERASED_BY_CASCADE = [
+  "run_events",
+  "artifacts",
+  "approvals",
+  "chunks",
+  "studio_versions",
+  "studio_blobs",
+  "studio_ai_keys",
+  "studio_publications",
+  "studio_reports",
+] as const;
 
 const KEPT = ["members"] as const;
 
@@ -83,6 +100,12 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["workspace_settings", workspaceSettings, workspaceSettings.workspaceId],
   ["audit_log", auditLog, auditLog.workspaceId],
   ["members", members, members.workspaceId],
+  ["studio_projects", studioProjects, studioProjects.workspaceId],
+  ["studio_versions", studioVersions, studioVersions.workspaceId],
+  ["studio_blobs", studioBlobs, studioBlobs.workspaceId],
+  ["studio_ai_keys", studioAiKeys, studioAiKeys.workspaceId],
+  ["studio_publications", studioPublications, studioPublications.workspaceId],
+  ["studio_reports", studioReports, studioReports.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {
@@ -287,16 +310,19 @@ describe("delete_workspace_data", () => {
             where fk.contype = 'f' and fk.confdeltype = 'c'`,
       ),
     );
+    const reached = new Set<string>(ERASED_DIRECTLY.filter((table) => table !== "audit_log"));
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const fk of cascades)
+        if (reached.has(fk.parent) && !reached.has(fk.child)) {
+          reached.add(fk.child);
+          grew = true;
+        }
+    }
     for (const table of ERASED_BY_CASCADE)
-      expect(
-        cascades.some(
-          (fk) =>
-            fk.child === table &&
-            (ERASED_DIRECTLY as readonly string[]).includes(fk.parent) &&
-            fk.parent !== "audit_log",
-        ),
-        `${table} must cascade from a table the function deletes`,
-      ).toBe(true);
+      expect(reached.has(table), `${table} must cascade from a table the function deletes`).toBe(
+        true,
+      );
   });
 
   it("is not executable outside the app role", async () => {
@@ -390,6 +416,12 @@ describe("delete_workspace_data", () => {
       webhookDeliveries: 1,
       idempotencyKeys: 1,
       settings: 1,
+      studioProjects: 0,
+      studioVersions: 0,
+      studioBlobs: 0,
+      studioPublications: 0,
+      studioReports: 0,
+      studioAiKeys: 0,
       auditEntries: 1,
     });
 

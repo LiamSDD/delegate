@@ -14,13 +14,13 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { RUN_EVENT_TYPES } from "../event-types";
+import { RUN_EVENT_TYPE_SQL_PATTERN } from "../event-type-pattern";
 import { type PromptVersions, type RunBudget, type RunTotals, emptyRunTotals } from "../run-json";
 import { approvalStatus, runStatus } from "./enums";
 import { currentUserId, definerPolicies, operators, readers, tenantPolicies } from "./rls";
 import { users, workspaces } from "./tenancy";
 
-const runEventTypeList = sql.raw(RUN_EVENT_TYPES.map((type) => `'${type}'`).join(", "));
+const runEventTypePattern = sql.raw(`'${RUN_EVENT_TYPE_SQL_PATTERN}'`);
 
 const zeroTotals = sql.raw(`'${JSON.stringify(emptyRunTotals)}'::jsonb`);
 
@@ -96,7 +96,7 @@ export const runEvents = pgTable(
     index("run_events_run_seq_idx").on(t.runId, t.seq),
     index("run_events_workspace_type_created_idx").on(t.workspaceId, t.type, t.createdAt),
     check("run_events_seq_positive", sql`${t.seq} > 0`),
-    check("run_events_type_known", sql`${t.type} in (${runEventTypeList})`),
+    check("run_events_type_known", sql`${t.type} ~ ${runEventTypePattern}`),
     ...tenantPolicies("run_events", t.workspaceId, {
       select: readers,
       insert: operators,

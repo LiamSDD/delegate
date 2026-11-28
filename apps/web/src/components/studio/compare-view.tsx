@@ -1,0 +1,299 @@
+"use client";
+
+import type { Version, VersionView } from "@delegate/studio";
+import { X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+
+import type { RunUsage, StudioClient } from "@/lib/studio/api-client";
+import { checkDeltas, diffSpecs, type BlockChange, type CheckDelta } from "@/lib/studio/compare";
+import { checksLabel } from "@/lib/studio/labels";
+import { cn } from "@/lib/utils";
+
+import { actionButton, Chip, Eyebrow } from "../run/primitives";
+import { PreviewFrame } from "../studio-preview/preview-frame";
+
+type UsageState = { kind: "loading" } | { kind: "ready"; usage: RunUsage } | { kind: "unknown" };
+
+function useRunUsage(client: StudioClient, version: Version | undefined): UsageState {
+  const [state, setState] = useState<Record<string, UsageState>>({});
+  const asked = useRef(new Set<string>());
+  const runId = version?.runId;
+  useEffect(() => {
+    if (runId === undefined || asked.current.has(runId)) return;
+    asked.current.add(runId);
+    void client.runUsage(runId).then((result) => {
+      setState((current) => ({
+        ...current,
+        [runId]: result.ok ? { kind: "ready", usage: result.data } : { kind: "unknown" },
+      }));
+    });
+  }, [client, runId]);
+  return runId === undefined ? { kind: "unknown" } : (state[runId] ?? { kind: "loading" });
+}
+
+function usageText(
+  version: Version | undefined,
+  state: UsageState,
+): { calls: string; tokens: string } {
+  if (version === undefined) return { calls: "—", tokens: "—" };
+  if (version.status === "scaffold") return { calls: "0 (scaffold, no model)", tokens: "0" };
+  if (state.kind === "loading") return { calls: "loading…", tokens: "loading…" };
+  if (state.kind === "unknown") return { calls: "not available", tokens: "not available" };
+  const artifact = state.usage.artifact;
+  if (artifact !== null && artifact.versionId === version.id)
+    return {
+      calls: artifact.usage.modelCalls.toLocaleString("en-GB"),
+      tokens: artifact.usage.tokens.toLocaleString("en-GB"),
+    };
+  return {
+    calls: "not recorded",
+    tokens: `${state.usage.tokens.toLocaleString("en-GB")} for the run`,
+  };
+}
+
+const KIND_TONE: Record<
+  BlockChange["kind"],
+  "neutral" | "success" | "warning" | "danger" | "accent"
+> = {
+  added: "success",
+  removed: "danger",
+  edited: "warning",
+  moved: "accent",
+  unchanged: "neutral",
+};
+
+const DELTA_TONE: Record<CheckDelta["change"], "neutral" | "success" | "danger" | "warning"> = {
+  fixed: "success",
+  broke: "danger",
+  changed: "warning",
+  new: "neutral",
+  gone: "neutral",
+  same: "neutral",
+};
+
+function VersionPicker({
+  label,
+  versions,
+  value,
+  onChange,
+}: {
+  label: string;
+  versions: readonly Version[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const id = useId();
+  return (
+    <span className="flex items-center gap-2">
+      <label htmlFor={id} className="font-mono text-2xs tracking-label text-text-subtle uppercase">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        className="h-8 rounded-md border border-border bg-surface px-2 text-sm"
+      >
+        {versions.map((version) => (
+          <option key={version.id} value={version.id}>
+            v{version.number} · {version.label.slice(0, 40)}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
+export function CompareView({
+  client,
+  versions,
+  initial,
+  load,
+  ensure,
+  width,
+  onClose,
+}: {
+  client: StudioClient;
+  versions: readonly Version[];
+  initial: { from: string; to: string };
+  load: (versionId: string) => VersionView | null;
+  ensure: (versionId: string) => void;
+  width: "phone" | "tablet" | "desktop";
+  onClose: () => void;
+}) {
+  const [from, setFrom] = useState(initial.from);
+  const [to, setTo] = useState(initial.to);
+  useEffect(() => {
+    ensure(from);
+    ensure(to);
+  }, [ensure, from, to]);
+  const a = load(from);
+  const b = load(to);
+  const versionA = versions.find((version) => version.id === from);
+  const versionB = versions.find((version) => version.id === to);
+  const usageA = usageText(versionA, useRunUsage(client, versionA));
+  const usageB = usageText(versionB, useRunUsage(client, versionB));
+  const diff = a === null || b === null ? null : diffSpecs(a.spec, b.spec);
+  const deltas =
+    a === null || b === null
+      ? []
+      : checkDeltas(a.report, b.report).filter((delta) => delta.change !== "same");
+  const changed = diff?.blocks.filter((block) => block.kind !== "unchanged") ?? [];
+
+  return (
+    <section aria-labelledby="compare-heading" className="flex h-full min-h-0 flex-col">
+      <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-2">
+        <h2 id="compare-heading" className="text-sm font-medium">
+          Compare versions
+        </h2>
+        <VersionPicker label="From" versions={versions} value={from} onChange={setFrom} />
+        <VersionPicker label="To" versions={versions} value={to} onChange={setTo} />
+        <button type="button" className={cn(actionButton, "ml-auto")} onClick={onClose}>
+          <X className="size-3.5" aria-hidden="true" />
+          Close
+        </button>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
+        <div className="grid gap-3 md:grid-cols-2">
+          {[
+            { view: a, version: versionA },
+            { view: b, version: versionB },
+          ].map(({ view, version }, index) => (
+            <figure key={index} className="flex min-w-0 flex-col gap-2">
+              <figcaption className="flex items-center gap-2 text-sm">
+                <span className="font-mono tabular">v{version?.number ?? "?"}</span>
+                <span className="truncate text-text-muted">{version?.label}</span>
+              </figcaption>
+              <div className="h-[22rem] overflow-hidden rounded-lg border border-border bg-surface-2">
+                <PreviewFrame
+                  source={view === null ? null : { mode: "preview", bundle: view.preview }}
+                  path="/"
+                  width={width}
+                  selectable={false}
+                />
+              </div>
+            </figure>
+          ))}
+        </div>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <section aria-labelledby="compare-blocks" className="flex flex-col gap-2">
+            <h3 id="compare-blocks">
+              <Eyebrow>Changes by block</Eyebrow>
+            </h3>
+            {diff === null ? (
+              <p className="text-sm text-text-muted">Loading both versions…</p>
+            ) : changed.length === 0 && diff.theme.length === 0 ? (
+              <p className="text-sm text-text-muted">The two versions have the same blocks.</p>
+            ) : (
+              <ul className="flex flex-col">
+                {diff.theme.map((entry) => (
+                  <li
+                    key={entry.key}
+                    className="flex items-center gap-2 border-b border-border py-1.5 text-sm"
+                  >
+                    <Chip tone="warning">theme</Chip>
+                    <span className="font-mono text-xs">{entry.key}</span>
+                    <span className="text-text-muted">
+                      {entry.from ?? "none"} → {entry.to ?? "none"}
+                    </span>
+                  </li>
+                ))}
+                {changed.map((block) => (
+                  <li
+                    key={`${block.pageId}/${block.blockId}`}
+                    className="flex flex-wrap items-center gap-2 border-b border-border py-1.5 text-sm last:border-0"
+                  >
+                    <Chip tone={KIND_TONE[block.kind]}>{block.kind}</Chip>
+                    <span className="font-mono text-xs">
+                      {block.pageTitle} / {block.blockId}
+                    </span>
+                    {block.kind === "edited" && block.slots.length > 0 ? (
+                      <span className="text-xs text-text-muted">{block.slots.join(", ")}</span>
+                    ) : null}
+                    {block.from !== null &&
+                    block.to !== null &&
+                    block.from.source !== block.to.source ? (
+                      <span className="text-xs text-text-muted">
+                        by {block.from.source === "default" ? "code" : block.from.source} →{" "}
+                        {block.to.source === "default" ? "code" : block.to.source}
+                      </span>
+                    ) : null}
+                    {block.kind === "moved" && block.from !== null && block.to !== null ? (
+                      <span className="font-mono text-2xs text-text-subtle">
+                        #{block.from.index + 1} → #{block.to.index + 1}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <div className="flex flex-col gap-4">
+            <section aria-labelledby="compare-checks" className="flex flex-col gap-2">
+              <h3 id="compare-checks">
+                <Eyebrow>Checks</Eyebrow>
+              </h3>
+              <p className="text-sm tabular">
+                {checksLabel(versionA?.checks ?? null)?.text ?? "not run"} →{" "}
+                {checksLabel(versionB?.checks ?? null)?.text ?? "not run"}
+              </p>
+              {deltas.length === 0 ? null : (
+                <ul className="flex flex-col">
+                  {deltas.map((delta) => (
+                    <li
+                      key={delta.id}
+                      className="flex items-center gap-2 border-b border-border py-1 text-xs last:border-0"
+                    >
+                      <Chip tone={DELTA_TONE[delta.change]}>{delta.change}</Chip>
+                      <span className="min-w-0 flex-1 truncate">{delta.title}</span>
+                      <span className="font-mono text-2xs text-text-subtle">
+                        {delta.from ?? "–"} → {delta.to ?? "–"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section aria-labelledby="compare-usage" className="flex flex-col gap-2">
+              <h3 id="compare-usage">
+                <Eyebrow>Model calls and tokens</Eyebrow>
+              </h3>
+              <table className="w-full text-left text-sm">
+                <caption className="sr-only">Calls and tokens of each version&apos;s run</caption>
+                <thead>
+                  <tr className="text-2xs text-text-subtle">
+                    <th scope="col" className="font-normal" />
+                    <th scope="col" className="font-normal">
+                      v{versionA?.number ?? "?"}
+                    </th>
+                    <th scope="col" className="font-normal">
+                      v{versionB?.number ?? "?"}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="tabular">
+                  <tr>
+                    <th scope="row" className="pr-2 font-normal text-text-muted">
+                      Calls
+                    </th>
+                    <td>{usageA.calls}</td>
+                    <td>{usageB.calls}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="pr-2 font-normal text-text-muted">
+                      Tokens
+                    </th>
+                    <td>{usageA.tokens}</td>
+                    <td>{usageB.tokens}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -27,7 +27,7 @@ export const AUTOPILOT_TIERS = ["guest", "connected"] as const;
 export const AutopilotTierSchema = z.enum(AUTOPILOT_TIERS);
 export type AutopilotTier = z.infer<typeof AutopilotTierSchema>;
 
-export const AUTOPILOT_TRACKS = ["company", "repo", "brief-only"] as const;
+export const AUTOPILOT_TRACKS = ["company", "repo", "product", "brief-only"] as const;
 export const AutopilotTrackSchema = z.enum(AUTOPILOT_TRACKS);
 export type AutopilotTrack = z.infer<typeof AutopilotTrackSchema>;
 

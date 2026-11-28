@@ -1,0 +1,27 @@
+{
+  "id": "vite-react",
+  "version": "1.0.0",
+  "framework": "vite-react",
+  "stack": [],
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "6.0.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
+  },
+  "lockfileSha256": "8823b95e89fd47a598d83fc3876aef7d0dd1f946a352a89c95f474fc7b62073e",
+  "writableRoots": ["src/"],
+  "commands": {
+    "typecheck": { "cmd": "npm", "args": ["run", "typecheck"], "timeoutMs": 60000 },
+    "build": { "cmd": "npm", "args": ["run", "build"], "timeoutMs": 60000 },
+    "test": { "cmd": "npm", "args": ["test"], "timeoutMs": 60000 }
+  },
+  "output": { "kind": "static", "dir": "dist/" },
+  "env": { "vars": [] },
+  "smoke": null
+}

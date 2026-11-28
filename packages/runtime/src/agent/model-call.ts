@@ -4,6 +4,7 @@ import { type ChainEntry } from "../models";
 import { type StopReason, type ToolCall, type TokenUsage } from "../providers/types";
 import {
   NoModelAvailableError,
+  type ModelRef,
   type OpenOptions,
   type RoutedStream,
   type RouterRequest,
@@ -25,6 +26,7 @@ export interface ModelCallOptions {
   onText?: (text: string) => void;
   onStreamEnd?: () => void;
   maxRateLimitWaitMs?: number;
+  skip?: ModelRef;
 }
 
 export interface ModelCallResult {
@@ -114,6 +116,7 @@ async function openPatiently(ctx: RunContext, options: ModelCallOptions): Promis
       const routed = await ctx.router.open(options.role, options.request, {
         classification: ctx.classification,
         ...(ctx.signal === undefined ? {} : { signal: ctx.signal }),
+        ...(options.skip === undefined ? {} : { skip: options.skip }),
         ...max?.options,
       });
       await max?.announced();

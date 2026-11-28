@@ -65,6 +65,38 @@ Demo workspaces keep data for at most 7 days. `CHECK (NOT is_demo OR retention_d
 
 The append-only triggers on `run_events` and `audit_log` allow a `DELETE` only when the transaction-local setting `delegate.retention_purge = on` is set **and** the call stack (`PG_CONTEXT`) is inside `purge_expired_demo_runs()`. A session that sets the setting itself, owner included, is still rejected. `UPDATE` and `TRUNCATE` are never allowed. Deleting a workspace that still has run events or audit rows is therefore refused by the append-only triggers. There is no workspace-deletion path yet; demo workspaces shed their data through the purge.
 
+`run_retention_sweep()` (migration `0013`) is the one call a scheduler needs: it runs `purge_expired_demo_runs()`, marks expired share links, deletes expired Studio projects and prunes old quota windows. It takes no arguments and only removes data already past its stated retention, so `delegate_app` may execute it (no second login, no extra secret); `delegate_maintenance` may too.
+
+## Run event types
+
+`run_events.type` is checked by shape, not by list: `run_events_type_known` is `type ~ '^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){1,3}$'` since migration `0013`. Which types exist is decided in one place, `RUN_EVENT_TYPES` in `@delegate/runtime`, and enforced on the only write path: `appendRunEvent()` parses every event with the runtime's `RunEventSchema` before the insert. A new event type therefore needs no migration, and a deploy never waits for one. `src/event-types-parity.test.ts` fails if a later migration narrows the constraint back to a list.
+
+## Studio (migration 0013, ADR 0017)
+
+| Table | What it holds | `delegate_app` may |
+|---|---|---|
+| `studio_projects` | One row per project: head version, the one active run, expiry | select, insert, update `name, archetype, status, active_run_id, updated_at` |
+| `studio_versions` | Immutable versions with the project spec (a projection of the run's `studio.unit.settled` events) | select, insert |
+| `studio_blobs` | Content-addressed uploads (CSV datasets), at most 256 KB each | select, insert |
+| `studio_publications` | Share links | select only |
+| `studio_reports` | Abuse reports | select `reason, created_at` only |
+| `studio_ai_keys` | Publishable AI keys as prefix + SHA-256 | select (never `key_hash`), insert, update `revoked_at` |
+| `studio_usage` | Durable quota counters, one row per scope and subject, with the end of their window | nothing |
+| `studio_totals` | One row: the bytes Studio stores (version specs as text, plus datasets), kept by triggers | nothing |
+| `studio_denied_identities` | GitHub user ids that may no longer publish | nothing |
+
+Rules the database enforces itself:
+
+- **Caps.** A trigger sets `expires_at` (demo workspaces: `retention_days`; others: none) and caps active projects per workspace (3 for an anonymous guest, 10 with a connected GitHub user, 50 otherwise). Versions are capped per project (20, or 40 with a connected GitHub user), numbered without gaps, and must come from a `studio` run of the same workspace. The spec must name its own project and stay under 128 KB as text (`STUDIO_LIMITS.specBytes`), 48 KB for an anonymous guest. A version equal to its parent is refused (`studio version is unchanged`), except the first built version after a scaffold. At most 6 stored dataset tables per project.
+- **Storage is a ceiling, not a report.** `studio_storage_bytes()` reads the counter in `studio_totals`. Every version and dataset insert in a demo workspace calls `studio_require_storage()`: refused with SQLSTATE `53100` when the counter passes 90% of 150 MB for an anonymous guest (100% with a connected GitHub user), when `pg_database_size()` passes 430 MB (this covers run events, indexes and every other table), or when anonymous guests together have stored 40 MB that day.
+- **The head only moves by inserting a version.** `head_version_id` and `expires_at` have no column grant for the app.
+- **Publishing is a function.** `publish_studio_version()` requires operator+ on the project; a connected GitHub user who is not in `studio_denied_identities`; no suspended link for this project or spec; a version with this spec hash (and, when the kit version is the version's own, this output hash); a `studio-ship` run of that workspace that is neither a fork nor a child; an `approvals` row of that run resolved to `approved` through `resolve_approval()` whose action names the same spec and output hash; and, in the append-only event log, a `studio.ship.requested` for exactly these hashes and this kit version plus a `studio.ship.decided` that is `approved` by a `member` or `guest`. One approval publishes once. At most 3 live links per workspace and per GitHub user across workspaces, 6 new links a day; expiry at most 30 days and never past the project's own expiry.
+- **Anonymous reads go through `SECURITY DEFINER` functions**: `resolve_studio_publication(slug)` (live, unexpired, project active; returns the kit version the approval saw), `resolve_studio_publication_blobs(slug)` (only the dataset tables that version names), `report_studio_publication()` (three distinct reporters suspend a link; at most 50 reports are stored per link), `resolve_studio_ai_key(prefix, hash)`.
+- **Takedown and restore.** `takedown_studio_publication(slug, reason, deny_author default true)` suspends the link, and by default denies its GitHub user and suspends that user's other live links. `restore_studio_publication(slug, allow_author default false)` sets a suspended link live again and clears its reports. Both are executable by `delegate_maintenance` and the owner only; `revoke_studio_publication(id)` by operators of the workspace. Nothing lets the app set a link back to `live`.
+- **Quotas.** `take_studio_quota(scope, subject, window_seconds, limit, cost)` is one atomic upsert, so limits hold across function instances; a refused take writes nothing. `take_studio_quotas(jsonb)` takes up to 8 scopes together or none of them, so a caller over its own limit never consumes a shared window.
+- **Workspace erasure.** `0013` replaces `delete_workspace_data()` from `0012`: it deletes the workspace's `studio_projects`, and their versions, datasets, AI keys, share links and reports go by cascade (the receipt counts each). `studio_usage`, `studio_totals` and `studio_denied_identities` carry no workspace id and are not touched: quota windows expire within a day, the byte counter is decreased by the delete triggers, and a denied GitHub identity stays denied.
+- **Continuation.** `studio_continuation_target(run_id)` returns the workspace and owner of a `studio` run only while its log ends in a yield marker; `list_stalled_studio_runs(limit)` lists at most 20 unfinished Studio runs whose lease has expired. A wake-up names a run id and nothing else.
+
 ## Run status and JSON columns
 
 - `run_status` is exactly the runtime's `RunStatus`, so `runs.status` can always be rebuilt from `foldRun(run_events)`. There is no `pending`/`cancelled`: no runtime event produces them.

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/internal/studio/sweep",
+      "schedule": "17 4 * * *"
+    }
+  ],
+  "functions": {
+    "src/app/api/internal/studio/continue/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "studio-continuation",
+          "retryAfterSeconds": 15,
+          "maxDeliveries": 5
+        }
+      ]
+    }
+  }
+}

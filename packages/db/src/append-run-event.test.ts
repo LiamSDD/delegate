@@ -146,17 +146,18 @@ describe("appendRunEvent", () => {
     );
   });
 
-  it("rejects an unknown event type in the database as well", async () => {
+  it("rejects a malformed event type in the database as well", async () => {
     const run = await freshRun();
-    await expectDatabaseError(
-      db.insert(runEvents).values({
-        runId: run.id,
-        workspaceId: seeded.workspace.id,
-        seq: 1,
-        type: "run.exploded",
-      }),
-      /run_events_type_known/,
-    );
+    for (const type of ["exploded", "Run.Exploded", "run.exploded; drop table runs", "a.b.c.d.e"])
+      await expectDatabaseError(
+        db.insert(runEvents).values({
+          runId: run.id,
+          workspaceId: seeded.workspace.id,
+          seq: 1,
+          type,
+        }),
+        /run_events_type_known/,
+      );
   });
 
   it("does not let a viewer append, and fails before taking any lock", async () => {

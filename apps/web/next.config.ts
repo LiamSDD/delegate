@@ -22,11 +22,15 @@ const nextConfig: NextConfig = {
     "@delegate/mcp-server",
     "@delegate/sdk",
     "@delegate/policy",
+    "@delegate/studio",
+    "@delegate/studio-kit",
+    "@delegate/studio-checks",
   ],
   serverExternalPackages: ["@electric-sql/pglite", "@electric-sql/pglite-pgvector"],
   outputFileTracingRoot: monorepoRoot,
   outputFileTracingIncludes: {
     "/**": ["../../pnpm-workspace.yaml", "../../packages/runtime/prompts/**/*"],
+    "/api/studio/code/**": ["../../templates/studio/**/*"],
     "/docs/**": [
       "../../docs/*.md",
       "../../docs/adr/*.md",

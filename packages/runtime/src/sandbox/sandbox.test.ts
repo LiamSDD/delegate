@@ -258,6 +258,15 @@ describe("LocalProcessSandbox exec", () => {
     expect(result.stdout.length).toBeLessThanOrEqual(256 * 1024);
   });
 
+  it("records the offline phase it cannot enforce and previews on localhost", async () => {
+    const sandbox = await createLocalSandboxProvider({ root }).create({ ports: [4173] });
+    await sandbox.setNetwork("work");
+    await sandbox.setNetwork("offline");
+    expect((sandbox as unknown as { phases: string[] }).phases).toEqual(["work", "offline"]);
+    expect(sandbox.previewUrl?.(4173)).toBe("http://localhost:4173");
+    await sandbox.close();
+  });
+
   it("re-attaches by id and closes by deleting the workdir", async () => {
     const provider = createLocalSandboxProvider({ root });
     const sandbox = await provider.create();

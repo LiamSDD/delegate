@@ -42,3 +42,15 @@ output: Plan
 - Volatile values (timestamps, run ids) go after the last cache breakpoint, i.e. at the end of the user turn, so the system prompt stays cacheable.
 - No model IDs in prompts. Prompts are written for roles (`planner`, `worker`, `fast`) and must work across the chain in `config/models.json`.
 - Eval results record `name@version` for every prompt used in a trial (`packages/evals/src/types.ts`).
+
+## Studio prompt files
+
+The `studio` mission (`src/missions/studio/prompt-files.ts`, keys prefixed `studio`) sends one small JSON unit per call; the system turn is the prompt body and the user turn carries the inputs as tagged data blocks.
+
+| File | Key | Role | Output |
+|---|---|---|---|
+| `studio.brief.v1.md` | `studioBrief` | `fast` | `BriefAnswerSchema`: the product brief, from closed vocabularies |
+| `studio.compose.v1.md` | `studioCompose` | `planner` | `ComposeAnswerSchema` (pages and catalogue block ids) or `CollectionsAnswerSchema` |
+| `studio.fill.v1.md` | `studioFill` | `worker` | `modelSlotsSchema(block)` for exactly one block |
+| `studio.fix.v1.md` | `studioFix` | `worker` | `modelSlotsSchema(block)` for one block named by failing checks |
+| `studio.edit.v1.md` | `studioEdit` | `planner` | `EditAnswerSchema`: at most twelve structural operations and the blocks to rewrite |

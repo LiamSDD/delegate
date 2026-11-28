@@ -1,6 +1,51 @@
 import { describe, expect, it } from "vitest";
 
-import { isFakeRunnerEnabled, isOwnerModeEnabled, isShipAPrEnabled } from "./flags";
+import {
+  isFakeRunnerEnabled,
+  isOwnerModeEnabled,
+  isShipAPrEnabled,
+  isStudioEnabled,
+  STUDIO,
+} from "./flags";
+
+describe("isStudioEnabled", () => {
+  const allOn = {
+    enabled: true,
+    sharing: true,
+    pullRequests: true,
+    aiGateway: true,
+    queueContinuation: true,
+    codeTier: true,
+    fullStack: true,
+    publicLinks: true,
+  };
+
+  it("is off in production until the code constant is turned on, whatever the environment says", () => {
+    expect(isStudioEnabled({ NODE_ENV: "production" })).toBe(STUDIO.enabled);
+    expect(isStudioEnabled({ NODE_ENV: "production", DELEGATE_STUDIO: "1" })).toBe(STUDIO.enabled);
+    expect(isStudioEnabled({ NODE_ENV: "production" }, "enabled", allOn)).toBe(true);
+  });
+
+  it("can be switched on outside production with DELEGATE_STUDIO=1, for building it", () => {
+    expect(isStudioEnabled({ NODE_ENV: "development", DELEGATE_STUDIO: "1" })).toBe(true);
+    expect(isStudioEnabled({ NODE_ENV: "development", DELEGATE_STUDIO: "1" }, "sharing")).toBe(
+      true,
+    );
+    expect(isStudioEnabled({ NODE_ENV: "development", DELEGATE_STUDIO: "true" })).toBe(
+      STUDIO.enabled,
+    );
+  });
+
+  it("gates each risky surface on its own constant, and none without the main one", () => {
+    const building = { ...allOn, sharing: false, aiGateway: false };
+    expect(isStudioEnabled({ NODE_ENV: "production" }, "enabled", building)).toBe(true);
+    expect(isStudioEnabled({ NODE_ENV: "production" }, "sharing", building)).toBe(false);
+    expect(isStudioEnabled({ NODE_ENV: "production" }, "pullRequests", building)).toBe(true);
+    expect(
+      isStudioEnabled({ NODE_ENV: "production" }, "sharing", { ...allOn, enabled: false }),
+    ).toBe(false);
+  });
+});
 
 describe("isShipAPrEnabled", () => {
   it("is off unless DELEGATE_SHIP_A_PR=1, so the sandbox quota is never spent by default", () => {

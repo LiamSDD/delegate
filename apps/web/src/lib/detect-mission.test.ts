@@ -97,3 +97,43 @@ describe("detectMission", () => {
     expect(detectMission("compare   pricing\n pages")?.target).toBe("compare pricing pages");
   });
 });
+
+describe("the build kind (Studio)", () => {
+  it.each([
+    "Build a landing page for my dog-walking business in Leeds",
+    "make me a website for our bakery",
+    "Create a habit tracker with streaks",
+    "A landing page for a yoga studio with class times",
+    "An app that keeps a reading list",
+    "a dashboard for monthly sales from a CSV",
+    "docs for our public API",
+    "Design a portfolio site for a photographer",
+    "spin up a simple site for the conference",
+  ])("detects %s as a build when Studio is on", (input) => {
+    expect(detectMission(input, { studio: true })).toEqual({
+      kind: "build",
+      label: "Build",
+      missionIds: ["studio"],
+      target: input.trim(),
+    });
+  });
+
+  it.each([
+    "Map where our public docs contradict the pricing page",
+    "Audit our website for support automation",
+    "Find the onboarding steps where trial users drop off in the app",
+    "Review the landing page copy of stripe.com",
+    "Create a competitive analysis of three CRM vendors",
+    "What should our dashboard KPIs be?",
+  ])("keeps %s a goal", (input) => {
+    expect(detectMission(input, { studio: true })?.kind).toBe("goal");
+  });
+
+  it("never detects a build while Studio is off, or for a URL", () => {
+    expect(detectMission("Build a landing page for my bakery")?.kind).toBe("goal");
+    expect(detectMission("Build a landing page for my bakery", { studio: false })?.kind).toBe(
+      "goal",
+    );
+    expect(detectMission("stripe.com", { studio: true })?.kind).toBe("company");
+  });
+});

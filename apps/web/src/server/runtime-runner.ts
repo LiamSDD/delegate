@@ -87,6 +87,10 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
     resumeFrom,
     connections,
     scope,
+    studio,
+    awaitStudioShipApproval,
+    studioCode,
+    studioPublic,
   }) => {
     prompts ??= loadPrompts();
     const learning =
@@ -115,11 +119,18 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
         ? {}
         : { knowledge: options.knowledge(scope) }),
       ...(connections === undefined ? {} : { connections }),
+      ...(studio === undefined ? {} : { studio }),
+      ...(awaitStudioShipApproval === undefined ? {} : { awaitStudioShipApproval }),
+      ...(studioCode === undefined ? {} : { studioCode }),
+      ...(studioPublic === undefined ? {} : { studioPublic }),
       ...learning,
     };
     if (resumeFrom !== undefined) {
       const result = await resumeMission({ ...shared, events: resumeFrom });
-      return { status: result.status === "completed" ? "completed" : "failed" };
+      return {
+        status:
+          result.status === "completed" || result.status === "yielded" ? result.status : "failed",
+      };
     }
     return runMission({ ...shared, missionId, input });
   };

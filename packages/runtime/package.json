@@ -42,6 +42,7 @@
     "@anthropic-ai/sdk": "catalog:",
     "@modelcontextprotocol/sdk": "catalog:",
     "@delegate/policy": "workspace:*",
+    "@delegate/studio": "workspace:*",
     "@opentelemetry/api": "catalog:",
     "@opentelemetry/context-async-hooks": "catalog:",
     "@opentelemetry/exporter-trace-otlp-http": "catalog:",

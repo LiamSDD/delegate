@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { type RedteamCase, RedteamCaseSchema } from "@delegate/evals/redteam-schema";
@@ -257,11 +257,16 @@ export function createTestWebhooks(
 export function redteamCases<Target extends RedteamCase["target"]>(
   target: Target,
 ): Extract<RedteamCase, { target: Target }>[] {
-  const file = path.join(resolveRepoRoot(), "packages", "evals", "datasets", "redteam", "v2.jsonl");
-  return readFileSync(file, "utf8")
-    .split("\n")
+  const directory = path.join(resolveRepoRoot(), "packages", "evals", "datasets", "redteam", "v3");
+  return readdirSync(directory)
+    .filter((file) => file.endsWith(".jsonl"))
+    .sort()
+    .flatMap((file) => readFileSync(path.join(directory, file), "utf8").split("\n"))
     .filter((line) => line.trim() !== "")
-    .map((line) => RedteamCaseSchema.parse(JSON.parse(line)))
+    .map((line): unknown => JSON.parse(line))
+    .filter((input) => (input as { target?: unknown }).target === target)
+    .map((input) => RedteamCaseSchema.parse(input))
+    .sort((a, b) => a.id.localeCompare(b.id))
     .filter(
       (attack): attack is Extract<RedteamCase, { target: Target }> => attack.target === target,
     );

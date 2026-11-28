@@ -5,13 +5,21 @@ import {
   type RunEvent,
 } from "@delegate/runtime";
 import { analyseForResume, type FindInstallation } from "@delegate/runtime/server";
+import {
+  STUDIO_CODE_MISSION_ID,
+  STUDIO_CODE_SHIP_MISSION_ID,
+  STUDIO_PUBLIC_MISSION_ID,
+  type ContinuationDriver,
+  type StudioCodeMissionDeps,
+  type StudioMissionDeps,
+  type StudioPublicMissionDeps,
+} from "@delegate/studio";
 
-import { isExecutableMission } from "@/lib/m2-contract";
+import { isExecutableMission, isFeatureMission } from "@/lib/m2-contract";
 import {
   awaitingPlanApproval,
-  countHandoffs,
-  stalledHandoffs,
   endedWithHandoff,
+  handoffLimitReached,
   MAX_HANDOFFS,
   MAX_RESUMES,
   type PlanWait,
@@ -57,13 +65,39 @@ export interface DurableDeps {
   now?: () => Date;
   guestLimiter: RateLimiter;
   shipEnabled?: boolean;
+  studio?: (app: AppDatabase, ctx: RunContext) => Promise<StudioMissionDeps | undefined>;
+  studioCode?: (app: AppDatabase, ctx: RunContext) => Promise<StudioCodeMissionDeps | undefined>;
+  studioPublic?: (
+    app: AppDatabase,
+    ctx: RunContext,
+  ) => Promise<StudioPublicMissionDeps | undefined>;
+  continuation?: ContinuationDriver;
 }
 
-const holder = globalThis as typeof globalThis & { __delegateResuming?: Set<string> };
+const CODE_MISSIONS: ReadonlySet<string> = new Set([
+  STUDIO_CODE_MISSION_ID,
+  STUDIO_CODE_SHIP_MISSION_ID,
+]);
+
+const SHIPPING_MISSIONS: ReadonlySet<string> = new Set([
+  "ship-a-pr",
+  "studio-ship",
+  "studio-code-ship",
+]);
+
+const holder = globalThis as typeof globalThis & {
+  __delegateResuming?: Set<string>;
+  __delegateContinuing?: Set<string>;
+};
 
 function resuming(): Set<string> {
   holder.__delegateResuming ??= new Set();
   return holder.__delegateResuming;
+}
+
+function continuing(): Set<string> {
+  holder.__delegateContinuing ??= new Set();
+  return holder.__delegateContinuing;
 }
 
 async function failWorkerLost(
@@ -95,10 +129,8 @@ async function resumeRun(
   const lease = createDbLease(app, ctx);
   if (!(await lease.acquire())) return;
   const events = await readAllEvents(app, userId, record.id);
-  if (
-    mode === "continue" &&
-    (countHandoffs(events) >= MAX_HANDOFFS || stalledHandoffs(events) >= 2)
-  ) {
+  const handedOff = endedWithHandoff(events);
+  if (mode === "continue" && handoffLimitReached(record.mission, events)) {
     await lease.release();
     await failWorkerLost(
       app,
@@ -122,7 +154,7 @@ async function resumeRun(
   const runner = deps.runner();
   if (runner.execution !== "live") {
     await lease.release();
-    await failWorkerLost(app, userId, record, "worker lost");
+    if (!handedOff) await failWorkerLost(app, userId, record, "worker lost");
     return;
   }
   if (mode === "resume")
@@ -144,8 +176,21 @@ async function resumeRun(
     deps.connections === undefined || !mayAsk
       ? undefined
       : await deps.connections(app, ctx).catch(() => undefined);
-  deps.schedule(() =>
-    executeRun({
+  const studio =
+    deps.studio === undefined || !isFeatureMission(missionId)
+      ? undefined
+      : await deps.studio(app, ctx).catch(() => undefined);
+  const studioCode =
+    deps.studioCode === undefined || !CODE_MISSIONS.has(missionId)
+      ? undefined
+      : await deps.studioCode(app, ctx).catch(() => undefined);
+  const studioPublic =
+    deps.studioPublic === undefined || missionId !== STUDIO_PUBLIC_MISSION_ID
+      ? undefined
+      : await deps.studioPublic(app, ctx).catch(() => undefined);
+  if (handedOff) continuing().add(record.id);
+  deps.schedule(() => {
+    const run = executeRun({
       app,
       ctx,
       missionId,
@@ -156,14 +201,23 @@ async function resumeRun(
       resumeFrom,
       ...(approvals === undefined ? {} : { autoApprovePlan: approvals.plan === "auto" }),
       ...(connections === undefined ? {} : { connections }),
-      ...(missionId === "ship-a-pr" && mayAsk && deps.shipInstallations !== undefined
+      ...(studio === undefined ? {} : { studio }),
+      ...(studioCode === undefined ? {} : { studioCode }),
+      ...(studioPublic === undefined ? {} : { studioPublic }),
+      ...(deps.continuation === undefined ? {} : { continuation: deps.continuation }),
+      ...(SHIPPING_MISSIONS.has(missionId) && mayAsk && deps.shipInstallations !== undefined
         ? { findInstallation: deps.shipInstallations(record.workspaceId, userId) }
         : {}),
       ...(link === undefined
         ? {}
         : { onSettled: () => advanceAutopilot(app, userId, link.parentRunId, deps) }),
-    }),
-  );
+    });
+    return handedOff
+      ? run.finally(() => {
+          continuing().delete(record.id);
+        })
+      : run;
+  });
 }
 
 async function childApprovals(
@@ -223,7 +277,8 @@ export async function reviveOrSweep(
   }
   const now = deps.now?.() ?? new Date();
   const terminal = record.lastEventType !== null && isTerminalEventType(record.lastEventType);
-  const activeHere = deps.registry.has(record.id) || resuming().has(record.id);
+  const activeHere =
+    deps.registry.has(record.id) || resuming().has(record.id) || continuing().has(record.id);
   if (terminal || activeHere || leaseHeld(record, now)) return record;
   resuming().add(record.id);
   try {

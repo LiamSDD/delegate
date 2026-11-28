@@ -3,7 +3,7 @@ import { type z } from "zod";
 import { BudgetExceededError } from "../budget";
 import { type ModelRole } from "../events";
 import { type ChatMessage } from "../providers/types";
-import { NoModelAvailableError, estimatePromptTokens } from "../router";
+import { NoModelAvailableError, estimatePromptTokens, type ModelRef } from "../router";
 import { type RunContext } from "./context";
 import { joinContinuation, readJson } from "./json-repair";
 import {
@@ -36,6 +36,7 @@ export interface StructuredCallOptions<T> {
   maxTokens: number;
   temperature?: number;
   quality?: QualityRequest | undefined;
+  skip?: ModelRef | undefined;
 }
 
 export interface StructuredResult<T> {
@@ -126,6 +127,7 @@ async function ask<T>(
       role: options.role,
       stepId: options.stepId,
       ...(preference === undefined ? {} : { quality: preference }),
+      ...(options.skip === undefined ? {} : { skip: options.skip }),
       request: {
         system: options.system,
         messages,
