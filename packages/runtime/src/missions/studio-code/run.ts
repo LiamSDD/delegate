@@ -321,9 +321,12 @@ export function createStudioCodeMission(
       }
       reservation = reserved;
     }
-    const previewKinds = CODE_PREVIEW_KINDS[mission.tier];
+    const previewKinds: readonly string[] = CODE_PREVIEW_KINDS[mission.tier];
     const wanted = manifestNow.output.kind;
-    const preview = previewKinds.includes(wanted) ? wanted : "none";
+    const preview =
+      (wanted === "static" || wanted === "server") && previewKinds.includes(wanted)
+        ? wanted
+        : "none";
     const steps: SandboxJobStep[] =
       round === 0 ? ["install", "typecheck", "build", "test"] : ["typecheck", "build", "test"];
     let outcome: { report: SandboxJobReport; build: BuildFile[] | null };

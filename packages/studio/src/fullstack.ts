@@ -176,7 +176,7 @@ export const DeployHandoffSchema = z.strictObject({
 });
 export type DeployHandoff = z.infer<typeof DeployHandoffSchema>;
 
-export const SMOKE_STEP_KINDS = ["visit", "sign-in", "api", "checkout"] as const;
+export const SMOKE_STEP_KINDS = ["visit", "sign-in", "api", "checkout", "exec"] as const;
 
 export const SmokeStepSchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -196,6 +196,17 @@ export const SmokeStepSchema = z.discriminatedUnion("kind", [
     expectStatus: z.number().int().min(200).max(499),
   }),
   z.strictObject({ kind: z.literal("checkout"), expect: z.literal("stub-success") }),
+  z.strictObject({
+    kind: z.literal("exec"),
+    args: z
+      .array(z.string().regex(/^[A-Za-z0-9@._:/=+,-]{1,120}$/))
+      .min(1)
+      .max(8)
+      .refine((args) => /^(?:[a-z0-9_-]+\/){0,3}[a-z0-9_-]+\.(?:m?js|cjs)$/.test(args[0] ?? ""), {
+        error: "An exec step runs a built script file with node",
+      }),
+    expectExit: z.number().int().min(0).max(255),
+  }),
 ]);
 export type SmokeStep = z.infer<typeof SmokeStepSchema>;
 
