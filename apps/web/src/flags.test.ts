@@ -104,16 +104,25 @@ describe("isByokEnabled", () => {
 
 describe("isHealthEnabled", () => {
   it("free-tier health is off until its flip, and the env switch cannot turn it on in production", () => {
-    expect(HEALTH.enabled).toBe(false);
-    expect(isHealthEnabled({ NODE_ENV: "production" })).toBe(false);
-    expect(isHealthEnabled({ NODE_ENV: "production", DELEGATE_HEALTH: "1" })).toBe(false);
+    expect(HEALTH).toEqual({ probes: false, statusPage: false });
+    for (const feature of ["probes", "statusPage"] as const) {
+      expect(isHealthEnabled({ NODE_ENV: "production" }, feature)).toBe(false);
+      expect(isHealthEnabled({ NODE_ENV: "production", DELEGATE_HEALTH: "1" }, feature)).toBe(
+        false,
+      );
+      expect(isHealthEnabled({ NODE_ENV: "development", DELEGATE_HEALTH: "1" }, feature)).toBe(
+        true,
+      );
+    }
     expect(isHealthEnabled({ NODE_ENV: "development", DELEGATE_HEALTH: "1" })).toBe(true);
   });
 
-  it("follows the flag when it is on, and DELEGATE_HEALTH=0 is a kill switch", () => {
-    expect(isHealthEnabled({ NODE_ENV: "production" }, { enabled: true })).toBe(true);
+  it("follows each flag on its own, and DELEGATE_HEALTH=0 is a kill switch", () => {
+    const probesOnly = { probes: true, statusPage: false };
+    expect(isHealthEnabled({ NODE_ENV: "production" }, "probes", probesOnly)).toBe(true);
+    expect(isHealthEnabled({ NODE_ENV: "production" }, "statusPage", probesOnly)).toBe(false);
     expect(
-      isHealthEnabled({ NODE_ENV: "production", DELEGATE_HEALTH: "0" }, { enabled: true }),
+      isHealthEnabled({ NODE_ENV: "production", DELEGATE_HEALTH: "0" }, "probes", probesOnly),
     ).toBe(false);
   });
 });

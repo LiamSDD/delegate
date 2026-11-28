@@ -43,7 +43,7 @@ export function createHealthSnapshotLoader(
   };
 
   return () => {
-    if (!isHealthEnabled(env) || (env.DATABASE_URL ?? "").trim() === "")
+    if (!isHealthEnabled(env, "probes") || (env.DATABASE_URL ?? "").trim() === "")
       return Promise.resolve(undefined);
     const at = now();
     if (cached === undefined || at - cached.at >= ttlMs) cached = { at, value: read(at) };

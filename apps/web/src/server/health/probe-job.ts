@@ -137,7 +137,7 @@ function scheduleAfterResponse(task: () => Promise<void>): void {
 
 export function probeAfterRun(app: AppDatabase, options: ProbeAfterRunOptions = {}): boolean {
   const env = options.env ?? process.env;
-  if (!isHealthEnabled(env)) return false;
+  if (!isHealthEnabled(env, "probes")) return false;
   const left = options.leftMs ?? sliceLeftMs(Date.now());
   if (left < AFTER_RUN_MIN_MS) return false;
   const budgetMs = Math.min(AFTER_RUN_PROBE_BUDGET_MS, left);
@@ -165,7 +165,7 @@ export async function handleModelHealth(
       { error: { code: "not_authorised", message: "This check needs the cron credential." } },
       { status: 401, headers: PRIVATE_HEADERS },
     );
-  if (!isHealthEnabled(env)) return Response.json(SKIPPED, { headers: PRIVATE_HEADERS });
+  if (!isHealthEnabled(env, "probes")) return Response.json(SKIPPED, { headers: PRIVATE_HEADERS });
   try {
     const result = ProbeJobResultSchema.parse(await runProbeJob(deps, env, options));
     return Response.json(result, { headers: PRIVATE_HEADERS });

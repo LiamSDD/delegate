@@ -28,7 +28,7 @@ export function SiteFooter() {
           <span className="text-text">$0</span> · keyless by default
         </p>
         <ul className="flex flex-wrap gap-x-5 gap-y-2 md:justify-end">
-          {isHealthEnabled(process.env) ? (
+          {isHealthEnabled(process.env, "statusPage") ? (
             <li>
               <Link
                 href="/status"

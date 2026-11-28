@@ -12,6 +12,6 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function StatusPage() {
-  if (!isHealthEnabled(process.env)) notFound();
+  if (!isHealthEnabled(process.env, "statusPage")) notFound();
   return <StatusView load={await loadPublicStatus()} />;
 }
