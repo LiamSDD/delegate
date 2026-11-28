@@ -567,6 +567,14 @@ export const MODEL_CREDENTIAL_STATUSES = [
   "unreachable",
 ] as const;
 
+export const MODEL_EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
+
+export const ModelEffortSchema = z
+  .enum(MODEL_EFFORT_LEVELS)
+  .describe(
+    "How hard the model thinks. Only the levels the catalogue lists for that model are accepted; null uses the provider's default.",
+  );
+
 export const ModelCredentialIdParamsSchema = z.strictObject({
   credentialId: z.uuid().describe("The saved model key's id."),
 });
@@ -635,6 +643,13 @@ const RoleModelSchema = z.strictObject({
     .describe("Any model id the provider serves, including new ones."),
   contextWindow: z.number().int().positive().max(100_000_000).optional(),
   supportsTools: z.boolean().optional(),
+  effort: ModelEffortSchema.nullable().optional(),
+});
+
+const RoleAssignmentSchema = z.object({
+  credentialId: z.string(),
+  model: z.string(),
+  effort: ModelEffortSchema.nullable().default(null),
 });
 
 export const ModelSettingsRequestSchema = z
@@ -664,9 +679,9 @@ export type ModelSettingsRequest = z.input<typeof ModelSettingsRequestSchema>;
 export const ModelsOverviewSchema = z.object({
   credentials: z.array(ModelCredentialSummarySchema),
   roles: z.object({
-    planner: z.array(z.object({ credentialId: z.string(), model: z.string() })),
-    worker: z.array(z.object({ credentialId: z.string(), model: z.string() })),
-    fast: z.array(z.object({ credentialId: z.string(), model: z.string() })),
+    planner: z.array(RoleAssignmentSchema),
+    worker: z.array(RoleAssignmentSchema),
+    fast: z.array(RoleAssignmentSchema),
   }),
   settings: z
     .object({

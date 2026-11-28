@@ -1,5 +1,8 @@
 import { randomBytes } from "node:crypto";
 
+import { MODEL_EFFORT_LEVELS } from "@delegate/db";
+import { EFFORT_LEVELS } from "@delegate/runtime";
+import { MODEL_EFFORT_LEVELS as SDK_EFFORT_LEVELS } from "@delegate/sdk/contract";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { type AppDatabase, createPgliteAppDatabase } from "./db";
@@ -207,5 +210,76 @@ describe("model settings API", () => {
       deps(),
     );
     expect(unknown.status).toBe(400);
+  });
+});
+
+describe("effort in the model settings route", () => {
+  const save = async (cookie: string) =>
+    (
+      (await (
+        await handleSaveCredential(
+          request("/api/settings/models", "POST", cookie, {
+            providerId: "openai",
+            label: "Work",
+            values: { apiKey: KEY },
+          }),
+          deps(),
+        )
+      ).json()) as { summary: { id: string } }
+    ).summary.id;
+
+  const everyRole = (credentialId: string, effort?: string | null) => {
+    const entry = {
+      credentialId,
+      model: "gpt-6.2-astra",
+      ...(effort === undefined ? {} : { effort }),
+    };
+    return { ...roles(credentialId), roles: { planner: [entry], worker: [entry], fast: [entry] } };
+  };
+
+  it("one PUT sets the model and its effort for every role, and returns them", async () => {
+    const { cookie } = await cookieFor();
+    const id = await save(cookie);
+    const set = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", cookie, everyRole(id, "high")),
+      deps(),
+    );
+    expect(set.status).toBe(200);
+    const entry = { credentialId: id, model: "gpt-6.2-astra", effort: "high" };
+    expect(await set.json()).toMatchObject({
+      roles: { planner: [entry], worker: [entry], fast: [entry] },
+      settings: { useFreeModels: false },
+    });
+    const cleared = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", cookie, everyRole(id)),
+      deps(),
+    );
+    expect(await cleared.json()).toMatchObject({
+      roles: { worker: [{ credentialId: id, model: "gpt-6.2-astra", effort: null }] },
+    });
+  });
+
+  it("refuses an effort the model does not take and a level that does not exist", async () => {
+    const { cookie } = await cookieFor();
+    const id = await save(cookie);
+    const max = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", cookie, everyRole(id, "max")),
+      deps(),
+    );
+    expect(max.status).toBe(400);
+    expect(await max.json()).toMatchObject({
+      error: { message: "GPT-6.2 Astra does not take the Max effort level." },
+    });
+    const turbo = await handleSetRoles(
+      request("/api/settings/models/roles", "PUT", cookie, everyRole(id, "turbo")),
+      deps(),
+    );
+    expect(turbo.status).toBe(400);
+    expect(JSON.stringify(await turbo.json())).toContain("effort");
+  });
+
+  it("the runtime, the database and the SDK list the same effort levels", () => {
+    expect([...MODEL_EFFORT_LEVELS]).toEqual([...EFFORT_LEVELS]);
+    expect([...SDK_EFFORT_LEVELS]).toEqual([...EFFORT_LEVELS]);
   });
 });

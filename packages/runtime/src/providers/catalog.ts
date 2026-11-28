@@ -60,6 +60,14 @@ export type CatalogField = z.infer<typeof CatalogFieldSchema>;
 
 export const EffortLevelSchema = z.enum(EFFORT_LEVELS);
 
+export const EFFORT_LABELS: Readonly<Record<EffortLevel, string>> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Extra high",
+  max: "Max",
+};
+
 export const EffortParameterSchema = z
   .strictObject({
     levels: z.array(EffortLevelSchema).min(1),
@@ -206,4 +214,8 @@ export function modelEffort(
   return modelParameters(provider, modelId).effort?.levels.includes(requested) === true
     ? requested
     : undefined;
+}
+
+export function modelDisplayName(provider: CatalogProvider, modelId: string): string {
+  return provider.defaultModels.find((model) => model.id === modelId)?.displayName ?? modelId;
 }

@@ -11,6 +11,7 @@ import {
   listCredentials,
   loadRunCredentials,
   ModelCredentialError,
+  modelsOverview,
   saveCredential,
   testCredential,
   type StoreDeps,
@@ -158,6 +159,49 @@ describe("model credential store", () => {
       monthRemainingMicroUsd: 20_000_000,
       unpricedTokens: 300_000,
     });
+  });
+
+  it("stores an effort per assignment, carries it into a run and refuses one the model lacks", async () => {
+    const session = await guest();
+    const store = deps();
+    const { summary } = await saveCredential(store, {
+      workspaceId: session.workspaceId,
+      actorId: session.userId,
+      providerId: "anthropic",
+      label: "Claude",
+      values: { apiKey: key("sk-ant-api03-", "y".repeat(12)) },
+    });
+    await assignRoleModels(store, session, {
+      planner: [{ credentialId: summary.id, model: "claude-opus-5-5", effort: "xhigh" }],
+      worker: [{ credentialId: summary.id, model: "claude-opus-5-5", effort: null }],
+      fast: [{ credentialId: summary.id, model: "claude-haiku-5-5" }],
+    });
+    const byok = opened(await loadRunCredentials(store, session, new Date("2026-11-28T10:00:00Z")));
+    expect(byok?.roles.planner[0]?.effort).toBe("xhigh");
+    expect(byok?.roles.worker[0]).not.toHaveProperty("effort");
+    expect(byok?.roles.fast[0]).not.toHaveProperty("effort");
+    const overview = await modelsOverview(store, session, new Date("2026-11-28T10:00:00Z"));
+    expect(overview.roles.planner).toEqual([
+      { credentialId: summary.id, model: "claude-opus-5-5", effort: "xhigh" },
+    ]);
+    expect(overview.roles.worker[0]?.effort).toBeNull();
+    const openai = await saveCredential(store, {
+      workspaceId: session.workspaceId,
+      actorId: session.userId,
+      providerId: "openai",
+      label: "GPT",
+      values: { apiKey: key("sk-proj-", "z".repeat(12)) },
+    });
+    const refused = assignRoleModels(store, session, {
+      planner: [],
+      worker: [{ credentialId: openai.summary.id, model: "gpt-6.2-astra", effort: "max" }],
+      fast: [],
+    });
+    await expect(refused).rejects.toBeInstanceOf(ModelCredentialError);
+    await expect(refused).rejects.toThrow("GPT-6.2 Astra does not take the Max effort level.");
+    expect((await modelsOverview(store, session, new Date())).roles.planner[0]?.effort).toBe(
+      "xhigh",
+    );
   });
 
   it("ciphertext cannot be opened under another row id", async () => {
