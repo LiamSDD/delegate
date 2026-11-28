@@ -34,16 +34,20 @@ function text(html: string): string {
     .replace(/\s+/g, " ");
 }
 
+function prose(page: string): string {
+  return page.replace(/\b[a-z0-9]+(?:-[a-z0-9]+)+\b/g, "");
+}
+
 const LONG_HOST = "tickets.a-very-long-subdomain-name.internal-tools.example-corporation.com";
 
 const workspace: WorkspaceOverview = {
   id: "0b0f3c52-7a53-4d0e-9a55-6f1f2f6f7a10",
-  name: "Guest workspace",
+  name: "Workspace",
   tier: "guest",
   demo: true,
   role: "owner",
   createdAt: new Date("2026-11-20T09:15:00.000Z"),
-  retentionDays: 7,
+  retentionDays: 90,
   runsPausedAt: null,
   connectors: 0,
   githubInstallations: 0,
@@ -102,9 +106,10 @@ describe("settings overview", () => {
     const page = text(html);
     expect(page).not.toContain("arrives in");
     expect(page).toContain(workspace.id);
-    expect(page).toContain("Guest");
+    expect(page).toContain("This browser");
+    expect(page).not.toMatch(/\bguests?\b|\bdemo\b/i);
     expect(page).toContain("20 Nov 2026, 09:15 UTC");
-    expect(page).toContain("7 days. A run, with its events, artifacts and audit entries");
+    expect(page).toContain("90 days. A run, with its events, artifacts and audit entries");
     expect(page).toContain("owner");
   });
 
@@ -135,15 +140,18 @@ describe("settings overview", () => {
     expect(html).toContain("data-empty-state");
     expect(text(html)).toContain("No workspace yet");
     expect(text(html)).toContain("Its id, kind, creation date and retention period will be listed");
+    expect(text(html)).toContain("No account is needed");
+    expect(text(html)).not.toMatch(/\bguests?\b|\bdemo\b/i);
   });
 });
 
 describe("settings policies", () => {
-  it("shows the guest demo set read-only with its rules and where it applies", () => {
+  it("shows the hosted research set read-only with its rules and where it applies", () => {
     const html = renderToString(createElement(PoliciesView, { facts: guestFacts }));
     const page = text(html);
     expect(html).toContain('data-policy="guest-demo"');
-    expect(page).toContain("Guest demo workspace");
+    expect(page).toContain("Hosted research runs");
+    expect(prose(page)).not.toMatch(/\bguests?\b|\bdemo\b/i);
     expect(page).toContain("read-only");
     expect(page).toContain("read-only-capabilities");
     expect(page).toContain("A tool call is denied unless its capability is one of:");

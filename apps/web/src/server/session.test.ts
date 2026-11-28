@@ -68,6 +68,10 @@ describe("session cookie", () => {
     });
     expect(sessionCookieOptions(false).secure).toBe(false);
   });
+
+  it("keeps the cookie for the 90 days the workspace's data is kept", () => {
+    expect(sessionCookieOptions(true).maxAge).toBe(90 * 24 * 60 * 60);
+  });
 });
 
 describe("resolveSessionSecret", () => {
@@ -110,7 +114,7 @@ describe("createRateLimiter", () => {
 });
 
 describe("guest provisioning", () => {
-  it("creates a guest owner of a 7-day demo workspace and reuses a valid cookie", async () => {
+  it("creates the owner of a 90-day workspace kept in this browser and reuses a valid cookie", async () => {
     const app = await createPgliteAppDatabase();
     try {
       const guest = await createGuest(app);
@@ -121,7 +125,7 @@ describe("guest provisioning", () => {
         members: await tx.select({ role: members.role }).from(members),
       }));
       expect(rows).toEqual({
-        workspaces: [{ isDemo: true, retentionDays: 7 }],
+        workspaces: [{ isDemo: true, retentionDays: 90 }],
         members: [{ role: "owner" }],
       });
 

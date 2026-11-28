@@ -1,6 +1,7 @@
 import { ShipAPrInputSchema } from "@delegate/runtime";
 import { z } from "zod";
 
+import { busyMessage } from "@/lib/busy";
 import { SHIP_MISSION_ID } from "@/lib/m2-contract";
 
 import {
@@ -69,7 +70,7 @@ export async function handleCreateShipRun(request: Request, deps: ApiDeps): Prom
     );
   const ipQuota = deps.ipLimiter.take(clientIp(request));
   if (!ipQuota.ok)
-    return apiError(429, "rate_limited", "Too many demo runs from this network. Try again later.", {
+    return apiError(429, "rate_limited", busyMessage(ipQuota.retryAfterMs), {
       headers: { "Retry-After": retryAfterSeconds(ipQuota.retryAfterMs) },
     });
 
@@ -87,7 +88,7 @@ export async function handleCreateShipRun(request: Request, deps: ApiDeps): Prom
     if ((await readRunsPaused(app, session)) !== null) return runsPausedResponse(cookieHeaders);
     const quota = deps.guestLimiter.take(session.userId);
     if (!quota.ok)
-      return apiError(429, "rate_limited", "Demo runs are limited per hour. Try again later.", {
+      return apiError(429, "rate_limited", busyMessage(quota.retryAfterMs), {
         headers: { "Retry-After": retryAfterSeconds(quota.retryAfterMs), ...cookieHeaders },
       });
     const { parentRunId: requestedParent, ...shipInput } = parsed.data;

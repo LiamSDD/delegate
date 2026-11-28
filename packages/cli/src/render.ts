@@ -12,6 +12,12 @@ export function plain(text: string, max = ONE_LINE_MAX_CHARS): string {
   return flat.length <= max ? flat : `${flat.slice(0, max - 1)}…`;
 }
 
+const APPROVER_LABELS: Readonly<Record<string, string>> = { guest: "visitor" };
+
+function approverLabel(type: string): string {
+  return APPROVER_LABELS[type] ?? plain(type, 20);
+}
+
 export function block(text: string, max = SUMMARY_MAX_CHARS): string[] {
   const capped = text.length <= max ? text : `${text.slice(0, max - 1)}…`;
   return capped
@@ -116,7 +122,7 @@ export function renderEvent(event: RunEvent, options: RenderOptions): string[] {
     case "plan.approved": {
       const approved = read(Payloads.planApproved);
       const by = approved?.approvedBy?.type;
-      return [row(at, "plan", by === undefined ? "approved" : `approved by ${plain(by, 20)}`)];
+      return [row(at, "plan", by === undefined ? "approved" : `approved by ${approverLabel(by)}`)];
     }
     case "step.started":
       return [row(at, "step", `${step} started`)];

@@ -4,10 +4,12 @@ import { createGuestWorkspace, withTenant, workspaces } from "@delegate/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { RETENTION_DAYS } from "@/lib/retention";
+
 import type { AppDatabase } from "./db";
 
 export const SESSION_COOKIE = "delegate_session";
-export const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+export const SESSION_MAX_AGE_SECONDS = RETENTION_DAYS * 24 * 60 * 60;
 const MIN_SECRET_LENGTH = 32;
 
 export interface GuestSession {
@@ -98,7 +100,7 @@ export function resolveSessionSecret(
     throw new Error("DELEGATE_SESSION_SECRET is required in production");
   }
   warn(
-    "DELEGATE_SESSION_SECRET is not set: using a random per-process secret, so guest sessions reset when the server restarts.",
+    "DELEGATE_SESSION_SECRET is not set: using a random per-process secret, so sessions reset when the server restarts.",
   );
   return randomBytes(32).toString("base64url");
 }

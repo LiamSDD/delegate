@@ -48,9 +48,9 @@ export function describeChildPolicy(tier: AutopilotTier, policy: AutopilotChildP
       : "plan waits for a human";
   const effects =
     policy.approvals.sideEffects === "patch_only"
-      ? "demo visitor: patch only, no pull request"
+      ? "patch only, no pull request until GitHub is connected"
       : policy.approvals.sideEffects === "ask"
         ? "side effects ask for approval unless pre-approved"
         : "read-only";
-  return `${tier === "guest" ? "Demo visitor" : "Connected workspace"}: ${plan}; ${effects}.`;
+  return `${tier === "guest" ? "GitHub not connected" : "Connected workspace"}: ${plan}; ${effects}.`;
 }

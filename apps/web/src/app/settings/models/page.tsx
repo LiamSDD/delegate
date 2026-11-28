@@ -35,7 +35,7 @@ export default async function ModelsPage() {
         <p className="max-w-2xl text-md text-text-muted text-pretty">{MODELS_COPY.intro}</p>
         {expiry === null ? null : (
           <p className="max-w-2xl rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning">
-            {MODELS_COPY.guestNotice(dateFormat.format(new Date(expiry)))}
+            {MODELS_COPY.keysExpire(dateFormat.format(new Date(expiry)))}
           </p>
         )}
       </header>

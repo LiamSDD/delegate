@@ -17,6 +17,7 @@ import {
   STUDIO_FORK_REFUSAL,
   UNFORKABLE_MISSION_IDS,
 } from "@/lib/m2-contract";
+import { busyMessage } from "@/lib/busy";
 import { COMPANY_URL_REJECTION_MESSAGES, normaliseCompanyUrl } from "@/lib/runs/company-url";
 import { validatePlanEdit } from "@/lib/runs/plan";
 import { runTarget } from "@/lib/runs/target";
@@ -372,7 +373,7 @@ async function startUnpausedRun(
   if (!quota.ok) {
     return {
       ok: false,
-      response: apiError(429, "rate_limited", "Demo runs are limited per hour. Try again later.", {
+      response: apiError(429, "rate_limited", busyMessage(quota.retryAfterMs), {
         headers: { "Retry-After": retryAfterSeconds(quota.retryAfterMs), ...headers },
       }),
     };
@@ -446,7 +447,7 @@ export async function handleCreateRun(request: Request, deps: ApiDeps): Promise<
 
   const ipQuota = deps.ipLimiter.take(clientIp(request));
   if (!ipQuota.ok) {
-    return apiError(429, "rate_limited", "Too many demo runs from this network. Try again later.", {
+    return apiError(429, "rate_limited", busyMessage(ipQuota.retryAfterMs), {
       headers: { "Retry-After": retryAfterSeconds(ipQuota.retryAfterMs) },
     });
   }
@@ -825,7 +826,7 @@ export async function handleForkRun(
   }
   const ipQuota = deps.ipLimiter.take(clientIp(request));
   if (!ipQuota.ok) {
-    return apiError(429, "rate_limited", "Too many demo runs from this network. Try again later.", {
+    return apiError(429, "rate_limited", busyMessage(ipQuota.retryAfterMs), {
       headers: { "Retry-After": retryAfterSeconds(ipQuota.retryAfterMs) },
     });
   }
@@ -848,7 +849,7 @@ export async function handleForkRun(
     if (!fork.ok) return forkRefusalResponse(fork);
     const quota = deps.guestLimiter.take(session.userId);
     if (!quota.ok) {
-      return apiError(429, "rate_limited", "Demo runs are limited per hour. Try again later.", {
+      return apiError(429, "rate_limited", busyMessage(quota.retryAfterMs), {
         headers: { "Retry-After": retryAfterSeconds(quota.retryAfterMs) },
       });
     }

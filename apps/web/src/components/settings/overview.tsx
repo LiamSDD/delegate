@@ -34,7 +34,7 @@ function retention(workspace: WorkspaceOverview): string {
     return "No automatic deletion: runs are kept until you delete them.";
   const days = `${String(workspace.retentionDays)} ${workspace.retentionDays === 1 ? "day" : "days"}`;
   if (!workspace.demo)
-    return `${days} is recorded, but automatic deletion only applies to demo workspaces: runs are kept until you delete them.`;
+    return `${days} is recorded, but this workspace is not kept in a browser, so runs are kept until you delete them.`;
   return `${days}. A run, with its events, artifacts and audit entries, is removed once it is older than ${days}.`;
 }
 
@@ -47,8 +47,8 @@ function WorkspaceFacts({ workspace }: { workspace: WorkspaceOverview | null }) 
       >
         <p className="text-sm font-medium text-text">No workspace yet</p>
         <p className="max-w-2xl text-sm text-text-muted text-pretty">
-          Delegate creates an anonymous guest workspace with your first run, tied to a cookie in
-          this browser. Its id, kind, creation date and retention period will be listed here.{" "}
+          Delegate creates a workspace with your first run, kept in this browser by a cookie. No
+          account is needed. Its id, kind, creation date and retention period will be listed here.{" "}
           <Link href="/?focus=mission" className="text-text underline underline-offset-4">
             Start a run
           </Link>
@@ -63,7 +63,9 @@ function WorkspaceFacts({ workspace }: { workspace: WorkspaceOverview | null }) 
       </Row>
       <Row label="Kind">
         <span className="flex flex-wrap items-center gap-2">
-          <Chip tone={connected ? "accent" : "neutral"}>{connected ? "Connected" : "Guest"}</Chip>
+          <Chip tone={connected ? "accent" : "neutral"}>
+            {connected ? "Connected" : "This browser"}
+          </Chip>
           <span className="text-text-muted">
             {connected
               ? `Anonymous, with ${String(workspace.connectors)} MCP ${workspace.connectors === 1 ? "connector" : "connectors"} and ${String(workspace.githubInstallations)} GitHub ${workspace.githubInstallations === 1 ? "installation" : "installations"} linked.`

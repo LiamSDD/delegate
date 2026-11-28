@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type KeyboardEvent, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
+import { RETENTION_NOTE } from "@/lib/retention";
 import { parseBrief } from "@/lib/runs/brief";
 import {
   initialReplayState,
@@ -55,8 +56,7 @@ function UnknownRun() {
       <Eyebrow>Run · 404</Eyebrow>
       <h1 className="font-serif text-display-sm tracking-display">This run is not available</h1>
       <p className="max-w-xl text-md text-text-muted">
-        It does not exist, belongs to another session, or was deleted: demo runs are deleted after 7
-        days.
+        It does not exist, belongs to another browser, or was deleted. {RETENTION_NOTE}
       </p>
       <div className="flex gap-3">
         <Link
@@ -501,8 +501,7 @@ export function RunView({
         </div>
 
         <p data-print="hide" className="border-t border-border pt-4 text-xs text-text-subtle">
-          Demo runs are deleted after 7 days. Everything on this page is rebuilt from the run’s
-          event log
+          {RETENTION_NOTE} Everything on this page is rebuilt from the run’s event log
           {ready?.execution === "simulated"
             ? "; this run used the simulated dev runner, so nothing was researched and no model was called."
             : "."}

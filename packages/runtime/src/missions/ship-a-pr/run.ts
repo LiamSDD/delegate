@@ -680,7 +680,7 @@ export function createShipAPrMission(deps: ShipAPrDependencies): PlannedMission 
           ? {
               mode: "patch" as const,
               session: null,
-              reason: `${ctx.audience === "owner" ? "" : "Public demo runs without a connected GitHub installation never push. "}Policy ${policy.policyId} denies pull requests here: ${cut(policy.reason, 200)}`,
+              reason: `${ctx.audience === "owner" ? "" : "Runs without a connected GitHub installation never push. "}Policy ${policy.policyId} denies pull requests here: ${cut(policy.reason, 200)}`,
             }
           : await decideMode(after);
       const base =

@@ -42,7 +42,7 @@ export const studioBuildPolicy: Policy = PolicySchema.parse({
   id: "studio-build",
   name: "Studio builds and changes",
   description:
-    "Studio builder agents fill typed slots and nothing else: the only capability is writing artifacts. No outbound requests, no sandbox, no side effects, keyless public-demo providers, no spend.",
+    "Studio builder agents fill typed slots and nothing else: the only capability is writing artifacts. No outbound requests, no sandbox, no side effects, keyless providers whose terms allow public use, no spend.",
   rules: [
     {
       id: "artifact-only-capabilities",
@@ -73,9 +73,9 @@ export const studioBuildOwnerPolicy: Policy = PolicySchema.parse({
 
 export const studioShipGuestPolicy: Policy = PolicySchema.parse({
   id: "studio-ship-guest",
-  name: "Studio shipping for guests",
+  name: "Studio shipping before GitHub is connected",
   description:
-    "Anonymous guests can download and open their project elsewhere, which needs no policy decision. Publishing a share link and opening a pull request are denied outright: a public page needs an accountable author.",
+    "Anyone can download a project and open it elsewhere, which needs no policy decision, and publish a public link on the separate public origin under its own policy. A share link on Delegate's own address and a pull request need a connected GitHub account (an accountable author, repository access), so they are denied until one is connected.",
   rules: [
     {
       id: "artifact-only-capabilities",
@@ -145,7 +145,7 @@ export const studioCodePolicy: Policy = PolicySchema.parse({
   id: "studio-code",
   name: "Studio code tier builds (experimental)",
   description:
-    "Code tier builder agents write project files as artifacts, and the generated project is installed, type-checked, built and tested only inside an isolated sandbox with install scripts disabled. Nothing generated runs in Delegate's own functions; no side effects, keyless public-demo providers, no spend.",
+    "Code tier builder agents write project files as artifacts, and the generated project is installed, type-checked, built and tested only inside an isolated sandbox with install scripts disabled. Nothing generated runs in Delegate's own functions; no side effects, keyless providers whose terms allow public use, no spend.",
   rules: [
     { id: "code-capabilities", kind: "capability_allowlist", capabilities: codeCapabilities },
     {
@@ -178,9 +178,9 @@ export const studioCodeOwnerPolicy: Policy = PolicySchema.parse({
 
 export const studioCodeShipGuestPolicy: Policy = PolicySchema.parse({
   id: "studio-code-ship-guest",
-  name: "Going live with a code project, for guests",
+  name: "Going live with a code project before GitHub is connected",
   description:
-    "Anonymous guests can download a code project. Opening a pull request needs a connected GitHub account, so it is denied outright; Delegate never hosts code projects publicly.",
+    "Anyone can download a code project. Opening a pull request needs repository access through a connected GitHub account, so it is denied until one is connected; Delegate never hosts code projects publicly.",
   rules: [
     {
       id: "artifact-only-capabilities",
@@ -244,9 +244,9 @@ const publicRules = [
 
 export const studioPublicPolicy: Policy = PolicySchema.parse({
   id: "studio-public",
-  name: "Public links for guests on the separate public origin",
+  name: "Public links on the separate public origin",
   description:
-    "An anonymous guest may publish a kit-built static page to the separate public origin for 72 hours, only after the automatic safety scan passes and the guest approves the exact bytes; nothing else is published and nothing is spent.",
+    "Any visitor may publish a kit-built static page to the separate public origin for 72 hours, only after the automatic safety scan passes and the author approves the exact bytes; nothing else is published and nothing is spent.",
   rules: [...publicRules, zeroSpend, noConfidentialData],
 });
 
@@ -254,7 +254,7 @@ export const studioPublicOwnerPolicy: Policy = PolicySchema.parse({
   id: "studio-public-owner",
   name: "Public links on the separate public origin, for the owner",
   description:
-    "Owner public links under the same scan and approval as guests; spend cap for bring-your-own-key models.",
+    "Owner public links under the same scan and approval as every visitor; spend cap for bring-your-own-key models.",
   rules: [...publicRules, ownerSpend, noConfidentialData],
 });
 

@@ -314,7 +314,7 @@ describe("Ship-a-PR mission", { timeout: 60_000 }, () => {
     expect(run.state.ship?.approval?.status).toBe("rejected");
   });
 
-  it("gives public demo visitors only a patch, without asking GitHub at all", async () => {
+  it("gives a visitor without a GitHub installation only a patch, without asking GitHub at all", async () => {
     const github = fakeGitHub(true);
     const run = await ship({
       audience: "public-demo",

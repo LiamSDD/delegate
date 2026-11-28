@@ -594,7 +594,12 @@ export const ModelCredentialSummarySchema = z.object({
   keyTail: z.string().describe("The last four characters of the key, for recognition."),
   fieldNames: z.array(z.string()),
   createdAt: z.string(),
-  expiresAt: z.string().nullable().describe("Set for guest workspaces, which keep keys 7 days."),
+  expiresAt: z
+    .string()
+    .nullable()
+    .describe(
+      "Set for workspaces kept in a browser, whose keys expire with the workspace 90 days after it was created.",
+    ),
   lastStatus: z.enum(MODEL_CREDENTIAL_STATUSES).nullable(),
 });
 export type ModelCredentialSummary = z.infer<typeof ModelCredentialSummarySchema>;

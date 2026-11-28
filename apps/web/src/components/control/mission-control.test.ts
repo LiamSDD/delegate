@@ -53,9 +53,9 @@ describe("Mission Control with nothing in the workspace", () => {
   });
 
   it("states every usage figure as zero with its unit and time window", () => {
-    expect(page).toContain(
-      `0 of ${String(GUEST_RUNS_PER_HOUR)} runs started in the last 60 minutes`,
-    );
+    expect(page).toContain("0 runs started in the last 60 minutes");
+    expect(page).not.toContain(`of ${String(GUEST_RUNS_PER_HOUR)} runs`);
+    expect(page).not.toMatch(/\bguests?\b|\bquota\b/i);
     expect(page).toContain("Last 7 days, since 18 Nov 2026");
     expect(page).toContain("No run started in the last 7 days");
     expect(page).toContain("0 times a model call moved down the chain");
@@ -186,9 +186,8 @@ describe("Mission Control with work in progress", () => {
   });
 
   it("gives every usage number a unit and a window", () => {
-    expect(page).toContain(
-      `5 of ${String(GUEST_RUNS_PER_HOUR)} runs started in the last 60 minutes`,
-    );
+    expect(page).toContain("5 runs started in the last 60 minutes");
+    expect(page).not.toContain(`of ${String(GUEST_RUNS_PER_HOUR)} runs`);
     expect(page).toContain("9 runs started today, since 25 Nov 2026, 00:00 UTC");
     expect(page).toContain("1,725,568 tokens, input plus output");
     expect(page).toContain("1,204,331");

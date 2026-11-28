@@ -280,7 +280,7 @@ describe("POST /api/runs", () => {
     expect(withUrl.status).toBe(201);
   });
 
-  it("rate limits run creation per guest", async () => {
+  it("rate limits run creation per visitor with neutral copy that names the wait", async () => {
     const d = deps({ guestLimiter: createRateLimiter({ limit: 2, windowMs: 3_600_000 }) });
     const first = await handleCreateRun(post(validBody), d);
     const cookie = cookieFrom(first);
@@ -288,14 +288,21 @@ describe("POST /api/runs", () => {
     const limited = await handleCreateRun(post(validBody, { cookie }), d);
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect(await limited.json()).toMatchObject({ error: { code: "rate_limited" } });
+    const body = (await limited.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("rate_limited");
+    expect(body.error.message).toMatch(/^Busy right now\. Try again in \d+ minutes?\.$/);
+    expect(body.error.message).not.toMatch(/guest|demo/i);
   });
 
   it("rate limits cookie-less clients per IP so dropping the cookie does not reset the quota", async () => {
     const d = deps({ ipLimiter: createRateLimiter({ limit: 1, windowMs: 3_600_000 }) });
     const ip = { "x-forwarded-for": "203.0.113.7, 10.0.0.1" };
     expect((await handleCreateRun(post(validBody, ip), d)).status).toBe(201);
-    expect((await handleCreateRun(post(validBody, ip), d)).status).toBe(429);
+    const limited = await handleCreateRun(post(validBody, ip), d);
+    expect(limited.status).toBe(429);
+    expect(((await limited.json()) as { error: { message: string } }).error.message).toMatch(
+      /^Busy right now\./,
+    );
   });
 });
 

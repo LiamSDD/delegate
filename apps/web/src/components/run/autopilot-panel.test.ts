@@ -155,7 +155,8 @@ describe("Autopilot mission graph", () => {
     expect(html).toContain("Autopilot report");
     expect(html).toContain("Still needs a human");
     expect(html).toContain("Stopped before Company X-ray: quota used up.");
-    expect(html).toContain("demo visitor: read-only and patches");
+    expect(html).toContain("GitHub not connected: read-only and patches");
+    expect(html).not.toMatch(/demo|guest/i);
     expect(html).toContain(`href="/runs/${BRIEF}"`);
     expect(html).toContain("not started");
   });

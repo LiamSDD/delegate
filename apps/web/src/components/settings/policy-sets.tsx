@@ -145,8 +145,8 @@ export function PolicySets({
     <div className="flex flex-col gap-4">
       <p className="max-w-2xl text-sm break-words text-text-muted text-pretty">
         Built for this workspace as it is now:{" "}
-        {facts.audience === "owner" ? "owner mode" : "the public demo"},{" "}
-        {facts.tier === "connected" ? "connected" : "guest"} tier,{" "}
+        {facts.audience === "owner" ? "owner mode" : "the hosted site"},{" "}
+        {facts.tier === "connected" ? "GitHub or a connector linked" : "nothing linked yet"},{" "}
         {facts.connectorHosts.length === 0
           ? "no connector hosts"
           : `connector hosts ${facts.connectorHosts.join(", ")}`}

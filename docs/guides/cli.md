@@ -15,7 +15,7 @@ Started repo-xray run 7d1d4f3e-2b8e-4c41-9e0f-3c2b1a0d9e8f on vercel/next.js
             approve: delegate approve-plan 7d1d4f3e-2b8e-4c41-9e0f-3c2b1a0d9e8f
             reject:  delegate reject-plan 7d1d4f3e-2b8e-4c41-9e0f-3c2b1a0d9e8f --reason "..."
             or edit and decide in the web app: https://delegate.example/runs/7d1d4f3e-...
-12:00:41  plan     approved by guest
+12:00:41  plan     approved by visitor
 12:00:41  step     clone started
 12:00:55  ok       clone: 4,112 files indexed
 ...

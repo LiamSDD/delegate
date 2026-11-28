@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { z } from "zod";
 
 import { CompareMessage, CompareView } from "@/components/run/compare-view";
+import { RETENTION_NOTE } from "@/lib/retention";
 import { compareRuns } from "@/lib/runs/compare";
 import { currentGuest } from "@/server/page-session";
 import { getRunRecord, readAllEvents } from "@/server/runs";
@@ -17,8 +18,7 @@ function first(value: string | string[] | undefined): string | undefined {
 function Unavailable() {
   return (
     <CompareMessage eyebrow="Run compare · 404" title="These runs are not available">
-      One of them does not exist, belongs to another session, or was deleted: demo runs are deleted
-      after 7 days.
+      One of them does not exist, belongs to another browser, or was deleted. {RETENTION_NOTE}
     </CompareMessage>
   );
 }

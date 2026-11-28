@@ -1,13 +1,14 @@
 import Link from "next/link";
 
+import { RETENTION_NOTE } from "@/lib/retention";
+
 export default function RunNotFound() {
   return (
     <div className="mx-auto flex max-w-content flex-col gap-4 px-6 pt-16 pb-24 md:pt-24">
       <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">Run · 404</p>
       <h1 className="font-serif text-display-md tracking-display">This run is not available</h1>
       <p className="max-w-xl text-md text-text-muted">
-        It does not exist, belongs to another browser session, or was deleted. Demo runs are deleted
-        after 7 days.
+        It does not exist, belongs to another browser, or was deleted. {RETENTION_NOTE}
       </p>
       <div className="flex flex-wrap gap-3">
         <Link

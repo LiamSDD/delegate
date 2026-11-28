@@ -86,7 +86,7 @@ describe("guides quote the limits the code enforces", () => {
 
   it("quickstart", () => {
     const text = guide("quickstart");
-    expect(text).toContain(`| Runs per guest | ${GUEST_RUNS_PER_HOUR} per hour |`);
+    expect(text).toContain(`| Runs per browser | ${GUEST_RUNS_PER_HOUR} per hour |`);
     expect(text).toContain(`| Runs per network address | ${NETWORK_RUNS_PER_HOUR} per hour |`);
     expect(text).toContain(`| Tokens per run | ${number.format(GUEST_RUN_BUDGET.maxTokens)} |`);
     expect(GUEST_RUN_BUDGET.maxMicroUsd).toBe(0);
