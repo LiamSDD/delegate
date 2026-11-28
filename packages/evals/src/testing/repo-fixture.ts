@@ -1,6 +1,9 @@
 import {
   parseRunEvent,
   RepoXrayInputSchema,
+  type ChainEntry,
+  type ModelProvider,
+  type ModelsConfig,
   type RunEvent,
   type RunEventDraft,
 } from "@delegate/runtime";
@@ -86,7 +89,15 @@ function provider(): ScriptedProvider {
   });
 }
 
-export async function repoFixtureEvents(url = "https://github.com/acme/kite"): Promise<RunEvent[]> {
+export interface RepoFixtureRouting {
+  config: ModelsConfig;
+  createProvider: (entry: ChainEntry) => ModelProvider;
+}
+
+export async function repoFixtureEvents(
+  url = "https://github.com/acme/kite",
+  routing?: (scripted: ScriptedProvider) => RepoFixtureRouting,
+): Promise<RunEvent[]> {
   const [owner = "acme", repo = "kite"] = new URL(url).pathname.split("/").filter(Boolean);
   const archive = repoTarGz(`${repo}-abc`, REPO_FIXTURE_FILES);
   const target = archiveUrl(owner, repo, "HEAD");
@@ -102,7 +113,14 @@ export async function repoFixtureEvents(url = "https://github.com/acme/kite"): P
     resolveDns: () => Promise.resolve(["93.184.216.34"]),
     perHostIntervalMs: 0,
   });
-  const { ctx, events } = testRun({ provider: provider() });
+  const scripted = provider();
+  const routed = routing?.(scripted);
+  const { ctx, events } = testRun({
+    provider: scripted,
+    ...(routed === undefined
+      ? {}
+      : { config: routed.config, createProvider: routed.createProvider }),
+  });
   await runRepoXray({
     ctx,
     input: RepoXrayInputSchema.parse({ url }),

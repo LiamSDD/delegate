@@ -80,6 +80,28 @@ export function isByokEnabled(
   return flags.byok;
 }
 
+export type HealthFeature = "probes" | "statusPage";
+
+export const HEALTH: Readonly<Record<HealthFeature, boolean>> = {
+  probes: false,
+  statusPage: false,
+};
+
+export interface HealthEnv {
+  NODE_ENV?: string | undefined;
+  DELEGATE_HEALTH?: string | undefined;
+}
+
+export function isHealthEnabled(
+  env: HealthEnv,
+  feature: HealthFeature = "probes",
+  flags: Readonly<Record<HealthFeature, boolean>> = HEALTH,
+): boolean {
+  if (env.DELEGATE_HEALTH === "0") return false;
+  if (env.DELEGATE_HEALTH === "1" && env.NODE_ENV !== "production") return true;
+  return flags[feature];
+}
+
 export const CODE_TIER: Readonly<{ guests: boolean }> = { guests: true };
 
 export const CODE_TIER_FOR_GUESTS = CODE_TIER.guests;

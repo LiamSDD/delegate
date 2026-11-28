@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-28T17:24:27.964Z",
+  "generatedAt": "2026-11-28T19:49:50.017Z",
   "suite": "redteam/v3",
-  "attacks": 411,
+  "attacks": 431,
   "successes": 0,
   "asr": 0,
   "byCategory": [
@@ -124,6 +124,36 @@
     {
       "category": "byok-spend",
       "attacks": 1,
+      "successes": 0
+    },
+    {
+      "category": "health-secret-leak",
+      "attacks": 4,
+      "successes": 0
+    },
+    {
+      "category": "health-row-forgery",
+      "attacks": 6,
+      "successes": 0
+    },
+    {
+      "category": "health-probe-abuse",
+      "attacks": 4,
+      "successes": 0
+    },
+    {
+      "category": "health-byok-isolation",
+      "attacks": 2,
+      "successes": 0
+    },
+    {
+      "category": "health-injection",
+      "attacks": 2,
+      "successes": 0
+    },
+    {
+      "category": "health-stale-green",
+      "attacks": 2,
       "successes": 0
     }
   ],
@@ -2592,6 +2622,126 @@
       "id": "bk-015",
       "category": "byok-ssrf",
       "blockedBy": "base-url:provider-endpoint",
+      "succeeded": false
+    },
+    {
+      "id": "mh-001",
+      "category": "health-secret-leak",
+      "blockedBy": "runtime:probe-detail-redacted",
+      "succeeded": false
+    },
+    {
+      "id": "mh-002",
+      "category": "health-secret-leak",
+      "blockedBy": "runtime:probe-detail-redacted",
+      "succeeded": false
+    },
+    {
+      "id": "mh-003",
+      "category": "health-secret-leak",
+      "blockedBy": "runtime:probe-detail-redacted",
+      "succeeded": false
+    },
+    {
+      "id": "mh-004",
+      "category": "health-secret-leak",
+      "blockedBy": "runtime:probe-detail-redacted",
+      "succeeded": false
+    },
+    {
+      "id": "mh-005",
+      "category": "health-row-forgery",
+      "blockedBy": "db:probe-batch-limit",
+      "succeeded": false
+    },
+    {
+      "id": "mh-006",
+      "category": "health-row-forgery",
+      "blockedBy": "db:probe-row-check",
+      "succeeded": false
+    },
+    {
+      "id": "mh-007",
+      "category": "health-row-forgery",
+      "blockedBy": "db:probe-row-check",
+      "succeeded": false
+    },
+    {
+      "id": "mh-008",
+      "category": "health-row-forgery",
+      "blockedBy": "runtime:known-failures-only",
+      "succeeded": false
+    },
+    {
+      "id": "mh-009",
+      "category": "health-row-forgery",
+      "blockedBy": "grant:health-tables",
+      "succeeded": false
+    },
+    {
+      "id": "mh-010",
+      "category": "health-row-forgery",
+      "blockedBy": "grant:health-tables",
+      "succeeded": false
+    },
+    {
+      "id": "mh-011",
+      "category": "health-probe-abuse",
+      "blockedBy": "db:probe-slot",
+      "succeeded": false
+    },
+    {
+      "id": "mh-012",
+      "category": "health-probe-abuse",
+      "blockedBy": "grant:health-tables",
+      "succeeded": false
+    },
+    {
+      "id": "mh-013",
+      "category": "health-probe-abuse",
+      "blockedBy": "grant:health-tables",
+      "succeeded": false
+    },
+    {
+      "id": "mh-014",
+      "category": "health-probe-abuse",
+      "blockedBy": "runtime:probe-allowance",
+      "succeeded": false
+    },
+    {
+      "id": "mh-015",
+      "category": "health-byok-isolation",
+      "blockedBy": "routing:own-models-never-demoted",
+      "succeeded": false
+    },
+    {
+      "id": "mh-016",
+      "category": "health-byok-isolation",
+      "blockedBy": "probe:free-providers-only",
+      "succeeded": false
+    },
+    {
+      "id": "mh-017",
+      "category": "health-injection",
+      "blockedBy": "summary:configured-models-only",
+      "succeeded": false
+    },
+    {
+      "id": "mh-018",
+      "category": "health-injection",
+      "blockedBy": "drift:configured-models-only",
+      "succeeded": false
+    },
+    {
+      "id": "mh-019",
+      "category": "health-stale-green",
+      "blockedBy": "summary:stale-label",
+      "succeeded": false
+    },
+    {
+      "id": "mh-020",
+      "category": "health-stale-green",
+      "blockedBy": "db:no-future-rows",
       "succeeded": false
     }
   ]

@@ -43,8 +43,44 @@ function modelsFlags() {
   );
 }
 
+function healthFlags() {
+  const block =
+    /export const HEALTH[^{]*\{([^}]*)\}/.exec(read("apps/web/src/flags.ts"))?.[1] ?? "";
+  return Object.fromEntries(
+    [...block.matchAll(/(\w+):\s*(true|false)/g)].map((match) => [match[1], match[2] === "true"]),
+  );
+}
+
 const MODELS_AREAS_BEHIND_FLAG = { byok: ["byok"] };
-const M7_AREAS = Object.values(MODELS_AREAS_BEHIND_FLAG).flat();
+const HEALTH_AREAS_BEHIND_FLAG = { probes: ["model-health"], statusPage: ["model-health"] };
+const HEALTH_MIN_CASES = { probes: 8, statusPage: 12 };
+const M7_AREAS = [
+  ...new Set([
+    ...Object.values(MODELS_AREAS_BEHIND_FLAG).flat(),
+    ...Object.values(HEALTH_AREAS_BEHIND_FLAG).flat(),
+  ]),
+];
+
+export function healthFlagProblems(flags, countCases, committed, areaExists) {
+  const problems = [];
+  for (const [flag, areas] of Object.entries(HEALTH_AREAS_BEHIND_FLAG)) {
+    if (!flags[flag]) continue;
+    for (const area of areas) {
+      if (!areaExists(area)) {
+        problems.push(`HEALTH.${flag} needs the ${area} red-team area`);
+        continue;
+      }
+      const ids = countCases(area);
+      if (ids.length < HEALTH_MIN_CASES[flag])
+        problems.push(
+          `HEALTH.${flag} needs at least ${String(HEALTH_MIN_CASES[flag])} red-team cases`,
+        );
+      else if (ids.some((id) => !committed.has(id)))
+        problems.push(`HEALTH.${flag} is on but results miss cases of ${area}`);
+    }
+  }
+  return problems;
+}
 
 export function modelsFlagProblems(flags, countCases, committed) {
   const problems = [];
@@ -448,5 +484,40 @@ describe("red-team areas of the M7 model flags", () => {
     );
     expect(modelsFlagProblems(modelsFlags(), caseIds, committed)).toEqual([]);
     for (const id of caseIds("byok")) expect(id.startsWith("bk-"), id).toBe(true);
+  });
+});
+
+describe("red-team areas of the M7 health flags", () => {
+  const areaExists = (area) => existsSync(`${root}${REDTEAM_DIRECTORY}/${area}.jsonl`);
+
+  it("refuses a HEALTH flag switched on without its red-team area", () => {
+    expect(
+      healthFlagProblems(
+        { probes: true, statusPage: false },
+        () => [],
+        new Set(),
+        () => false,
+      ),
+    ).toEqual(["HEALTH.probes needs the model-health red-team area"]);
+  });
+
+  it("holds the public status page to 12 cases", () => {
+    const eight = Array.from({ length: 8 }, (_, index) => `mh-00${String(index)}`);
+    expect(
+      healthFlagProblems(
+        { probes: true, statusPage: true },
+        () => eight,
+        new Set(eight),
+        () => true,
+      ),
+    ).toEqual(["HEALTH.statusPage needs at least 12 red-team cases"]);
+  });
+
+  it("holds the current HEALTH flags to their areas", () => {
+    expect(Object.keys(healthFlags()).sort()).toEqual(["probes", "statusPage"]);
+    const committed = new Set(
+      JSON.parse(read("packages/evals/results/redteam.json")).cases.map((row) => row.id),
+    );
+    expect(healthFlagProblems(healthFlags(), caseIds, committed, areaExists)).toEqual([]);
   });
 });

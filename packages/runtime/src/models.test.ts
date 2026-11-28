@@ -120,6 +120,14 @@ const server: Omit<ChainContext, "config"> = {
   classification: "public",
 };
 
+function rootProviderOf(providerId: string) {
+  const provider = parseModelsConfig(rootConfig).providers.find(
+    (candidate) => candidate.id === providerId,
+  );
+  if (provider === undefined) throw new Error(providerId);
+  return provider;
+}
+
 function chainIds(env: Record<string, string | undefined>, context: Omit<ChainContext, "config">) {
   return resolveChain("planner", env, { config: fixture, ...context }).map(
     (entry) => entry.provider.id,
@@ -183,6 +191,33 @@ describe("config/models.json", () => {
     }
   });
 
+  it("a provider whose free tier trains on data is capped at public data and says so", () => {
+    const gemini = rootProviderOf("gemini");
+    expect(gemini).toMatchObject({
+      kind: "openai-compatible",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+      apiKeyEnv: "GEMINI_API_KEY",
+      keyless: false,
+      terms: "public-demo-ok",
+      unverified: true,
+    });
+    expect(gemini.maxClassification).toBe("public");
+    expect(gemini.dataPolicy).toMatch(/improve its products/);
+    expect(gemini.limits?.requestsPerMinute).toBe(10);
+  });
+
+  it("records the OpenRouter free daily allowance and the Cerebras trial limits", () => {
+    expect(rootProviderOf("openrouter").limits).toMatchObject({
+      requestsPerMinute: 20,
+      requestsPerDay: 50,
+    });
+    expect(rootProviderOf("openrouter").notes).toMatch(/1,000 a day after a 10-credit purchase/);
+    const cerebras = rootProviderOf("cerebras");
+    expect(cerebras.limits?.modelRequestsPerMinute).toBeGreaterThan(0);
+    expect(cerebras.notes).toMatch(/5 RPM/);
+    expect(cerebras.notes).toMatch(/\$5 trial credit/);
+  });
+
   it("prices every BYOK model and nothing else", () => {
     const config = parseModelsConfig(rootConfig);
     for (const provider of config.providers) {
@@ -192,6 +227,18 @@ describe("config/models.json", () => {
 });
 
 describe("ModelsConfigSchema", () => {
+  it("ModelsConfigSchema accepts requestsPerDay", () => {
+    const withLimits = (limits: Record<string, unknown>) => ({
+      ...fixture,
+      providers: fixture.providers.map((provider) =>
+        provider.id === "keyless" ? { ...provider, limits } : provider,
+      ),
+    });
+    expect(() => parseModelsConfig(withLimits({ requestsPerDay: 50 }))).not.toThrow();
+    expect(() => parseModelsConfig(withLimits({ requestsPerDay: 0 }))).toThrow();
+    expect(() => parseModelsConfig(withLimits({ requestsPerDay: 2.5 }))).toThrow();
+  });
+
   it("rejects role entries pointing at unknown providers", () => {
     expect(() =>
       parseModelsConfig({

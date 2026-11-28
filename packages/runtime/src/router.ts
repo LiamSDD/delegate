@@ -1,3 +1,4 @@
+import { dailyAllowanceWaitMs, resetDailyAllowances, takeDailyAllowance } from "./daily-allowance";
 import {
   type FallbackReason,
   type ModelFallbackPayload,
@@ -12,6 +13,7 @@ import {
   type Env,
   type LatencyMode,
 } from "./models";
+import { orderByHealth, type HealthSnapshot } from "./health/snapshot";
 import {
   CreditExhaustedError,
   ProviderHttpError,
@@ -44,6 +46,7 @@ export interface RouterOptions {
   emitFallback: (payload: ModelFallbackPayload) => void;
   mission?: string;
   learned?: LearnedRouting;
+  health?: HealthSnapshot;
   now?: () => number;
   failureThreshold?: number;
   cooldownMs?: number;
@@ -179,6 +182,7 @@ const PROCESS_STATES = new Map<string, ProviderState>();
 
 export function resetProcessRouterState(): void {
   PROCESS_STATES.clear();
+  resetDailyAllowances();
 }
 
 function stateKey(entry: ChainEntry): string {
@@ -384,7 +388,7 @@ export class ModelRouter {
     };
   }
 
-  ordered(role: ModelRole, options: ChainOptions = {}): OrderedChain {
+  ordered(role: ModelRole, options: ChainOptions = {}): OrderedChain & { demoted: string[] } {
     const resolved = resolveChain(role, this.options.env, {
       ...this.options.context,
       classification: options.classification ?? this.options.context.classification,
@@ -394,9 +398,12 @@ export class ModelRouter {
       resolved,
       learnedEntryFor(this.options.learned, this.options.mission, role),
     );
-    return options.leadWithOffline === true
-      ? { chain: leadWithOfflineEntry(learned.chain), ordering: learned.ordering }
-      : learned;
+    const healthy = orderByHealth(learned.chain, this.options.health, this.now());
+    return {
+      chain: options.leadWithOffline === true ? leadWithOfflineEntry(healthy.chain) : healthy.chain,
+      ordering: learned.ordering,
+      demoted: healthy.demoted,
+    };
   }
 
   chain(role: ModelRole, options: ChainOptions = {}): ChainEntry[] {
@@ -497,6 +504,8 @@ export class ModelRouter {
       return { reason: "unhealthy", retryAfterMs: state.unhealthyUntil - now };
     if (state.blockedUntil > now)
       return { reason: "rate_limited", retryAfterMs: state.blockedUntil - now };
+    const dailyWait = dailyAllowanceWaitMs(entry.provider, now);
+    if (dailyWait > 0) return { reason: "rate_limited", retryAfterMs: dailyWait };
 
     const tokenCost = promptTokens + request.maxTokens;
     const requestWait = state.requests === undefined ? 0 : state.requests.waitMs(1, now);
@@ -507,6 +516,7 @@ export class ModelRouter {
     if (wait > 0) return { reason: "rate_limited", retryAfterMs: wait };
     state.requests?.take(1);
     state.tokens?.take(tokenCost);
+    takeDailyAllowance(entry.provider, now);
     return undefined;
   }
 

@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { dailyAllowanceLeft, takeDailyAllowance } from "./daily-allowance";
 import { type ModelFallbackPayload } from "./events";
 import { type ModelsConfig, parseModelsConfig, type ChainEntry } from "./models";
 import {
@@ -13,10 +14,12 @@ import {
   type ModelRequest,
   type ModelStreamEvent,
 } from "./providers/types";
+import { snapshotFromRows, type HealthSnapshot } from "./health/snapshot";
 import {
   ModelRouter,
   NoModelAvailableError,
   estimatePromptTokens,
+  resetProcessRouterState,
   type RouterRequest,
 } from "./router";
 
@@ -529,5 +532,190 @@ describe("ModelRouter", () => {
   it("throws NoModelAvailableError when no provider is available for the role", async () => {
     const { router } = setup();
     await expect(router.open("worker", request)).rejects.toBeInstanceOf(NoModelAvailableError);
+  });
+});
+
+describe("ModelRouter with a health snapshot", () => {
+  const HEALTH_NOW = Date.parse("2026-11-28T12:00:00Z");
+  const healthConfig = parseModelsConfig({
+    version: 1,
+    providers: ["primary", "secondary"].map((id) => ({
+      id,
+      kind: "openai-compatible",
+      baseUrl: `https://${id}.test/v1`,
+      keyless: true,
+      terms: "public-demo-ok",
+      maxClassification: "public",
+      dataPolicy: "x",
+    })),
+    roles: {
+      planner: [],
+      worker: [
+        { provider: "primary", model: "primary-model", contextWindow: 32000, supportsTools: true },
+        {
+          provider: "secondary",
+          model: "secondary-model",
+          contextWindow: 32000,
+          supportsTools: true,
+        },
+      ],
+      fast: [],
+    },
+  });
+
+  function snapDown(providerId: string): HealthSnapshot {
+    return snapshotFromRows(
+      [
+        {
+          provider: providerId,
+          model: `${providerId}-model`,
+          kind: "text",
+          ok: false,
+          failure: "unavailable",
+          probedAt: new Date(HEALTH_NOW - 5 * 60_000).toISOString(),
+        },
+      ],
+      HEALTH_NOW,
+    );
+  }
+
+  function routerWith(
+    options: { health?: HealthSnapshot | undefined },
+    behaviours: Partial<Record<"primary" | "secondary", Behaviour[]>> = {},
+  ) {
+    const providers = {
+      primary: new FakeProvider("primary"),
+      secondary: new FakeProvider("secondary"),
+    };
+    providers.primary.behaviours = behaviours.primary ?? [];
+    providers.secondary.behaviours = behaviours.secondary ?? [];
+    const fallbacks: ModelFallbackPayload[] = [];
+    const router = new ModelRouter({
+      env: {},
+      context: {
+        config: healthConfig,
+        audience: "public-demo",
+        environment: "server",
+        classification: "public",
+      },
+      createProvider: (entry: ChainEntry) => providers[entry.provider.id as keyof typeof providers],
+      emitFallback: (payload) => fallbacks.push(payload),
+      now: () => HEALTH_NOW,
+      ...(options.health === undefined ? {} : { health: options.health }),
+    });
+    return Object.assign(router, { fallbacks });
+  }
+
+  it("ModelRouter without a health snapshot orders exactly as before", () => {
+    expect(routerWith({}).chain("worker")).toEqual(
+      routerWith({ health: undefined }).chain("worker"),
+    );
+    expect(routerWith({}).ordered("worker").demoted).toEqual([]);
+  });
+
+  it("puts an entry that failed a recent probe after the healthy ones", () => {
+    const router = routerWith({ health: snapDown("primary") });
+    expect(router.chain("worker").map((entry) => entry.model)).toEqual([
+      "secondary-model",
+      "primary-model",
+    ]);
+    expect(router.ordered("worker")).toMatchObject({
+      ordering: "configured",
+      demoted: ["primary/primary-model"],
+    });
+  });
+
+  it("a demoted entry still serves the call when every kept entry fails", async () => {
+    const router = routerWith(
+      { health: snapDown("primary") },
+      { secondary: [new ProviderHttpError("secondary", 503, "")] },
+    );
+    const stream = await router.open("worker", request);
+    expect(stream.model).toBe("primary-model");
+    expect(router.fallbacks).toEqual([
+      expect.objectContaining({
+        from: { provider: "secondary", model: "secondary-model" },
+        to: { provider: "primary", model: "primary-model" },
+        reason: "server_error",
+      }),
+    ]);
+  });
+});
+
+const DAY_MS = 24 * 60 * 60_000;
+
+function dailyLimitedConfig(requestsPerDay: number, withFallback = false): ModelsConfig {
+  return parseModelsConfig({
+    ...config,
+    providers: config.providers.map((provider) =>
+      provider.id === "a" ? { ...provider, limits: { requestsPerDay } } : provider,
+    ),
+    roles: {
+      ...config.roles,
+      worker: [
+        { provider: "a", model: "a-1", contextWindow: 8000, supportsTools: true },
+        ...(withFallback
+          ? [{ provider: "c", model: "c-1", contextWindow: 128000, supportsTools: true }]
+          : []),
+      ],
+    },
+  });
+}
+
+describe("ModelRouter daily allowance", () => {
+  afterEach(() => {
+    resetProcessRouterState();
+  });
+
+  it("the router stops calling a provider after its daily allowance and returns rate_limited", async () => {
+    const { router, providers } = setup(dailyLimitedConfig(2));
+    await drain((await router.open("worker", request)).events);
+    await drain((await router.open("worker", request)).events);
+    await expect(router.open("worker", request)).rejects.toMatchObject({
+      attempts: [expect.objectContaining({ provider: "a", reason: "rate_limited" })],
+    });
+    expect(providers.a.calls).toHaveLength(2);
+  });
+
+  it("waits for the next UTC day once the allowance is spent", async () => {
+    const { router } = setup(dailyLimitedConfig(1));
+    await drain((await router.open("worker", request)).events);
+    const error: unknown = await router.open("worker", request).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(NoModelAvailableError);
+    expect((error as NoModelAvailableError).attempts[0]?.retryAfterMs).toBe(DAY_MS - 1_000_000);
+  });
+
+  it("shares the allowance across routers in the process and refills on the next UTC day", async () => {
+    const first = setup(dailyLimitedConfig(1));
+    const second = setup(dailyLimitedConfig(1));
+    await drain((await first.router.open("worker", request)).events);
+    await expect(second.router.open("worker", request)).rejects.toBeInstanceOf(
+      NoModelAvailableError,
+    );
+    second.advance(DAY_MS);
+    await expect(second.router.open("worker", request)).resolves.toMatchObject({ provider: "a" });
+  });
+
+  it("counts calls made outside the router, such as health probes, against the allowance", async () => {
+    const limited = dailyLimitedConfig(2);
+    const provider = limited.providers.find((candidate) => candidate.id === "a");
+    if (provider === undefined) throw new Error("a");
+    const { router, providers } = setup(limited);
+    takeDailyAllowance(provider, 1_000_000);
+    await drain((await router.open("worker", request)).events);
+    expect(dailyAllowanceLeft(provider, 1_000_000)).toBe(0);
+    await expect(router.open("worker", request)).rejects.toMatchObject({
+      attempts: [expect.objectContaining({ provider: "a", reason: "rate_limited" })],
+    });
+    expect(providers.a.calls).toHaveLength(1);
+  });
+
+  it("falls through to the next entry when the allowance is spent", async () => {
+    const { router, fallbacks } = setup(dailyLimitedConfig(1, true));
+    await drain((await router.open("worker", request)).events);
+    await expect(router.open("worker", request)).resolves.toMatchObject({ provider: "c" });
+    expect(fallbacks).toEqual([
+      expect.objectContaining({ from: { provider: "a", model: "a-1" }, reason: "rate_limited" }),
+    ]);
   });
 });

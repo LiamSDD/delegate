@@ -25,6 +25,7 @@ import { type ExecutableMissionId, SHIP_MISSION_ID } from "@/lib/m2-contract";
 
 import { handoffMarkerDraft } from "@/lib/runs/resume";
 
+import { probeAfterRun } from "./health/probe-job";
 import { currentSlice, hasRoomForWork, type Slice } from "./invocation";
 import type { MissionConnections, MissionRunner } from "./mission-runner";
 import { type AwaitPlanApproval, createPlanApprovalWaiter } from "./plan-approval";
@@ -121,6 +122,7 @@ export async function executeRun(options: ExecuteRunOptions): Promise<void> {
       await options.onSettled().catch((error: unknown) => {
         console.error("run settle hook failed", options.ctx.runId, publicError(error).message);
       });
+    probeAfterRun(options.app);
   }
 }
 

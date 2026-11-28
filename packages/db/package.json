@@ -13,6 +13,10 @@
       "types": "./src/schema/index.ts",
       "default": "./src/schema/index.ts"
     },
+    "./health": {
+      "types": "./src/health-store.ts",
+      "default": "./src/health-store.ts"
+    },
     "./studio-code": {
       "types": "./src/studio-code/index.ts",
       "default": "./src/studio-code/index.ts"

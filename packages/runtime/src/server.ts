@@ -73,6 +73,7 @@ import { parsePromptFile, type PromptFile } from "./prompts";
 import { createAnthropicProvider } from "./providers/anthropic";
 import { createOpenAICompatibleProvider } from "./providers/openai-compatible";
 import { type ModelProvider } from "./providers/types";
+import { type HealthSnapshot } from "./health/snapshot";
 import { type LearnedRouting } from "./routing/learned";
 import { checkLearnedRouting, loadLearnedRouting } from "./routing/load";
 import { HostPoliteness } from "./crawl/politeness";
@@ -120,6 +121,7 @@ export interface RunMissionOptions {
   workspaceId?: string;
   modelsConfig?: unknown;
   learnedRouting?: unknown;
+  health?: HealthSnapshot;
   prompts?: Partial<RuntimePrompts>;
   latency?: LatencyMode;
   quality?: QualityMode;
@@ -452,6 +454,7 @@ async function executeMission(
     env: options.env,
     missionId: mission.id,
     ...(learnedRouting === undefined ? {} : { learnedRouting }),
+    ...(options.health === undefined ? {} : { health: options.health }),
     emitter: createRunEmitter(emit, resume?.events),
     budget: new Budget({ run: runBudgetFor(audience, options.byok) }),
     policies: missionPolicies(mission.id, audience, options).map((policy) =>
@@ -600,6 +603,7 @@ async function learnFromRun(
         byokCredentialFor(options.byok, entry),
       ),
     ...(options.byok === undefined ? {} : { byok: options.byok }),
+    ...(options.health === undefined ? {} : { health: options.health }),
     environment: "server",
     ...(options.latency === undefined ? {} : { latency: options.latency }),
     now: run.now,

@@ -27,9 +27,10 @@ describe("migration journal", () => {
       "0017_studio_public",
     ]);
     const later = tags.slice(studio + 3);
-    expect(later[0]).toBe("0019_model_credentials");
+    expect(later.slice(0, 2)).toEqual(["0019_model_credentials", "0020_model_health"]);
     expect(later).toContain("0025_model_effort");
     expect(later).toContain("0026_open_access_retention");
+    expect(later.indexOf("0025_model_effort")).toBeGreaterThan(later.indexOf("0020_model_health"));
     expect(later.indexOf("0026_open_access_retention")).toBeGreaterThan(
       later.indexOf("0025_model_effort"),
     );

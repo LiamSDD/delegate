@@ -1,4 +1,7 @@
+import Link from "next/link";
+
 import { Monogram } from "@/components/monogram";
+import { isHealthEnabled } from "@/flags";
 import { APP_VERSION, DOCS_URL, REPO_URL, repoFileUrl } from "@/lib/site";
 import { CURRENT_MILESTONE, milestoneById } from "@/lib/roadmap";
 
@@ -25,6 +28,16 @@ export function SiteFooter() {
           <span className="text-text">$0</span> · keyless by default
         </p>
         <ul className="flex flex-wrap gap-x-5 gap-y-2 md:justify-end">
+          {isHealthEnabled(process.env, "statusPage") ? (
+            <li>
+              <Link
+                href="/status"
+                className="underline-offset-4 transition-colors hover:text-text hover:underline"
+              >
+                Model status
+              </Link>
+            </li>
+          ) : null}
           {LINKS.map((link) => (
             <li key={link.label}>
               <a

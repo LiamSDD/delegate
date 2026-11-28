@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Budget } from "../budget";
+import { snapshotFromRows } from "../health/snapshot";
 import { parseModelsConfig, type LatencyMode } from "../models";
 import { scriptedProvider, textTurn } from "../testing/fakes";
 import { createRunContext } from "./context";
@@ -67,5 +68,49 @@ describe("createRunContext latency", () => {
 
   it("lets offline runs use entries marked interactive: false", async () => {
     expect(await servedModel("offline")).toBe("slow-strong");
+  });
+});
+
+describe("createRunContext health", () => {
+  it("passes the health snapshot to the router, which demotes a recently failed entry", async () => {
+    const at = Date.parse("2026-11-28T12:00:00Z");
+    const provider = scriptedProvider("fake", () => textTurn("ok"));
+    const ctx = createRunContext({
+      runId: "run_1",
+      workspaceId: "ws_1",
+      audience: "owner",
+      classification: "public",
+      config,
+      env: {},
+      emitter: createRunEmitter(() => Promise.resolve()),
+      budget: new Budget({ run: { maxTokens: 10_000, maxMicroUsd: 0 } }),
+      policies: [],
+      createProvider: () => provider,
+      latency: "offline",
+      now: () => new Date(at),
+      health: snapshotFromRows(
+        [
+          {
+            provider: "fake",
+            model: "slow-strong",
+            kind: "text",
+            ok: false,
+            failure: "unavailable",
+            probedAt: new Date(at - 60_000).toISOString(),
+          },
+        ],
+        at,
+      ),
+    });
+    expect(ctx.router.chain("planner").map((entry) => entry.model)).toEqual([
+      "fast-good",
+      "slow-strong",
+    ]);
+    const result = await callModel(ctx, {
+      role: "planner",
+      stepId: "s1",
+      request: { system: "s", messages: [{ role: "user", content: "hi" }], maxTokens: 10 },
+    });
+    expect(result.model).toBe("fast-good");
   });
 });
