@@ -14,6 +14,7 @@ export const CAPABILITIES = {
   sandboxWrite: "sandbox.write",
   sandboxExec: "sandbox.exec",
   sitePublish: "site.publish",
+  runChild: "run.child",
 } as const;
 
 export type Capability = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];

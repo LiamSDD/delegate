@@ -80,6 +80,7 @@ import { byokRunBudget, createByokProvider, everyByokEntryUnpriced } from "./byo
 import { type CredentialValues } from "./credentials/validate";
 
 export * from "./index";
+export { agentSpecHash } from "./agents/hash";
 export * from "./providers/cloud-auth";
 export * from "./credentials/validate";
 export * from "./byok-provider";
