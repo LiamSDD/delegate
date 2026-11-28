@@ -2,6 +2,7 @@ import modelsConfig from "@config/models.json";
 import { claimProbeSlot, healthSince, recordProbes, type ProbeRow } from "@delegate/db/health";
 import {
   parseModelsConfig,
+  probeCatalogues,
   probeFreeChain,
   probeKey,
   redactSecrets,
@@ -41,6 +42,7 @@ export type ProbeJobDeps = Pick<ApiDeps, "app" | "now">;
 export interface ProbeJobOptions {
   config?: ModelsConfig;
   createProvider?: (entry: ChainEntry) => ModelProvider;
+  fetch?: typeof fetch;
   budgetMs?: number;
 }
 
@@ -85,15 +87,26 @@ export async function runProbeJob(
   if (!(await claimProbeSlot(app.db, PROBE_WINDOW_SECONDS))) return SKIPPED;
   const clock = deps.now === undefined ? Date.now : () => (deps.now?.() ?? new Date()).getTime();
   const recent = await healthSince(app.db, new Date(clock() - PROBE_LOOKBACK_MS));
-  const results = await probeFreeChain({
-    config: options.config ?? parseModelsConfig(modelsConfig),
-    env,
-    lastProbedAt: lastProbedAt(recent),
-    createProvider: options.createProvider ?? ((entry) => createServerProvider(entry, env)),
-    now: clock,
-    signal: AbortSignal.timeout(options.budgetMs ?? PROBE_JOB_BUDGET_MS),
-  });
-  const rows = results.map(toRow);
+  const config = options.config ?? parseModelsConfig(modelsConfig);
+  const signal = AbortSignal.timeout(options.budgetMs ?? PROBE_JOB_BUDGET_MS);
+  const [results, catalogue] = await Promise.all([
+    probeFreeChain({
+      config,
+      env,
+      lastProbedAt: lastProbedAt(recent),
+      createProvider: options.createProvider ?? ((entry) => createServerProvider(entry, env)),
+      now: clock,
+      signal,
+    }),
+    probeCatalogues({
+      config,
+      env,
+      ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+      now: clock,
+      signal,
+    }),
+  ]);
+  const rows = [...results, ...catalogue].map(toRow);
   for (let start = 0; start < rows.length; start += RECORD_BATCH)
     await recordProbes(app.db, rows.slice(start, start + RECORD_BATCH));
   return { status: "ran", probed: results.length };

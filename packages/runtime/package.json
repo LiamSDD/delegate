@@ -36,6 +36,7 @@
     "live:nvidia": "vitest run --config vitest.live.config.ts src/live/nvidia-discovery.live.test.ts",
     "live:audit": "vitest run --config vitest.live.config.ts src/live/automation-audit.live.test.ts",
     "live:build-agent": "vitest run --config vitest.live.config.ts src/live/build-agent.live.test.ts",
+    "live:catalogue": "vitest run --config vitest.live.config.ts src/live/catalogue.live.test.ts",
     "crawl-bench": "tsx src/crawl/bench-cli.ts"
   },
   "dependencies": {

@@ -43,6 +43,30 @@ const CONFIG: ModelsConfig = parseModelsConfig({
   },
 });
 
+const KEYED_CONFIG: ModelsConfig = parseModelsConfig({
+  ...CONFIG,
+  providers: [
+    ...CONFIG.providers,
+    {
+      id: "trial",
+      kind: "openai-compatible",
+      baseUrl: "https://trial.test/v1",
+      apiKeyEnv: "TRIAL_KEY",
+      keyless: false,
+      terms: "public-demo-ok",
+      maxClassification: "public",
+      dataPolicy: "Test double.",
+    },
+  ],
+  roles: {
+    ...CONFIG.roles,
+    worker: [
+      { provider: "trial", model: "t-listed", contextWindow: 32_000, supportsTools: false },
+      { provider: "trial", model: "t-gone", contextWindow: 32_000, supportsTools: false },
+    ],
+  },
+});
+
 let app: AppDatabase;
 
 beforeAll(async () => {
@@ -127,6 +151,49 @@ describe("runProbeJob", () => {
       probed: 0,
     });
     expect(second.providerCalls).toBe(0);
+  });
+
+  it("runProbeJob lists each keyed free provider once and stores catalogue rows", async () => {
+    const fake = fakeDeps({ slot: true });
+    const listed: string[] = [];
+    const listing: typeof fetch = (input) => {
+      listed.push(input instanceof Request ? input.url : input.toString());
+      return Promise.resolve(Response.json({ data: [{ id: "t-listed" }] }));
+    };
+    const result = await runProbeJob(
+      fake.deps,
+      { ...LIVE_ENV, TRIAL_KEY: ["trial-", "abcdefghijkl"].join("") },
+      { ...fake.jobOptions, config: KEYED_CONFIG, fetch: listing },
+    );
+    expect(result).toEqual({ status: "ran", probed: 3 });
+    expect(listed).toEqual(["https://trial.test/v1/models"]);
+    const catalogue = (await fake.recorded()).filter((row) => row.kind === "catalogue");
+    expect(catalogue).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ provider: "trial", model: "t-listed", ok: true, failure: null }),
+        expect.objectContaining({
+          provider: "trial",
+          model: "t-gone",
+          ok: false,
+          failure: "unavailable",
+          detail: "trial no longer lists t-gone (used by worker)",
+        }),
+      ]),
+    );
+    expect(catalogue).toHaveLength(2);
+  });
+
+  it("runProbeJob sends no listing request for a keyless provider", async () => {
+    const fake = fakeDeps({ slot: true });
+    const listed: string[] = [];
+    await runProbeJob(fake.deps, LIVE_ENV, {
+      ...fake.jobOptions,
+      fetch: (input) => {
+        listed.push(input instanceof Request ? input.url : input.toString());
+        return Promise.resolve(Response.json({ data: [] }));
+      },
+    });
+    expect(listed).toEqual([]);
   });
 
   it("runProbeJob records a failed probe with its failure", async () => {

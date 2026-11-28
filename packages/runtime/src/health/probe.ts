@@ -29,13 +29,15 @@ export type ProbeFailure = z.infer<typeof ProbeFailureSchema>;
 
 export const PROBE_KINDS = ["text", "tool"] as const;
 export type ProbeKind = (typeof PROBE_KINDS)[number];
+export const PROBE_RESULT_KINDS = ["text", "tool", "catalogue"] as const;
+export type ProbeResultKind = (typeof PROBE_RESULT_KINDS)[number];
 
 export const PROBE_DETAIL_MAX = 200;
 
 export const ProbeResultSchema = z.strictObject({
   provider: z.string().min(1),
   model: z.string().min(1),
-  kind: z.enum(PROBE_KINDS),
+  kind: z.enum(PROBE_RESULT_KINDS),
   ok: z.boolean(),
   latencyMs: z.number().int().nonnegative(),
   firstTokenMs: z.number().int().nonnegative().nullable(),
@@ -146,7 +148,7 @@ function classifyError(error: unknown): Outcome {
   };
 }
 
-function cleanDetail(detail: string | null, secrets: readonly string[]): string | null {
+export function cleanDetail(detail: string | null, secrets: readonly string[]): string | null {
   if (detail === null) return null;
   return redactSecrets(detail.replace(/\s+/g, " "), secrets).slice(0, PROBE_DETAIL_MAX);
 }

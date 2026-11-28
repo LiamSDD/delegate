@@ -21,7 +21,7 @@ export function probeKey(provider: string, model: string): string {
   return `${provider}/${model}`;
 }
 
-function isFreeServerProvider(provider: ProviderConfig, env: Env): boolean {
+export function isFreeServerProvider(provider: ProviderConfig, env: Env): boolean {
   if (provider.terms !== "public-demo-ok" || UNPROBED_KINDS.has(provider.kind)) return false;
   return isProviderAvailable(provider, env, {
     audience: "public-demo",
