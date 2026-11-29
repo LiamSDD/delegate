@@ -101,7 +101,7 @@ function fakeProvider(text: string): Provider & { requests: { system: string; us
     async *stream(request) {
       const last = request.messages.at(-1);
       requests.push({
-        system: request.system ?? "",
+        system: request.system,
         user: typeof last?.content === "string" ? last.content : JSON.stringify(last?.content),
       });
       await Promise.resolve();

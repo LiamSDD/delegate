@@ -46,12 +46,10 @@ export const WORKSPACE_COPY = {
     "That page contains text addressed to an AI system, so it was not imported. Copy the parts you trust into a new skill instead.",
 } as const;
 
-export interface SkillFetch {
-  (
-    url: string,
-    signal: AbortSignal,
-  ): Promise<{ contentType: string; text: string; finalUrl: string }>;
-}
+export type SkillFetch = (
+  url: string,
+  signal: AbortSignal,
+) => Promise<{ contentType: string; text: string; finalUrl: string }>;
 
 export interface WorkspaceProfileDeps {
   api: Pick<ApiDeps, "app" | "secret" | "production">;

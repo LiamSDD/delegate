@@ -26,7 +26,9 @@ import type { ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
 import type { GuestSession } from "../session";
 import { tenantOf } from "./guidance";
-import { guardStudio, studioError, studioSession } from "./http";
+import { isStudioSettingsEnabled, type StudioSettingsFeature } from "@/flags";
+
+import { guardStudio, studioError, studioSession, studioUnavailable } from "./http";
 import { studioParts } from "./projects-api";
 import { embedStore } from "./embed-store";
 import { listProjectPublicLinks, publicLinkStore } from "./public-store";
@@ -87,9 +89,11 @@ async function open(
   deps: ApiDeps,
   env: Env,
   write: boolean,
+  feature: StudioSettingsFeature = "projectSettings",
 ): Promise<Opened | Response> {
   const guarded = guardStudio(env);
   if (guarded !== null) return guarded;
+  if (!isStudioSettingsEnabled(env, feature)) return studioUnavailable();
   const studio = await studioSession(request, deps, { write, tokens: !write });
   if (studio instanceof Response) return studio;
   return { app: studio.app, session: studio.session, headers: studio.headers };
@@ -275,7 +279,7 @@ export async function handleListBookmarks(
   deps: ApiDeps,
   env: Env = process.env,
 ): Promise<Response> {
-  const opened = await open(request, deps, env, false);
+  const opened = await open(request, deps, env, false, "bookmarks");
   if (opened instanceof Response) return opened;
   if (!isUuid(projectId)) return notFound(opened.headers);
   const rows = await listBookmarks(opened.app.db, tenantOf(opened.session), projectId);
@@ -289,7 +293,7 @@ export async function handleSetBookmark(
   deps: ApiDeps,
   env: Env = process.env,
 ): Promise<Response> {
-  const opened = await open(request, deps, env, true);
+  const opened = await open(request, deps, env, true, "bookmarks");
   if (opened instanceof Response) return opened;
   if (!isUuid(projectId) || !isUuid(versionId)) return notFound(opened.headers);
   const parsed = VersionBookmarkRequestSchema.safeParse(await readBody(request));
@@ -318,7 +322,7 @@ export async function handleRemoveBookmark(
   deps: ApiDeps,
   env: Env = process.env,
 ): Promise<Response> {
-  const opened = await open(request, deps, env, true);
+  const opened = await open(request, deps, env, true, "bookmarks");
   if (opened instanceof Response) return opened;
   if (!isUuid(projectId) || !isUuid(versionId)) return notFound(opened.headers);
   await removeBookmark(opened.app.db, tenantOf(opened.session), projectId, versionId);

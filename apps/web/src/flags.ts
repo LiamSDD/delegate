@@ -191,3 +191,20 @@ export function isBuildFromSuggestionsEnabled(
   if (env.DELEGATE_BUILD_FROM_SUGGESTIONS === "1" && env.NODE_ENV !== "production") return true;
   return flags.fromSuggestions;
 }
+
+export type StudioSettingsFeature = "modes" | "projectSettings" | "workspaceSettings" | "bookmarks";
+
+export const STUDIO_SETTINGS: Readonly<Record<StudioSettingsFeature, boolean>> = {
+  modes: true,
+  projectSettings: true,
+  workspaceSettings: true,
+  bookmarks: true,
+};
+
+export function isStudioSettingsEnabled(
+  env: StudioEnv,
+  feature: StudioSettingsFeature,
+  flags: Readonly<Record<StudioSettingsFeature, boolean>> = STUDIO_SETTINGS,
+): boolean {
+  return isStudioEnabled(env) && flags[feature];
+}

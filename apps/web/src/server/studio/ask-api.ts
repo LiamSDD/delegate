@@ -18,7 +18,7 @@ import {
 } from "@delegate/studio";
 import { z } from "zod";
 
-import { isByokEnabled, isOwnerModeEnabled } from "@/flags";
+import { isByokEnabled, isOwnerModeEnabled, isStudioSettingsEnabled } from "@/flags";
 
 import type { ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
@@ -31,7 +31,7 @@ import { secretBoxFromEnv } from "../secrets";
 import { createRateLimiter, type GuestSession, type RateLimiter } from "../session";
 import { SSE_HEADERS } from "../sse";
 import { resolveGuidance } from "./guidance";
-import { guardStudio, studioError, studioSession } from "./http";
+import { guardStudio, studioError, studioSession, studioUnavailable } from "./http";
 import { compileVersion, studioParts } from "./projects-api";
 
 type Env = Record<string, string | undefined>;
@@ -240,6 +240,7 @@ async function openAsk(
 ): Promise<AskOpened | Response> {
   const guarded = guardStudio(env);
   if (guarded !== null) return guarded;
+  if (!isStudioSettingsEnabled(env, "modes")) return studioUnavailable();
   const studio = await studioSession(request, deps, { write: true });
   if (studio instanceof Response) return studio;
   const body = await readJson(request);

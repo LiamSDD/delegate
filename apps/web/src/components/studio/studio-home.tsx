@@ -1,6 +1,13 @@
 "use client";
 
-import { STUDIO_COPY, STUDIO_LIMITS, studioPath, type ProjectList } from "@delegate/studio";
+import {
+  STUDIO_COPY,
+  STUDIO_LIMITS,
+  studioPath,
+  type ProjectList,
+  type StudioPlan,
+  type StudioPromptMode,
+} from "@delegate/studio";
 import { ArrowRight, CornerDownLeft, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,11 +17,24 @@ import { createStudioClient } from "@/lib/studio/api-client";
 import { archetypeLabel, expiryLabel, relativeTime } from "@/lib/studio/labels";
 import { errorNotice, WORKBENCH_COPY, type Notice } from "@/lib/studio/notices";
 import { listState } from "@/lib/studio/workbench-model";
+import { STUDIO_SETTINGS } from "@/flags";
 import { cn } from "@/lib/utils";
 
 import { actionButton, Chip, Eyebrow, useNow } from "../run/primitives";
 import { CsvButton, CsvPreviewCard, useCsvPick } from "./csv-preview";
 import { StudioNotice } from "./notice";
+import {
+  ChatTurns,
+  MODE_COPY,
+  ModeSwitch,
+  PlanCard,
+  SkillMenu,
+  usePromptModeShortcut,
+  useSkillMenu,
+  useStudioChat,
+  useStudioPlan,
+  useWorkspaceSkills,
+} from "./prompt-modes";
 
 export const STUDIO_EXAMPLES: readonly string[] = [
   "A landing page for a dog-walking business in Leeds with booking requests",
@@ -37,6 +57,12 @@ export function StudioHome() {
   const labelId = useId();
   const hintId = useId();
   const now = useNow(true, 30_000);
+  const [mode, setMode] = useState<StudioPromptMode>("build");
+  const chat = useStudioChat(null);
+  const plan = useStudioPlan(null);
+  const skills = useWorkspaceSkills();
+  const shortcut = usePromptModeShortcut(mode, setMode);
+  const menu = useSkillMenu(brief, setBrief, inputRef, skills);
 
   const fetchList = useCallback(
     () =>
@@ -63,23 +89,22 @@ export function StudioHome() {
   const blocked = state?.create.kind === "at_limit" || state?.create.kind === "storage_full";
   const trimmed = brief.trim();
   const canSubmit =
-    trimmed.length >= 3 &&
-    !starting &&
-    !blocked &&
-    csv.state.kind !== "reading" &&
-    csv.state.kind !== "invalid";
+    mode === "chat"
+      ? trimmed.length >= 1 && !chat.busy
+      : trimmed.length >= 3 &&
+        !starting &&
+        (mode === "plan" || !blocked) &&
+        csv.state.kind !== "reading" &&
+        csv.state.kind !== "invalid";
 
-  const submit = () => {
-    if (!canSubmit) {
-      inputRef.current?.focus();
-      return;
-    }
+  const build = (text: string, approved?: StudioPlan) => {
     setStarting(true);
     setStartError(null);
     void client
       .createProject({
-        brief: trimmed,
+        brief: text,
         ...(csv.state.kind === "ready" ? { csv: csv.state.preview.upload } : {}),
+        ...(approved === undefined ? {} : { plan: approved }),
       })
       .then((result) => {
         if (result.ok) {
@@ -89,6 +114,23 @@ export function StudioHome() {
         setStarting(false);
         setStartError(errorNotice(result.error, csv.state.kind === "ready" ? "dataset" : "create"));
       });
+  };
+
+  const submit = () => {
+    if (!canSubmit) {
+      inputRef.current?.focus();
+      return;
+    }
+    if (mode === "chat") {
+      chat.ask(trimmed);
+      setBrief("");
+      return;
+    }
+    if (mode === "plan") {
+      plan.draft(trimmed);
+      return;
+    }
+    build(trimmed);
   };
 
   return (
@@ -124,19 +166,32 @@ export function StudioHome() {
             onChange={(event) => {
               setBrief(event.target.value);
               setStartError(null);
+              menu.track(event.target);
+            }}
+            onSelect={(event) => {
+              menu.track(event.currentTarget);
             }}
             onKeyDown={(event) => {
+              if (shortcut(event) || menu.onKeyDown(event)) return;
               if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
                 event.preventDefault();
                 submit();
               }
             }}
-            placeholder="A site or a browser-only app, in your own words"
+            placeholder={
+              mode === "chat"
+                ? "Ask how Studio works, what it can build, how to do something…"
+                : mode === "plan"
+                  ? "Describe it, and get a plan to review before anything is built"
+                  : "A site or a browser-only app, in your own words. Type / for a skill"
+            }
             aria-describedby={hintId}
-            disabled={blocked}
+            disabled={blocked && mode === "build"}
             className="block min-h-28 w-full resize-y rounded-t-xl bg-transparent px-5 pt-4 pb-2 text-lg text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
           />
+          <SkillMenu matches={menu.matches} active={menu.active} onPick={menu.pick} />
           <div className="flex min-h-12 flex-wrap items-center gap-2 border-t border-border py-2 pr-2 pl-3">
+            {STUDIO_SETTINGS.modes ? <ModeSwitch mode={mode} onMode={setMode} /> : null}
             <CsvButton
               disabled={blocked}
               onPick={(file) => {
@@ -144,7 +199,9 @@ export function StudioHome() {
               }}
             />
             <span id={hintId} className="min-w-0 flex-1 truncate text-xs text-text-subtle">
-              {blocked ? "New projects are paused" : "Ctrl + Enter to build"}
+              {blocked && mode === "build"
+                ? "New projects are paused"
+                : `Ctrl + Enter to ${MODE_COPY[mode].send.toLowerCase()}`}
               <span className="font-mono tabular">
                 {" "}
                 · {brief.length}/{STUDIO_LIMITS.briefChars}
@@ -167,7 +224,7 @@ export function StudioHome() {
                 </>
               ) : (
                 <>
-                  Build
+                  {MODE_COPY[mode].send}
                   <CornerDownLeft className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                 </>
               )}
@@ -175,6 +232,19 @@ export function StudioHome() {
           </div>
         </form>
         <CsvPreviewCard state={csv.state} onClear={csv.clear} />
+        <ChatTurns entries={chat.entries} />
+        <PlanCard
+          state={plan.state}
+          onEdit={plan.edit}
+          onDiscard={plan.discard}
+          onRetry={plan.draft}
+          approving={starting}
+          approveDisabled={blocked ? "New projects are paused" : null}
+          approveLabel="Approve and build"
+          onApprove={(approved, text) => {
+            build(text, approved);
+          }}
+        />
         {startError === null ? null : (
           <StudioNotice role="alert" tone={startError.tone} title={startError.title}>
             {startError.body}

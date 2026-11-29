@@ -6,8 +6,10 @@ import {
   type InteropFeature,
   isByokEnabled,
   isInteropEnabled,
+  isStudioSettingsEnabled,
   type ByokEnv,
   type InteropEnv,
+  type StudioEnv,
 } from "@/flags";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +52,12 @@ export const MODELS_SETTINGS_PAGE = {
   summary: "Your own API keys for any provider, which model each role uses, and spend limits.",
 } as const;
 
+export const WORKSPACE_SETTINGS_PAGE = {
+  href: "/settings/workspace",
+  label: "Workspace",
+  summary: "The workspace's name and instructions, skills for Studio prompts, and your data.",
+} as const;
+
 export const INTEGRATIONS_SETTINGS_PAGE = {
   href: "/settings/integrations",
   label: "Integrations",
@@ -57,7 +65,7 @@ export const INTEGRATIONS_SETTINGS_PAGE = {
 } as const;
 
 export function visibleSettingsPages(
-  env: ByokEnv & InteropEnv = process.env,
+  env: ByokEnv & InteropEnv & StudioEnv = process.env,
   interop: Readonly<Record<InteropFeature, boolean>> = INTEROP,
 ): readonly { href: string; label: string; summary: string }[] {
   const [overview, connections, ...rest] = SETTINGS_PAGES;
@@ -67,6 +75,7 @@ export function visibleSettingsPages(
   return [
     overview,
     ...(isByokEnabled(env) ? [MODELS_SETTINGS_PAGE] : []),
+    ...(isStudioSettingsEnabled(env, "workspaceSettings") ? [WORKSPACE_SETTINGS_PAGE] : []),
     connections,
     ...integrations,
     ...rest,

@@ -25,6 +25,7 @@ import {
   threadEntries,
   versionAllowance,
 } from "@/lib/studio/workbench-model";
+import { STUDIO_SETTINGS } from "@/flags";
 import { cn } from "@/lib/utils";
 
 import { actionButton, Chip, useNow } from "../run/primitives";
@@ -37,9 +38,12 @@ import { ChecksTab, FilesTab, TraceTab, type Highlight } from "./inspect-tabs";
 import { LiveBuildPanel } from "./live-build-panel";
 import { StudioNotice } from "./notice";
 import { PreviewPane, type DeviceWidth } from "./preview-pane";
+import { ProjectSettingsPanel } from "./project-settings-tab";
+import { ChatTurns, PlanCard } from "./prompt-modes";
 import { StudioTabPanel, StudioTabs, type TabItem } from "./tabs";
 import { ChangeComposer, ThreadPanel, type BlockScope } from "./thread-panel";
 import { VersionStates } from "./version-states";
+import { useWorkbenchExtras } from "./workbench-extras";
 
 export interface WorkbenchFeatures {
   ai: boolean;
@@ -49,7 +53,7 @@ export interface WorkbenchFeatures {
   publicLinks?: boolean;
 }
 
-type RightTab = "checks" | "ai" | "ship" | "files" | "data" | "trace";
+type RightTab = "checks" | "ai" | "ship" | "files" | "data" | "trace" | "settings";
 type Area = "thread" | "preview" | "panel";
 type Loaded =
   { kind: "loading" } | { kind: "error"; notice: Notice } | { kind: "ready"; view: ProjectView };
@@ -105,6 +109,8 @@ export function Workbench({
     null,
   );
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const extras = useWorkbenchExtras(projectId);
+  const [approving, setApproving] = useState(false);
 
   const view = loaded.kind === "ready" ? loaded.view : null;
   const head = view?.head ?? null;
@@ -251,6 +257,16 @@ export function Workbench({
   const sendRequest = () => {
     const text = request.trim();
     if (text === "") return;
+    if (extras.mode === "chat") {
+      extras.chat.ask(text, selectedId ?? undefined);
+      setRequest("");
+      return;
+    }
+    if (extras.mode === "plan") {
+      extras.plan.draft(text);
+      setRequest("");
+      return;
+    }
     setSending(true);
     void startChange({
       request: text,
@@ -411,6 +427,7 @@ export function Workbench({
     { id: "files", label: "Files" },
     { id: "data", label: "Data" },
     { id: "trace", label: "Trace" },
+    ...(STUDIO_SETTINGS.projectSettings ? [{ id: "settings" as const, label: "Settings" }] : []),
   ];
 
   const draftBar = (
@@ -599,10 +616,31 @@ export function Workbench({
               onRestore={restore}
               restoring={restoring}
               canRestore={gate.allowed}
+              bookmarks={extras.bookmarks.bookmarks}
+              {...(STUDIO_SETTINGS.bookmarks ? { onBookmark: extras.bookmarks.onBookmark } : {})}
               live={
                 <>
                   {live}
                   {failure}
+                  <ChatTurns entries={extras.chat.entries} />
+                  <PlanCard
+                    state={extras.plan.state}
+                    onEdit={extras.plan.edit}
+                    onDiscard={extras.plan.discard}
+                    onRetry={extras.plan.draft}
+                    approving={approving}
+                    approveDisabled={gate.allowed ? null : gate.reason}
+                    approveLabel="Approve and build"
+                    onApprove={(plan, text) => {
+                      setApproving(true);
+                      void startChange({ request: text, plan }).then((ok) => {
+                        setApproving(false);
+                        if (!ok) return;
+                        extras.plan.discard();
+                        extras.setMode("build");
+                      });
+                    }}
+                  />
                 </>
               }
             >
@@ -620,6 +658,9 @@ export function Workbench({
                 onBranch={branch}
                 branching={branching}
                 inputRef={composerRef}
+                mode={extras.mode}
+                {...(STUDIO_SETTINGS.modes ? { onMode: extras.setMode } : {})}
+                skills={extras.skills}
               />
             </ThreadPanel>
           )}
@@ -699,44 +740,66 @@ export function Workbench({
             />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-            {(["checks", "ai", "ship", "files", "data", "trace"] as const).map((tab) => (
-              <StudioTabPanel key={tab} group="studio-inspect" id={tab} active={rightTab === tab}>
-                {tab === "checks" ? (
-                  <ChecksTab
-                    version={selectedView}
-                    highlight={highlight}
-                    onHighlight={onHighlight}
-                  />
-                ) : tab === "ai" ? (
-                  <AiPanel project={view} version={selectedView} enabled={features.ai} />
-                ) : tab === "ship" ? (
-                  <ShipPanel
-                    project={view}
-                    version={selectedView}
-                    sharing={features.sharing}
-                    pullRequests={features.pullRequests}
-                    embeds={features.embeds === true}
-                    publicLinks={features.publicLinks === true}
-                  />
-                ) : tab === "files" ? (
-                  <FilesTab version={selectedView} parent={parentEntry} />
-                ) : tab === "data" ? (
-                  <DataTab
-                    client={client}
-                    projectId={projectId}
-                    version={headView}
-                    gate={gate}
-                    pending={pendingDatasets}
-                    onBind={(dataset) => {
-                      dispatch({ type: "set_dataset", dataset });
-                      setEditing(true);
-                    }}
-                  />
-                ) : (
-                  <TraceTab version={selectedView} activeRunId={activeRunId} />
-                )}
-              </StudioTabPanel>
-            ))}
+            {(["checks", "ai", "ship", "files", "data", "trace", "settings"] as const).map(
+              (tab) => (
+                <StudioTabPanel key={tab} group="studio-inspect" id={tab} active={rightTab === tab}>
+                  {tab === "checks" ? (
+                    <ChecksTab
+                      version={selectedView}
+                      highlight={highlight}
+                      onHighlight={onHighlight}
+                    />
+                  ) : tab === "ai" ? (
+                    <AiPanel project={view} version={selectedView} enabled={features.ai} />
+                  ) : tab === "ship" ? (
+                    <ShipPanel
+                      project={view}
+                      version={selectedView}
+                      sharing={features.sharing}
+                      pullRequests={features.pullRequests}
+                      embeds={features.embeds === true}
+                      publicLinks={features.publicLinks === true}
+                    />
+                  ) : tab === "files" ? (
+                    <FilesTab version={selectedView} parent={parentEntry} />
+                  ) : tab === "data" ? (
+                    <DataTab
+                      client={client}
+                      projectId={projectId}
+                      version={headView}
+                      gate={gate}
+                      pending={pendingDatasets}
+                      onBind={(dataset) => {
+                        dispatch({ type: "set_dataset", dataset });
+                        setEditing(true);
+                      }}
+                    />
+                  ) : tab === "settings" ? (
+                    <ProjectSettingsPanel
+                      projectId={projectId}
+                      kit={{
+                        rename: async (name) => {
+                          if (head === null) return "There is no version to rename yet.";
+                          const result = await client.createChange(projectId, {
+                            parentVersionId: head.id,
+                            ops: [{ op: "set_meta", name }],
+                          });
+                          if (!result.ok) return errorNotice(result.error, "change").body;
+                          setRequested(null);
+                          void refresh();
+                          return null;
+                        },
+                        duplicate: branch,
+                        duplicating: branching,
+                        canChange: gate.allowed ? null : gate.reason,
+                      }}
+                    />
+                  ) : (
+                    <TraceTab version={selectedView} activeRunId={activeRunId} />
+                  )}
+                </StudioTabPanel>
+              ),
+            )}
           </div>
         </section>
       </div>
