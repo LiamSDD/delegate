@@ -6,8 +6,10 @@ import { SettingsFrame } from "@/components/settings/settings-frame";
 import { isByokEnabled, isStudioEnabled } from "@/flags";
 import { MODELS_COPY } from "@/lib/models-settings";
 import { modelSettingsDeps } from "@/server/deps";
+import { isOperatorSetupVisible } from "@/server/github-app-status";
 import { modelsOverview } from "@/server/model-credentials";
 import { currentGuest } from "@/server/page-session";
+import { secretBoxFromEnv } from "@/server/secrets";
 
 export const metadata: Metadata = { title: "Models" };
 
@@ -34,6 +36,8 @@ export default async function ModelsPage() {
           settings: overview?.settings ?? null,
         }}
         ownSandbox={isStudioEnabled(process.env, "ownSandbox")}
+        keysSaveable={secretBoxFromEnv(process.env) !== null}
+        operatorHints={isOperatorSetupVisible(process.env)}
       />
     </SettingsFrame>
   );

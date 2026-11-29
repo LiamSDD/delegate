@@ -8,7 +8,14 @@ import { cn } from "@/lib/utils";
 
 import { fieldGrid, fieldStack, SettingsBody, SettingsFooter } from "../section";
 
-import { inputClass, primaryButton, send, toneClass } from "./shared";
+import {
+  errorText,
+  inputClass,
+  primaryButton,
+  SavedCredentialSchema,
+  send,
+  toneClass,
+} from "./shared";
 
 export interface SavedCredential {
   summary: { id: string; keyTail: string; label: string };
@@ -19,10 +26,12 @@ export function CredentialForm({
   provider,
   onSaved,
   layout = "plain",
+  disabled = false,
 }: {
   provider: CatalogProvider;
   onSaved: (saved: SavedCredential) => void;
   layout?: "plain" | "card";
+  disabled?: boolean;
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [label, setLabel] = useState("");
@@ -37,7 +46,7 @@ export function CredentialForm({
     setBusy(true);
     setError(null);
     try {
-      const saved = await send<SavedCredential>("/api/settings/models", "POST", {
+      const saved = await send("/api/settings/models", "POST", SavedCredentialSchema, {
         providerId: provider.id,
         label: label.trim() === "" ? provider.name : label.trim(),
         values: Object.fromEntries(Object.entries(values).filter(([, value]) => value !== "")),
@@ -46,7 +55,7 @@ export function CredentialForm({
       setValues({});
       onSaved(saved);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The key could not be saved.");
+      setError(errorText(failure, "The key could not be saved."));
     } finally {
       setBusy(false);
     }
@@ -171,14 +180,16 @@ export function CredentialForm({
         className="contents"
         aria-busy={busy ? "true" : undefined}
       >
-        <SettingsBody className="animate-fade-in">
-          <div className={fieldGrid}>
-            {fields}
-            {nameField}
-          </div>
-          {notes}
-        </SettingsBody>
-        <SettingsFooter hint={checkHint}>{submitButton}</SettingsFooter>
+        <fieldset disabled={disabled} className="contents">
+          <SettingsBody className={cn("animate-fade-in", disabled ? "opacity-60" : null)}>
+            <div className={fieldGrid}>
+              {fields}
+              {nameField}
+            </div>
+            {notes}
+          </SettingsBody>
+          <SettingsFooter hint={checkHint}>{submitButton}</SettingsFooter>
+        </fieldset>
       </form>
     );
 
@@ -190,13 +201,18 @@ export function CredentialForm({
       className="flex flex-col gap-4"
       aria-busy={busy ? "true" : undefined}
     >
-      {fields}
-      {nameField}
-      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-        {submitButton}
-        <p className="field-hint">{checkHint}</p>
-      </div>
-      {notes}
+      <fieldset
+        disabled={disabled}
+        className={cn("flex flex-col gap-4", disabled ? "opacity-60" : null)}
+      >
+        {fields}
+        {nameField}
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+          {submitButton}
+          <p className="field-hint">{checkHint}</p>
+        </div>
+        {notes}
+      </fieldset>
     </form>
   );
 }

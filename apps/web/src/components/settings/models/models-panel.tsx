@@ -11,18 +11,25 @@ import { useState } from "react";
 import {
   BUILD_SANDBOX_COPY,
   DEFAULT_MODEL_SETTINGS,
+  MODELS_COPY,
   orderedProviders,
   settingsRequest,
 } from "@/lib/models-settings";
 
-import { fieldGrid, SettingsBody, SettingsFooter, SettingsSection as Section } from "../section";
+import {
+  callout,
+  fieldGrid,
+  SettingsBody,
+  SettingsFooter,
+  SettingsSection as Section,
+} from "../section";
 
 import { CapsForm, type CapsValue } from "./caps-form";
 import { CredentialForm, type SavedCredential } from "./credential-form";
 import { CredentialList, type CredentialRow } from "./credential-list";
 import { ProviderPicker } from "./provider-picker";
 import { RolePicker, type RoleChoice } from "./role-picker";
-import { primaryButton, send } from "./shared";
+import { errorText, ModelsListSchema, NoContent, primaryButton, send } from "./shared";
 
 export interface ModelsPanelInitial {
   credentials: CredentialRow[];
@@ -33,10 +40,15 @@ export interface ModelsPanelInitial {
 export function ModelsPanel({
   initial,
   ownSandbox = false,
+  keysSaveable = true,
+  operatorHints = false,
 }: {
   initial: ModelsPanelInitial;
   ownSandbox?: boolean;
+  keysSaveable?: boolean;
+  operatorHints?: boolean;
 }) {
+  const [stale, setStale] = useState<string | null>(null);
   const providers = orderedProviders(loadProviderCatalog());
   const sandboxProvider = catalogProvider(loadCredentialCatalog(), SANDBOX_PROVIDER_ID);
   const [providerId, setProviderId] = useState(providers[0]?.id ?? "anthropic");
@@ -54,10 +66,17 @@ export function ModelsPanel({
   const modelCredentials = credentials.filter((row) => row.providerId !== SANDBOX_PROVIDER_ID);
   const sandboxCredentials = credentials.filter((row) => row.providerId === SANDBOX_PROVIDER_ID);
 
-  async function refresh() {
-    const overview = await send<ModelsPanelInitial>("/api/settings/models", "GET");
-    setCredentials(overview.credentials);
-    setRoles(overview.roles);
+  async function refresh(): Promise<boolean> {
+    try {
+      const overview = await send("/api/settings/models", "GET", ModelsListSchema);
+      setCredentials(overview.credentials);
+      setRoles(overview.roles);
+      setStale(null);
+      return true;
+    } catch (failure) {
+      setStale(`${MODELS_COPY.listStale} ${errorText(failure, "")}`.trim());
+      return false;
+    }
   }
 
   function saved(result: SavedCredential) {
@@ -69,19 +88,20 @@ export function ModelsPanel({
     setSaving(true);
     setNote(null);
     try {
-      await send("/api/settings/models/roles", "PUT", settingsRequest(roles, caps));
-      setNote({
-        tone: "ok",
-        text: caps.useFreeModels
-          ? "Saved. Every run uses the free models until you turn this off."
-          : "Saved. New runs, chats and builds use these models.",
-      });
-      await refresh();
+      await send("/api/settings/models/roles", "PUT", NoContent, settingsRequest(roles, caps));
     } catch (failure) {
-      setNote({ tone: "error", text: failure instanceof Error ? failure.message : "Not saved." });
-    } finally {
+      setNote({ tone: "error", text: errorText(failure, "Not saved.") });
       setSaving(false);
+      return;
     }
+    setNote({
+      tone: "ok",
+      text: caps.useFreeModels
+        ? "Saved. Every run uses the free models until you turn this off."
+        : "Saved. New runs, chats and builds use these models.",
+    });
+    await refresh();
+    setSaving(false);
   }
 
   return (
@@ -91,13 +111,29 @@ export function ModelsPanel({
         title="Add a key"
         lede="Pick the provider; the form asks for exactly the fields that provider needs."
       >
+        {keysSaveable ? null : (
+          <SettingsBody>
+            <div role="note" className={callout.warning}>
+              <p>{MODELS_COPY.savingOff}</p>
+              {operatorHints ? (
+                <p className="mt-1 text-xs">{MODELS_COPY.savingOffOperator}</p>
+              ) : null}
+            </div>
+          </SettingsBody>
+        )}
         <SettingsBody>
           <div className={fieldGrid}>
             <ProviderPicker providers={providers} value={providerId} onChange={setProviderId} />
           </div>
         </SettingsBody>
         {provider === undefined ? null : (
-          <CredentialForm key={provider.id} provider={provider} onSaved={saved} layout="card" />
+          <CredentialForm
+            key={provider.id}
+            provider={provider}
+            onSaved={saved}
+            layout="card"
+            disabled={!keysSaveable}
+          />
         )}
       </Section>
       <Section
@@ -110,6 +146,13 @@ export function ModelsPanel({
           )
         }
       >
+        {stale === null ? null : (
+          <SettingsBody>
+            <p role="alert" className={callout.warning}>
+              {stale}
+            </p>
+          </SettingsBody>
+        )}
         <CredentialList credentials={modelCredentials} onChanged={() => void refresh()} />
       </Section>
       <Section
@@ -132,7 +175,12 @@ export function ModelsPanel({
             onChanged={() => void refresh()}
           />
           {sandboxCredentials.length > 0 ? null : (
-            <CredentialForm provider={sandboxProvider} onSaved={saved} layout="card" />
+            <CredentialForm
+              provider={sandboxProvider}
+              onSaved={saved}
+              layout="card"
+              disabled={!keysSaveable}
+            />
           )}
         </Section>
       ) : null}

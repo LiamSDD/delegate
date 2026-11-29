@@ -5,9 +5,10 @@ import { useState } from "react";
 import { providerDisplayName } from "@/lib/fallback-copy";
 import { checkMessage, CREDENTIAL_STATUS_TEXT, type CheckLike } from "@/lib/models-settings";
 
+import { ConfirmStrip } from "../confirm-strip";
 import { SettingsBody, SettingsEmpty, settingsList, settingsRow } from "../section";
 
-import { quietButton, send, toneClass } from "./shared";
+import { CheckReplySchema, errorText, NoContent, quietButton, send, toneClass } from "./shared";
 
 export interface CredentialRow {
   id: string;
@@ -16,6 +17,10 @@ export interface CredentialRow {
   keyTail: string;
   expiresAt: string | null;
   lastStatus: CheckLike["status"] | null;
+}
+
+export function deleteKeyWarning(credential: Pick<CredentialRow, "label" | "keyTail">): string {
+  return `Delete ${credential.label} (…${credential.keyTail})? Every role that uses it drops it, and a role left without a key uses the free models. This cannot be undone.`;
 }
 
 export function CredentialList({
@@ -28,6 +33,7 @@ export function CredentialList({
   emptyText?: string;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const [notes, setNotes] = useState<
     Record<string, { tone: "ok" | "warn" | "error"; text: string }>
   >({});
@@ -43,21 +49,16 @@ export function CredentialList({
     setBusy(id);
     try {
       if (action === "delete") {
-        await send(`/api/settings/models/${id}`, "DELETE");
+        await send(`/api/settings/models/${id}`, "DELETE", NoContent);
+        setConfirming(null);
         onChanged();
       } else {
-        const { check } = await send<{ check: CheckLike }>(
-          `/api/settings/models/${id}/test`,
-          "POST",
-        );
+        const { check } = await send(`/api/settings/models/${id}/test`, "POST", CheckReplySchema);
         setNotes({ ...notes, [id]: checkMessage(check) });
         onChanged();
       }
     } catch (failure) {
-      setNotes({
-        ...notes,
-        [id]: { tone: "error", text: failure instanceof Error ? failure.message : "That failed." },
-      });
+      setNotes({ ...notes, [id]: { tone: "error", text: errorText(failure, "That failed.") } });
     } finally {
       setBusy(null);
     }
@@ -101,14 +102,28 @@ export function CredentialList({
                   type="button"
                   className="btn btn-danger-ghost btn-sm"
                   disabled={busy === credential.id}
+                  aria-expanded={confirming === credential.id}
                   onClick={() => {
-                    void act(credential.id, "delete");
+                    setConfirming(credential.id);
                   }}
                 >
                   Delete
                 </button>
               </div>
             </div>
+            {confirming === credential.id ? (
+              <ConfirmStrip
+                message={deleteKeyWarning(credential)}
+                confirmLabel="Delete key"
+                busy={busy === credential.id}
+                onCancel={() => {
+                  setConfirming(null);
+                }}
+                onConfirm={() => {
+                  void act(credential.id, "delete");
+                }}
+              />
+            ) : null}
             {note === undefined ? null : (
               <p
                 role="status"
