@@ -1,4 +1,5 @@
 import {
+  analyticsPath,
   contentPath,
   decideContentRequest,
   EMBED_COPY,
@@ -10,7 +11,7 @@ import {
 import { sha256Hex } from "@delegate/studio/node";
 import { z } from "zod";
 
-import { guarded, originOf, type SiteDeps } from "./handlers";
+import { clientAddress, guarded, originOf, type SiteDeps } from "./handlers";
 import { CDN_CACHE, textResponse } from "./site";
 
 const gone = () => textResponse(EMBED_COPY.revoked, 404);
@@ -98,6 +99,15 @@ export function handleEmbedContent(
       }),
     );
     for (const [name, value] of Object.entries(PUBLIC_ORIGIN_HEADERS)) headers.set(name, value);
+    if (document && request.method === "GET")
+      await reader
+        .countEmbedView({
+          projectId: embed.projectId,
+          path: analyticsPath(`/${path.replace(/(^|\/)index\.html?$/i, "$1")}`),
+          address: clientAddress(request),
+          agent: request.headers.get("user-agent") ?? "",
+        })
+        .catch(() => false);
     return new Response(request.method === "HEAD" ? null : new Uint8Array(file.bytes), {
       status: 200,
       headers,

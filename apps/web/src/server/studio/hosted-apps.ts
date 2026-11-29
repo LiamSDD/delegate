@@ -63,6 +63,7 @@ import { isSameOrigin, type ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
 import { secretBoxFromEnv } from "../secrets";
 import type { GuestSession } from "../session";
+import { beaconUrl } from "./analytics";
 import { codeProjectStore } from "./code-store";
 import {
   guardStudio,
@@ -392,6 +393,7 @@ async function deployVersion(
             reportUrl: reportUrl(runtime.env, appId),
             homeUrl: origin(runtime.env),
             connectOrigins: [origin(runtime.env)],
+            beaconUrl: beaconUrl(origin(runtime.env), source.projectId),
           }),
           meta: {
             delegateProjectId: source.projectId,

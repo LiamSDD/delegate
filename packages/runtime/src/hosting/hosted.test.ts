@@ -63,6 +63,7 @@ const OPTIONS = {
   reportUrl: "https://trydelegate.app/hosted/7b0a8c1e-1f7c-4d8f-9a55-0a4a1c2b3d4e/report",
   homeUrl: "https://trydelegate.app",
   connectOrigins: ["https://trydelegate.app"],
+  beaconUrl: "https://trydelegate.app/api/analytics/v1/7b0a8c1e-1f7c-4d8f-9a55-0a4a1c2b3d4e",
 };
 
 const instant = { sleep: () => Promise.resolve(), now: () => 0, pollMs: 1, timeoutMs: 10 };
@@ -149,6 +150,7 @@ describe("one-click hosting on the Delegate hosting account", () => {
     expect(body.files.map((entry) => entry.file).sort()).toEqual(
       [
         "_delegate/badge.css",
+        "_delegate/beacon.js",
         "assets/app.js",
         "assets/site.css",
         "index.html",
@@ -160,6 +162,9 @@ describe("one-click hosting on the Delegate hosting account", () => {
     const html = text("index.html");
     expect(html).toContain(`href="/${HOSTED_BADGE_PATH}"`);
     expect(html).toContain("Made with Delegate");
+    expect(html).toContain('<script src="/_delegate/beacon.js" defer></script></head>');
+    expect(text("_delegate/beacon.js")).toContain(JSON.stringify(OPTIONS.beaconUrl));
+    expect(text("_delegate/beacon.js")).not.toContain("cookie");
     expect(html).toContain(`href="${OPTIONS.reportUrl}"`);
     const config = JSON.parse(text("vercel.json")) as {
       headers: { headers: { key: string; value: string }[] }[];

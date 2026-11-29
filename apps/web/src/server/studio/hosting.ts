@@ -1,6 +1,7 @@
 import { createServer } from "node:net";
 
 import { createAppServicesStore, createDbProjectDataStore } from "@delegate/db/studio-data";
+import { getProjectSettings } from "@delegate/db/studio-settings";
 import {
   createDbDeployStore,
   DeployStoreError,
@@ -30,6 +31,7 @@ import {
   startLivePreview,
   stopLivePreview,
   systemResolveDns,
+  withBeacon,
   type DeployKind,
   type LivePreviewPlan,
   type HostedWaits,
@@ -65,6 +67,7 @@ import { createKitCompiler } from "@delegate/studio-kit";
 import { z } from "zod";
 
 import { isStudioEnabled } from "@/flags";
+import { deploymentOrigin } from "@/lib/public-host";
 
 import type { ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
@@ -72,6 +75,8 @@ import { secretBoxFromEnv, type SecretBox } from "../secrets";
 import type { GuestSession } from "../session";
 import { codeProjectStore, sandboxMeter } from "./code-store";
 import { projectEnv } from "./data/secrets";
+import { beaconUrl } from "./analytics";
+import { tenantOf } from "./guidance";
 import { autoRedeployHosted, handleHostedApp, trustedDomains } from "./hosted-apps";
 import { guardStudio, studioError, studioSession, type StudioSession } from "./http";
 import { studioStore } from "./store";
@@ -515,7 +520,16 @@ async function deployVersion(
   if (connected === null) return fail(409, "hosting_not_connected", HOSTING_API_COPY.notConnected);
   const files = await version.files();
   if (files === null) return fail(409, "invalid_request", HOSTING_API_COPY.noBuild);
-  const bundle = deployBundle(version.deployKind, files);
+  const counted =
+    version.deployKind === "static" &&
+    (await getProjectSettings(studio.app.db, tenantOf(studio.session), project.projectId))
+      ?.analytics === true;
+  const bundle = deployBundle(
+    version.deployKind,
+    counted
+      ? withBeacon(files, beaconUrl(deploymentOrigin(deps.env), project.projectId), "deploy")
+      : files,
+  );
   const deploy = await startDeploy(
     { client: connected.client, history: store },
     {

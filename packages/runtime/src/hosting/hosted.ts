@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import {
+  beaconScript,
   hostedAppName,
   hostedAppUrl,
   type BuildFile,
@@ -12,6 +13,7 @@ import { DeployError } from "./deploy";
 import { VercelApiError, type VercelClient, type VercelReadyState } from "./vercel-api";
 
 export const HOSTED_BADGE_PATH = "_delegate/badge.css";
+export const BEACON_PATH = "_delegate/beacon.js";
 export const HOSTED_GENERATED_PREFIX = "_delegate/";
 const UPLOAD_CONCURRENCY = 4;
 const NAME_ATTEMPTS = 5;
@@ -27,6 +29,34 @@ export interface HostedBundleOptions {
   reportUrl: string;
   homeUrl: string;
   connectOrigins: readonly string[];
+  beaconUrl: string | null;
+}
+
+export function injectBeacon(html: string): string {
+  const tag = `<script src="/${BEACON_PATH}" defer></script>`;
+  const head = /<\/head\s*>/i.exec(html);
+  return head === null
+    ? `${tag}${html}`
+    : `${html.slice(0, head.index)}${tag}${html.slice(head.index)}`;
+}
+
+export function withBeacon(
+  files: readonly SourceFile[],
+  beaconUrl: string,
+  source: "hosted" | "deploy",
+): SourceFile[] {
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  return [
+    ...files
+      .filter((file) => file.path !== BEACON_PATH)
+      .map((file) =>
+        /\.html?$/i.test(file.path)
+          ? { path: file.path, bytes: encoder.encode(injectBeacon(decoder.decode(file.bytes))) }
+          : file,
+      ),
+    { path: BEACON_PATH, bytes: encoder.encode(beaconScript(beaconUrl, source)) },
+  ];
 }
 
 function attribute(value: string): string {
@@ -81,7 +111,10 @@ export function hostedVercelJson(connectOrigins: readonly string[]): string {
   )}\n`;
 }
 
-export function injectBadge(html: string, options: Omit<HostedBundleOptions, "connectOrigins">) {
+export function injectBadge(
+  html: string,
+  options: Pick<HostedBundleOptions, "reportUrl" | "homeUrl">,
+) {
   const link = `<link rel="stylesheet" href="/${HOSTED_BADGE_PATH}">`;
   const badge = `<div class="__dlg-badge" role="note"><a href="${attribute(options.homeUrl)}" target="_blank" rel="noopener">Made with Delegate</a><span>·</span><a href="${attribute(options.reportUrl)}" target="_blank" rel="noopener nofollow">Report</a></div>`;
   const head = /<\/head\s*>/i.exec(html);
@@ -116,7 +149,10 @@ export function hostedBundle(
     { path: HOSTED_BADGE_PATH, bytes: encoder.encode(BADGE_CSS) },
     { path: "vercel.json", bytes: encoder.encode(hostedVercelJson(options.connectOrigins)) },
   );
-  return deployBundle("static", sources);
+  return deployBundle(
+    "static",
+    options.beaconUrl === null ? sources : withBeacon(sources, options.beaconUrl, "hosted"),
+  );
 }
 
 export type ReserveName = (name: string) => Promise<boolean>;

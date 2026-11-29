@@ -63,6 +63,7 @@ function reader(
     },
     resolveEmbed: () => Promise.resolve(null),
     readEmbedFile: () => Promise.resolve(null),
+    countEmbedView: () => Promise.resolve(false),
   };
 }
 

@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { runs, withTenant } from "@delegate/db";
 import { hostedClaimSecret, resolveHostedApp } from "@delegate/db/hosted-apps";
+import { readAppAnalytics } from "@delegate/db/studio-data";
+import { saveProjectSettings } from "@delegate/db/studio-settings";
 import { transferSignature } from "@delegate/runtime/server";
 import { HostedAppStateSchema } from "@delegate/studio";
 import { embedOutputHash, sha256Hex } from "@delegate/studio/node";
@@ -13,6 +15,7 @@ import { handleDeleteData } from "../data/delete";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import { secretBoxFromEnv } from "../secrets";
 import { resolveGuest, signSession, type GuestSession } from "../session";
+import { handleBeacon } from "./analytics";
 import { codeProjectStore } from "./code-store";
 import { handleHostingTransferHook, handleReportHostedApp } from "./hosted-apps";
 import { autoDeployAfterRun, handleProjectHosting, type HostingDeps } from "./hosting";
@@ -287,7 +290,7 @@ describe("one-click hosting", () => {
     expect(paths).toContain("GET /v10/projects/prj_h1/env");
     expect(paths).toContain("DELETE /v9/projects/prj_h1/env/env_old");
     expect(paths.some((path) => path.startsWith("POST") && path.endsWith("/env"))).toBe(false);
-    expect(paths.filter((path) => path === "POST /v2/files")).toHaveLength(4);
+    expect(paths.filter((path) => path === "POST /v2/files")).toHaveLength(5);
     expect(
       fake.requests.every((entry) => entry.url.searchParams.get("teamId") === "team_hosting"),
     ).toBe(true);
@@ -418,6 +421,50 @@ describe("one-click hosting", () => {
       (await host(owner, projectId, hosting, { body: { versionId: stranger.versionId } })).status,
     ).toBe(404);
     expect((await host(owner, projectId, hosting, { body: { versionId: "v1" } })).status).toBe(400);
+  });
+
+  it("counts page views and errors from the hosted app's own origin only, with analytics on", async () => {
+    const owner = await guest();
+    const fake = hostingFake();
+    const hosting = deps(fake.fetchImpl);
+    const { projectId } = await seed(owner, PAGE, "Beacon shop");
+    expect((await host(owner, projectId, hosting)).status).toBe(201);
+    const html = fake.requests.find(
+      (entry) => entry.method === "POST" && entry.url.pathname === "/v13/deployments",
+    );
+    expect(html?.body).toContain("_delegate/beacon.js");
+    const live = await state(owner, projectId, hosting);
+    const origin = live.app?.url ?? "";
+    const beacon = (from: string, body: unknown) =>
+      handleBeacon(
+        new Request(`${STUDIO_TEST_ORIGIN}/api/analytics/v1/${projectId}`, {
+          method: "POST",
+          headers: {
+            origin: from,
+            "content-type": "text/plain",
+            "user-agent": "Mozilla/5.0",
+            "x-forwarded-for": owner.ip,
+          },
+          body: JSON.stringify(body),
+        }),
+        projectId,
+        { app: () => Promise.resolve(app) },
+      );
+    expect((await beacon(origin, { source: "hosted", path: "/" })).status).toBe(204);
+    const tenant = { userId: owner.session.userId, workspaceId: owner.session.workspaceId };
+    await saveProjectSettings(app.db, tenant, projectId, { analytics: true });
+    expect((await beacon(origin, { source: "hosted", path: "/pricing?ref=x" })).status).toBe(204);
+    expect(
+      (await beacon(origin, { source: "hosted", path: "/pricing", error: "boom" })).status,
+    ).toBe(204);
+    expect(
+      (await beacon("https://elsewhere.example", { source: "hosted", path: "/" })).status,
+    ).toBe(204);
+    expect((await beacon(origin, { source: "hosted" })).status).toBe(400);
+    const report = await readAppAnalytics(app.db, owner.session, projectId);
+    expect(report?.pages).toEqual([{ path: "/pricing", views: 1 }]);
+    expect(report?.days.at(-1)).toMatchObject({ views: 1, visitors: 1, errors: 1 });
+    expect(report?.errors).toEqual([expect.objectContaining({ message: "boom", count: 1 })]);
   });
 
   it("refuses at the per-address cap before creating a Vercel project", async () => {

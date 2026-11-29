@@ -11,7 +11,9 @@ import {
   type ProjectSettingsPatch,
   type ProjectSettingsRow,
 } from "@delegate/db/studio-settings";
+import { readAppAnalytics } from "@delegate/db/studio-data";
 import {
+  AppAnalyticsSchema,
   PageViewsSchema,
   ProjectSettingsSchema,
   ProjectSettingsUpdateSchema,
@@ -280,6 +282,20 @@ export async function handlePageViews(
     PageViewsSchema.parse({ days, total: days.reduce((sum, day) => sum + day.views, 0) }),
     opened.headers,
   );
+}
+
+export async function handleAppAnalytics(
+  request: Request,
+  projectId: string,
+  deps: ApiDeps,
+  env: Env = process.env,
+): Promise<Response> {
+  const opened = await open(request, deps, env, false);
+  if (opened instanceof Response) return opened;
+  if (!isUuid(projectId)) return notFound(opened.headers);
+  const report = await readAppAnalytics(opened.app.db, tenantOf(opened.session), projectId);
+  if (report === null) return notFound(opened.headers);
+  return json(200, AppAnalyticsSchema.parse(report), opened.headers);
 }
 
 export const BookmarksSchema = z.strictObject({ bookmarks: z.array(VersionBookmarkSchema) });
