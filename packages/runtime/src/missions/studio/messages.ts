@@ -13,6 +13,7 @@ import {
   type ProductBrief,
   type ProjectSpec,
   type ScalarSlotDefinition,
+  type StudioAttachmentsReadPayload,
   type SlotDefinition,
   type Slots,
 } from "@delegate/studio";
@@ -83,12 +84,34 @@ function briefView(brief: ProductBrief) {
   };
 }
 
-function factsView(content: ContentPack | undefined) {
-  return (content?.facts ?? []).map((fact) => ({
-    id: fact.id,
-    text: fact.text,
-    ...(fact.sourceTitle === undefined ? {} : { source: fact.sourceTitle }),
+export type AttachedFiles = Pick<StudioAttachmentsReadPayload, "files" | "facts">;
+
+function attachedView(attached: AttachedFiles | undefined) {
+  if (attached === undefined) return [];
+  const names = new Map(attached.files.map((file) => [file.sha256, file.name]));
+  return attached.facts.map((fact, index) => ({
+    id: `a${String(index + 1)}`,
+    text: fact.claim,
+    ...(fact.quote === undefined ? {} : { quote: fact.quote }),
+    source: `file the visitor attached: ${names.get(fact.file) ?? "unnamed"}`,
+    trust: fact.trust,
   }));
+}
+
+function factsView(content: ContentPack | undefined, attached?: AttachedFiles) {
+  return [
+    ...(content?.facts ?? []).map((fact) => ({
+      id: fact.id,
+      text: fact.text,
+      ...(fact.sourceTitle === undefined ? {} : { source: fact.sourceTitle }),
+    })),
+    ...attachedView(attached),
+  ];
+}
+
+function attachedBlock(attached: AttachedFiles | undefined): string[] {
+  if (attached === undefined || attached.facts.length === 0) return [];
+  return [dataBlock("content_facts", factsView(undefined, attached))];
 }
 
 function outline(spec: ProjectSpec) {
@@ -123,6 +146,7 @@ export function briefMessage(input: {
   words: string;
   spec: ProjectSpec;
   content: ContentPack | undefined;
+  attached?: AttachedFiles | undefined;
 }): string {
   return [
     `Archetype, chosen by code: ${input.spec.archetype}`,
@@ -132,7 +156,7 @@ export function briefMessage(input: {
     `At most ${String(STUDIO_LIMITS.requirements)} requirements and ${String(STUDIO_LIMITS.requirements)} out-of-scope items.`,
     "",
     dataBlock("visitor_words", input.words),
-    dataBlock("content_facts", factsView(input.content)),
+    dataBlock("content_facts", factsView(input.content, input.attached)),
     dataBlock("datasets", datasetModelView(input.spec)),
     "",
     'Reply with one JSON object: {"name":"…","language":"en","audience":"…","purpose":"…","tone":"plain|warm|professional|playful|technical","fit":"supported|partial|unsupported","requirements":[{"kind":"…","text":"…"}],"unsupported":[{"feature":"…","text":"…","alternative":"…"}]}',
@@ -143,11 +167,13 @@ export function composeMessage(input: {
   brief: ProductBrief;
   spec: ProjectSpec;
   catalogue: KitCatalogue;
+  attached?: AttachedFiles | undefined;
 }): string {
   return [
     `Archetype: ${input.spec.archetype}. At most ${String(ANSWER_LIMITS.pages)} pages and ${String(ANSWER_LIMITS.blocks)} blocks in total. The first page is the home page.`,
     "",
     dataBlock("brief", briefView(input.brief)),
+    ...attachedBlock(input.attached),
     dataBlock("current_structure", outline(input.spec)),
     dataBlock("datasets", datasetModelView(input.spec)),
     dataBlock("blocks_you_may_use", catalogueView(input.catalogue, input.spec)),
@@ -242,6 +268,7 @@ export interface FillMessageInput {
   words: string;
   instruction?: string;
   content?: ContentPack | undefined;
+  attached?: AttachedFiles | undefined;
   scrub: DatasetScrubber;
   failing?: readonly { check: string; title: string; evidence: string }[];
   showCurrent: boolean;
@@ -265,7 +292,7 @@ export function fillMessage(input: FillMessageInput): string | null {
     dataBlock("brief", briefView(input.brief)),
     dataBlock("visitor_words", input.words),
     ...(input.instruction === undefined ? [] : [dataBlock("change_request", input.instruction)]),
-    dataBlock("content_facts", factsView(input.content)),
+    dataBlock("content_facts", factsView(input.content, input.attached)),
     dataBlock("datasets", datasetModelView(input.spec)),
     dataBlock("slots", slots.map(slotGuide)),
     ...(input.showCurrent
@@ -297,6 +324,7 @@ export function editMessage(input: {
   target: BlockTarget | undefined;
   spec: ProjectSpec;
   catalogue: KitCatalogue;
+  attached?: AttachedFiles | undefined;
 }): string {
   return [
     `Archetype: ${input.spec.archetype}. At most ${String(ANSWER_LIMITS.editOps)} operations and ${String(ANSWER_LIMITS.rewrites)} rewrites.`,
@@ -305,6 +333,7 @@ export function editMessage(input: {
       : `The visitor selected page "${input.target.pageId}"${input.target.blockId === undefined ? "" : `, block "${input.target.blockId}"`}; scope the change to it unless the request says otherwise.`,
     "",
     dataBlock("change_request", input.request),
+    ...attachedBlock(input.attached),
     dataBlock("outline", outline(input.spec)),
     dataBlock("datasets", datasetModelView(input.spec)),
     dataBlock("blocks_you_may_add", catalogueView(input.catalogue, input.spec)),

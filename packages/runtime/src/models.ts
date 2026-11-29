@@ -65,6 +65,7 @@ export const RoleEntrySchema = z.strictObject({
   displayName: z.string().min(1).max(60).optional(),
   contextWindow: z.number().int().positive(),
   supportsTools: z.boolean(),
+  supportsImages: z.boolean().optional(),
   quirks: z.array(z.string().min(1)).optional(),
   reasoningEffort: ReasoningEffortSchema.optional(),
   maxOutputTokens: z.number().int().positive().optional(),
@@ -191,6 +192,7 @@ export interface ChainEntry {
   displayName?: string;
   contextWindow: number;
   supportsTools: boolean;
+  supportsImages?: boolean;
   quirks: string[];
   reasoningEffort?: EffortLevel;
   maxOutputTokens?: number;
@@ -283,6 +285,7 @@ function byokEntries(role: ModelRole, byok: RunByok | undefined): ChainEntry[] {
         displayName: known?.displayName ?? entry.model,
         contextWindow: entry.contextWindow,
         supportsTools: entry.supportsTools,
+        ...(known?.supportsImages === true ? { supportsImages: true } : {}),
         quirks: [],
         ...(effort === undefined ? {} : { reasoningEffort: effort }),
         ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
@@ -313,6 +316,7 @@ export function resolveChain(role: ModelRole, env: Env, context: ChainContext): 
       ...(entry.displayName === undefined ? {} : { displayName: entry.displayName }),
       contextWindow: entry.contextWindow,
       supportsTools: entry.supportsTools,
+      ...(entry.supportsImages === true ? { supportsImages: true } : {}),
       quirks: entry.quirks ?? [],
       ...(entry.reasoningEffort === undefined ? {} : { reasoningEffort: entry.reasoningEffort }),
       ...(entry.maxOutputTokens === undefined ? {} : { maxOutputTokens: entry.maxOutputTokens }),

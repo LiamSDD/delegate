@@ -181,6 +181,7 @@ export { type AwaitStudioShipApproval } from "./missions/studio-ship/run";
 
 export const CORE_PROMPT_FILES = {
   reader: "quarantine-reader.v1.md",
+  imageReader: "quarantine-image-reader.v1.md",
   researcher: "company-xray.researcher.v1.md",
   synthesis: "company-xray.synthesis.v2.md",
   planner: "planner.v3.md",

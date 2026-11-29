@@ -47,6 +47,7 @@
           "displayName": "Claude Fable 5.2",
           "contextWindow": 1000000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["planner"],
           "price": {
             "inputUsdPerMTok": 8,
@@ -67,6 +68,7 @@
           "displayName": "Claude Opus 5.5",
           "contextWindow": 1000000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["planner", "worker"],
           "price": {
             "inputUsdPerMTok": 4,
@@ -88,6 +90,7 @@
           "displayName": "Claude Sonnet 5.5",
           "contextWindow": 1000000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["worker"],
           "price": {
             "inputUsdPerMTok": 2,
@@ -108,6 +111,7 @@
           "displayName": "Claude Haiku 5.5",
           "contextWindow": 1000000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["fast"],
           "price": {
             "inputUsdPerMTok": 0.1,
@@ -193,6 +197,7 @@
           "displayName": "GPT-6.2 Astra",
           "contextWindow": 400000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["planner", "worker"],
           "unverified": true,
           "parameters": {
@@ -208,6 +213,7 @@
           "displayName": "GPT-6.2 Sol",
           "contextWindow": 400000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["worker"],
           "unverified": true,
           "parameters": {
@@ -223,6 +229,7 @@
           "displayName": "GPT-6.1 Terra",
           "contextWindow": 400000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["worker", "fast"],
           "unverified": true,
           "parameters": {
@@ -238,6 +245,7 @@
           "displayName": "GPT-6 Luna",
           "contextWindow": 400000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["fast"],
           "unverified": true,
           "parameters": {
@@ -294,6 +302,7 @@
           "displayName": "Gemini 4 Carbon",
           "contextWindow": 1000000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["planner"],
           "unverified": true,
           "parameters": {}
@@ -303,6 +312,7 @@
           "displayName": "Gemini 4 Neon",
           "contextWindow": 1000000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["worker"],
           "unverified": true,
           "parameters": {}
@@ -312,6 +322,7 @@
           "displayName": "Gemini 4 Hydrogen",
           "contextWindow": 1000000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["worker"],
           "unverified": true,
           "parameters": {}
@@ -321,6 +332,7 @@
           "displayName": "Gemini 3.8 Flash",
           "contextWindow": 1000000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["fast"],
           "unverified": true,
           "parameters": {}
@@ -330,6 +342,7 @@
           "displayName": "Gemini 3.5 Flash-Lite",
           "contextWindow": 1000000,
           "supportsTools": true,
+          "supportsImages": true,
           "roles": ["fast"],
           "unverified": true,
           "parameters": {}

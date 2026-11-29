@@ -2,7 +2,7 @@ import { type z } from "zod";
 
 import { BudgetExceededError } from "../budget";
 import { type ModelRole } from "../events";
-import { type ChatMessage } from "../providers/types";
+import { type ChatMessage, type ImageInput } from "../providers/types";
 import { NoModelAvailableError, estimatePromptTokens, type ModelRef } from "../router";
 import { type RunContext } from "./context";
 import { joinContinuation, readJson } from "./json-repair";
@@ -32,6 +32,7 @@ export interface StructuredCallOptions<T> {
   stepId?: string | undefined;
   system: string;
   user: string;
+  images?: readonly ImageInput[] | undefined;
   schema: z.ZodType<T>;
   maxTokens: number;
   temperature?: number;
@@ -149,7 +150,11 @@ export async function callStructured<T>(
   ctx: RunContext,
   options: StructuredCallOptions<T>,
 ): Promise<StructuredResult<T>> {
-  const messages: ChatMessage[] = [{ role: "user", content: options.user }];
+  const messages: ChatMessage[] = [
+    options.images === undefined || options.images.length === 0
+      ? { role: "user", content: options.user }
+      : { role: "user", content: options.user, images: options.images },
+  ];
   const first = await ask(ctx, options, messages, options.quality);
   const firstCheck = read(options.schema, first);
   if (firstCheck.ok) return { value: firstCheck.value, repaired: false, calls: [first] };

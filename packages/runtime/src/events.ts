@@ -51,6 +51,7 @@ export const RUN_EVENT_TYPES = [
   "studio.embed.scanned",
   "studio.embed.activated",
   "studio.embed.revoked",
+  "studio.attachments.read",
   "integration.resume.requested",
   "integration.resume.refused",
   "build.item.queued",
@@ -190,6 +191,7 @@ export const FALLBACK_REASONS = [
   "network_error",
   "context_too_small",
   "tools_unsupported",
+  "images_unsupported",
   "unhealthy",
   "client_error",
   "model_unavailable",
@@ -763,6 +765,7 @@ export const RunEventSchema = z.discriminatedUnion("type", [
   event("studio.embed.scanned", STUDIO_EVENT_PAYLOADS["studio.embed.scanned"]),
   event("studio.embed.activated", STUDIO_EVENT_PAYLOADS["studio.embed.activated"]),
   event("studio.embed.revoked", STUDIO_EVENT_PAYLOADS["studio.embed.revoked"]),
+  event("studio.attachments.read", STUDIO_EVENT_PAYLOADS["studio.attachments.read"]),
   event("integration.resume.requested", IntegrationResumeRequestedPayloadSchema),
   event("integration.resume.refused", IntegrationResumeRefusedPayloadSchema),
   event("build.item.queued", BuildItemQueuedPayloadSchema),
@@ -1189,7 +1192,8 @@ export function foldRun(events: readonly RunEvent[]): RunState {
       case "studio.public.published":
       case "studio.embed.scanned":
       case "studio.embed.activated":
-      case "studio.embed.revoked": {
+      case "studio.embed.revoked":
+      case "studio.attachments.read": {
         try {
           state.studio = foldStudioEvent(state.studio, event);
         } catch (error) {

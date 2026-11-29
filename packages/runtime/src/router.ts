@@ -19,8 +19,10 @@ import {
   ProviderHttpError,
   ProviderNetworkError,
   ProviderTimeoutError,
+  IMAGE_INPUT_TOKENS,
   QUIRK_JSON_OBJECT,
   RateLimitedError,
+  requestImages,
   toJsonSchema,
   type CallTimeouts,
   type EffortLevel,
@@ -131,6 +133,7 @@ export function estimatePromptTokens(request: RouterRequest): number {
         characters += call.name.length + call.argumentsJson.length;
     }
   }
+  characters += requestImages(request.messages) * IMAGE_INPUT_TOKENS * 4;
   for (const tool of request.tools ?? []) {
     characters +=
       tool.name.length +
@@ -211,6 +214,7 @@ const REASONS_WITHOUT_HEALTH_PENALTY = new Set<FallbackReason>([
   "no_credit",
   "model_unavailable",
   "context_too_small",
+  "images_unsupported",
 ]);
 
 function classifyHttp(error: ProviderHttpError): Rejection | undefined {
@@ -497,6 +501,8 @@ export class ModelRouter {
       return { reason: "context_too_small" };
     if ((request.tools?.length ?? 0) > 0 && !entry.supportsTools)
       return { reason: "tools_unsupported" };
+    if (requestImages(request.messages) > 0 && entry.supportsImages !== true)
+      return { reason: "images_unsupported" };
 
     const state = this.state(entry);
     const now = this.now();
