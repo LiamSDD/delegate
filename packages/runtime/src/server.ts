@@ -43,6 +43,7 @@ import {
   type Env,
   type LatencyMode,
   type ModelsConfig,
+  resolveChain,
 } from "./models";
 import {
   MISSION_RUNTIMES,
@@ -287,6 +288,24 @@ export function loadModelsConfig(override?: unknown): ModelsConfig {
   return parseModelsConfig(
     override ?? (JSON.parse(readRepoFile("../../../config/models.json")) as unknown),
   );
+}
+
+export { imageModelHint, readAttachments } from "./quarantine/attachments";
+
+export function canSeeImages(options: {
+  env: Env;
+  audience: Audience;
+  byok?: RunByok | null | undefined;
+  config?: ModelsConfig;
+}): boolean {
+  const byok = options.byok ?? undefined;
+  return resolveChain("fast", options.env, {
+    config: options.config ?? loadModelsConfig(),
+    audience: options.audience,
+    environment: "server",
+    classification: "public",
+    ...(byok === undefined ? {} : { byok }),
+  }).some((entry) => entry.supportsImages === true);
 }
 
 export function resolveLearnedRouting(override?: unknown): LearnedRouting | undefined {

@@ -602,9 +602,9 @@ function build(bodies: unknown[]): RunEvent[] {
 }
 
 describe("RunEvent", () => {
-  it("lists exactly the forty-nine event types", () => {
-    expect(RUN_EVENT_TYPES).toHaveLength(49);
-    expect(new Set(RUN_EVENT_TYPES).size).toBe(49);
+  it("lists exactly the fifty event types", () => {
+    expect(RUN_EVENT_TYPES).toHaveLength(50);
+    expect(new Set(RUN_EVENT_TYPES).size).toBe(50);
     expect(Object.keys(samples).sort()).toEqual([...RUN_EVENT_TYPES].sort());
   });
 
