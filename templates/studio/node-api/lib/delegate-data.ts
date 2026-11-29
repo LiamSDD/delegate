@@ -312,14 +312,24 @@ function bucketPath(bucket: string): string {
   return bucket;
 }
 
-export function createAuthClient(options: { url: string; fetch?: typeof fetch }): AuthClient {
+export function createAuthClient(options: {
+  url: string;
+  key?: string;
+  clientIp?: string | null;
+  fetch?: typeof fetch;
+}): AuthClient {
   const base = options.url.replace(/\/$/, "");
   const send = options.fetch ?? fetch;
+  const clientIp = options.clientIp?.split(",")[0]?.trim() ?? "";
+  const server: Record<string, string> = {
+    ...(options.key === undefined ? {} : { Authorization: `Bearer ${options.key}` }),
+    ...(options.key === undefined || clientIp === "" ? {} : { "X-Delegate-Client-IP": clientIp }),
+  };
   async function call<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
     const response = await send(`${base}/auth/${path}`, {
       method,
       headers: {
-        ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
+        ...(token === undefined ? server : { Authorization: `Bearer ${token}` }),
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -417,9 +427,13 @@ function hostedUrl(): string | null {
   return url === undefined || url.trim() === "" || url.startsWith(PREVIEW_PREFIX) ? null : url;
 }
 
-export function appAuth(): AuthClient | null {
+export function appAuth(options: { clientIp?: string | null } = {}): AuthClient | null {
   const url = hostedUrl();
-  return url === null ? null : createAuthClient({ url });
+  const key = process.env.DELEGATE_DATA_KEY;
+  if (url === null) return null;
+  return key === undefined || key.trim() === "" || key.startsWith(PREVIEW_PREFIX)
+    ? createAuthClient({ url })
+    : createAuthClient({ url, key, clientIp: options.clientIp ?? null });
 }
 
 export function appStorage(sessionToken?: string): StorageClient | null {

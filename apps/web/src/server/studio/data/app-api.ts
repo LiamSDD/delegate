@@ -13,7 +13,7 @@ import {
   type ResolvedDataKey,
   type StoredFile,
 } from "@delegate/db/studio-data";
-import { STUDIO_QUOTAS, type QuotaStore } from "@delegate/studio";
+import { quotaAddress, STUDIO_QUOTAS, UNKNOWN_ADDRESS, type QuotaStore } from "@delegate/studio";
 import { z } from "zod";
 
 import { isStudioEnabled } from "@/flags";
@@ -120,6 +120,16 @@ async function limit(
       });
 }
 
+export const CLIENT_IP_HEADER = "x-delegate-client-ip";
+
+export function visitorAddress(context: Pick<AppApiContext, "key" | "request">): string {
+  if (context.key !== null) {
+    const forwarded = quotaAddress(context.request.headers.get(CLIENT_IP_HEADER));
+    if (forwarded !== UNKNOWN_ADDRESS) return forwarded;
+  }
+  return studioClientAddress(context.request);
+}
+
 function sessionPayload(token: string) {
   return {
     token,
@@ -153,7 +163,7 @@ export async function serveAppAuth(
   const actor = await resolveAppActor(context.app.db, context.projectId);
   if (actor === null) return dataError(404, "not_found", "There is no such project.", { headers });
   const store = createAppServicesStore(context.app.db, { userId: actor.actorId });
-  const ip = studioClientAddress(request);
+  const ip = visitorAddress(context);
 
   if (method === "POST" && (route === "signup" || route === "signin")) {
     const limited = await limit(context, "data.auth.ip.minute", ip);

@@ -7,12 +7,14 @@ import { z } from "zod";
 import { type AppDatabase, createPgliteAppDatabase } from "../../db";
 import { createSecretBox } from "../../secrets";
 import {
+  createAuthClient,
   dataClient,
   MISSING_DATA_ENV,
 } from "../../../../../../templates/studio/next-fullstack/lib/delegate-data";
 import { STUDIO_ON } from "../testing";
 import { uploadLimit } from "./app-api";
 import { dataHarness } from "./data-testing";
+import { serveDataApi } from "./rest-api";
 import { projectEnv } from "./secrets";
 import { dataChangeListenerCount, onDataChange } from "./events";
 import { dataApiRouteDeps } from "./route-deps";
@@ -193,5 +195,60 @@ describe("public read together with owned rows", () => {
       token: ann.token,
     });
     expect(removed.status).toBe(404);
+  });
+});
+
+describe("sign-in limits for apps that call from their own server", () => {
+  it("keys the per-address limit on the visitor address the app forwards with its data key", async () => {
+    const who = await harness.owner();
+    await harness.ownerCall(who, "POST", [], { name: "notes", columns: [] });
+    const { secret } = await harness.createKey(who);
+    const server = "192.0.2.50";
+    const attempt = (n: number, visitor: string, token?: string) =>
+      harness.api([who.projectId, "auth", "signin"], {
+        method: "POST",
+        address: server,
+        ...(token === undefined ? {} : { token }),
+        headers: { "x-delegate-client-ip": visitor },
+        body: { email: `nobody${String(n)}@example.com`, password: "wrong password" },
+      });
+    for (let n = 0; n < 20; n += 1)
+      expect((await attempt(n, "198.51.100.10", secret)).status).toBe(401);
+    expect((await attempt(20, "198.51.100.10", secret)).status).toBe(429);
+    expect((await attempt(21, "198.51.100.11", secret)).status).toBe(401);
+    for (let n = 30; n < 50; n += 1)
+      expect((await attempt(n, `198.51.100.${String(n)}`)).status).toBe(401);
+    expect((await attempt(50, "198.51.100.99")).status).toBe(429);
+  });
+
+  it("sends the data key and the visitor address from the template's auth client", async () => {
+    const who = await harness.owner();
+    await harness.ownerCall(who, "POST", [], { name: "notes", columns: [] });
+    const { secret } = await harness.createKey(who);
+    const seen: { auth: string | null; ip: string | null }[] = [];
+    const auth = createAuthClient({
+      url: `http://localhost:3000/api/data/v1/${who.projectId}`,
+      key: secret,
+      clientIp: "198.51.100.77, 10.0.0.1",
+      fetch: (input, init) => {
+        const request = new Request(input, init);
+        seen.push({
+          auth: request.headers.get("authorization"),
+          ip: request.headers.get("x-delegate-client-ip"),
+        });
+        const path = new URL(request.url).pathname.replace(/^\/api\/data\/v1\//, "").split("/");
+        return serveDataApi(
+          request,
+          path,
+          { app: () => Promise.resolve(app), box: () => box },
+          STUDIO_ON,
+        );
+      },
+    });
+    const created = await auth.signUp("dana@example.com", "correct horse battery");
+    expect(created.user.email).toBe("dana@example.com");
+    expect(await auth.me(created.session.token)).toMatchObject({ email: "dana@example.com" });
+    expect(seen[0]).toEqual({ auth: `Bearer ${secret}`, ip: "198.51.100.77" });
+    expect(seen[1]).toEqual({ auth: `Bearer ${created.session.token}`, ip: null });
   });
 });

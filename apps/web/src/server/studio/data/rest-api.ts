@@ -9,6 +9,7 @@ import {
 import {
   DataTableNameSchema,
   parseDataQuery,
+  retryAfterSeconds,
   STUDIO_QUOTAS,
   type DataRow,
   type QuotaStore,
@@ -146,16 +147,33 @@ export async function serveDataApi(
       : caller.kind === "session"
         ? `session:${caller.session.sessionId}`
         : studioClientAddress(request);
-  const limited = await quotas.take({
-    scope,
-    subject,
-    limit: STUDIO_QUOTAS[scope].limit,
-    windowSeconds: STUDIO_QUOTAS[scope].windowSeconds,
-  });
-  if (!limited.allowed)
-    return dataError(429, "rate_limited", "Too many requests; wait a minute.", {
-      headers: { ...headers, "Retry-After": "60" },
-    });
+  const limited = await quotas.takeAll([
+    {
+      scope,
+      subject,
+      limit: STUDIO_QUOTAS[scope].limit,
+      windowSeconds: STUDIO_QUOTAS[scope].windowSeconds,
+    },
+    {
+      scope: "data.project.day",
+      subject: projectId,
+      limit: STUDIO_QUOTAS["data.project.day"].limit,
+      windowSeconds: STUDIO_QUOTAS["data.project.day"].windowSeconds,
+    },
+  ]);
+  if (!limited.allowed) {
+    const daily = limited.refused?.scope === "data.project.day";
+    const retry =
+      limited.refused === null ? 60 : Math.max(1, retryAfterSeconds(limited.refused, Date.now()));
+    return dataError(
+      429,
+      "rate_limited",
+      daily
+        ? "This app's backend is busy; try again later."
+        : "Busy right now; try again in a minute.",
+      { headers: { ...headers, "Retry-After": String(daily ? retry : 60) } },
+    );
+  }
 
   if (section === "auth" || section === "storage") {
     const context: AppApiContext = {

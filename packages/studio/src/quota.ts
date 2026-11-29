@@ -35,6 +35,7 @@ export const QUOTA_SCOPES = [
   "data.auth.ip.minute",
   "data.auth.email.hour",
   "data.reset.email.hour",
+  "data.project.day",
 ] as const;
 export const QuotaScopeSchema = z.enum(QUOTA_SCOPES);
 export type QuotaScope = z.infer<typeof QuotaScopeSchema>;
@@ -71,11 +72,12 @@ export const STUDIO_QUOTAS: Record<QuotaScope, QuotaRule> = {
   "public.report.reporter.day": { windowSeconds: DAY, limit: 5 },
   "public.view.link.day": { windowSeconds: DAY, limit: 5_000 },
   "data.owner.minute": { windowSeconds: MINUTE, limit: 300 },
-  "data.key.minute": { windowSeconds: MINUTE, limit: 240 },
+  "data.key.minute": { windowSeconds: MINUTE, limit: 600 },
   "data.public.minute": { windowSeconds: MINUTE, limit: 120 },
   "data.auth.ip.minute": { windowSeconds: MINUTE, limit: 20 },
   "data.auth.email.hour": { windowSeconds: HOUR, limit: 20 },
   "data.reset.email.hour": { windowSeconds: HOUR, limit: 3 },
+  "data.project.day": { windowSeconds: DAY, limit: 100_000 },
 };
 
 export const AI_GATEWAY_QUOTA_ORDER = [

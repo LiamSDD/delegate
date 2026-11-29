@@ -655,11 +655,11 @@ export function describeProjectServices(context: ProjectServicesContext): string
     .map((table) => table.name);
   if (owned.length > 0)
     lines.push(
-      `Rows of ${owned.join(", ")} belong to the signed-in app user: read and write them with appAuth().forUser(sessionToken) so each user sees only their own rows.`,
+      `Rows of ${owned.join(", ")} belong to the signed-in app user: read and write them with appAuth().forUser(sessionToken) so each user changes only their own rows (and, unless the table is public, sees only their own).`,
     );
   if (context.appUsers === true)
     lines.push(
-      "Sign-in for the app's own users: appAuth() in lib/delegate-data.ts has signUp, signIn, me and signOut with email and password; keep the session token in an httpOnly cookie on the server.",
+      "Sign-in for the app's own users: appAuth({ clientIp }) in lib/delegate-data.ts has signUp, signIn, me and signOut with email and password; pass the visitor's address from the x-forwarded-for request header as clientIp so sign-in limits apply to each visitor, and keep the session token in an httpOnly cookie on the server.",
     );
   const buckets = context.buckets ?? [];
   if (buckets.length > 0)
