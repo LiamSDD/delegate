@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
 
 import { createDbProjectDataStore } from "@delegate/db/studio-data";
-import { previewEnvValue } from "@delegate/studio";
+import {
+  previewEnvValue,
+  type QuotaDecision,
+  type QuotaStore,
+  type QuotaTake,
+} from "@delegate/studio";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -21,6 +26,37 @@ import { dataChangeListenerCount, onDataChange } from "./events";
 import { dataApiRouteDeps } from "./route-deps";
 
 const RowResponse = z.object({ row: z.object({ id: z.uuid() }).catchall(z.unknown()) });
+
+const counters = new Map<string, number>();
+
+function countingQuotas(): QuotaStore {
+  const decide = (input: QuotaTake, commit: boolean): QuotaDecision => {
+    const key = `${input.scope}\n${input.subject}`;
+    const used = counters.get(key) ?? 0;
+    const allowed = used + (input.cost ?? 1) <= input.limit;
+    if (allowed && commit) counters.set(key, used + (input.cost ?? 1));
+    return {
+      allowed,
+      scope: input.scope,
+      used: allowed && commit ? used + 1 : used,
+      limit: input.limit,
+      resetsAt: new Date(Date.now() + input.windowSeconds * 1_000).toISOString(),
+    };
+  };
+  return {
+    take: (input) => Promise.resolve(decide(input, true)),
+    takeAll: (takes) => {
+      const refused = takes.map((take) => decide(take, false)).find((entry) => !entry.allowed);
+      const decisions = refused === undefined ? takes.map((take) => decide(take, true)) : [];
+      return Promise.resolve({
+        allowed: refused === undefined,
+        refused: refused ?? null,
+        decisions,
+      });
+    },
+    storageBytes: () => Promise.resolve(0),
+  };
+}
 
 let app: AppDatabase;
 const box = createSecretBox(randomBytes(32));
@@ -206,12 +242,16 @@ describe("public read together with owned rows", () => {
 
 describe("sign-in limits for apps that call from their own server", () => {
   it("keys the per-address limit on the visitor address the app forwards with its data key", async () => {
-    const who = await harness.owner();
-    await harness.ownerCall(who, "POST", [], { name: "notes", columns: [] });
-    const { secret } = await harness.createKey(who);
+    const counted = dataHarness(() => app, box, {
+      addressHeader: ADDRESS_HEADER,
+      api: { quotas: () => countingQuotas() },
+    });
+    const who = await counted.owner();
+    await counted.ownerCall(who, "POST", [], { name: "notes", columns: [] });
+    const { secret } = await counted.createKey(who);
     const server = "192.0.2.50";
     const attempt = (n: number, visitor: string, token?: string) =>
-      harness.api([who.projectId, "auth", "signin"], {
+      counted.api([who.projectId, "auth", "signin"], {
         method: "POST",
         address: server,
         ...(token === undefined ? {} : { token }),
@@ -383,5 +423,49 @@ describe("key scopes and public insert", () => {
       query: "?limit=200",
     });
     expect(await rows.json()).toMatchObject({ total: 29 });
+  });
+});
+
+describe("app sign-up controls", () => {
+  it("closes sign-ups, admits invited emails only, and signs a user out everywhere", async () => {
+    const who = await harness.owner();
+    const join = (email: string) =>
+      harness.api([who.projectId, "auth", "signup"], {
+        method: "POST",
+        body: { email, password: "correct horse battery" },
+      });
+    const first = await harness.signUp(who.projectId, "first@example.com");
+    expect((await harness.ownerCall(who, "PATCH", ["_users"], { signups: "closed" })).status).toBe(
+      200,
+    );
+    const closed = await join("second@example.com");
+    expect(closed.status).toBe(403);
+    expect(await closed.json()).toMatchObject({ error: { code: "signups_closed" } });
+    expect((await harness.ownerCall(who, "PATCH", ["_users"], { signups: "invite" })).status).toBe(
+      200,
+    );
+    expect((await join("third@example.com")).status).toBe(403);
+    const invited = await harness.ownerCall(who, "POST", ["_users", "_invites"], {
+      email: "Third@Example.com",
+    });
+    expect(invited.status).toBe(201);
+    const overview = (await (await harness.ownerCall(who, "GET", ["_users"])).json()) as {
+      signups: string;
+      invites: { email: string }[];
+    };
+    expect(overview).toMatchObject({
+      signups: "invite",
+      invites: [{ email: "third@example.com" }],
+    });
+    expect((await join("third@example.com")).status).toBe(201);
+    expect((await join("third@example.com")).status).toBe(403);
+    const me = () => harness.api([who.projectId, "auth", "me"], { token: first.token });
+    expect((await me()).status).toBe(200);
+    const ended = await harness.ownerCall(who, "POST", ["_users", first.id, "signout"]);
+    expect(await ended.json()).toEqual({ ended: 1 });
+    expect((await me()).status).toBe(401);
+    expect(
+      (await harness.ownerCall(who, "DELETE", ["_users", "_invites", "nobody@example.com"])).status,
+    ).toBe(404);
   });
 });

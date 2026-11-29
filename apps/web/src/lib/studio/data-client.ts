@@ -144,12 +144,24 @@ export const AppUserViewSchema = z.object({
 });
 export type AppUserView = z.infer<typeof AppUserViewSchema>;
 
+export const SIGNUP_MODES = ["open", "invite", "closed"] as const;
+export type SignupMode = (typeof SIGNUP_MODES)[number];
+
+export const AppInviteSchema = z.object({ email: z.string(), createdAt: z.string() });
+export type AppInvite = z.infer<typeof AppInviteSchema>;
+
 export const UsersOverviewSchema = z.object({
   users: z.array(AppUserViewSchema),
   resetAvailable: z.boolean(),
-  limits: z.object({ users: z.number().int() }),
+  signups: z.enum(SIGNUP_MODES),
+  invites: z.array(AppInviteSchema),
+  limits: z.object({ users: z.number().int(), invites: z.number().int() }),
 });
 export type UsersOverview = z.infer<typeof UsersOverviewSchema>;
+
+const SignupsReplySchema = z.object({ signups: z.enum(SIGNUP_MODES) });
+const InviteReplySchema = z.object({ invite: AppInviteSchema });
+const EndedReplySchema = z.object({ ended: z.number().int().nonnegative() });
 
 const UserReplySchema = z.object({ user: AppUserViewSchema });
 
@@ -395,6 +407,10 @@ export interface DataClient {
     disabled: boolean,
   ): Promise<DataResult<{ user: AppUserView }>>;
   deleteUser(projectId: string, userId: string): Promise<DataResult<RemovedReply>>;
+  setSignups(projectId: string, signups: SignupMode): Promise<DataResult<{ signups: SignupMode }>>;
+  invite(projectId: string, email: string): Promise<DataResult<{ invite: AppInvite }>>;
+  removeInvite(projectId: string, email: string): Promise<DataResult<RemovedReply>>;
+  signOutUser(projectId: string, userId: string): Promise<DataResult<{ ended: number }>>;
   storage(projectId: string): Promise<DataResult<StorageOverview>>;
   createBucket(projectId: string, input: BucketInput): Promise<DataResult<{ bucket: BucketView }>>;
   updateBucket(
@@ -531,6 +547,26 @@ export function createDataClient(
       call(fetcher, `${usersPath(projectId)}/${segment(userId)}`, RemovedReplySchema, {
         ...send("DELETE"),
         expect: [200, 204],
+      }),
+    setSignups: (projectId, signups) =>
+      call(fetcher, usersPath(projectId), SignupsReplySchema, {
+        ...send("PATCH", { signups }),
+        expect: [200],
+      }),
+    invite: (projectId, email) =>
+      call(fetcher, `${usersPath(projectId)}/_invites`, InviteReplySchema, {
+        ...send("POST", { email }),
+        expect: [201],
+      }),
+    removeInvite: (projectId, email) =>
+      call(fetcher, `${usersPath(projectId)}/_invites/${segment(email)}`, RemovedReplySchema, {
+        ...send("DELETE"),
+        expect: [200],
+      }),
+    signOutUser: (projectId, userId) =>
+      call(fetcher, `${usersPath(projectId)}/${segment(userId)}/signout`, EndedReplySchema, {
+        ...send("POST"),
+        expect: [200],
       }),
     storage: (projectId) =>
       call(fetcher, bucketsPath(projectId), StorageOverviewSchema, { expect: [200] }),

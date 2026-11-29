@@ -4,9 +4,12 @@ import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import {
   createDataClient,
+  SIGNUP_MODES,
+  type AppInvite,
   type AppUserView,
   type DataClient,
   type DataClientError,
+  type SignupMode,
   type UsersOverview,
 } from "@/lib/studio/data-client";
 import { EmptyState } from "@/components/ui/page";
@@ -29,6 +32,20 @@ export const USERS_COPY = {
   resetOn: "Password reset emails are sent through Resend.",
   disabledHelp: "A disabled user cannot sign in, and their existing sessions stop working.",
   noMatch: "No app users match this search.",
+  signupsTitle: "Who can sign up",
+  signups: {
+    open: "Anyone with the app can create an account.",
+    invite: "Only emails you invite below can create an account.",
+    closed: "No one can create an account. Existing users still sign in.",
+  },
+  signupLabels: { open: "Anyone", invite: "Invited emails", closed: "No one" },
+  verification:
+    "Delegate does not check that people own the email address they sign up with: it has no free way to send mail. Use invited emails to choose who joins.",
+  invitesTitle: "Invites",
+  inviteHelp:
+    "An invite lets that email create an account once. Delegate sends no email, so tell the person to sign up in your app with this address.",
+  noInvites: "No open invites.",
+  signOut: "Sign out everywhere",
 } as const;
 
 type PanelState =
@@ -175,6 +192,14 @@ export function UsersPanel({ projectId }: { projectId: string }) {
           </div>
         </div>
       </section>
+      <SignupSection
+        client={client}
+        projectId={projectId}
+        mode={overview.signups}
+        invites={overview.invites}
+        inviteLimit={overview.limits.invites}
+        onChanged={reload}
+      />
       {state.refreshError === null ? null : (
         <RequestError error={state.refreshError} title="The latest list could not be loaded" />
       )}
@@ -195,6 +220,162 @@ export function UsersPanel({ projectId }: { projectId: string }) {
         <UserList client={client} projectId={projectId} users={overview.users} onChanged={reload} />
       )}
     </div>
+  );
+}
+
+function SignupSection({
+  client,
+  projectId,
+  mode,
+  invites,
+  inviteLimit,
+  onChanged,
+}: {
+  client: DataClient;
+  projectId: string;
+  mode: SignupMode;
+  invites: readonly AppInvite[];
+  inviteLimit: number;
+  onChanged: () => void;
+}) {
+  const id = useId();
+  const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<{ title: string; error: DataClientError } | null>(null);
+
+  const choose = (next: SignupMode) => {
+    if (next === mode) return;
+    setBusy(true);
+    setError(null);
+    void client.setSignups(projectId, next).then((result) => {
+      setBusy(false);
+      if (!result.ok) {
+        setError({ title: "Sign-ups were not changed", error: result.error });
+        return;
+      }
+      onChanged();
+    });
+  };
+
+  const invite = () => {
+    const trimmed = email.trim();
+    if (trimmed === "") return;
+    setBusy(true);
+    setError(null);
+    void client.invite(projectId, trimmed).then((result) => {
+      setBusy(false);
+      if (!result.ok) {
+        setError({ title: `${trimmed} was not invited`, error: result.error });
+        return;
+      }
+      setEmail("");
+      onChanged();
+    });
+  };
+
+  const remove = (address: string) => {
+    setBusy(true);
+    setError(null);
+    void client.removeInvite(projectId, address).then((result) => {
+      setBusy(false);
+      if (!result.ok) {
+        setError({ title: `The invite for ${address} was not removed`, error: result.error });
+        return;
+      }
+      onChanged();
+    });
+  };
+
+  return (
+    <section aria-labelledby={`${id}-signups`} className="flex min-w-0 flex-col gap-3">
+      <h3 id={`${id}-signups`} className="title-card">
+        {USERS_COPY.signupsTitle}
+      </h3>
+      <div role="group" aria-label={USERS_COPY.signupsTitle} className="segmented self-start">
+        {SIGNUP_MODES.map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={mode === option}
+            data-state={mode === option ? "active" : undefined}
+            disabled={busy}
+            className="tab h-7 px-3 text-xs"
+            onClick={() => {
+              choose(option);
+            }}
+          >
+            {USERS_COPY.signupLabels[option]}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-text-muted text-pretty">{USERS_COPY.signups[mode]}</p>
+      <p className="field-hint text-pretty">{USERS_COPY.verification}</p>
+      {mode === "invite" || invites.length > 0 ? (
+        <div className="card-muted flex min-w-0 animate-fade-in flex-col gap-2.5 p-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h4 className="title-card">{USERS_COPY.invitesTitle}</h4>
+            <span className="badge tabular">
+              {invites.length} of {inviteLimit}
+            </span>
+          </div>
+          <p className="field-hint text-pretty">{USERS_COPY.inviteHelp}</p>
+          {invites.length === 0 ? (
+            <p className="text-xs text-text-subtle">{USERS_COPY.noInvites}</p>
+          ) : (
+            <ul aria-label="Invited emails" className="flex min-w-0 flex-col gap-1">
+              {invites.map((entry) => (
+                <li
+                  key={entry.email}
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm"
+                >
+                  <span className="min-w-0 break-all text-text">{entry.email}</span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    disabled={busy}
+                    onClick={() => {
+                      remove(entry.email);
+                    }}
+                  >
+                    Remove<span className="sr-only"> the invite for {entry.email}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form
+            className="flex min-w-0 flex-wrap gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              invite();
+            }}
+          >
+            <label htmlFor={`${id}-invite`} className="sr-only">
+              Email to invite
+            </label>
+            <input
+              id={`${id}-invite`}
+              type="email"
+              className="field w-auto min-w-48 flex-1"
+              value={email}
+              autoComplete="off"
+              placeholder="name@example.com"
+              onChange={(event) => {
+                setEmail(event.target.value);
+              }}
+            />
+            <button
+              type="submit"
+              className="btn btn-secondary"
+              disabled={busy || email.trim() === "" || invites.length >= inviteLimit}
+            >
+              {busy ? "Saving…" : "Invite"}
+            </button>
+          </form>
+        </div>
+      ) : null}
+      {error === null ? null : <RequestError error={error.error} title={error.title} />}
+    </section>
   );
 }
 
@@ -232,6 +413,24 @@ function UserList({
         return;
       }
       setStatus(disabled ? `${user.email} is disabled.` : `${user.email} can sign in again.`);
+      onChanged();
+    });
+  };
+
+  const signOut = (user: AppUserView) => {
+    setBusy(user.id);
+    setError(null);
+    void client.signOutUser(projectId, user.id).then((result) => {
+      setBusy(null);
+      if (!result.ok) {
+        setError({ title: `${user.email} was not signed out`, error: result.error });
+        return;
+      }
+      setStatus(
+        result.data.ended === 0
+          ? `${user.email} had no open sessions.`
+          : `${user.email} is signed out of ${String(result.data.ended)} ${result.data.ended === 1 ? "session" : "sessions"}.`,
+      );
       onChanged();
     });
   };
@@ -319,6 +518,19 @@ function UserList({
                   {busy === user.id ? "Saving…" : user.disabled ? "Enable" : "Disable"}
                   <span className="sr-only"> {user.email}</span>
                 </button>
+                {user.disabled ? null : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      signOut(user);
+                    }}
+                  >
+                    {USERS_COPY.signOut}
+                    <span className="sr-only"> {user.email}</span>
+                  </button>
+                )}
                 <ConfirmAction
                   label="Delete"
                   prompt={`Delete ${user.email}? Their account and every row and file they own are deleted. This cannot be undone.`}
@@ -336,7 +548,11 @@ function UserList({
       <p id={`${id}-disable`} className="field-hint text-pretty">
         {USERS_COPY.disabledHelp}
       </p>
-      <p role="status" aria-live="polite" className="sr-only">
+      <p
+        role="status"
+        aria-live="polite"
+        className={status === "" ? "sr-only" : "text-xs text-text-muted"}
+      >
         {status}
       </p>
       {error === null ? null : <RequestError error={error.error} title={error.title} />}

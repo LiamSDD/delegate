@@ -1,5 +1,6 @@
 import {
   APP_SERVICE_LIMITS,
+  AppSignupModeSchema,
   createAppServicesStore,
   createDbProjectDataStore,
   type ProjectDataStore,
@@ -74,6 +75,15 @@ const UpdateTableSchema = z
     { error: "Change the name, a public setting or row ownership" },
   );
 const UserChangeSchema = z.strictObject({ disabled: z.boolean() });
+const SignupsSchema = z.strictObject({ signups: AppSignupModeSchema });
+const InviteSchema = z.strictObject({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254)
+    .pipe(z.email({ error: "Enter a valid email address" })),
+});
 const BucketSchema = z.strictObject({
   name: z.string().regex(/^[a-z][a-z0-9_-]{0,47}$/, {
     error: "Use lowercase letters, digits, _ and -, starting with a letter (48 at most)",
@@ -326,8 +336,43 @@ export async function serveProjectData(
           resetAvailable:
             resend?.envNames.includes("RESEND_API_KEY") === true &&
             resend.envNames.includes("RESEND_FROM"),
-          limits: { users: APP_SERVICE_LIMITS.users },
+          signups: await services.signupMode(projectId),
+          invites: await services.listInvites(projectId),
+          limits: { users: APP_SERVICE_LIMITS.users, invites: APP_SERVICE_LIMITS.invites },
         });
+      }
+      if (method === "PATCH" && second === undefined) {
+        const body = await readBody(request, SignupsSchema, 1_024, headers);
+        if (!body.ok) return body.response;
+        const ensured = await store.ensure(projectId);
+        if (!ensured.ok) return refusalResponse(ensured, headers);
+        const changed = await services.setSignupMode(ensured.value, body.value.signups);
+        return changed.ok ? json({ signups: changed.value }) : appRefusal(changed, headers);
+      }
+      if (second === "_invites") {
+        if (method === "POST" && third === undefined) {
+          const body = await readBody(request, InviteSchema, 1_024, headers);
+          if (!body.ok) return body.response;
+          const ensured = await store.ensure(projectId);
+          if (!ensured.ok) return refusalResponse(ensured, headers);
+          const invited = await services.invite(ensured.value, body.value.email);
+          return invited.ok ? json({ invite: invited.value }, 201) : appRefusal(invited, headers);
+        }
+        const email = InviteSchema.shape.email.safeParse(third ?? "");
+        if (method === "DELETE" && email.success) {
+          const removed = await services.removeInvite(projectId, email.data);
+          return removed.ok ? json({ deleted: removed.value }) : appRefusal(removed, headers);
+        }
+        return dataError(404, "not_found", "There is no such invite.", { headers });
+      }
+      if (
+        second !== undefined &&
+        third === "signout" &&
+        method === "POST" &&
+        z.uuid().safeParse(second).success
+      ) {
+        const ended = await services.endAllSessions(projectId, second);
+        return ended.ok ? json({ ended: ended.value }) : appRefusal(ended, headers);
       }
       if (second !== undefined && z.uuid().safeParse(second).success) {
         if (method === "PATCH") {
