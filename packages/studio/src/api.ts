@@ -73,6 +73,14 @@ export function runRequestOf(runId: string, input: StudioInput): RunRequest {
   };
 }
 
+export const DraftPreviewSchema = z.strictObject({
+  runId: z.uuid(),
+  units: z.number().int().nonnegative(),
+  specHash: Sha256Schema,
+  bundle: PreviewBundleSchema,
+});
+export type DraftPreview = z.infer<typeof DraftPreviewSchema>;
+
 export const MoveHeadRequestSchema = z.strictObject({
   versionId: z.uuid(),
   expectedHeadId: z.uuid(),

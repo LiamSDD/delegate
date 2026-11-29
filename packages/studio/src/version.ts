@@ -188,6 +188,7 @@ export const PreviewClaimsSchema = z.strictObject({
   workspaceId: z.uuid(),
   userId: z.uuid(),
   expiresAt: z.number().int().positive(),
+  runId: z.uuid().optional(),
 });
 export type PreviewClaims = z.infer<typeof PreviewClaimsSchema>;
 

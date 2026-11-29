@@ -3,6 +3,8 @@ import {
   BranchProjectRequestSchema,
   BrowserProbeSchema,
   ChangeRequestSchema,
+  DraftPreviewSchema,
+  MoveHeadRequestSchema,
   ChangeStartedSchema,
   CreateChangeRequestSchema,
   CreateProjectRequestSchema,
@@ -58,6 +60,8 @@ import { filesUsedByRun } from "./attachments/files-used";
 import { parseCsv } from "./csv";
 import { guardStudio, studioClientAddress, studioError, studioSession } from "./http";
 import { resolveGuidance } from "./guidance";
+import { runDraftSpec } from "./draft";
+import { requestsByRun } from "./requests";
 import { createStudioRun, scheduleStudioRun, studioRunnerUnavailable } from "./start-run";
 import { studioIdentity, type StudioIdentity } from "./store";
 
@@ -83,6 +87,10 @@ export const PROJECT_COPY = {
     "The current kit cannot render this version. Restore a newer version or branch the project.",
   probeStale:
     "This browser report is for other bytes than the current rendering, so it was not attached.",
+  headMoved:
+    "The project changed since this page loaded, so nothing was moved. Reload to see the latest version.",
+  headMissing: "That version is not part of this project.",
+  draftMissing: "This build has no preview to show yet.",
   datasetTooLarge: `The CSV file is too large. ${STUDIO_COPY.datasetRules}`,
   datasetNotUtf8: "The file is not UTF-8 text. Save it as “CSV UTF-8” and upload it again.",
 } as const;
@@ -203,6 +211,7 @@ export function previewBundleFor(
   versionId: string,
   manifest: ProjectManifest,
   now: Date,
+  runId?: string,
 ): PreviewBundle {
   const expiresAt = Math.floor(now.getTime() / 1_000) + PREVIEW_TOKEN_TTL_SECONDS;
   const token = createPreviewTokens(secret).sign({
@@ -212,6 +221,7 @@ export function previewBundleFor(
     workspaceId: session.workspaceId,
     userId: session.userId,
     expiresAt,
+    ...(runId === undefined ? {} : { runId }),
   });
   return PreviewBundleSchema.parse({
     projectId: manifest.projectId,
@@ -335,6 +345,10 @@ export async function projectView(
     publications: await parts.store.listPublications(fresh.id),
     allowance: await studioAllowance(app, session, parts, identity),
     filesUsed: await filesUsedByRun(app, session, versions),
+    requests: await requestsByRun(app, session, [
+      ...versions.map((version) => version.runId),
+      ...(activeRun === null ? [] : [activeRun.runId]),
+    ]),
   });
 }
 
@@ -793,6 +807,109 @@ export async function handleBrowserProbe(
       note: STUDIO_COPY.browserChecks.body,
       stored: false,
     },
+    opened.headers,
+  );
+}
+
+export async function handleMoveHead(
+  request: Request,
+  projectId: string,
+  deps: ApiDeps,
+  env: Env = process.env,
+): Promise<Response> {
+  const opened = await open(request, deps, env, true);
+  if (opened instanceof Response) return opened;
+  const body = await readBody(request, SMALL_BODY_BYTES, opened.headers);
+  if (!body.ok) return body.response;
+  const parsed = MoveHeadRequestSchema.safeParse(body.value);
+  if (!parsed.success)
+    return studioError(400, "invalid_request", "This undo or redo is not valid.", {
+      issues: issuesOf(parsed.error),
+      headers: opened.headers,
+    });
+  const project = await liveProject(opened.parts, projectId);
+  if (project === null)
+    return studioError(404, "not_found", PROJECT_COPY.notFound, { headers: opened.headers });
+  const identity = await studioIdentity(opened.app, opened.session);
+  const now = deps.now?.() ?? new Date();
+  const quota = await takeStudioQuotas(
+    opened.parts,
+    [
+      {
+        scope: "edit.project.hour",
+        subject: project.id,
+        limit: quotaLimit("edit.project.hour", identity.tier === "guest"),
+        windowSeconds: STUDIO_QUOTAS["edit.project.hour"].windowSeconds,
+      },
+    ],
+    {},
+    STUDIO_COPY.changeQuota,
+    now,
+  );
+  if (quota !== null) return failureResponse(quota, opened.headers);
+  const moved = await opened.parts.store.moveHead(project.id, parsed.data);
+  if (!moved.ok) {
+    if (moved.refusal === "stale_parent")
+      return studioError(409, "invalid_request", PROJECT_COPY.headMoved, {
+        headers: opened.headers,
+      });
+    if (moved.refusal === "not_found")
+      return studioError(404, "not_found", PROJECT_COPY.headMissing, { headers: opened.headers });
+    return failureResponse(refusalFailure(moved.refusal), opened.headers);
+  }
+  return respond(
+    200,
+    await projectView(opened, moved.value, deps, { revive: false, identity }),
+    opened.headers,
+  );
+}
+
+export async function handleRunDraft(
+  request: Request,
+  projectId: string,
+  runId: string,
+  deps: ApiDeps,
+  env: Env = process.env,
+): Promise<Response> {
+  const opened = await open(request, deps, env, false);
+  if (opened instanceof Response) return opened;
+  const project = await liveProject(opened.parts, projectId);
+  if (project === null)
+    return studioError(404, "not_found", PROJECT_COPY.notFound, { headers: opened.headers });
+  const draft = await runDraftSpec(
+    opened.app,
+    opened.session,
+    opened.parts.store,
+    project.id,
+    runId,
+  );
+  if (draft === null)
+    return studioError(404, "not_found", PROJECT_COPY.draftMissing, { headers: opened.headers });
+  const loaded = await loadDatasetTables(draft.spec, (sha) =>
+    opened.parts.store.getBlob(project.id, sha),
+  );
+  const compiled = opened.parts.compiler.compile(draft.spec, "preview", {
+    datasets: loaded.tables,
+  });
+  if (!compiled.ok)
+    return studioError(409, "invalid_request", PROJECT_COPY.draftMissing, {
+      headers: opened.headers,
+    });
+  return respond(
+    200,
+    DraftPreviewSchema.parse({
+      runId,
+      units: draft.units,
+      specHash: compiled.manifest.specHash,
+      bundle: previewBundleFor(
+        deps.secret(),
+        opened.session,
+        draft.baseVersionId,
+        compiled.manifest,
+        deps.now?.() ?? new Date(),
+        runId,
+      ),
+    }),
     opened.headers,
   );
 }

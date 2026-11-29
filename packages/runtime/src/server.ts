@@ -853,8 +853,10 @@ export {
   STUDIO_CHAT_PROMPT_FILES,
   UNAVAILABLE_COPY as STUDIO_ASK_UNAVAILABLE,
   draftStudioPlan,
+  enhanceStudioRequest,
   quarantineText,
   streamStudioChat,
+  type StudioEnhanceResult,
   type StudioPlanResult,
   type StudioProjectContext,
 } from "./missions/studio-chat";

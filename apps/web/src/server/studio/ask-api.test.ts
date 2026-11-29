@@ -4,8 +4,10 @@ import {
   type StudioAskContextOptions,
 } from "@delegate/runtime/server";
 import {
+  EnhanceResponseSchema,
   ProjectSettingsSchema,
   ProjectStartedSchema,
+  ProjectViewSchema,
   StudioChatEventSchema,
   StudioPlanDraftSchema,
   type StudioChatEvent,
@@ -22,7 +24,12 @@ import {
   handleSaveWorkspace,
   type WorkspaceProfileDeps,
 } from "../workspace-profile-api";
-import { handleStudioChat, handleStudioPlan, type StudioAskDeps } from "./ask-api";
+import {
+  handleStudioChat,
+  handleStudioEnhance,
+  handleStudioPlan,
+  type StudioAskDeps,
+} from "./ask-api";
 import { studioMissionDeps } from "./deps";
 import { handleCreateChange, handleCreateProject, handleGetProject } from "./projects-api";
 import {
@@ -119,7 +126,11 @@ function fakeProvider(text: string): Provider & { requests: { system: string; us
 function askDeps(provider: Provider): StudioAskDeps {
   return {
     limiter: createRateLimiter({ limit: 100, windowMs: 3_600_000 }),
-    prompts: () => ({ studioChat: prompts.studioChat, studioPlan: prompts.studioPlan }),
+    prompts: () => ({
+      studioChat: prompts.studioChat,
+      studioPlan: prompts.studioPlan,
+      studioEnhance: prompts.studioEnhance,
+    }),
     context: (_app, _session, label, signal) =>
       Promise.resolve({
         ctx: createStudioAskContext({
@@ -246,6 +257,71 @@ describe("Studio plan mode over HTTP", () => {
       projectId: started.projectId,
       plan: edited,
     });
+  });
+});
+
+describe("Studio prompt improvement over HTTP", () => {
+  it("rewrites the request on the home prompt and inside a project, and makes no version", async () => {
+    const owner = await guest();
+    const recorder = recordingRunner();
+    const target = deps(recorder.runner);
+    const improved = {
+      text: "A one-page site for a dog walker in Leeds with the walks on offer and a booking request form.",
+      notes: ["Listed the sections"],
+    };
+    const home = await handleStudioEnhance(
+      call("/api/studio/enhance", owner, { text: "dog walking site" }),
+      target,
+      askDeps(fakeProvider(JSON.stringify(improved))),
+      STUDIO_ON,
+    );
+    expect(home.status).toBe(200);
+    expect(EnhanceResponseSchema.parse(await home.json())).toEqual(improved);
+    const started = await newProject(owner, target);
+    await finish(owner, started.runId);
+    const provider = fakeProvider(JSON.stringify(improved));
+    const inside = await handleStudioEnhance(
+      call("/api/studio/enhance", owner, {
+        text: "make it nicer",
+        projectId: started.projectId,
+      }),
+      target,
+      askDeps(provider),
+      STUDIO_ON,
+    );
+    expect(inside.status).toBe(200);
+    expect(provider.requests[0]?.user).toContain("<current_project>");
+    const after = await handleGetProject(
+      call(`/api/studio/projects/${started.projectId}`, owner, undefined, "GET"),
+      started.projectId,
+      target,
+      STUDIO_ON,
+    );
+    expect(ProjectViewSchema.parse(await after.json()).versions).toHaveLength(
+      started.view.versions.length,
+    );
+  });
+
+  it("refuses a request that is too short and an unknown project", async () => {
+    const owner = await guest();
+    const target = deps(recordingRunner().runner);
+    const short = await handleStudioEnhance(
+      call("/api/studio/enhance", owner, { text: "a" }),
+      target,
+      askDeps(fakeProvider("{}")),
+      STUDIO_ON,
+    );
+    expect(short.status).toBe(400);
+    const unknown = await handleStudioEnhance(
+      call("/api/studio/enhance", owner, {
+        text: "make it nicer",
+        projectId: "00000000-0000-4000-8000-000000000999",
+      }),
+      target,
+      askDeps(fakeProvider("{}")),
+      STUDIO_ON,
+    );
+    expect(unknown.status).toBe(404);
   });
 });
 

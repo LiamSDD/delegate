@@ -18,7 +18,14 @@ import {
   studioTurn,
   userText,
 } from "../studio/testing/fixtures";
-import { WITHHELD, draftStudioPlan, streamStudioChat, type StudioProjectContext } from "./index";
+import {
+  UNAVAILABLE_COPY as STUDIO_ASK_UNAVAILABLE_COPY,
+  WITHHELD,
+  draftStudioPlan,
+  enhanceStudioRequest,
+  streamStudioChat,
+  type StudioProjectContext,
+} from "./index";
 
 const prompts = loadRuntimePrompts();
 
@@ -160,6 +167,54 @@ describe("studio plan mode", () => {
     expect(user).toContain("<blocks_you_may_use>");
     expect(user).toContain("Use short headings.");
     expect(user).not.toContain("/house-style");
+  });
+});
+
+describe("studio request improvement", () => {
+  it("rewrites a vague request into a reviewable brief with short notes", async () => {
+    const answer = {
+      text: "A one-page site for a dog walker in Leeds, for busy owners. Sections: hero, the walks on offer, a booking request form instead of online payment. Warm tone.",
+      notes: [
+        "Added who it is for",
+        "Listed the sections",
+        "Swapped payment for a booking form",
+        "x",
+      ],
+    };
+    const provider = scriptedProvider("fake", [textTurn(JSON.stringify(answer))]);
+    const run = testRun({ provider, clock: () => STUDIO_TEST_NOW });
+    const result = await enhanceStudioRequest({
+      ctx: run.ctx,
+      prompt: prompts.studioEnhance,
+      request: "dog walking site leeds, take payments",
+      project: null,
+      catalogue: FAKE_CATALOGUE,
+    });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.text).toBe(answer.text);
+    expect(result.notes).toEqual(answer.notes.slice(0, 3));
+    const request = provider.requests[0];
+    expect(request?.maxTokens).toBeLessThanOrEqual(600);
+    const user = userText(request ?? { messages: [] });
+    expect(user).toContain("<request>");
+    expect(user).toContain("dog walking site leeds, take payments");
+    expect(user).toContain("<out_of_scope>");
+    expect(prompts.studioEnhance.version).toBe(1);
+  });
+
+  it("answers honestly when the model gives no usable answer", async () => {
+    const provider = scriptedProvider(
+      "fake",
+      Array.from({ length: 6 }, () => textTurn("I would rather not.")),
+    );
+    const run = testRun({ provider, clock: () => STUDIO_TEST_NOW });
+    const result = await enhanceStudioRequest({
+      ctx: run.ctx,
+      prompt: prompts.studioEnhance,
+      request: "a bakery site",
+      project: null,
+    });
+    expect(result).toEqual({ ok: false, message: STUDIO_ASK_UNAVAILABLE_COPY });
   });
 });
 

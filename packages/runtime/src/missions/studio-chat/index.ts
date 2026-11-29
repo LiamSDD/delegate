@@ -1,4 +1,6 @@
 import {
+  ENHANCE_LIMITS,
+  EnhanceResponseSchema,
   PLAN_LIMITS,
   STUDIO_CHAT_LIMITS,
   StudioPlanSchema,
@@ -6,6 +8,7 @@ import {
   blockDefinition,
   datasetModelView,
   type CheckSummary,
+  type EnhanceResponse,
   type FileEntry,
   type KitCatalogue,
   type ProjectSpec,
@@ -29,6 +32,7 @@ import { dataBlock, guidanceMessage } from "../studio/messages";
 export const STUDIO_CHAT_PROMPT_FILES = {
   studioChat: "studio.chat.v1.md",
   studioPlan: "studio.plan.v1.md",
+  studioEnhance: "studio.enhance.v1.md",
 } as const;
 
 export const STUDIO_ASK_LIMITS = {
@@ -37,6 +41,7 @@ export const STUDIO_ASK_LIMITS = {
   files: 60,
   chatTokens: 700,
   planTokens: 1_800,
+  enhanceTokens: 600,
 } as const;
 
 export const WITHHELD = "[withheld: this text addresses an AI system]";
@@ -358,6 +363,81 @@ export async function draftStudioPlan(options: {
           ? { provider: "unknown", model: "unknown" }
           : { provider: last.provider, model: last.model },
       skills: (options.guidance?.skills ?? []).map((skill) => skill.name),
+    };
+  } catch (error) {
+    if (!unavailable(error)) throw error;
+    return { ok: false, message: UNAVAILABLE_COPY };
+  }
+}
+
+export const EnhanceAnswerSchema = z
+  .object({
+    text: lenientText(ENHANCE_LIMITS.outputChars),
+    notes: z.array(z.string()).default([]),
+  })
+  .transform((answer) =>
+    EnhanceResponseSchema.parse({
+      text: answer.text,
+      notes: answer.notes
+        .map((note) => note.trim().slice(0, 160))
+        .filter((note) => note !== "")
+        .slice(0, 3),
+    }),
+  );
+
+export function enhanceMessage(input: {
+  request: string;
+  project: StudioProjectContext | null;
+  catalogue?: KitCatalogue | undefined;
+}): string {
+  const catalogue = input.catalogue ?? input.project?.catalogue;
+  return [
+    dataBlock("request", input.request),
+    ...(input.project === null
+      ? []
+      : [
+          boundedBlock(
+            "current_project",
+            projectView(input.project),
+            STUDIO_ASK_LIMITS.projectChars,
+          ),
+        ]),
+    dataBlock("blocks_you_may_use", catalogueView(catalogue)),
+    dataBlock("out_of_scope", UNSUPPORTED_FEATURES),
+    `At most ${String(ENHANCE_LIMITS.outputChars)} characters of text and three notes. Reply with one JSON object.`,
+  ].join("\n");
+}
+
+export type StudioEnhanceResult =
+  | ({ ok: true; servedBy: { provider: string; model: string } } & EnhanceResponse)
+  | { ok: false; message: string };
+
+export async function enhanceStudioRequest(options: {
+  ctx: RunContext;
+  prompt: PromptFile;
+  request: string;
+  project: StudioProjectContext | null;
+  catalogue?: KitCatalogue | undefined;
+}): Promise<StudioEnhanceResult> {
+  try {
+    const answer = await callStructured(options.ctx, {
+      role: "fast",
+      stepId: "studio-enhance",
+      system: options.prompt.body,
+      user: enhanceMessage(options),
+      schema: EnhanceAnswerSchema,
+      maxTokens: STUDIO_ASK_LIMITS.enhanceTokens,
+      temperature: 0.3,
+    });
+    const last = answer.calls.at(-1);
+    return {
+      ok: true,
+      text: answer.value.text,
+      notes: answer.value.notes,
+      servedBy:
+        last === undefined
+          ? { provider: "unknown", model: "unknown" }
+          : { provider: last.provider, model: last.model },
     };
   } catch (error) {
     if (!unavailable(error)) throw error;
