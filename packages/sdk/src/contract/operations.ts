@@ -881,7 +881,7 @@ export const OPERATIONS = {
     status: 200,
     errors: ["invalid_request", "invalid_json", "unsupported_media_type", "not_found"],
     authenticated: true,
-    idempotencyKey: false,
+    idempotencyKey: true,
     eventStream: null,
   }),
   subscribeHook: operation({

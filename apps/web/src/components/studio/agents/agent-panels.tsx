@@ -1,0 +1,995 @@
+"use client";
+
+import { AGENT_SPEC_LIMITS, type AgentMemorySettings, type AgentSpec } from "@delegate/runtime";
+import { Copy, FileUp, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import {
+  agentEmbedSnippet,
+  agentShareUrl,
+  ACCENT_PATTERN,
+  EMBED_THEMES,
+  type EmbedLook,
+  type EmbedPosition,
+  type EmbedTheme,
+} from "@/lib/agents/embed";
+
+import {
+  type Activity,
+  agentApi,
+  type ApiKey,
+  type KnowledgeSource,
+  type MemoryFact,
+} from "./agent-client";
+import {
+  Check,
+  inputClass,
+  primaryButton,
+  quietButton,
+  textareaClass,
+  toneClass,
+} from "./builder/fields";
+
+type Notice = { tone: keyof typeof toneClass; text: string } | null;
+
+function NoticeLine({ notice }: { notice: Notice }) {
+  if (notice === null) return null;
+  return (
+    <p
+      className={`rounded-md border px-3 py-2 text-sm ${toneClass[notice.tone]}`}
+      role={notice.tone === "error" ? "alert" : "status"}
+    >
+      {notice.text}
+    </p>
+  );
+}
+
+const message = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : fallback;
+
+function useLoaded<T>(load: () => Promise<T>) {
+  const [state, setState] = useState<
+    { kind: "loading" } | { kind: "error"; text: string } | { kind: "ready"; value: T }
+  >({ kind: "loading" });
+  const refresh = useCallback(() => {
+    load().then(
+      (value) => {
+        setState({ kind: "ready", value });
+      },
+      (error: unknown) => {
+        setState({ kind: "error", text: message(error, "This could not be loaded.") });
+      },
+    );
+  }, [load]);
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+  return { state, refresh, setState };
+}
+
+function Loading() {
+  return (
+    <ul aria-hidden="true" className="flex flex-col">
+      {[0, 1].map((row) => (
+        <li key={row} className="flex items-center gap-4 border-b border-border py-3">
+          <span className="h-4 w-48 rounded bg-surface-2 motion-safe:animate-pulse" />
+          <span className="ml-auto h-3 w-16 rounded bg-surface-2 motion-safe:animate-pulse" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function sizeLabel(bytes: number): string {
+  if (bytes < 1024) return `${String(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export function KnowledgePanel({ agentId }: { agentId: string }) {
+  const load = useCallback(() => agentApi.knowledge(agentId), [agentId]);
+  const { state, refresh } = useLoaded(load);
+  const [url, setUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const add = async (work: () => Promise<KnowledgeSource>) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const source = await work();
+      setNotice(
+        source.status === "indexed"
+          ? { tone: "ok", text: `Indexed ${source.title}: ${String(source.chunks)} chunks.` }
+          : { tone: "error", text: `${source.title} failed: ${source.error ?? "unknown reason"}` },
+      );
+      refresh();
+    } catch (error) {
+      setNotice({ tone: "error", text: message(error, "The source could not be added.") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <p className="max-w-2xl text-sm text-text-muted">
+        Files, pages and notes are split into passages and indexed for hybrid search. The agent
+        retrieves the closest passages for each message and cites them. Everything added here is
+        read as untrusted data; passages that look like instructions to the agent are flagged and
+        never retrieved.
+      </p>
+      <div className="grid max-w-3xl grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
+          <p className="text-sm font-medium text-text">Upload a file</p>
+          <p className="text-xs text-text-subtle">
+            Text, Markdown, CSV, JSON, HTML, PDF or DOCX, up to 5 MB.
+          </p>
+          <input
+            ref={fileInput}
+            type="file"
+            className="sr-only"
+            id="knowledge-file"
+            accept=".txt,.md,.markdown,.csv,.tsv,.json,.yaml,.yml,.xml,.html,.htm,.pdf,.docx,text/*,application/pdf"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file !== undefined) void add(() => agentApi.addFile(agentId, file));
+            }}
+          />
+          <button
+            type="button"
+            className={`${quietButton} self-start gap-2`}
+            disabled={busy}
+            onClick={() => fileInput.current?.click()}
+          >
+            <FileUp className="size-3.5" aria-hidden="true" />
+            Choose a file
+          </button>
+        </div>
+        <form
+          className="flex flex-col gap-2 rounded-lg border border-border p-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const target = url.trim();
+            if (target === "") return;
+            void add(() =>
+              agentApi.addUrl(agentId, /^https:\/\//i.test(target) ? target : `https://${target}`),
+            ).then(() => {
+              setUrl("");
+            });
+          }}
+        >
+          <label htmlFor="knowledge-url" className="text-sm font-medium text-text">
+            Add a page
+          </label>
+          <input
+            id="knowledge-url"
+            className={inputClass}
+            inputMode="url"
+            placeholder="https://example.com/pricing"
+            value={url}
+            onChange={(event) => {
+              setUrl(event.target.value);
+            }}
+          />
+          <button type="submit" className={`${quietButton} self-start`} disabled={busy}>
+            Fetch and index
+          </button>
+        </form>
+      </div>
+      <form
+        className="flex max-w-3xl flex-col gap-2 rounded-lg border border-border p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (title.trim() === "" || text.trim() === "") return;
+          void add(() => agentApi.addText(agentId, title, text)).then(() => {
+            setTitle("");
+            setText("");
+          });
+        }}
+      >
+        <label htmlFor="knowledge-title" className="text-sm font-medium text-text">
+          Add text
+        </label>
+        <input
+          id="knowledge-title"
+          className={inputClass}
+          placeholder="Title"
+          maxLength={200}
+          value={title}
+          onChange={(event) => {
+            setTitle(event.target.value);
+          }}
+        />
+        <textarea
+          aria-label="Text"
+          className={textareaClass}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+          }}
+        />
+        <button type="submit" className={`${quietButton} self-start`} disabled={busy}>
+          Index text
+        </button>
+      </form>
+      {busy ? (
+        <p className="font-mono text-2xs text-text-subtle motion-safe:animate-pulse">
+          Reading and indexing…
+        </p>
+      ) : null}
+      <NoticeLine notice={notice} />
+      {state.kind === "loading" ? (
+        <Loading />
+      ) : state.kind === "error" ? (
+        <NoticeLine notice={{ tone: "error", text: state.text }} />
+      ) : state.value.length === 0 ? (
+        <p className="text-sm text-text-muted">No sources yet.</p>
+      ) : (
+        <ul className="flex max-w-3xl flex-col divide-y divide-border rounded-lg border border-border">
+          {state.value.map((source) => (
+            <li
+              key={source.id}
+              className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
+            >
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate text-sm font-medium text-text">{source.title}</span>
+                <span className="font-mono text-2xs break-all text-text-subtle">
+                  {[source.kind, source.sourceUrl, sizeLabel(source.bytes)]
+                    .filter((part) => part !== null && part !== "")
+                    .join(" · ")}
+                </span>
+                {source.status === "failed" ? (
+                  <span className="text-xs text-danger">{source.error}</span>
+                ) : null}
+              </div>
+              <span
+                className={`self-start rounded-sm px-1.5 font-mono text-2xs sm:self-center ${
+                  source.status === "indexed"
+                    ? "bg-success-soft text-success"
+                    : "bg-danger-soft text-danger"
+                }`}
+              >
+                {source.status === "indexed"
+                  ? `indexed · ${String(source.chunks)} chunks${source.flagged > 0 ? ` · ${String(source.flagged)} flagged` : ""}`
+                  : "failed"}
+              </span>
+              <button
+                type="button"
+                aria-label={`Remove ${source.title}`}
+                className="inline-flex size-8 items-center justify-center self-start rounded-md text-text-muted hover:bg-surface-2 hover:text-danger sm:self-center"
+                onClick={() => {
+                  void agentApi
+                    .removeKnowledge(agentId, source.id)
+                    .then(refresh, (error: unknown) => {
+                      setNotice({
+                        tone: "error",
+                        text: message(error, "It could not be removed."),
+                      });
+                    });
+                }}
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function MemoryRow({
+  agentId,
+  fact,
+  onChanged,
+}: {
+  agentId: string;
+  fact: MemoryFact;
+  onChanged: (notice: Notice) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(fact.fact);
+  return (
+    <li className="flex flex-col gap-2 px-4 py-3">
+      {editing ? (
+        <form
+          className="flex flex-col gap-2 sm:flex-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void agentApi.editMemory(agentId, fact.id, draft).then(
+              () => {
+                setEditing(false);
+                onChanged(null);
+              },
+              (error: unknown) => {
+                onChanged({ tone: "error", text: message(error, "The fact was not saved.") });
+              },
+            );
+          }}
+        >
+          <input
+            aria-label="Remembered fact"
+            className={inputClass}
+            value={draft}
+            maxLength={200}
+            onChange={(event) => {
+              setDraft(event.target.value);
+            }}
+          />
+          <button type="submit" className={quietButton}>
+            Save
+          </button>
+        </form>
+      ) : (
+        <p className="text-sm break-words text-text">{fact.fact}</p>
+      )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-2xs text-text-subtle">
+        <span>{fact.scope === "global" ? "all visitors" : `visitor ${fact.visitor ?? ""}`}</span>
+        <span>until {fact.expiresAt.slice(0, 10)}</span>
+        {fact.sourceRunId === null ? null : (
+          <a href={`/runs/${fact.sourceRunId}`} className="text-accent hover:underline">
+            from run
+          </a>
+        )}
+        <button
+          type="button"
+          className="text-text-muted hover:text-text"
+          onClick={() => {
+            setEditing(!editing);
+            setDraft(fact.fact);
+          }}
+        >
+          {editing ? "Cancel" : "Edit"}
+        </button>
+        <button
+          type="button"
+          className="text-text-muted hover:text-danger"
+          onClick={() => {
+            void agentApi.forget(agentId, fact.id).then(
+              () => {
+                onChanged(null);
+              },
+              (error: unknown) => {
+                onChanged({ tone: "error", text: message(error, "The fact was not deleted.") });
+              },
+            );
+          }}
+        >
+          Delete
+        </button>
+      </div>
+    </li>
+  );
+}
+
+export function MemoryPanel({ agentId, spec }: { agentId: string; spec: AgentSpec }) {
+  const load = useCallback(() => agentApi.memory(agentId), [agentId]);
+  const { state, refresh } = useLoaded(load);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [confirming, setConfirming] = useState(false);
+  const enabled = spec.memory?.enabled === true;
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="max-w-2xl text-sm text-text-muted">
+        {enabled
+          ? "After each reply a small model call picks out durable facts and stores them here. Later conversations recall them. Instructions, secrets and payment details are never stored."
+          : "Memory is off for this agent. Switch it on in Settings; facts stored before stay listed here until they expire or you delete them."}
+      </p>
+      <NoticeLine notice={notice} />
+      {state.kind === "loading" ? (
+        <Loading />
+      ) : state.kind === "error" ? (
+        <NoticeLine notice={{ tone: "error", text: state.text }} />
+      ) : state.value.length === 0 ? (
+        <p className="text-sm text-text-muted">Nothing remembered yet.</p>
+      ) : (
+        <>
+          <ul className="flex max-w-3xl flex-col divide-y divide-border rounded-lg border border-border">
+            {state.value.map((fact) => (
+              <MemoryRow
+                key={`${fact.id}-${fact.updatedAt}`}
+                agentId={agentId}
+                fact={fact}
+                onChanged={(next) => {
+                  setNotice(next);
+                  refresh();
+                }}
+              />
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-3">
+            {confirming ? (
+              <>
+                <span className="text-sm text-text">
+                  Delete all {state.value.length} facts? This cannot be undone.
+                </span>
+                <button
+                  type="button"
+                  className={`${quietButton} border-danger/40 text-danger`}
+                  onClick={() => {
+                    setConfirming(false);
+                    void agentApi.clearMemory(agentId).then(
+                      (result) => {
+                        setNotice({ tone: "ok", text: `Deleted ${String(result.deleted)} facts.` });
+                        refresh();
+                      },
+                      (error: unknown) => {
+                        setNotice({
+                          tone: "error",
+                          text: message(error, "Memory was not cleared."),
+                        });
+                      },
+                    );
+                  }}
+                >
+                  Delete all
+                </button>
+                <button
+                  type="button"
+                  className={quietButton}
+                  onClick={() => {
+                    setConfirming(false);
+                  }}
+                >
+                  Keep
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={quietButton}
+                onClick={() => {
+                  setConfirming(true);
+                }}
+              >
+                Clear memory
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+const channelLabel: Record<string, string> = {
+  chat: "Test chat",
+  embed: "Embed",
+  api: "API",
+  trigger: "Trigger",
+};
+
+export function ActivityPanel({ agentId }: { agentId: string }) {
+  const load = useCallback(() => agentApi.activity(agentId), [agentId]);
+  const { state, refresh } = useLoaded(load);
+  if (state.kind === "loading") return <Loading />;
+  if (state.kind === "error") return <NoticeLine notice={{ tone: "error", text: state.text }} />;
+  const runs: Activity[] = state.value;
+  const tokens = runs.reduce((sum, run) => sum + run.tokens, 0);
+  const failed = runs.filter((run) => run.status === "failed").length;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 font-mono text-xs text-text-muted tabular">
+        <span>
+          <span className="text-text">{runs.length}</span> recent runs
+        </span>
+        <span>
+          <span className="text-text">{failed}</span> failed
+        </span>
+        <span>
+          <span className="text-text">{tokens.toLocaleString("en-GB")}</span> tokens
+        </span>
+        <button type="button" className="text-accent hover:underline" onClick={refresh}>
+          Refresh
+        </button>
+      </div>
+      {runs.length === 0 ? (
+        <p className="text-sm text-text-muted">No runs yet. Send a message in the test chat.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+          {runs.map((run) => (
+            <li key={run.runId}>
+              <a
+                href={`/runs/${run.runId}`}
+                className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-3 hover:bg-surface-2/60"
+              >
+                <span className="truncate text-sm text-text">{run.message || "(no message)"}</span>
+                <span
+                  className={`font-mono text-2xs ${
+                    run.status === "completed"
+                      ? "text-success"
+                      : run.status === "failed"
+                        ? "text-danger"
+                        : "text-text-muted"
+                  }`}
+                >
+                  {run.status}
+                </span>
+                <span className="col-span-2 font-mono text-2xs text-text-subtle">
+                  {[
+                    channelLabel[run.channel] ?? run.channel,
+                    run.createdAt.replace("T", " ").slice(0, 16),
+                    `${String(run.events)} events`,
+                    `${run.tokens.toLocaleString("en-GB")} tokens`,
+                  ].join(" · ")}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const DEFAULT_MEMORY: AgentMemorySettings = {
+  enabled: false,
+  perVisitor: true,
+  global: false,
+  retentionDays: AGENT_SPEC_LIMITS.memoryRetentionDays,
+};
+
+export function SettingsPanel({
+  spec,
+  save,
+  onArchive,
+}: {
+  spec: AgentSpec;
+  save: (next: AgentSpec) => Promise<void>;
+  onArchive: () => Promise<void>;
+}) {
+  const [memory, setMemory] = useState<AgentMemorySettings>(spec.memory ?? DEFAULT_MEMORY);
+  const [sideEffects, setSideEffects] = useState(spec.approvals.sideEffects);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [saving, setSaving] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  return (
+    <div className="flex max-w-2xl flex-col gap-8">
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 text-md font-medium text-text">Memory</legend>
+        <Check
+          id="memory-enabled"
+          label="Remember durable facts between conversations"
+          detail="A small, capped model call after each reply; facts are listed in the Memory tab."
+          checked={memory.enabled}
+          onChange={(enabled) => {
+            setMemory({ ...memory, enabled });
+          }}
+        />
+        <Check
+          id="memory-visitor"
+          label="Per visitor"
+          detail="Facts about one person, recalled only for that person (embed visitor, API visitorId or you in the test chat)."
+          checked={memory.perVisitor}
+          disabled={!memory.enabled}
+          onChange={(perVisitor) => {
+            setMemory({ ...memory, perVisitor });
+          }}
+        />
+        <Check
+          id="memory-global"
+          label="Shared across visitors"
+          detail="Stable facts any later visitor benefits from. Off by default."
+          checked={memory.global}
+          disabled={!memory.enabled}
+          onChange={(global) => {
+            setMemory({ ...memory, global });
+          }}
+        />
+        <label htmlFor="memory-retention" className="flex flex-col gap-1.5 text-sm text-text">
+          Keep facts for (days)
+          <input
+            id="memory-retention"
+            type="number"
+            min={1}
+            max={AGENT_SPEC_LIMITS.memoryRetentionDays}
+            className={`${inputClass} w-28`}
+            value={memory.retentionDays}
+            disabled={!memory.enabled}
+            onChange={(event) => {
+              const days = Math.round(Number(event.target.value));
+              if (Number.isFinite(days))
+                setMemory({
+                  ...memory,
+                  retentionDays: Math.min(AGENT_SPEC_LIMITS.memoryRetentionDays, Math.max(1, days)),
+                });
+            }}
+          />
+        </label>
+      </fieldset>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-md font-medium text-text">Changes and started runs</legend>
+        {(["ask", "deny"] as const).map((mode) => (
+          <label
+            key={mode}
+            htmlFor={`settings-side-${mode}`}
+            className="flex items-start gap-2 text-sm"
+          >
+            <input
+              id={`settings-side-${mode}`}
+              type="radio"
+              name="settings-side-effects"
+              className="mt-0.5 size-4 shrink-0 accent-current"
+              checked={sideEffects === mode}
+              onChange={() => {
+                setSideEffects(mode);
+              }}
+            />
+            <span className="text-text-muted">
+              {mode === "ask"
+                ? "Ask me: every change waits for a human approval. Embeds never offer these tools."
+                : "Never: tools that change things are not offered."}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className={primaryButton}
+          disabled={saving}
+          onClick={() => {
+            setSaving(true);
+            setNotice(null);
+            save({ ...spec, memory, approvals: { sideEffects }, version: 2 })
+              .then(
+                () => {
+                  setNotice({ tone: "ok", text: "Settings saved." });
+                },
+                (error: unknown) => {
+                  setNotice({ tone: "error", text: message(error, "Settings were not saved.") });
+                },
+              )
+              .finally(() => {
+                setSaving(false);
+              });
+          }}
+        >
+          {saving ? "Saving…" : "Save settings"}
+        </button>
+        <NoticeLine notice={notice} />
+      </div>
+      <div className="flex flex-col gap-2 border-t border-border pt-6">
+        <p className="text-md font-medium text-text">Archive</p>
+        <p className="text-sm text-text-muted">
+          The agent leaves the list, its embed, keys and triggers stop working. Past runs stay
+          readable.
+        </p>
+        {archiving ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className={`${quietButton} border-danger/40 text-danger`}
+              onClick={() => {
+                void onArchive().catch((error: unknown) => {
+                  setArchiving(false);
+                  setNotice({ tone: "error", text: message(error, "The agent was not archived.") });
+                });
+              }}
+            >
+              Archive {spec.name}
+            </button>
+            <button
+              type="button"
+              className={quietButton}
+              onClick={() => {
+                setArchiving(false);
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className={`${quietButton} self-start`}
+            onClick={() => {
+              setArchiving(true);
+            }}
+          >
+            Archive agent
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CopyField({ id, label, value }: { id: string; label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm text-text">
+        {label}
+      </label>
+      <div className="flex min-w-0 items-start gap-2">
+        <textarea
+          id={id}
+          readOnly
+          rows={value.length > 90 ? 3 : 1}
+          value={value}
+          className={`${textareaClass} min-h-9 resize-none font-mono text-xs`}
+          onFocus={(event) => {
+            event.target.select();
+          }}
+        />
+        <button
+          type="button"
+          aria-label={`Copy ${label}`}
+          className={`${quietButton} shrink-0 gap-1.5`}
+          onClick={() => {
+            void navigator.clipboard.writeText(value).then(() => {
+              setCopied(true);
+              window.setTimeout(() => {
+                setCopied(false);
+              }, 1500);
+            });
+          }}
+        >
+          <Copy className="size-3.5" aria-hidden="true" />
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function KeysSection({ agentId, origin }: { agentId: string; origin: string }) {
+  const load = useCallback(() => agentApi.keys(agentId), [agentId]);
+  const { state, refresh } = useLoaded(load);
+  const [name, setName] = useState("");
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+  const curl = `curl -X POST ${origin}/api/v1/agents/${agentId}/chat \\\n  -H "Authorization: Bearer $DELEGATE_AGENT_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"message":"Hello","visitorId":"customer-1234"}'`;
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-text-muted">
+        POST a message to <code className="font-mono text-xs">/api/v1/agents/{agentId}/chat</code>{" "}
+        and get the reply with citations. Keys created here work only for this agent and only from a
+        server: never put them in a web page.{" "}
+        <a href="/api/v1/openapi.json" className="text-accent hover:underline">
+          OpenAPI reference
+        </a>
+      </p>
+      <CopyField id="agent-api-curl" label="Example request" value={curl} />
+      <form
+        className="flex flex-col gap-2 sm:flex-row sm:items-end"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (name.trim() === "") return;
+          setNotice(null);
+          void agentApi.createKey(agentId, name).then(
+            (created) => {
+              setFresh(created.key);
+              setName("");
+              refresh();
+            },
+            (error: unknown) => {
+              setNotice({ tone: "error", text: message(error, "The key was not created.") });
+            },
+          );
+        }}
+      >
+        <label htmlFor="agent-key-name" className="flex flex-1 flex-col gap-1.5 text-sm text-text">
+          New key name
+          <input
+            id="agent-key-name"
+            className={inputClass}
+            maxLength={80}
+            placeholder="Help desk integration"
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+            }}
+          />
+        </label>
+        <button type="submit" className={quietButton}>
+          Create key
+        </button>
+      </form>
+      {fresh === null ? null : (
+        <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3">
+          <p className="text-sm text-warning">Copy this key now. It is shown once.</p>
+          <CopyField id="agent-key-value" label="API key" value={fresh} />
+        </div>
+      )}
+      <NoticeLine notice={notice} />
+      {state.kind === "ready" && state.value.length > 0 ? (
+        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+          {state.value.map((key: ApiKey) => (
+            <li key={key.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+              <span className="min-w-0 flex-1 truncate text-sm text-text">{key.name}</span>
+              <span className="font-mono text-2xs text-text-subtle">{key.prefix}…</span>
+              <span className="font-mono text-2xs text-text-subtle">
+                {key.revokedAt !== null
+                  ? "revoked"
+                  : key.lastUsedAt === null
+                    ? "never used"
+                    : `used ${key.lastUsedAt.slice(0, 10)}`}
+              </span>
+              {key.revokedAt === null ? (
+                <button
+                  type="button"
+                  className="text-xs text-text-muted hover:text-danger"
+                  onClick={() => {
+                    void agentApi.revokeKey(agentId, key.id).then(refresh, (error: unknown) => {
+                      setNotice({
+                        tone: "error",
+                        text: message(error, "The key was not revoked."),
+                      });
+                    });
+                  }}
+                >
+                  Revoke
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+export function SharePanel({
+  agentId,
+  spec,
+  origin,
+  save,
+}: {
+  agentId: string;
+  spec: AgentSpec;
+  origin: string;
+  save: (next: AgentSpec) => Promise<void>;
+}) {
+  const shared = spec.share?.public === true;
+  const [look, setLook] = useState<EmbedLook>({ theme: "auto", accent: null, position: "right" });
+  const [accent, setAccent] = useState("");
+  const [notice, setNotice] = useState<Notice>(null);
+  const [saving, setSaving] = useState(false);
+  return (
+    <div className="flex max-w-3xl flex-col gap-8">
+      <section className="flex flex-col gap-3" aria-labelledby="share-public">
+        <h3 id="share-public" className="text-md font-medium text-text">
+          Public access
+        </h3>
+        <p className="text-sm text-text-muted">
+          {shared
+            ? "Anyone with the link or the embed can talk to this agent. Runs use your workspace, your model choice and your keys, which never leave the server. Tools that change things are never offered to the public."
+            : "Only you can talk to this agent. Turn public access on to use the link and the embed."}
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className={shared ? quietButton : primaryButton}
+            disabled={saving}
+            onClick={() => {
+              setSaving(true);
+              setNotice(null);
+              save({ ...spec, share: { public: !shared }, version: 2 })
+                .then(
+                  () => {
+                    setNotice({
+                      tone: "ok",
+                      text: shared ? "Public access is off." : "Public access is on.",
+                    });
+                  },
+                  (error: unknown) => {
+                    setNotice({ tone: "error", text: message(error, "Sharing was not changed.") });
+                  },
+                )
+                .finally(() => {
+                  setSaving(false);
+                });
+            }}
+          >
+            {shared ? "Turn public access off" : "Turn public access on"}
+          </button>
+          <NoticeLine notice={notice} />
+        </div>
+      </section>
+      {shared ? (
+        <section className="flex flex-col gap-4" aria-labelledby="share-embed">
+          <h3 id="share-embed" className="text-md font-medium text-text">
+            Link and embed
+          </h3>
+          <CopyField
+            id="agent-share-link"
+            label="Share link"
+            value={agentShareUrl(origin, agentId)}
+          />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label htmlFor="embed-theme" className="flex flex-col gap-1.5 text-sm text-text">
+              Theme
+              <select
+                id="embed-theme"
+                className={inputClass}
+                value={look.theme}
+                onChange={(event) => {
+                  const theme: EmbedTheme =
+                    EMBED_THEMES.find((option) => option === event.target.value) ?? "auto";
+                  setLook({ ...look, theme });
+                }}
+              >
+                <option value="auto">Follow the visitor</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </label>
+            <label htmlFor="embed-position" className="flex flex-col gap-1.5 text-sm text-text">
+              Position
+              <select
+                id="embed-position"
+                className={inputClass}
+                value={look.position}
+                onChange={(event) => {
+                  const position: EmbedPosition = event.target.value === "left" ? "left" : "right";
+                  setLook({ ...look, position });
+                }}
+              >
+                <option value="right">Bottom right</option>
+                <option value="left">Bottom left</option>
+              </select>
+            </label>
+            <label htmlFor="embed-accent" className="flex flex-col gap-1.5 text-sm text-text">
+              Accent colour
+              <input
+                id="embed-accent"
+                className={inputClass}
+                placeholder="#1f4fd1"
+                value={accent}
+                aria-invalid={accent !== "" && !ACCENT_PATTERN.test(accent)}
+                onChange={(event) => {
+                  const value = event.target.value.trim();
+                  setAccent(value);
+                  setLook({ ...look, accent: ACCENT_PATTERN.test(value) ? value : null });
+                }}
+              />
+            </label>
+          </div>
+          <CopyField
+            id="agent-embed-snippet"
+            label="Embed snippet: paste before </body> on any site"
+            value={agentEmbedSnippet(origin, agentId, look)}
+          />
+          <p className="text-xs text-text-subtle">
+            Works on plain HTML, React and Next.js (in a Script tag or the root layout), WordPress
+            (a Custom HTML block or footer code), Shopify (theme.liquid), Webflow (custom code in
+            the footer). The chat carries the agent&apos;s identity, model, knowledge and memory.
+          </p>
+        </section>
+      ) : null}
+      <section className="flex flex-col gap-4" aria-labelledby="share-api">
+        <h3 id="share-api" className="text-md font-medium text-text">
+          API
+        </h3>
+        <KeysSection agentId={agentId} origin={origin} />
+      </section>
+    </div>
+  );
+}
+
+export function ExportPanel({ agentId, slug }: { agentId: string; slug: string }) {
+  return (
+    <div className="flex max-w-2xl flex-col gap-4">
+      <p className="text-sm text-text-muted">
+        One JSON file with a schema version: the identity, work field, instructions, knowledge (text
+        and the extracted text of files, with where each came from), memory settings, model choice,
+        tools and triggers. Keys are never exported: on import the agent uses a key of the same
+        provider in that workspace, or the free models. Remembered facts stay here.
+      </p>
+      <a
+        href={`/api/agents/${agentId}/export`}
+        download={`${slug}.agent.json`}
+        className={`${primaryButton} self-start`}
+      >
+        Download {slug}.agent.json
+      </a>
+    </div>
+  );
+}

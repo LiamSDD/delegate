@@ -36,7 +36,7 @@ export default async function AgentsPage() {
         <div className="flex flex-wrap items-center gap-4">
           {builder ? (
             <Link
-              href="/agents/new"
+              href="/studio/agents/new"
               className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent/90"
             >
               New agent
@@ -61,7 +61,7 @@ export default async function AgentsPage() {
               <li key={agent.id} className="relative hover:bg-surface-2/60">
                 <div className="flex flex-col gap-1 px-4 py-4">
                   <Link
-                    href={`/agents/${agent.id}/edit`}
+                    href={`/studio/agents/${agent.id}`}
                     className="text-md font-medium text-text after:absolute after:inset-0 hover:text-accent"
                   >
                     {agent.spec.name}

@@ -1,4 +1,4 @@
-import type { ConnectorOption } from "@/components/agents/builder/tool-picker";
+import type { ConnectorOption } from "@/components/studio/agents/builder/tool-picker";
 import { isInteropEnabled } from "@/flags";
 
 import { listConnectors } from "../connectors";
@@ -11,6 +11,14 @@ export function isAgentBuilderOn(env: Record<string, string | undefined> = proce
 
 export function isAgentTriggersOn(env: Record<string, string | undefined> = process.env): boolean {
   return isInteropEnabled("agentTriggers", env);
+}
+
+export function isAgentStudioOn(env: Record<string, string | undefined> = process.env): boolean {
+  return isInteropEnabled("agentBuilder", env) && isInteropEnabled("agentStudio", env);
+}
+
+export function isAgentEmbedOn(env: Record<string, string | undefined> = process.env): boolean {
+  return isAgentStudioOn(env) && isInteropEnabled("agentEmbed", env);
 }
 
 export async function builderConnectors(

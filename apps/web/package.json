@@ -35,6 +35,7 @@
     "clsx": "catalog:",
     "drizzle-orm": "catalog:",
     "lucide-react": "catalog:",
+    "mammoth": "catalog:",
     "marked": "catalog:",
     "motion": "catalog:",
     "next": "catalog:",
@@ -42,6 +43,7 @@
     "react-dom": "catalog:",
     "recharts": "catalog:",
     "tailwind-merge": "catalog:",
+    "unpdf": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

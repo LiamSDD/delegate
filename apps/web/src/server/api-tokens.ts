@@ -11,6 +11,7 @@ export const MAX_ACTIVE_TOKENS = 10;
 export interface TokenSession extends GuestSession {
   tokenId: string;
   scopes?: readonly string[] | null;
+  agentId?: string;
 }
 
 export interface ApiTokenListing {

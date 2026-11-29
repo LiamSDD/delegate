@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 
+import { AgentEmbedChat } from "@/components/agents/agent-embed-chat";
 import { EmbedChat } from "@/components/agents/embed-chat";
+import { readEmbedLook } from "@/lib/agents/embed";
+import { isAgentEmbedOn } from "@/server/agents/builder";
+import { publicAgentView } from "@/server/agents/studio-api";
 import { assistantStores, ensureLoaded, findAssistant } from "@/server/assistants";
+import { getAppDatabase } from "@/server/db";
 import { PUBLIC_QUESTION_MAX } from "@/server/chat";
 import { currentGuest } from "@/server/page-session";
 
@@ -21,9 +26,26 @@ async function loadAssistant(id: string) {
   return stores.assistants.get(id);
 }
 
+async function loadPublicAgent(id: string) {
+  if (!isAgentEmbedOn()) return null;
+  return publicAgentView(await getAppDatabase(), id);
+}
+
 export default async function EmbedPage({ params, searchParams }: PageProps<"/embed/[id]">) {
   const { id } = await params;
-  const widget = (await searchParams).widget === "1";
+  const query = await searchParams;
+  const widget = query.widget === "1";
+  const agent = UUID.test(id) ? await loadPublicAgent(id) : null;
+  if (agent !== null)
+    return (
+      <AgentEmbedChat
+        agentId={agent.id}
+        name={agent.name}
+        description={agent.description}
+        widget={widget}
+        look={readEmbedLook(query)}
+      />
+    );
   const record = UUID.test(id) ? await loadAssistant(id) : null;
   if (record === null) {
     return (

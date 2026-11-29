@@ -339,3 +339,43 @@ export function applyBody(overview: PickerOverview, body: PickerRequestBody): Pi
     },
   };
 }
+
+export type AssignedModel =
+  | { kind: "free" }
+  | {
+      kind: "own";
+      credentialId: string;
+      providerId: string;
+      model: string;
+      effort?: EffortLevel | undefined;
+    };
+
+export function overviewFor(overview: PickerOverview, assigned: AssignedModel): PickerOverview {
+  const settings = overview.settings ?? { ...DEFAULT_MODEL_SETTINGS };
+  if (assigned.kind === "free")
+    return { ...overview, settings: { ...settings, useFreeModels: true } };
+  const entry: PickerAssignment = {
+    credentialId: assigned.credentialId,
+    model: assigned.model,
+    effort: assigned.effort ?? null,
+  };
+  return {
+    ...overview,
+    roles: { planner: [{ ...entry }], worker: [{ ...entry }], fast: [{ ...entry }] },
+    settings: { ...settings, useFreeModels: false },
+  };
+}
+
+export function assignedFromBody(overview: PickerOverview, body: PickerRequestBody): AssignedModel {
+  const entry = body.roles.worker[0] ?? body.roles.planner[0] ?? body.roles.fast[0];
+  if (body.useFreeModels || entry === undefined) return { kind: "free" };
+  const credential = overview.credentials.find((row) => row.id === entry.credentialId);
+  if (credential === undefined) return { kind: "free" };
+  return {
+    kind: "own",
+    credentialId: entry.credentialId,
+    providerId: credential.providerId,
+    model: entry.model,
+    ...(entry.effort === null ? {} : { effort: entry.effort }),
+  };
+}

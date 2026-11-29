@@ -50,6 +50,7 @@ import {
   listAgents as listSavedAgents,
   readAgent,
   runAgent as startSavedAgentRun,
+  startAgentRun,
   takeAgentChange,
   updateAgent as updateSavedAgent,
 } from "../agents/api";
@@ -63,6 +64,7 @@ import {
   testCredential,
   type StoreDeps,
 } from "../model-credentials";
+import { followAgentRun } from "../agents/studio-api";
 import { fromLegacyResponse, V1Error, zodIssues } from "./errors";
 import { subscribeHook, unsubscribeHook } from "./hooks";
 import type { RequestLimiter } from "./rate-limit";
@@ -77,6 +79,8 @@ export interface V1Deps {
     store: (app: AppDatabase) => StoreDeps;
   };
   limiter: RequestLimiter;
+  agentChatWaitMs?: number;
+  agentChatPollMs?: number;
   studio?: V1StudioDeps;
   interop?: InteropSwitch;
   chat: {
@@ -538,7 +542,17 @@ const runAgentHandler: Handler<"runAgent"> = async (ctx) => {
       headers: { "Retry-After": retryAfterSeconds(network.retryAfterMs) },
     });
   const started = await agentCall(() =>
-    startSavedAgentRun(ctx.app, ctx.session, ctx.params.agentId, ctx.body, ctx.deps.api),
+    startSavedAgentRun(
+      ctx.app,
+      ctx.session,
+      ctx.params.agentId,
+      ctx.body,
+      ctx.deps.api,
+      {},
+      {
+        channel: "api",
+      },
+    ),
   );
   if (!started.ok) throw await fromLegacyResponse(started.response);
   const record = await getRunRecord(ctx.app, ctx.session.userId, started.runId);
@@ -546,6 +560,65 @@ const runAgentHandler: Handler<"runAgent"> = async (ctx) => {
   return {
     body: await runResource(ctx, record),
     headers: { Location: `${API_BASE_PATH}/runs/${record.id}` },
+  };
+};
+
+export const AGENT_CHAT_WAIT_MS = 100_000;
+
+const chatWithAgentHandler: Handler<"chatWithAgent"> = async (ctx) => {
+  agentsOn(ctx);
+  const network = ctx.deps.api.ipLimiter.take(clientIp(ctx.request));
+  if (!network.ok)
+    throw new V1Error("rate_limited", "Busy right now, try again in a minute.", {
+      headers: { "Retry-After": retryAfterSeconds(network.retryAfterMs) },
+    });
+  const agent = await agentCall(() => readAgent(ctx.app, ctx.session, ctx.params.agentId));
+  if (ctx.session.agentId !== undefined && ctx.session.agentId !== agent.id)
+    throw new V1Error("not_found", "No agent with that id or slug is visible here.");
+  const started = await agentCall(() =>
+    startAgentRun(
+      ctx.app,
+      ctx.session,
+      agent,
+      {
+        message: ctx.body.message,
+        ...(ctx.body.contextId === undefined ? {} : { contextId: ctx.body.contextId }),
+      },
+      ctx.deps.api,
+      {},
+      {
+        quota: "session",
+        origin: {
+          channel: "api",
+          ...(ctx.body.visitorId === undefined ? {} : { visitor: ctx.body.visitorId }),
+        },
+      },
+    ),
+  );
+  if (!started.ok) throw await fromLegacyResponse(started.response);
+  let reply: { text: string; citations: { url: string; title: string }[] } | null = null;
+  let error: { message: string } | null = null;
+  let status: "completed" | "failed" | "running" = "running";
+  for await (const progress of followAgentRun(ctx.app, ctx.session.userId, started.runId, {
+    maxMs: ctx.deps.agentChatWaitMs ?? AGENT_CHAT_WAIT_MS,
+    signal: ctx.request.signal,
+    ...(ctx.deps.agentChatPollMs === undefined ? {} : { pollMs: ctx.deps.agentChatPollMs }),
+  })) {
+    if (progress.kind === "reply") reply = { text: progress.text, citations: progress.citations };
+    if (progress.kind === "failed") {
+      status = "failed";
+      error = { message: progress.message };
+    }
+    if (progress.kind === "done") status = "completed";
+  }
+  return {
+    body: {
+      runId: started.runId,
+      status,
+      reply,
+      error,
+      webUrl: `${ctx.origin}/runs/${started.runId}`,
+    },
   };
 };
 
@@ -573,6 +646,7 @@ export const HANDLERS: { [Id in AuthenticatedOperationId]: Handler<Id> } = {
   updateAgent: updateAgentHandler,
   archiveAgent: archiveAgentHandler,
   runAgent: runAgentHandler,
+  chatWithAgent: chatWithAgentHandler,
   subscribeHook,
   unsubscribeHook,
 };

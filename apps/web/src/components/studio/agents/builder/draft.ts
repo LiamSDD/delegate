@@ -54,7 +54,8 @@ export function blankSpec(): AgentSpec {
     triggers: [{ kind: "manual" }],
     evals: [],
     approvals: { sideEffects: "ask" },
-    version: 1,
+    model: { kind: "free" },
+    version: 2,
   };
 }
 

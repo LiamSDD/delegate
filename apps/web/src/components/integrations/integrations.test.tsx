@@ -32,6 +32,8 @@ const ALL_ON = {
   agentBuilder: true,
   agentTriggers: true,
   integrationsPage: true,
+  agentStudio: true,
+  agentEmbed: true,
 };
 
 function markup(node: Parameters<typeof renderToString>[0]): string {

@@ -8,6 +8,64 @@ export function embedSnippet(origin: string, assistantId: string): string {
   return `<script src="${origin}/widget.js" data-assistant="${assistantId}" async></script>`;
 }
 
+export const EMBED_THEMES = ["auto", "light", "dark"] as const;
+export type EmbedTheme = (typeof EMBED_THEMES)[number];
+export const EMBED_POSITIONS = ["right", "left"] as const;
+export type EmbedPosition = (typeof EMBED_POSITIONS)[number];
+export const ACCENT_PATTERN = /^#[0-9a-f]{6}$/i;
+
+export interface EmbedLook {
+  theme: EmbedTheme;
+  accent: string | null;
+  position: EmbedPosition;
+}
+
+export const DEFAULT_EMBED_LOOK: EmbedLook = { theme: "auto", accent: null, position: "right" };
+
+export function agentEmbedSnippet(
+  origin: string,
+  agentId: string,
+  look: EmbedLook = DEFAULT_EMBED_LOOK,
+): string {
+  const attributes = [
+    `src="${origin}/widget.js"`,
+    `data-agent="${agentId}"`,
+    look.theme === "auto" ? "" : `data-theme="${look.theme}"`,
+    look.accent === null || !ACCENT_PATTERN.test(look.accent)
+      ? ""
+      : `data-accent="${look.accent.toLowerCase()}"`,
+    look.position === "right" ? "" : `data-position="${look.position}"`,
+    "async",
+  ].filter((part) => part !== "");
+  return `<script ${attributes.join(" ")}></script>`;
+}
+
+export function agentShareUrl(origin: string, agentId: string): string {
+  return `${origin}/embed/${agentId}`;
+}
+
+export function readEmbedLook(params: Record<string, string | string[] | undefined>): EmbedLook {
+  const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+  const theme = first(params.theme);
+  const accent = first(params.accent);
+  const position = first(params.position);
+  return {
+    theme: theme === "light" || theme === "dark" ? theme : "auto",
+    accent: accent !== undefined && ACCENT_PATTERN.test(accent) ? accent.toLowerCase() : null,
+    position: position === "left" ? "left" : "right",
+  };
+}
+
+export function readableOn(accent: string): string {
+  const value = Number.parseInt(accent.slice(1), 16);
+  const channel = (shift: number) => {
+    const c = ((value >> shift) & 255) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0);
+  return luminance > 0.4 ? "#111111" : "#ffffff";
+}
+
 export function requestOrigin(headers: Headers): string {
   const host = (headers.get("x-forwarded-host") ?? headers.get("host") ?? "").split(",")[0]?.trim();
   if (host === undefined || !HOST_PATTERN.test(host)) return FALLBACK_ORIGIN;
@@ -30,39 +88,59 @@ export function widgetScript(): string {
   "use strict";
   var script = document.currentScript;
   if (!script || !script.src) return;
-  var id = script.getAttribute("data-assistant") || "";
+  var agent = script.getAttribute("data-agent") || "";
+  var id = agent || script.getAttribute("data-assistant") || "";
   if (!/^[0-9a-f-]{36}$/i.test(id)) return;
   var origin = new URL(script.src).origin;
   if (document.getElementById("delegate-widget-" + id)) return;
 
+  var theme = script.getAttribute("data-theme");
+  if (theme !== "light" && theme !== "dark") theme = "auto";
+  var accent = script.getAttribute("data-accent") || "";
+  if (!/^#[0-9a-f]{6}$/i.test(accent)) accent = "";
+  var left = script.getAttribute("data-position") === "left";
+  var label = (script.getAttribute("data-label") || "").slice(0, 60);
+  var dark = theme === "dark" || (theme === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+
   var root = document.createElement("div");
   root.id = "delegate-widget-" + id;
   Object.assign(root.style, {
-    position: "fixed", right: "20px", bottom: "20px", zIndex: "2147483000",
-    display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "12px"
+    position: "fixed", bottom: "20px", zIndex: "2147483000",
+    display: "flex", flexDirection: "column", alignItems: left ? "flex-start" : "flex-end", gap: "12px"
   });
+  root.style[left ? "left" : "right"] = "20px";
+
+  var query = "?widget=1";
+  if (theme !== "auto") query += "&theme=" + theme;
+  if (accent) query += "&accent=" + encodeURIComponent(accent.toLowerCase());
+  if (left) query += "&position=left";
 
   var frame = document.createElement("iframe");
-  frame.src = origin + "/embed/" + id + "?widget=1";
-  frame.title = "Assistant";
+  frame.src = origin + "/embed/" + id + query;
+  frame.title = label || "Assistant";
   frame.setAttribute("referrerpolicy", "strict-origin");
   frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox");
   frame.hidden = true;
   Object.assign(frame.style, {
     width: "min(380px, calc(100vw - 40px))", height: "min(600px, calc(100vh - 110px))",
-    border: "1px solid rgba(127,127,127,0.25)", borderRadius: "14px",
-    boxShadow: "0 18px 50px rgba(0,0,0,0.22)", background: "#fff", colorScheme: "normal"
+    border: dark ? "1px solid rgba(255,255,255,0.12)" : "1px solid rgba(127,127,127,0.25)", borderRadius: "14px",
+    boxShadow: "0 18px 50px rgba(0,0,0,0.22)", background: dark ? "#151618" : "#fff", colorScheme: "normal"
   });
 
   var button = document.createElement("button");
   button.type = "button";
-  button.setAttribute("aria-label", "Open assistant");
+  button.setAttribute("aria-label", label ? "Open " + label : "Open assistant");
   button.setAttribute("aria-expanded", "false");
   Object.assign(button.style, {
     width: "52px", height: "52px", borderRadius: "999px", border: "0", cursor: "pointer",
-    background: "#1f4fd1", color: "#fff", display: "flex", alignItems: "center",
+    background: accent || "#1f4fd1", color: "#fff", display: "flex", alignItems: "center",
     justifyContent: "center", boxShadow: "0 8px 24px rgba(0,0,0,0.25)"
   });
+  if (accent) {
+    var rgb = parseInt(accent.slice(1), 16);
+    var lum = (0.299 * ((rgb >> 16) & 255) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255)) / 255;
+    button.style.color = lum > 0.6 ? "#111" : "#fff";
+  }
   var ns = "http://www.w3.org/2000/svg";
   var icon = document.createElementNS(ns, "svg");
   icon.setAttribute("viewBox", "0 0 24 24");
@@ -82,7 +160,7 @@ export function widgetScript(): string {
   function setOpen(open) {
     frame.hidden = !open;
     button.setAttribute("aria-expanded", open ? "true" : "false");
-    button.setAttribute("aria-label", open ? "Close assistant" : "Open assistant");
+    button.setAttribute("aria-label", (open ? "Close " : "Open ") + (label || "assistant"));
     if (open) frame.focus();
   }
   button.addEventListener("click", function () { setOpen(frame.hidden); });
@@ -96,7 +174,8 @@ export function widgetScript(): string {
 
   root.appendChild(frame);
   root.appendChild(button);
-  (document.body || document.documentElement).appendChild(root);
+  function mount() { (document.body || document.documentElement).appendChild(root); }
+  if (document.body) mount(); else document.addEventListener("DOMContentLoaded", mount);
 })();
 `;
 }

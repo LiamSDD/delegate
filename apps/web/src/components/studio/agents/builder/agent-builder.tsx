@@ -9,6 +9,8 @@ import {
 } from "@delegate/runtime";
 import { type ReactNode, useState } from "react";
 
+import { ModelPicker } from "@/components/model-picker/model-picker";
+
 import { saveAgent, savedNotice } from "./client";
 import { BUILDER_COPY, blankSpec, checkSpec, errorsUnder } from "./draft";
 import { EvalEditor } from "./eval-editor";
@@ -32,6 +34,22 @@ export interface AgentBuilderInitial {
   agentId: string | null;
   version: number | null;
   webhookTokenPrefix?: string | null;
+}
+
+export interface BuilderSaved {
+  id: string;
+  version: number;
+  spec: AgentSpec;
+}
+
+export const AGENT_PATH_PREFIX = "/studio/agents";
+
+function responsibilitiesFrom(text: string): string[] {
+  return text
+    .split("\n")
+    .map((line) => line.replace(/^[-*]\s*/, "").trim())
+    .filter((line) => line !== "")
+    .slice(0, AGENT_SPEC_LIMITS.responsibilities);
 }
 
 const ROLE_LABELS: Record<AgentSpec["roles"]["main"], string> = {
@@ -248,12 +266,16 @@ export function AgentBuilder({
   connectors,
   triggersEnabled = false,
   fetchImpl,
+  showTestChat = true,
+  onSaved,
 }: {
   initial?: AgentBuilderInitial;
   templates?: readonly AgentTemplate[];
   connectors: readonly ConnectorOption[];
   triggersEnabled?: boolean;
   fetchImpl?: typeof fetch;
+  showTestChat?: boolean;
+  onSaved?: (saved: BuilderSaved) => void;
 }) {
   const [spec, setSpec] = useState<AgentSpec>(initial?.spec ?? blankSpec());
   const [agentId, setAgentId] = useState(initial?.agentId ?? null);
@@ -263,6 +285,9 @@ export function AgentBuilder({
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ tone: keyof typeof toneClass; text: string } | null>(null);
   const [picked, setPicked] = useState(initial !== undefined);
+  const [responsibilities, setResponsibilities] = useState(
+    (initial?.spec.workField?.responsibilities ?? []).join("\n"),
+  );
 
   const check = checkSpec(spec);
   const errors = check.ok ? {} : check.errors;
@@ -270,8 +295,13 @@ export function AgentBuilder({
   const touch = (path: string) => {
     setTouched((current) => new Set([...current, path]));
   };
-  const change = (next: Partial<AgentSpec>) => {
-    setSpec((current) => ({ ...current, ...next }));
+  const change = (next: { [K in keyof AgentSpec]?: AgentSpec[K] | undefined }) => {
+    setSpec((current) => {
+      const merged = Object.fromEntries(
+        Object.entries({ ...current, ...next }).filter(([, value]) => value !== undefined),
+      );
+      return merged as AgentSpec;
+    });
   };
 
   const save = async () => {
@@ -287,8 +317,10 @@ export function AgentBuilder({
       setAgentId(saved.id);
       setVersion(saved.version);
       setSpec(check.spec);
-      if (agentId === null) window.history.replaceState(null, "", `/agents/${saved.id}/edit`);
+      if (agentId === null && onSaved === undefined)
+        window.history.replaceState(null, "", `${AGENT_PATH_PREFIX}/${saved.id}`);
       setNotice({ tone: "ok", text: savedNotice(saved) });
+      onSaved?.({ id: saved.id, version: saved.version, spec: check.spec });
     } catch (failure) {
       setNotice({
         tone: "error",
@@ -311,7 +343,7 @@ export function AgentBuilder({
             templates={templates}
             connectors={connectors}
             onPick={(next) => {
-              setSpec(next);
+              setSpec({ ...next, model: next.model ?? { kind: "free" }, version: 2 });
               setSlugEdited(false);
               setPicked(true);
               setTouched(new Set());
@@ -322,6 +354,93 @@ export function AgentBuilder({
           )}
         </Section>
       ) : null}
+
+      <Section
+        id="builder-identity"
+        title="Identity"
+        lede="One master prompt for who the agent is, what it does, where it operates, its tone and its boundaries. It applies everywhere the agent runs: test chat, embeds, the API, A2A and MCP."
+      >
+        <div className="flex max-w-3xl flex-col gap-4">
+          <TextField
+            id="agent-identity"
+            label="Identity prompt"
+            value={spec.identityPrompt ?? ""}
+            error={shown("identityPrompt")}
+            hint={`${String((spec.identityPrompt ?? "").length)} of ${String(AGENT_SPEC_LIMITS.identityChars)} characters. For example: who it speaks for, on which sites and channels, its voice, and what it never does.`}
+            maxLength={AGENT_SPEC_LIMITS.identityChars}
+            multiline
+            onChange={(identityPrompt) => {
+              change(identityPrompt === "" ? { identityPrompt: undefined } : { identityPrompt });
+            }}
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextField
+              id="agent-work-domain"
+              label="Work field"
+              value={spec.workField?.domain ?? ""}
+              error={shown("workField.domain")}
+              hint="The domain it works in. Messages outside it get a short redirect and no tools."
+              maxLength={AGENT_SPEC_LIMITS.workDomainChars}
+              onChange={(domain) => {
+                change(
+                  domain.trim() === "" && (spec.workField?.scope ?? "") === ""
+                    ? { workField: undefined }
+                    : {
+                        workField: {
+                          domain,
+                          scope: spec.workField?.scope ?? "",
+                          responsibilities: responsibilitiesFrom(responsibilities),
+                        },
+                      },
+                );
+              }}
+            />
+            <TextField
+              id="agent-work-scope"
+              label="Scope"
+              value={spec.workField?.scope ?? ""}
+              error={shown("workField.scope")}
+              hint="What is in and out of bounds."
+              maxLength={AGENT_SPEC_LIMITS.workScopeChars}
+              onChange={(scope) => {
+                change(
+                  scope.trim() === "" && (spec.workField?.domain ?? "") === ""
+                    ? { workField: undefined }
+                    : {
+                        workField: {
+                          domain: spec.workField?.domain ?? "",
+                          scope,
+                          responsibilities: responsibilitiesFrom(responsibilities),
+                        },
+                      },
+                );
+              }}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor="agent-work-responsibilities" className="text-sm text-text">
+              Responsibilities
+            </label>
+            <textarea
+              id="agent-work-responsibilities"
+              className={`${textareaClass} min-h-24`}
+              value={responsibilities}
+              placeholder={"One per line, for example:\nAnswer questions about orders and delivery"}
+              onChange={(event) => {
+                const text = event.target.value;
+                setResponsibilities(text);
+                if (spec.workField !== undefined)
+                  change({
+                    workField: { ...spec.workField, responsibilities: responsibilitiesFrom(text) },
+                  });
+              }}
+            />
+            <p className="text-xs text-text-subtle">
+              {`Up to ${String(AGENT_SPEC_LIMITS.responsibilities)}, one per line.`}
+            </p>
+          </div>
+        </div>
+      </Section>
 
       <Section
         id="builder-basics"
@@ -388,9 +507,29 @@ export function AgentBuilder({
             }}
           />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <span id="agent-model-label" className="text-sm text-text">
+                Model
+              </span>
+              <div
+                className="self-start rounded-md border border-border"
+                aria-labelledby="agent-model-label"
+              >
+                <ModelPicker
+                  value={spec.model ?? { kind: "free" }}
+                  onChoose={(model) => {
+                    change({ model, version: 2 });
+                  }}
+                />
+              </div>
+              <p className="text-xs text-text-subtle">
+                The model that runs this agent everywhere: test chat, embeds, the API and triggers.
+                Free models are the default; a key saved in Settings, Models stays on the server.
+              </p>
+            </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="agent-role" className="text-sm text-text">
-                Model
+                Free model size
               </label>
               <select
                 id="agent-role"
@@ -409,7 +548,7 @@ export function AgentBuilder({
                 ))}
               </select>
               <p className="text-xs text-text-subtle">
-                Uses your own model for this role when you set one in Settings, Models.
+                Which free model chain answers when the agent runs on free models.
               </p>
             </div>
             <fieldset className="flex flex-col gap-2">
@@ -467,6 +606,20 @@ export function AgentBuilder({
             change({ knowledge });
           }}
         />
+        <div className="max-w-3xl">
+          <TextField
+            id="agent-knowledge-prompt"
+            label="How to use knowledge"
+            value={spec.knowledgePrompt ?? ""}
+            error={shown("knowledgePrompt")}
+            hint="Which sources to prefer, what to do when they disagree, and how to cite. Files and pages are added in the Knowledge tab once the agent is saved."
+            maxLength={AGENT_SPEC_LIMITS.knowledgePromptChars}
+            multiline
+            onChange={(knowledgePrompt) => {
+              change(knowledgePrompt === "" ? { knowledgePrompt: undefined } : { knowledgePrompt });
+            }}
+          />
+        </div>
       </Section>
 
       <Section
@@ -537,13 +690,15 @@ export function AgentBuilder({
         )}
       </div>
 
-      <Section
-        id="builder-test"
-        title="Test chat"
-        lede="Talk to the saved agent. Each message starts a real run you can open, with every tool call and approval in its event log."
-      >
-        <TestChat agentId={agentId} {...(fetchImpl === undefined ? {} : { fetchImpl })} />
-      </Section>
+      {showTestChat ? (
+        <Section
+          id="builder-test"
+          title="Test chat"
+          lede="Talk to the saved agent. Each message starts a real run you can open, with every tool call and approval in its event log."
+        >
+          <TestChat agentId={agentId} {...(fetchImpl === undefined ? {} : { fetchImpl })} />
+        </Section>
+      ) : null}
     </div>
   );
 }

@@ -23,6 +23,7 @@ import {
   redactSecrets,
   SANDBOX_PROVIDER_ID,
   secretTail,
+  type AgentModelChoice,
   type CatalogProvider,
   type CredentialFieldName,
   type EffortLevel,
@@ -548,11 +549,96 @@ export async function loadSandboxCredential(
   return null;
 }
 
+async function loadAssignedCredential(
+  deps: StoreDeps,
+  scope: StoreScope,
+  now: Date,
+  assigned: Extract<AgentModelChoice, { kind: "own" }>,
+): Promise<RunByok | { unavailable: string }> {
+  const loaded = await withTenant(deps.app.db, scope.userId, async (tx) => ({
+    credentials: await tx
+      .select()
+      .from(modelCredentials)
+      .where(
+        and(
+          eq(modelCredentials.workspaceId, scope.workspaceId),
+          eq(modelCredentials.id, assigned.credentialId),
+        ),
+      ),
+    settings: await tx
+      .select()
+      .from(modelSettings)
+      .where(eq(modelSettings.workspaceId, scope.workspaceId)),
+    spend: await tx
+      .select()
+      .from(modelSpend)
+      .where(
+        and(eq(modelSpend.workspaceId, scope.workspaceId), eq(modelSpend.month, monthStart(now))),
+      ),
+  }));
+  const row = loaded.credentials[0];
+  const missing = {
+    unavailable: `The key this agent uses (${providerName(assigned.providerId)}) is no longer saved. Pick another model for the agent or add the key again in Settings → Models.`,
+  };
+  if (row?.workspaceId !== scope.workspaceId || row.providerId !== assigned.providerId)
+    return missing;
+  const problem = (text: string) => ({
+    unavailable: `The ${providerName(row.providerId)} key this agent uses ${text}. Add it again in Settings → Models.`,
+  });
+  if (row.expiresAt !== null && row.expiresAt.getTime() <= now.getTime())
+    return problem("has expired");
+  const values = deps.box === null ? null : openValues(deps.box, row);
+  if (values === null) return problem("could not be opened");
+  const catalog = loadProviderCatalog();
+  const provider = catalog.providers.find((candidate) => candidate.id === row.providerId);
+  if (provider === undefined) return problem("is for a provider Delegate no longer lists");
+  let endpoint: Awaited<ReturnType<typeof checkedEndpoint>>;
+  try {
+    endpoint = await checkedEndpoint(deps, provider, values);
+  } catch {
+    return problem("points at an address Delegate cannot use right now");
+  }
+  const known = provider.defaultModels.find((model) => model.id === assigned.model);
+  const entry: RunByokEntry = {
+    credentialId: row.id,
+    model: assigned.model,
+    contextWindow: known?.contextWindow ?? DEFAULT_BYOK_CONTEXT_WINDOW,
+    supportsTools: true,
+    price: known?.price ?? null,
+    ...(assigned.effort === undefined ? {} : { effort: assigned.effort }),
+  };
+  const settings = loaded.settings[0];
+  const monthCap = settings?.monthCapMicroUsd ?? 20_000_000;
+  const spent = loaded.spend[0]?.microUsd ?? 0;
+  return {
+    credentials: [
+      {
+        credentialId: row.id,
+        providerId: row.providerId,
+        values,
+        ...(endpoint === null
+          ? {}
+          : { pinnedAddresses: endpoint.addresses, loopback: endpoint.loopback }),
+      },
+    ],
+    roles: { planner: [entry], worker: [entry], fast: [entry] },
+    fallbackToFree: settings?.fallbackToFree ?? false,
+    caps: {
+      runMicroUsd: settings?.runCapMicroUsd ?? 2_000_000,
+      monthRemainingMicroUsd: Math.max(0, monthCap - spent),
+      unpricedTokens: settings?.unpricedTokenCap ?? 300_000,
+    },
+  };
+}
+
 export async function loadRunCredentials(
   deps: StoreDeps,
   scope: StoreScope,
   now: Date,
+  agentModel?: AgentModelChoice,
 ): Promise<RunByok | { unavailable: string } | null> {
+  if (agentModel?.kind === "free") return null;
+  if (agentModel?.kind === "own") return loadAssignedCredential(deps, scope, now, agentModel);
   const box = deps.box;
   const loaded = await withTenant(deps.app.db, scope.userId, async (tx) => ({
     assignments: await tx

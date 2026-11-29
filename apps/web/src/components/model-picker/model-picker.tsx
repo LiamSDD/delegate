@@ -9,11 +9,14 @@ import { type SavedCredential } from "@/components/settings/models/credential-fo
 import { send } from "@/components/settings/models/shared";
 import {
   applyBody,
+  assignedFromBody,
+  type AssignedModel,
   chooseModelBody,
   currentChoice,
   effortBody,
   freeModelsBody,
   credentialForProvider,
+  overviewFor,
   PickerOverviewSchema,
   triggerLabel,
   type PickerOverview,
@@ -37,12 +40,16 @@ export function ModelPicker({
   defaultView = { name: "main" },
   onError,
   panelHost,
+  value,
+  onChoose,
 }: {
   initial?: PickerOverview;
   defaultOpen?: boolean;
   defaultView?: PickerView;
   onError?: (message: string | null) => void;
   panelHost?: HTMLElement;
+  value?: AssignedModel;
+  onChoose?: (choice: AssignedModel) => void;
 }) {
   const catalog = loadProviderCatalog();
   const id = useId();
@@ -118,7 +125,12 @@ export function ModelPicker({
     target?.focus();
   }, [open, view, load.status]);
 
-  const overview = load.status === "ready" ? load.overview : null;
+  const controlled = onChoose !== undefined;
+  const shown: PickerLoad =
+    load.status === "ready" && controlled
+      ? { status: "ready", overview: overviewFor(load.overview, value ?? { kind: "free" }) }
+      : load;
+  const overview = shown.status === "ready" ? shown.overview : null;
 
   async function commit(
     body: PickerRequestBody,
@@ -126,6 +138,13 @@ export function ModelPicker({
     failurePrefix = "The model was not changed.",
   ) {
     if (base === null) return;
+    if (onChoose !== undefined) {
+      onChoose(assignedFromBody(base, body));
+      setNotice(null);
+      onError?.(null);
+      close(true);
+      return;
+    }
     setLoad({ status: "ready", overview: applyBody(base, body) });
     setNotice(null);
     onError?.(null);
@@ -193,10 +212,18 @@ export function ModelPicker({
       lastStatus: saved.check.status,
     };
     const withKey = { ...overview, credentials: [...overview.credentials, credential] };
-    if (saved.check.status !== "valid") {
-      setLoad({ status: "ready", overview: withKey });
-      return;
-    }
+    setLoad((current) =>
+      current.status === "ready"
+        ? {
+            status: "ready",
+            overview: {
+              ...current.overview,
+              credentials: [...current.overview.credentials, credential],
+            },
+          }
+        : current,
+    );
+    if (saved.check.status !== "valid") return;
     void commit(
       chooseModelBody(withKey, catalog, { credentialId: credential.id, model, providerId }),
       withKey,
@@ -310,11 +337,11 @@ export function ModelPicker({
   }
 
   const label =
-    load.status === "loading"
+    shown.status === "loading"
       ? "Loading models"
-      : load.status === "error"
+      : shown.status === "error"
         ? "Models"
-        : triggerLabel(currentChoice(load.overview, catalog));
+        : triggerLabel(currentChoice(shown.overview, catalog));
   const dialog = view.name === "model-id" || view.name === "add-key";
   const panelNode = open ? (
     <div
@@ -325,7 +352,7 @@ export function ModelPicker({
       <ModelMenu
         key={view.name}
         id={id}
-        load={load}
+        load={shown}
         view={view}
         catalog={catalog}
         notice={notice}
