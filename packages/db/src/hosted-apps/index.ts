@@ -1,7 +1,6 @@
 import {
   HostedAppSchema,
   HostedDeploySchema,
-  type HostedApp,
   type HostedDeploy,
   type HostedDeployStatus,
   type HostedDeployTrigger,
@@ -141,14 +140,14 @@ function mapError(error: unknown): never {
   const { code, message, constraint } = pgFields(error);
   if (code === "23514" && message.startsWith("hosted app limit reached"))
     throw new HostedStoreError("limit", message);
-  if (code === "23505" && (constraint === "hosted_apps_name_unique" || /name/.test(constraint)))
+  if (code === "23505" && constraint === "hosted_apps_name_unique")
     throw new HostedStoreError("name_taken", message);
   if (code === "23505") throw new HostedStoreError("exists", message);
-  if (code === "42501" && /suspended/.test(message))
+  if (code === "42501" && message.includes("suspended"))
     throw new HostedStoreError("suspended", message);
   if (code === "22023") throw new HostedStoreError("address", message);
   if (code === "42501") throw new HostedStoreError("not_found", message);
-  if (code === "23514" && /suspended or claimed/.test(message))
+  if (code === "23514" && message.includes("suspended or claimed"))
     throw new HostedStoreError("suspended", message);
   throw error;
 }
@@ -406,7 +405,7 @@ export async function hostedClaimSecret(
       sql`select * from hosted_app_claim_secret(${appId}::uuid)`,
     ),
   );
-  if (row?.sealed == null || row.issued_at === null) return null;
+  if (row === undefined || row.sealed === null || row.issued_at === null) return null;
   return { sealed: row.sealed, issuedAt: row.issued_at };
 }
 

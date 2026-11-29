@@ -153,9 +153,13 @@ export function hostedLimitMessage(raw: string): string | null {
   const match = /hosted app limit reached: (.+)$/.exec(raw);
   if (match?.[1] === undefined) return null;
   const detail = match[1].trim();
-  if (/in all/.test(detail))
-    return `Delegate's shared hosting is full right now (${detail}). This is a fixed cap that keeps every hosted app inside the hosting account's free plan, so waiting will not help until an app is unhosted or claimed, or the daily count resets at midnight UTC. You can deploy to your own Vercel account under Advanced.`;
-  if (/a day/.test(detail))
-    return `You reached the hosting cap of ${detail}. The count resets 24 hours after the window started; nothing was deployed.`;
+  if (detail.endsWith("hosted apps in all"))
+    return `Delegate's shared hosting is full: it holds at most ${detail.replace(" in all", "")} so every app stays inside the hosting account's free plan. A place opens only when an app is unhosted or claimed. You can still deploy to your own Vercel account under Advanced.`;
+  if (detail.endsWith("deploys a day in all"))
+    return `Delegate's hosting has used all ${detail.replace(" in all", "")} it allows, a cap that keeps it inside Vercel's free plan. It resets at midnight UTC. Nothing was deployed.`;
+  if (detail.endsWith("per address") && detail.includes("a day"))
+    return `You reached the hosting cap of ${detail}. It resets at midnight UTC. Nothing was deployed.`;
+  if (detail.includes("a day"))
+    return `You reached the hosting cap of ${detail}. Each deploy counts for 24 hours after it was made. Nothing was deployed.`;
   return `You reached the hosting cap of ${detail}. Unhost or claim one of your apps to host another.`;
 }
