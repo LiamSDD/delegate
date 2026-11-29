@@ -96,6 +96,7 @@ export interface ApiDeps {
   ) => Promise<StudioPublicMissionDeps | undefined>;
   studioEmbed?: (app: AppDatabase, ctx: RunContext) => Promise<StudioEmbedMissionDeps | undefined>;
   buildBatch?: (app: AppDatabase, ctx: RunContext) => Promise<BuildBatchMissionDeps | undefined>;
+  attachmentVision?: (scope: { workspaceId: string; userId: string }) => Promise<boolean>;
 }
 
 export type ApiErrorCode =

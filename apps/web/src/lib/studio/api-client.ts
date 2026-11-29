@@ -1,4 +1,5 @@
 import {
+  AttachmentUploadedSchema,
   BranchProjectRequestSchema,
   ChangeStartedSchema,
   CreateChangeRequestSchema,
@@ -11,6 +12,7 @@ import {
   StudioApiErrorSchema,
   StudioVersionArtifactSchema,
   VersionViewSchema,
+  type AttachmentUploaded,
   type ChangeStarted,
   type CreateChangeRequest,
   type CreateProjectRequest,
@@ -145,6 +147,7 @@ export interface StudioClient {
   ): Promise<StudioResult<ChangeStarted>>;
   branchProject(projectId: string, versionId: string): Promise<StudioResult<BranchStarted>>;
   uploadDataset(projectId: string, csv: CsvUpload): Promise<StudioResult<DatasetUploaded>>;
+  uploadAttachment(file: File): Promise<StudioResult<AttachmentUploaded>>;
   runUsage(runId: string): Promise<StudioResult<RunUsage>>;
 }
 
@@ -197,6 +200,15 @@ export function createStudioClient(
         ...post(csv),
         expect: [200, 201],
       }),
+    uploadAttachment: (file) => {
+      const form = new FormData();
+      form.set("file", file, file.name);
+      return call(fetcher, STUDIO_API.attachments, AttachmentUploadedSchema, {
+        method: "POST",
+        body: form,
+        expect: [201],
+      });
+    },
     runUsage: async (runId) => {
       const result = await call(fetcher, `/api/runs/${runId}?view=1`, RunViewUsageSchema, {
         expect: [200],

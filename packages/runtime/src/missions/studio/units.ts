@@ -148,7 +148,7 @@ export interface LadderEnvironment {
   final: boolean;
 }
 
-function observed(emitter: RunEmitter, onUsage: (usage: Usage) => void): RunEmitter {
+export function observed(emitter: RunEmitter, onUsage: (usage: Usage) => void): RunEmitter {
   const watch = (event: RunEventDraft) => {
     if (event.type === "usage.updated") onUsage(event.payload);
   };

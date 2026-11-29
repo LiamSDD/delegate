@@ -107,8 +107,12 @@
           "name": "audit_log_workspace_id_workspaces_id_fk",
           "tableFrom": "audit_log",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -116,8 +120,12 @@
           "name": "audit_log_policy_id_policies_id_fk",
           "tableFrom": "audit_log",
           "tableTo": "policies",
-          "columnsFrom": ["policy_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "policy_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -125,8 +133,12 @@
           "name": "audit_log_approval_id_approvals_id_fk",
           "tableFrom": "audit_log",
           "tableTo": "approvals",
-          "columnsFrom": ["approval_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "approval_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -138,28 +150,36 @@
           "name": "audit_log_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"audit_log\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "audit_log_definer_select": {
           "name": "audit_log_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "audit_log_definer_insert": {
           "name": "audit_log_definer_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "withCheck": "true"
         },
         "audit_log_definer_delete": {
           "name": "audit_log_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -228,8 +248,12 @@
           "name": "policies_workspace_id_workspaces_id_fk",
           "tableFrom": "policies",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -239,7 +263,11 @@
         "policies_workspace_name_version_unique": {
           "name": "policies_workspace_name_version_unique",
           "nullsNotDistinct": false,
-          "columns": ["workspace_id", "name", "version"]
+          "columns": [
+            "workspace_id",
+            "name",
+            "version"
+          ]
         }
       },
       "policies": {
@@ -247,21 +275,27 @@
           "name": "policies_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"policies\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "policies_insert": {
           "name": "policies_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"policies\".\"workspace_id\") in ('owner', 'admin')"
         },
         "policies_update": {
           "name": "policies_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"policies\".\"workspace_id\") in ('owner', 'admin')",
           "withCheck": "app_workspace_role(\"policies\".\"workspace_id\") in ('owner', 'admin')"
         },
@@ -269,21 +303,27 @@
           "name": "policies_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"policies\".\"workspace_id\") in ('owner', 'admin')"
         },
         "policies_definer_select": {
           "name": "policies_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "policies_definer_delete": {
           "name": "policies_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -391,8 +431,12 @@
           "name": "assistants_workspace_id_workspaces_id_fk",
           "tableFrom": "assistants",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -400,8 +444,14 @@
           "name": "assistants_run_fk",
           "tableFrom": "assistants",
           "tableTo": "runs",
-          "columnsFrom": ["run_id", "workspace_id"],
-          "columnsTo": ["id", "workspace_id"],
+          "columnsFrom": [
+            "run_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -413,21 +463,27 @@
           "name": "assistants_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"assistants\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "assistants_insert": {
           "name": "assistants_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"assistants\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
         "assistants_update": {
           "name": "assistants_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"assistants\".\"workspace_id\") in ('owner', 'admin', 'operator')",
           "withCheck": "app_workspace_role(\"assistants\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
@@ -435,21 +491,27 @@
           "name": "assistants_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"assistants\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
         "assistants_definer_select": {
           "name": "assistants_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "assistants_definer_delete": {
           "name": "assistants_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -573,8 +635,14 @@
           "name": "chunks_document_fk",
           "tableFrom": "chunks",
           "tableTo": "documents",
-          "columnsFrom": ["document_id", "workspace_id"],
-          "columnsTo": ["id", "workspace_id"],
+          "columnsFrom": [
+            "document_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -584,7 +652,10 @@
         "chunks_document_ordinal_unique": {
           "name": "chunks_document_ordinal_unique",
           "nullsNotDistinct": false,
-          "columns": ["document_id", "ordinal"]
+          "columns": [
+            "document_id",
+            "ordinal"
+          ]
         }
       },
       "policies": {
@@ -592,21 +663,27 @@
           "name": "chunks_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"chunks\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "chunks_insert": {
           "name": "chunks_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"chunks\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
         "chunks_update": {
           "name": "chunks_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"chunks\".\"workspace_id\") in ('owner', 'admin', 'operator')",
           "withCheck": "app_workspace_role(\"chunks\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
@@ -614,7 +691,9 @@
           "name": "chunks_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"chunks\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         }
       },
@@ -719,8 +798,12 @@
           "name": "documents_workspace_id_workspaces_id_fk",
           "tableFrom": "documents",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -730,12 +813,19 @@
         "documents_id_workspace_unique": {
           "name": "documents_id_workspace_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "workspace_id"]
+          "columns": [
+            "id",
+            "workspace_id"
+          ]
         },
         "documents_collection_url_unique": {
           "name": "documents_collection_url_unique",
           "nullsNotDistinct": false,
-          "columns": ["workspace_id", "collection", "source_url"]
+          "columns": [
+            "workspace_id",
+            "collection",
+            "source_url"
+          ]
         }
       },
       "policies": {
@@ -743,21 +833,27 @@
           "name": "documents_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"documents\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "documents_insert": {
           "name": "documents_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"documents\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
         "documents_update": {
           "name": "documents_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"documents\".\"workspace_id\") in ('owner', 'admin', 'operator')",
           "withCheck": "app_workspace_role(\"documents\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
@@ -765,21 +861,27 @@
           "name": "documents_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"documents\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
         "documents_definer_select": {
           "name": "documents_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "documents_definer_delete": {
           "name": "documents_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -841,8 +943,12 @@
           "name": "memories_workspace_id_workspaces_id_fk",
           "tableFrom": "memories",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -850,8 +956,14 @@
           "name": "memories_run_fk",
           "tableFrom": "memories",
           "tableTo": "runs",
-          "columnsFrom": ["run_id", "workspace_id"],
-          "columnsTo": ["id", "workspace_id"],
+          "columnsFrom": [
+            "run_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -861,7 +973,11 @@
         "memories_scope_key_unique": {
           "name": "memories_scope_key_unique",
           "nullsNotDistinct": true,
-          "columns": ["workspace_id", "run_id", "key"]
+          "columns": [
+            "workspace_id",
+            "run_id",
+            "key"
+          ]
         }
       },
       "policies": {
@@ -869,21 +985,27 @@
           "name": "memories_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"memories\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "memories_insert": {
           "name": "memories_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"memories\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
         "memories_update": {
           "name": "memories_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"memories\".\"workspace_id\") in ('owner', 'admin', 'operator')",
           "withCheck": "app_workspace_role(\"memories\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
@@ -891,21 +1013,27 @@
           "name": "memories_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"memories\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
         "memories_definer_select": {
           "name": "memories_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "memories_definer_delete": {
           "name": "memories_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -1018,8 +1146,12 @@
           "name": "approvals_resolved_by_users_id_fk",
           "tableFrom": "approvals",
           "tableTo": "users",
-          "columnsFrom": ["resolved_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "resolved_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1027,8 +1159,14 @@
           "name": "approvals_run_fk",
           "tableFrom": "approvals",
           "tableTo": "runs",
-          "columnsFrom": ["run_id", "workspace_id"],
-          "columnsTo": ["id", "workspace_id"],
+          "columnsFrom": [
+            "run_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1040,28 +1178,36 @@
           "name": "approvals_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"approvals\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "approvals_insert": {
           "name": "approvals_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"approvals\".\"workspace_id\") in ('owner', 'admin', 'operator') and \"approvals\".\"status\" = 'pending' and \"approvals\".\"resolved_at\" is null and \"approvals\".\"resolved_by\" is null"
         },
         "approvals_definer_select": {
           "name": "approvals_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "approvals_definer_update": {
           "name": "approvals_definer_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true",
           "withCheck": "true"
         }
@@ -1152,8 +1298,14 @@
           "name": "artifacts_run_fk",
           "tableFrom": "artifacts",
           "tableTo": "runs",
-          "columnsFrom": ["run_id", "workspace_id"],
-          "columnsTo": ["id", "workspace_id"],
+          "columnsFrom": [
+            "run_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1165,21 +1317,27 @@
           "name": "artifacts_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"artifacts\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "artifacts_insert": {
           "name": "artifacts_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"artifacts\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
         "artifacts_update": {
           "name": "artifacts_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"artifacts\".\"workspace_id\") in ('owner', 'admin', 'operator')",
           "withCheck": "app_workspace_role(\"artifacts\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
@@ -1187,7 +1345,9 @@
           "name": "artifacts_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -1315,8 +1475,14 @@
           "name": "run_events_run_fk",
           "tableFrom": "run_events",
           "tableTo": "runs",
-          "columnsFrom": ["run_id", "workspace_id"],
-          "columnsTo": ["id", "workspace_id"],
+          "columnsFrom": [
+            "run_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1326,7 +1492,10 @@
         "run_events_run_seq_unique": {
           "name": "run_events_run_seq_unique",
           "nullsNotDistinct": false,
-          "columns": ["run_id", "seq"]
+          "columns": [
+            "run_id",
+            "seq"
+          ]
         }
       },
       "policies": {
@@ -1334,21 +1503,27 @@
           "name": "run_events_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"run_events\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "run_events_insert": {
           "name": "run_events_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"run_events\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
         "run_events_definer_select": {
           "name": "run_events_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -1501,8 +1676,12 @@
           "name": "runs_workspace_id_workspaces_id_fk",
           "tableFrom": "runs",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1510,8 +1689,12 @@
           "name": "runs_created_by_users_id_fk",
           "tableFrom": "runs",
           "tableTo": "users",
-          "columnsFrom": ["created_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1519,8 +1702,14 @@
           "name": "runs_parent_run_fk",
           "tableFrom": "runs",
           "tableTo": "runs",
-          "columnsFrom": ["parent_run_id", "workspace_id"],
-          "columnsTo": ["id", "workspace_id"],
+          "columnsFrom": [
+            "parent_run_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1530,7 +1719,10 @@
         "runs_id_workspace_unique": {
           "name": "runs_id_workspace_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "workspace_id"]
+          "columns": [
+            "id",
+            "workspace_id"
+          ]
         }
       },
       "policies": {
@@ -1538,21 +1730,27 @@
           "name": "runs_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"runs\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "runs_insert": {
           "name": "runs_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"runs\".\"workspace_id\") in ('owner', 'admin', 'operator') and \"runs\".\"created_by\" = nullif(current_setting('app.user_id', true), '')::uuid and \"runs\".\"totals\" = '{\"inputTokens\":0,\"outputTokens\":0,\"cacheReadTokens\":0,\"cacheWriteTokens\":0,\"costMicroUsd\":0}'::jsonb"
         },
         "runs_update": {
           "name": "runs_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"runs\".\"workspace_id\") in ('owner', 'admin', 'operator')",
           "withCheck": "app_workspace_role(\"runs\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
@@ -1560,14 +1758,18 @@
           "name": "runs_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "runs_definer_update": {
           "name": "runs_definer_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true",
           "withCheck": "true"
         },
@@ -1575,7 +1777,9 @@
           "name": "runs_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -1647,8 +1851,12 @@
           "name": "members_workspace_id_workspaces_id_fk",
           "tableFrom": "members",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1656,8 +1864,12 @@
           "name": "members_user_id_users_id_fk",
           "tableFrom": "members",
           "tableTo": "users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1667,7 +1879,10 @@
         "members_workspace_user_unique": {
           "name": "members_workspace_user_unique",
           "nullsNotDistinct": false,
-          "columns": ["workspace_id", "user_id"]
+          "columns": [
+            "workspace_id",
+            "user_id"
+          ]
         }
       },
       "policies": {
@@ -1675,21 +1890,27 @@
           "name": "members_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"members\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "members_insert": {
           "name": "members_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"members\".\"workspace_id\") in ('owner', 'admin') and (\"members\".\"role\" <> 'owner' or app_workspace_role(\"members\".\"workspace_id\") = 'owner')"
         },
         "members_update": {
           "name": "members_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"members\".\"workspace_id\") in ('owner', 'admin') and (\"members\".\"role\" <> 'owner' or app_workspace_role(\"members\".\"workspace_id\") = 'owner')",
           "withCheck": "app_workspace_role(\"members\".\"workspace_id\") in ('owner', 'admin') and (\"members\".\"role\" <> 'owner' or app_workspace_role(\"members\".\"workspace_id\") = 'owner')"
         },
@@ -1697,21 +1918,27 @@
           "name": "members_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"members\".\"workspace_id\") in ('owner', 'admin') and (\"members\".\"role\" <> 'owner' or app_workspace_role(\"members\".\"workspace_id\") = 'owner')"
         },
         "members_definer_select": {
           "name": "members_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "members_definer_insert": {
           "name": "members_definer_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "withCheck": "true"
         }
       },
@@ -1756,7 +1983,9 @@
         "orgs_slug_unique": {
           "name": "orgs_slug_unique",
           "nullsNotDistinct": false,
-          "columns": ["slug"]
+          "columns": [
+            "slug"
+          ]
         }
       },
       "policies": {
@@ -1764,21 +1993,27 @@
           "name": "orgs_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_is_org_member(\"orgs\".\"id\")"
         },
         "orgs_definer_select": {
           "name": "orgs_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "orgs_definer_insert": {
           "name": "orgs_definer_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "withCheck": "true"
         }
       },
@@ -1831,7 +2066,9 @@
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": ["email"]
+          "columns": [
+            "email"
+          ]
         }
       },
       "policies": {
@@ -1839,14 +2076,18 @@
           "name": "users_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "\"users\".\"id\" = nullif(current_setting('app.user_id', true), '')::uuid or app_shares_workspace(\"users\".\"id\")"
         },
         "users_update_self": {
           "name": "users_update_self",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "\"users\".\"id\" = nullif(current_setting('app.user_id', true), '')::uuid",
           "withCheck": "\"users\".\"id\" = nullif(current_setting('app.user_id', true), '')::uuid"
         },
@@ -1854,14 +2095,18 @@
           "name": "users_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "users_definer_insert": {
           "name": "users_definer_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "withCheck": "true"
         }
       },
@@ -1924,8 +2169,12 @@
           "name": "workspaces_org_id_orgs_id_fk",
           "tableFrom": "workspaces",
           "tableTo": "orgs",
-          "columnsFrom": ["org_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1935,7 +2184,10 @@
         "workspaces_org_slug_unique": {
           "name": "workspaces_org_slug_unique",
           "nullsNotDistinct": false,
-          "columns": ["org_id", "slug"]
+          "columns": [
+            "org_id",
+            "slug"
+          ]
         }
       },
       "policies": {
@@ -1943,14 +2195,18 @@
           "name": "workspaces_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"workspaces\".\"id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "workspaces_update": {
           "name": "workspaces_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"workspaces\".\"id\") in ('owner', 'admin')",
           "withCheck": "app_workspace_role(\"workspaces\".\"id\") in ('owner', 'admin')"
         },
@@ -1958,14 +2214,18 @@
           "name": "workspaces_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "workspaces_definer_insert": {
           "name": "workspaces_definer_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "withCheck": "true"
         }
       },
@@ -2071,8 +2331,12 @@
           "name": "api_tokens_workspace_id_workspaces_id_fk",
           "tableFrom": "api_tokens",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2080,8 +2344,12 @@
           "name": "api_tokens_created_by_users_id_fk",
           "tableFrom": "api_tokens",
           "tableTo": "users",
-          "columnsFrom": ["created_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2091,7 +2359,9 @@
         "api_tokens_prefix_unique": {
           "name": "api_tokens_prefix_unique",
           "nullsNotDistinct": false,
-          "columns": ["prefix"]
+          "columns": [
+            "prefix"
+          ]
         }
       },
       "policies": {
@@ -2099,21 +2369,27 @@
           "name": "api_tokens_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"api_tokens\".\"workspace_id\") in ('owner', 'admin')"
         },
         "api_tokens_insert": {
           "name": "api_tokens_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"api_tokens\".\"workspace_id\") in ('owner', 'admin') and \"api_tokens\".\"created_by\" = nullif(current_setting('app.user_id', true), '')::uuid"
         },
         "api_tokens_update": {
           "name": "api_tokens_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"api_tokens\".\"workspace_id\") in ('owner', 'admin')",
           "withCheck": "app_workspace_role(\"api_tokens\".\"workspace_id\") in ('owner', 'admin')"
         },
@@ -2121,14 +2397,18 @@
           "name": "api_tokens_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "api_tokens_definer_update": {
           "name": "api_tokens_definer_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true",
           "withCheck": "true"
         },
@@ -2136,7 +2416,9 @@
           "name": "api_tokens_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -2251,8 +2533,12 @@
           "name": "github_installations_workspace_id_workspaces_id_fk",
           "tableFrom": "github_installations",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2260,8 +2546,12 @@
           "name": "github_installations_connected_by_users_id_fk",
           "tableFrom": "github_installations",
           "tableTo": "users",
-          "columnsFrom": ["connected_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "connected_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2271,7 +2561,10 @@
         "github_installations_workspace_installation_unique": {
           "name": "github_installations_workspace_installation_unique",
           "nullsNotDistinct": false,
-          "columns": ["workspace_id", "installation_id"]
+          "columns": [
+            "workspace_id",
+            "installation_id"
+          ]
         }
       },
       "policies": {
@@ -2279,21 +2572,27 @@
           "name": "github_installations_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"github_installations\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "github_installations_insert": {
           "name": "github_installations_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"github_installations\".\"workspace_id\") in ('owner', 'admin')"
         },
         "github_installations_update": {
           "name": "github_installations_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"github_installations\".\"workspace_id\") in ('owner', 'admin')",
           "withCheck": "app_workspace_role(\"github_installations\".\"workspace_id\") in ('owner', 'admin')"
         },
@@ -2301,21 +2600,27 @@
           "name": "github_installations_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"github_installations\".\"workspace_id\") in ('owner', 'admin')"
         },
         "github_installations_definer_select": {
           "name": "github_installations_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "github_installations_definer_delete": {
           "name": "github_installations_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -2410,8 +2715,12 @@
           "name": "mcp_connectors_workspace_id_workspaces_id_fk",
           "tableFrom": "mcp_connectors",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2419,8 +2728,12 @@
           "name": "mcp_connectors_created_by_users_id_fk",
           "tableFrom": "mcp_connectors",
           "tableTo": "users",
-          "columnsFrom": ["created_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2430,7 +2743,10 @@
         "mcp_connectors_workspace_name_unique": {
           "name": "mcp_connectors_workspace_name_unique",
           "nullsNotDistinct": false,
-          "columns": ["workspace_id", "name"]
+          "columns": [
+            "workspace_id",
+            "name"
+          ]
         }
       },
       "policies": {
@@ -2438,21 +2754,27 @@
           "name": "mcp_connectors_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"mcp_connectors\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "mcp_connectors_insert": {
           "name": "mcp_connectors_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"mcp_connectors\".\"workspace_id\") in ('owner', 'admin')"
         },
         "mcp_connectors_update": {
           "name": "mcp_connectors_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"mcp_connectors\".\"workspace_id\") in ('owner', 'admin')",
           "withCheck": "app_workspace_role(\"mcp_connectors\".\"workspace_id\") in ('owner', 'admin')"
         },
@@ -2460,21 +2782,27 @@
           "name": "mcp_connectors_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"mcp_connectors\".\"workspace_id\") in ('owner', 'admin')"
         },
         "mcp_connectors_definer_select": {
           "name": "mcp_connectors_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "mcp_connectors_definer_delete": {
           "name": "mcp_connectors_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -2534,8 +2862,12 @@
           "name": "workspace_settings_workspace_id_workspaces_id_fk",
           "tableFrom": "workspace_settings",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2547,21 +2879,27 @@
           "name": "workspace_settings_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"workspace_settings\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "workspace_settings_insert": {
           "name": "workspace_settings_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"workspace_settings\".\"workspace_id\") in ('owner', 'admin')"
         },
         "workspace_settings_update": {
           "name": "workspace_settings_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"workspace_settings\".\"workspace_id\") in ('owner', 'admin')",
           "withCheck": "app_workspace_role(\"workspace_settings\".\"workspace_id\") in ('owner', 'admin')"
         },
@@ -2569,14 +2907,18 @@
           "name": "workspace_settings_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "workspace_settings_definer_delete": {
           "name": "workspace_settings_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -2685,8 +3027,12 @@
           "name": "playbooks_workspace_id_workspaces_id_fk",
           "tableFrom": "playbooks",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2694,8 +3040,12 @@
           "name": "playbooks_created_by_users_id_fk",
           "tableFrom": "playbooks",
           "tableTo": "users",
-          "columnsFrom": ["created_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2705,7 +3055,11 @@
         "playbooks_workspace_key_version_unique": {
           "name": "playbooks_workspace_key_version_unique",
           "nullsNotDistinct": true,
-          "columns": ["workspace_id", "key", "version"]
+          "columns": [
+            "workspace_id",
+            "key",
+            "version"
+          ]
         }
       },
       "policies": {
@@ -2713,35 +3067,45 @@
           "name": "playbooks_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "\"playbooks\".\"workspace_id\" is null or app_workspace_role(\"playbooks\".\"workspace_id\") in ('owner', 'admin', 'operator', 'viewer')"
         },
         "playbooks_insert": {
           "name": "playbooks_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "\"playbooks\".\"workspace_id\" is not null and \"playbooks\".\"scope\" = 'workspace' and app_workspace_role(\"playbooks\".\"workspace_id\") in ('owner', 'admin', 'operator')"
         },
         "playbooks_definer_select": {
           "name": "playbooks_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "playbooks_definer_insert": {
           "name": "playbooks_definer_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "withCheck": "true"
         },
         "playbooks_definer_delete": {
           "name": "playbooks_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "\"playbooks\".\"workspace_id\" is not null"
         }
       },
@@ -2860,8 +3224,12 @@
           "name": "idempotency_keys_workspace_id_workspaces_id_fk",
           "tableFrom": "idempotency_keys",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2869,8 +3237,12 @@
           "name": "idempotency_keys_created_by_users_id_fk",
           "tableFrom": "idempotency_keys",
           "tableTo": "users",
-          "columnsFrom": ["created_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2878,7 +3250,10 @@
       "compositePrimaryKeys": {
         "idempotency_keys_pk": {
           "name": "idempotency_keys_pk",
-          "columns": ["workspace_id", "key"]
+          "columns": [
+            "workspace_id",
+            "key"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2887,21 +3262,27 @@
           "name": "idempotency_keys_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "idempotency_keys_definer_insert": {
           "name": "idempotency_keys_definer_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "withCheck": "true"
         },
         "idempotency_keys_definer_update": {
           "name": "idempotency_keys_definer_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true",
           "withCheck": "true"
         },
@@ -2909,7 +3290,9 @@
           "name": "idempotency_keys_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -3107,8 +3490,14 @@
           "name": "webhook_deliveries_endpoint_fk",
           "tableFrom": "webhook_deliveries",
           "tableTo": "webhook_endpoints",
-          "columnsFrom": ["endpoint_id", "workspace_id"],
-          "columnsTo": ["id", "workspace_id"],
+          "columnsFrom": [
+            "endpoint_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3116,8 +3505,14 @@
           "name": "webhook_deliveries_run_fk",
           "tableFrom": "webhook_deliveries",
           "tableTo": "runs",
-          "columnsFrom": ["run_id", "workspace_id"],
-          "columnsTo": ["id", "workspace_id"],
+          "columnsFrom": [
+            "run_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id",
+            "workspace_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3127,7 +3522,10 @@
         "webhook_deliveries_endpoint_event_unique": {
           "name": "webhook_deliveries_endpoint_event_unique",
           "nullsNotDistinct": false,
-          "columns": ["endpoint_id", "event_key"]
+          "columns": [
+            "endpoint_id",
+            "event_key"
+          ]
         }
       },
       "policies": {
@@ -3135,28 +3533,36 @@
           "name": "webhook_deliveries_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"webhook_deliveries\".\"workspace_id\") in ('owner', 'admin')"
         },
         "webhook_deliveries_definer_select": {
           "name": "webhook_deliveries_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "webhook_deliveries_definer_insert": {
           "name": "webhook_deliveries_definer_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "withCheck": "true"
         },
         "webhook_deliveries_definer_update": {
           "name": "webhook_deliveries_definer_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true",
           "withCheck": "true"
         },
@@ -3164,7 +3570,9 @@
           "name": "webhook_deliveries_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -3287,8 +3695,12 @@
           "name": "webhook_endpoints_workspace_id_workspaces_id_fk",
           "tableFrom": "webhook_endpoints",
           "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3296,8 +3708,12 @@
           "name": "webhook_endpoints_created_by_users_id_fk",
           "tableFrom": "webhook_endpoints",
           "tableTo": "users",
-          "columnsFrom": ["created_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3307,12 +3723,18 @@
         "webhook_endpoints_id_workspace_unique": {
           "name": "webhook_endpoints_id_workspace_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "workspace_id"]
+          "columns": [
+            "id",
+            "workspace_id"
+          ]
         },
         "webhook_endpoints_workspace_url_unique": {
           "name": "webhook_endpoints_workspace_url_unique",
           "nullsNotDistinct": false,
-          "columns": ["workspace_id", "url"]
+          "columns": [
+            "workspace_id",
+            "url"
+          ]
         }
       },
       "policies": {
@@ -3320,21 +3742,27 @@
           "name": "webhook_endpoints_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"webhook_endpoints\".\"workspace_id\") in ('owner', 'admin')"
         },
         "webhook_endpoints_insert": {
           "name": "webhook_endpoints_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "withCheck": "app_workspace_role(\"webhook_endpoints\".\"workspace_id\") in ('owner', 'admin') and \"webhook_endpoints\".\"created_by\" = nullif(current_setting('app.user_id', true), '')::uuid"
         },
         "webhook_endpoints_update": {
           "name": "webhook_endpoints_update",
           "as": "PERMISSIVE",
           "for": "UPDATE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"webhook_endpoints\".\"workspace_id\") in ('owner', 'admin')",
           "withCheck": "app_workspace_role(\"webhook_endpoints\".\"workspace_id\") in ('owner', 'admin')"
         },
@@ -3342,21 +3770,27 @@
           "name": "webhook_endpoints_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_app"],
+          "to": [
+            "delegate_app"
+          ],
           "using": "app_workspace_role(\"webhook_endpoints\".\"workspace_id\") in ('owner', 'admin')"
         },
         "webhook_endpoints_definer_select": {
           "name": "webhook_endpoints_definer_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         },
         "webhook_endpoints_definer_delete": {
           "name": "webhook_endpoints_definer_delete",
           "as": "PERMISSIVE",
           "for": "DELETE",
-          "to": ["delegate_definer"],
+          "to": [
+            "delegate_definer"
+          ],
           "using": "true"
         }
       },
@@ -3385,27 +3819,51 @@
     "public.approval_status": {
       "name": "approval_status",
       "schema": "public",
-      "values": ["pending", "approved", "rejected", "expired"]
+      "values": [
+        "pending",
+        "approved",
+        "rejected",
+        "expired"
+      ]
     },
     "public.audit_actor_type": {
       "name": "audit_actor_type",
       "schema": "public",
-      "values": ["user", "agent", "system"]
+      "values": [
+        "user",
+        "agent",
+        "system"
+      ]
     },
     "public.audit_decision": {
       "name": "audit_decision",
       "schema": "public",
-      "values": ["allow", "deny", "require_approval", "n/a"]
+      "values": [
+        "allow",
+        "deny",
+        "require_approval",
+        "n/a"
+      ]
     },
     "public.document_classification": {
       "name": "document_classification",
       "schema": "public",
-      "values": ["public", "internal", "confidential", "restricted"]
+      "values": [
+        "public",
+        "internal",
+        "confidential",
+        "restricted"
+      ]
     },
     "public.member_role": {
       "name": "member_role",
       "schema": "public",
-      "values": ["owner", "admin", "operator", "viewer"]
+      "values": [
+        "owner",
+        "admin",
+        "operator",
+        "viewer"
+      ]
     },
     "public.run_status": {
       "name": "run_status",
@@ -3422,7 +3880,11 @@
     "public.user_kind": {
       "name": "user_kind",
       "schema": "public",
-      "values": ["member", "guest", "agent"]
+      "values": [
+        "member",
+        "guest",
+        "agent"
+      ]
     }
   },
   "schemas": {},

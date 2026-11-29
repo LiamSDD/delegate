@@ -2,6 +2,7 @@ import {
   STUDIO_ARTIFACT_KINDS,
   STUDIO_BUDGETS,
   STUDIO_LIMITS,
+  type FileUsed,
   type SpecOp,
   type StudioInput,
   type StudioMissionDeps,
@@ -76,6 +77,12 @@ function plural(count: number, word: string): string {
   return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
 }
 
+function filesSummary(files: readonly FileUsed[]): string {
+  const facts = files.reduce((sum, file) => sum + file.facts, 0);
+  const used = files.filter((file) => file.facts > 0).length;
+  return `Read ${plural(files.length, "attached file")}: ${plural(facts, "fact")} from ${String(used)} reached the build`;
+}
+
 export function createStudioMission(build: StudioBuild): PlannedMission {
   const input = build.input;
   const capabilities = [...STUDIO_CAPABILITIES];
@@ -94,11 +101,13 @@ export function createStudioMission(build: StudioBuild): PlannedMission {
     "Loads the base version and writes the typed product brief.",
     async () => {
       await build.load();
+      const files = await build.readAttachments("brief");
+      const read = files === undefined ? "" : `${filesSummary(files.files)}. `;
       if (input.mode !== "create")
         return done(
           input.mode === "branch"
             ? "Loaded the version to branch from"
-            : "Loaded the version to change",
+            : `${read}Loaded the version to change`,
         );
       const unitId = build.briefUnitId();
       if (!build.isSettled(unitId)) await build.checkpoint(1);
@@ -115,9 +124,11 @@ export function createStudioMission(build: StudioBuild): PlannedMission {
           ];
       const written = `${plural(build.brief.requirements.length, "requirement")}, ${String(build.brief.unsupported.length)} out of scope`;
       return done(
-        unit.source === "model"
-          ? `Brief written by a model: ${written}`
-          : `Kept the scaffold's brief from the visitor's words: ${written}`,
+        `${read}${
+          unit.source === "model"
+            ? `Brief written by a model: ${written}`
+            : `Kept the scaffold's brief from the visitor's words: ${written}`
+        }`,
         artifacts,
       );
     },

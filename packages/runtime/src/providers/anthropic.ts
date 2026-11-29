@@ -100,7 +100,13 @@ function toAnthropicMessages(messages: readonly ChatMessage[]): MessageParam[] {
   for (const message of messages) {
     switch (message.role) {
       case "user":
-        append("user", [{ type: "text", text: message.content }]);
+        append("user", [
+          ...(message.images ?? []).map((image): ContentBlockParam => ({
+            type: "image",
+            source: { type: "base64", media_type: image.mediaType, data: image.base64 },
+          })),
+          { type: "text", text: message.content },
+        ]);
         break;
       case "tool":
         append("user", [

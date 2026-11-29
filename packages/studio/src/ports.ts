@@ -1,5 +1,6 @@
 import { type AiGatewayRequest, type AiGatewayResponse, type AiKeyRecord } from "./ai";
 import { type AppRuntime } from "./app";
+import { type AttachmentImageStore } from "./attachments";
 import { type KitCatalogue, type SpecIssue } from "./catalogue";
 import { type BrowserProbe, type PublishVerdict, type VerificationReport } from "./checks";
 import {
@@ -292,6 +293,7 @@ export interface StudioMissionDeps {
   quotas: QuotaStore;
   newId(): string;
   connectedGithubLogin?: string;
+  attachments?: AttachmentImageStore;
 }
 
 export interface CodeTemplates {

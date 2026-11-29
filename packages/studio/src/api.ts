@@ -1,10 +1,11 @@
 import { z } from "zod";
 
+import { AttachmentRefsSchema, RunFilesUsedSchema } from "./attachments";
 import { VerificationReportSchema } from "./checks";
 import { CSV_UPLOAD_LIMITS } from "./datasets";
 import { ArchetypeSchema, Sha256Schema, SlugSchema } from "./ids";
 import { STUDIO_LIMITS, STUDIO_RETENTION } from "./limits";
-import { CHANGE_KIND_ERROR, exactlyOneChange } from "./mission";
+import { ATTACHMENTS_NEED_REQUEST, CHANGE_KIND_ERROR, exactlyOneChange } from "./mission";
 import { SpecOpSchema } from "./ops";
 import { PublicationSchema } from "./ship";
 import { DatasetSchema, ProjectSpecSchema } from "./spec";
@@ -31,6 +32,7 @@ export const STUDIO_API = {
   aiKeys: (projectId: string) => `/api/studio/projects/${projectId}/ai-keys`,
   report: (slug: string) => `/api/studio/publications/${slug}/report`,
   publication: (slug: string) => `/api/studio/publications/${slug}`,
+  attachments: "/api/studio/attachments",
 } as const;
 
 export const STUDIO_API_ERROR_CODES = [
@@ -87,6 +89,7 @@ export const CreateProjectRequestSchema = z.strictObject({
   archetype: ArchetypeSchema.optional(),
   fromRunId: z.uuid().optional(),
   csv: CsvUploadSchema.optional(),
+  attachments: AttachmentRefsSchema.optional(),
 });
 export type CreateProjectRequest = z.infer<typeof CreateProjectRequestSchema>;
 
@@ -97,8 +100,12 @@ export const CreateChangeRequestSchema = z
     ops: z.array(SpecOpSchema).min(1).max(STUDIO_LIMITS.directEditOps).optional(),
     restoreVersionId: z.uuid().optional(),
     target: z.strictObject({ pageId: SlugSchema, blockId: SlugSchema.optional() }).optional(),
+    attachments: AttachmentRefsSchema.optional(),
   })
-  .refine(exactlyOneChange, { error: CHANGE_KIND_ERROR });
+  .refine(exactlyOneChange, { error: CHANGE_KIND_ERROR })
+  .refine((change) => change.attachments === undefined || change.request !== undefined, {
+    error: ATTACHMENTS_NEED_REQUEST,
+  });
 export type CreateChangeRequest = z.infer<typeof CreateChangeRequestSchema>;
 
 export const STUDIO_TIERS = ["guest", "connected", "member"] as const;
@@ -140,6 +147,10 @@ export const ProjectViewSchema = z.strictObject({
   preview: PreviewBundleSchema.nullable(),
   publications: z.array(PublicationSchema).max(20),
   allowance: StudioAllowanceSchema,
+  filesUsed: z
+    .array(RunFilesUsedSchema)
+    .max(STUDIO_RETENTION.connected.versionsPerProject)
+    .optional(),
 });
 export type ProjectView = z.infer<typeof ProjectViewSchema>;
 

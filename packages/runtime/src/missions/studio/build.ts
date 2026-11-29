@@ -6,6 +6,7 @@ import {
   StudioChecksReportedPayloadSchema,
   StudioVersionArtifactSchema,
   applyOps,
+  attachmentsRead,
   blockDefinition,
   fillCounts,
   generationMode,
@@ -30,8 +31,10 @@ import {
   type SpecOp,
   type StoreRefusal,
   type StudioChecksReportedPayload,
+  type StudioAttachmentsReadPayload,
   type StudioInput,
   type StudioMissionDeps,
+  type StudioStepId,
   type StudioVersionCommittedPayload,
   type UnitResult,
   type VerificationReport,
@@ -46,8 +49,10 @@ import { type ExistingArtifact } from "../../durable/checkpoints";
 import { countYields, sliceExpired } from "../../durable/yield";
 import { type RunEvent } from "../../events";
 import { type PromptFile } from "../../prompts";
+import { readAttachments } from "../../quarantine/attachments";
 import {
   DatasetScrubber,
+  type AttachedFiles,
   briefMessage,
   collectionsMessage,
   composeMessage,
@@ -80,6 +85,7 @@ import {
 import {
   CallLedger,
   hashOf,
+  observed,
   runModelUnit,
   studioUnitId,
   usageFromLog,
@@ -193,6 +199,7 @@ export class StudioBuild {
   private tables: Map<string, DatasetTable> | undefined;
   private compiled = new Map<string, Compiled>();
   private reports: Reported[] = [];
+  private attached: StudioAttachmentsReadPayload | undefined;
   outcome: StudioOutcome | undefined;
 
   constructor(options: StudioBuildOptions) {
@@ -216,6 +223,7 @@ export class StudioBuild {
       this.artifacts.set(artifact.artifactId, artifact);
     for (const event of options.priorEvents)
       if (event.type === "studio.checks.reported") this.reports.push({ payload: event.payload });
+    this.attached = attachmentsRead(options.priorEvents);
     const latest = this.latestArtifact(STUDIO_ARTIFACT_KINDS.checks);
     const lastReport = this.reports.at(-1);
     if (latest !== undefined && lastReport !== undefined)
@@ -298,6 +306,46 @@ export class StudioBuild {
       fit: "supported",
       source: "default",
     };
+  }
+
+  get attachedFiles(): AttachedFiles | undefined {
+    return this.attached;
+  }
+
+  async readAttachments(stepId: StudioStepId): Promise<StudioAttachmentsReadPayload | undefined> {
+    if (this.attached !== undefined) return this.attached;
+    const files = this.input.mode === "branch" ? undefined : this.input.attachments;
+    if (files === undefined) return undefined;
+    const ctx: RunContext = {
+      ...this.ctx,
+      emitter: observed(this.ctx.emitter, (usage) => {
+        this.ledger.record(usage);
+      }),
+    };
+    const payload = await readAttachments(ctx, {
+      stepId,
+      files,
+      readerPrompt: this.corePrompt("reader").body,
+      imageReaderPrompt: this.corePrompt("imageReader").body,
+      images: this.studio.attachments,
+    });
+    const event = {
+      runId: this.ctx.runId,
+      type: "studio.attachments.read" as const,
+      stepId,
+      payload,
+    };
+    this.log.push(event);
+    await this.ctx.emitter.emit(event);
+    this.attached = payload;
+    return payload;
+  }
+
+  private corePrompt(key: "reader" | "imageReader"): PromptFile {
+    const prompt = this.prompts[key];
+    if (prompt === undefined)
+      throw new FatalStepError("prompts_missing", `The ${key} prompt is not loaded`);
+    return prompt;
   }
 
   private words(): string {
@@ -421,6 +469,7 @@ export class StudioBuild {
         words: this.words(),
         spec: this.working,
         content: this.input.mode === "create" ? this.input.content : undefined,
+        attached: this.attached,
       }),
       schema: BriefAnswerSchema,
       maxTokens: STUDIO_LIMITS.unitOutputTokens,
@@ -482,7 +531,7 @@ export class StudioBuild {
         kind: "compose",
         purpose: "build",
         system: prompt.body,
-        user: `Task: pages and blocks.\n${composeMessage({ brief: this.brief, spec: this.working, catalogue })}`,
+        user: `Task: pages and blocks.\n${composeMessage({ brief: this.brief, spec: this.working, catalogue, attached: this.attached })}`,
         schema,
         maxTokens: STUDIO_LIMITS.unitOutputTokens,
         accept: (value) => {
@@ -566,6 +615,7 @@ export class StudioBuild {
         target: this.input.mode === "change" ? this.input.target : undefined,
         spec: this.working,
         catalogue,
+        attached: this.attached,
       }),
       schema,
       maxTokens: STUDIO_LIMITS.unitOutputTokens,
@@ -637,6 +687,7 @@ export class StudioBuild {
         ? { instruction: this.input.request }
         : {}),
       content: this.input.mode === "create" ? this.input.content : undefined,
+      attached: this.attached,
       scrub: this.scrubber(),
       showCurrent: fix || this.inBase(ref),
       ...(fix ? { failing } : {}),

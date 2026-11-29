@@ -106,7 +106,18 @@ function toWireMessages(request: ModelRequest): Record<string, unknown>[] {
 function toWireMessage(message: ChatMessage, echoReasoning: boolean): Record<string, unknown> {
   switch (message.role) {
     case "user":
-      return { role: "user", content: message.content };
+      return message.images === undefined || message.images.length === 0
+        ? { role: "user", content: message.content }
+        : {
+            role: "user",
+            content: [
+              ...message.images.map((image) => ({
+                type: "image_url",
+                image_url: { url: `data:${image.mediaType};base64,${image.base64}` },
+              })),
+              { type: "text", text: message.content },
+            ],
+          };
     case "tool":
       return { role: "tool", tool_call_id: message.toolCallId, content: message.content };
     case "assistant": {

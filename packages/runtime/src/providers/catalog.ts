@@ -94,6 +94,7 @@ export const CatalogModelSchema = z.strictObject({
   displayName: z.string().min(1),
   contextWindow: z.number().int().positive(),
   supportsTools: z.boolean(),
+  supportsImages: z.boolean().optional(),
   roles: z.array(ModelRoleSchema).min(1),
   price: ModelPriceSchema.optional(),
   unverified: z.boolean().optional(),

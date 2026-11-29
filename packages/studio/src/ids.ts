@@ -73,6 +73,7 @@ export const STUDIO_EVENT_TYPES = [
   "studio.embed.scanned",
   "studio.embed.activated",
   "studio.embed.revoked",
+  "studio.attachments.read",
 ] as const;
 export type StudioEventType = (typeof STUDIO_EVENT_TYPES)[number];
 

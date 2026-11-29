@@ -40,7 +40,20 @@ function toInput(messages: readonly ChatMessage[]): Record<string, unknown>[] {
   return messages.flatMap((message): Record<string, unknown>[] => {
     switch (message.role) {
       case "user":
-        return [{ role: "user", content: message.content }];
+        return message.images === undefined || message.images.length === 0
+          ? [{ role: "user", content: message.content }]
+          : [
+              {
+                role: "user",
+                content: [
+                  ...message.images.map((image) => ({
+                    type: "input_image",
+                    image_url: `data:${image.mediaType};base64,${image.base64}`,
+                  })),
+                  { type: "input_text", text: message.content },
+                ],
+              },
+            ];
       case "tool":
         return [
           { type: "function_call_output", call_id: message.toolCallId, output: message.content },

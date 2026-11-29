@@ -200,7 +200,12 @@ const stalledRow = z.object({
 });
 
 export interface SweepReport {
-  retention: { purgedRuns: number; expiredProjects: number; expiredPublications: number };
+  retention: {
+    purgedRuns: number;
+    expiredProjects: number;
+    expiredPublications: number;
+    expiredAttachments: number;
+  };
   stalled: { checked: number; continued: number; failed: number; skipped: boolean };
 }
 
@@ -211,10 +216,16 @@ export async function runRetentionSweep(app: AppDatabase): Promise<SweepReport["
     sql`select purged_runs, expired_projects, expired_publications from run_retention_sweep()`,
   );
   if (row === undefined) throw new Error("run_retention_sweep returned no row");
+  const [attachments] = await definerRows(
+    app,
+    z.object({ removed: z.coerce.number().int().nonnegative() }),
+    sql`select sweep_studio_attachments() as removed`,
+  );
   return {
     purgedRuns: row.purged_runs,
     expiredProjects: row.expired_projects,
     expiredPublications: row.expired_publications,
+    expiredAttachments: attachments?.removed ?? 0,
   };
 }
 

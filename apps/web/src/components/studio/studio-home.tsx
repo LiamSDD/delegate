@@ -9,12 +9,20 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { ModelPicker } from "@/components/model-picker/model-picker";
 import { isByokEnabled } from "@/flags";
 import { createStudioClient } from "@/lib/studio/api-client";
+import { ATTACHMENT_UI_COPY } from "@/lib/studio/attachments";
 import { archetypeLabel, expiryLabel, relativeTime } from "@/lib/studio/labels";
 import { errorNotice, WORKBENCH_COPY, type Notice } from "@/lib/studio/notices";
 import { listState } from "@/lib/studio/workbench-model";
 import { cn } from "@/lib/utils";
 
 import { actionButton, Chip, Eyebrow, useNow } from "../run/primitives";
+import {
+  AttachButton,
+  AttachmentChips,
+  DropOverlay,
+  useAttachments,
+  useFileDrop,
+} from "./attachments";
 import { CsvButton, CsvPreviewCard, useCsvPick } from "./csv-preview";
 import { StudioNotice } from "./notice";
 
@@ -37,9 +45,11 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
   const [modelError, setModelError] = useState<string | null>(null);
   const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null);
   const csv = useCsvPick();
+  const files = useAttachments(client);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const labelId = useId();
   const hintId = useId();
+  const rulesId = useId();
   const now = useNow(true, 30_000);
 
   const fetchList = useCallback(
@@ -65,11 +75,13 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
 
   const state = loaded.kind === "ready" ? listState(loaded.list) : null;
   const blocked = state?.create.kind === "at_limit" || state?.create.kind === "storage_full";
+  const drop = useFileDrop(files.add, blocked);
   const trimmed = brief.trim();
   const canSubmit =
     trimmed.length >= 3 &&
     !starting &&
     !blocked &&
+    !files.busy &&
     csv.state.kind !== "reading" &&
     csv.state.kind !== "invalid";
 
@@ -84,6 +96,7 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
       .createProject({
         brief: trimmed,
         ...(csv.state.kind === "ready" ? { csv: csv.state.preview.upload } : {}),
+        ...(files.refs.length === 0 ? {} : { attachments: files.refs }),
       })
       .then((result) => {
         if (result.ok) {
@@ -111,85 +124,105 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
 
       <section aria-labelledby={labelId} className="flex max-w-3xl flex-col gap-4">
         <div ref={setPanelHost} className="relative">
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              submit();
-            }}
-            className="group rounded-xl border border-border-strong bg-surface shadow-md transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft),var(--elevation-md)]"
-          >
-            <label id={labelId} htmlFor="studio-brief" className="sr-only">
-              Describe the site or app to build
-            </label>
-            <textarea
-              id="studio-brief"
-              ref={inputRef}
-              value={brief}
-              rows={3}
-              maxLength={STUDIO_LIMITS.briefChars}
-              onChange={(event) => {
-                setBrief(event.target.value);
-                setStartError(null);
+          <DropOverlay active={drop.dragging}>
+            <form
+              {...drop.handlers}
+              onSubmit={(event) => {
+                event.preventDefault();
+                submit();
               }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                  event.preventDefault();
-                  submit();
-                }
-              }}
-              placeholder="A site or a browser-only app, in your own words"
-              aria-describedby={hintId}
-              disabled={blocked}
-              className="block min-h-28 w-full resize-y rounded-t-xl bg-transparent px-5 pt-4 pb-2 text-lg text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
-            />
-            <div className="flex min-h-12 flex-wrap items-center gap-2 border-t border-border py-2 pr-2 pl-3">
-              <CsvButton
-                disabled={blocked}
-                onPick={(file) => {
-                  void csv.pick(file);
+              className="group rounded-xl border border-border-strong bg-surface shadow-md transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft),var(--elevation-md)]"
+            >
+              <label id={labelId} htmlFor="studio-brief" className="sr-only">
+                Describe the site or app to build
+              </label>
+              <textarea
+                id="studio-brief"
+                ref={inputRef}
+                value={brief}
+                rows={3}
+                maxLength={STUDIO_LIMITS.briefChars}
+                onChange={(event) => {
+                  setBrief(event.target.value);
+                  setStartError(null);
                 }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                    event.preventDefault();
+                    submit();
+                  }
+                }}
+                placeholder="A site or a browser-only app, in your own words"
+                aria-describedby={hintId}
+                disabled={blocked}
+                className="block min-h-28 w-full resize-y rounded-t-xl bg-transparent px-5 pt-4 pb-2 text-lg text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
               />
-              <span id={hintId} className="min-w-0 flex-1 truncate text-xs text-text-subtle">
-                {blocked ? "New projects are paused" : "Ctrl + Enter to build"}
-                <span className="font-mono tabular">
-                  {" "}
-                  · {brief.length}/{STUDIO_LIMITS.briefChars}
+              <div className="flex min-h-12 flex-wrap items-center gap-2 border-t border-border py-2 pr-2 pl-3">
+                <AttachButton
+                  disabled={blocked}
+                  onFiles={files.add}
+                  {...(files.items.length === 0 ? {} : { describedBy: rulesId })}
+                />
+                <CsvButton
+                  disabled={blocked}
+                  onPick={(file) => {
+                    void csv.pick(file);
+                  }}
+                />
+                <span id={hintId} className="min-w-0 flex-1 truncate text-xs text-text-subtle">
+                  {blocked
+                    ? "New projects are paused"
+                    : files.busy
+                      ? ATTACHMENT_UI_COPY.waiting
+                      : "Ctrl + Enter to build"}
+                  <span className="font-mono tabular">
+                    {" "}
+                    · {brief.length}/{STUDIO_LIMITS.briefChars}
+                  </span>
                 </span>
-              </span>
-              <div className="ml-auto flex min-w-0 max-w-full items-center gap-2">
-                {models ? (
-                  <div className="min-w-0 sm:max-w-64">
-                    <ModelPicker
-                      onError={setModelError}
-                      {...(panelHost === null ? {} : { panelHost })}
-                    />
-                  </div>
-                ) : null}
-                <button
-                  type="submit"
-                  aria-disabled={!canSubmit}
-                  className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
-                    canSubmit
-                      ? "bg-accent text-accent-fg hover:bg-accent/90"
-                      : "cursor-not-allowed bg-surface-2 text-text-subtle",
-                  )}
-                >
-                  {starting ? (
-                    <>
-                      <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-                      Building the scaffold…
-                    </>
-                  ) : (
-                    <>
-                      Build
-                      <CornerDownLeft className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    </>
-                  )}
-                </button>
+                <div className="ml-auto flex min-w-0 max-w-full items-center gap-2">
+                  {models ? (
+                    <div className="min-w-0 sm:max-w-64">
+                      <ModelPicker
+                        onError={setModelError}
+                        {...(panelHost === null ? {} : { panelHost })}
+                      />
+                    </div>
+                  ) : null}
+                  <button
+                    type="submit"
+                    aria-disabled={!canSubmit}
+                    className={cn(
+                      "inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
+                      canSubmit
+                        ? "bg-accent text-accent-fg hover:bg-accent/90"
+                        : "cursor-not-allowed bg-surface-2 text-text-subtle",
+                    )}
+                  >
+                    {starting ? (
+                      <>
+                        <RefreshCw
+                          className="size-3.5 motion-safe:animate-spin"
+                          aria-hidden="true"
+                        />
+                        Building the scaffold…
+                      </>
+                    ) : (
+                      <>
+                        Build
+                        <CornerDownLeft
+                          className="size-3.5"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
-            </div>
-          </form>
+            </form>
+          </DropOverlay>
+          <AttachmentChips items={files.items} onRemove={files.remove} rulesId={rulesId} />
         </div>
         <CsvPreviewCard state={csv.state} onClear={csv.clear} />
         {modelError === null ? null : (

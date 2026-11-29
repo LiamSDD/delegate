@@ -6,8 +6,23 @@ export interface ToolCall {
   argumentsJson: string;
 }
 
+export const IMAGE_INPUT_MEDIA_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+] as const;
+export type ImageInputMediaType = (typeof IMAGE_INPUT_MEDIA_TYPES)[number];
+
+export interface ImageInput {
+  mediaType: ImageInputMediaType;
+  base64: string;
+}
+
+export const IMAGE_INPUT_TOKENS = 1_600;
+
 export type ChatMessage =
-  | { role: "user"; content: string }
+  | { role: "user"; content: string; images?: readonly ImageInput[] }
   | {
       role: "assistant";
       content: string;
@@ -79,6 +94,12 @@ export interface CallTimeouts {
 export interface StreamOptions {
   signal?: AbortSignal;
   timeouts?: CallTimeouts;
+}
+
+export function requestImages(messages: readonly ChatMessage[]): number {
+  let count = 0;
+  for (const message of messages) if (message.role === "user") count += message.images?.length ?? 0;
+  return count;
 }
 
 export interface ModelProvider {

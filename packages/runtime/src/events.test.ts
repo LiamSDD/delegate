@@ -498,6 +498,33 @@ const samples: Record<RunEvent["type"], unknown> = {
     type: "studio.embed.revoked",
     payload: { embedId: "00000000-0000-4000-8000-000000000020" },
   },
+  "studio.attachments.read": {
+    type: "studio.attachments.read",
+    payload: {
+      files: [
+        {
+          sha256: "c".repeat(64),
+          name: "menu.pdf",
+          mediaType: "application/pdf",
+          kind: "document",
+          format: "PDF",
+          bytes: 12_000,
+          status: "read",
+          charsUsed: 1_200,
+          facts: 1,
+          injectionSuspected: false,
+        },
+      ],
+      facts: [
+        {
+          file: "c".repeat(64),
+          claim: "The cafe opens at 8am.",
+          quote: "Open daily from 8am",
+          trust: "untrusted",
+        },
+      ],
+    },
+  },
   "integration.resume.requested": {
     type: "integration.resume.requested",
     payload: {
@@ -575,9 +602,9 @@ function build(bodies: unknown[]): RunEvent[] {
 }
 
 describe("RunEvent", () => {
-  it("lists exactly the forty-nine event types", () => {
-    expect(RUN_EVENT_TYPES).toHaveLength(49);
-    expect(new Set(RUN_EVENT_TYPES).size).toBe(49);
+  it("lists exactly the fifty event types", () => {
+    expect(RUN_EVENT_TYPES).toHaveLength(50);
+    expect(new Set(RUN_EVENT_TYPES).size).toBe(50);
     expect(Object.keys(samples).sort()).toEqual([...RUN_EVENT_TYPES].sort());
   });
 

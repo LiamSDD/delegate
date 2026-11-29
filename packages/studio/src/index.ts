@@ -7,6 +7,7 @@ export * from "./spec";
 export * from "./catalogue";
 export * from "./app";
 export * from "./datasets";
+export * from "./attachments";
 export * from "./budget";
 export * from "./ops";
 export * from "./mission";
