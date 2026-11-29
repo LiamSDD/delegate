@@ -438,6 +438,45 @@ export function createDbStudioStore(db: Database, scope: StudioScope): StudioSto
       );
       return found.map((row) => withoutSpec(toVersionWithSpec(row)));
     },
+    moveHead(projectId, move) {
+      return guarded(async (tx) => {
+        if (!isUuid(projectId) || !isUuid(move.versionId) || !isUuid(move.expectedHeadId))
+          return refuse("not_found");
+        const current = await liveProject(tx, projectId);
+        if (current?.status !== "active") return refuse("not_found");
+        if (current.headVersionId !== move.expectedHeadId) return refuse("stale_parent");
+        const moved = await rows(
+          z.object({ id: z.uuid() }),
+          tx,
+          sql`update studio_projects p
+              set head_version_id = v.id,
+                  name = left(coalesce(nullif(btrim(v.spec->>'name'), ''), p.name), 80),
+                  updated_at = now()
+              from studio_versions v
+              where p.id = ${projectId}::uuid and ${LIVE} and p.status = 'active'
+                and v.id = ${move.versionId}::uuid and v.project_id = p.id
+                and p.head_version_id = ${move.expectedHeadId}::uuid
+                and (
+                  p.active_run_id is null
+                  or exists (
+                    select 1 from runs r
+                    where r.id = p.active_run_id and r.status in ('completed', 'failed')
+                  )
+                  or not exists (select 1 from runs r where r.id = p.active_run_id)
+                )
+              returning p.id`,
+        );
+        if (moved.length === 0) {
+          const again = await liveProject(tx, projectId);
+          if (again?.headVersionId !== move.expectedHeadId) return refuse("stale_parent");
+          if ((await versionById(tx, projectId, move.versionId)) === null)
+            return refuse("not_found");
+          return refuse("run_active");
+        }
+        const project = await liveProject(tx, projectId);
+        return project === null ? refuse("not_found") : { ok: true, value: project };
+      });
+    },
     putBlob(projectId, blob) {
       if (sha256Hex(blob.bytes) !== blob.sha256)
         return Promise.reject(new Error("A studio blob must be named by the SHA-256 of its bytes"));

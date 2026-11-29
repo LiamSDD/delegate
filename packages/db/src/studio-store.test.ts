@@ -388,6 +388,48 @@ describe.each(KINDS)("the studio store contract on %s", (_name, make) => {
     );
   });
 
+  it("moves the head back and forward without making a version, and refuses stale or foreign moves", async () => {
+    const h = await make();
+    const { projectId, runId, spec, version } = await seeded(h);
+    const next = await h.store.commitVersion(
+      newVersion(projectId, runId, renamed(spec, "Paws, second"), version.id),
+    );
+    if (!next.ok) throw new Error(next.refusal);
+    const back = await h.store.moveHead(projectId, {
+      versionId: version.id,
+      expectedHeadId: next.value.id,
+    });
+    expect(back).toMatchObject({
+      ok: true,
+      value: { headVersionId: version.id, name: spec.name, versions: 2 },
+    });
+    expect((await h.store.headVersion(projectId))?.id).toBe(version.id);
+    expect(await h.store.listVersions(projectId)).toHaveLength(2);
+    expect(
+      await h.store.moveHead(projectId, {
+        versionId: next.value.id,
+        expectedHeadId: next.value.id,
+      }),
+    ).toEqual({ ok: false, refusal: "stale_parent" });
+    const other = await seeded(h, "Other");
+    expect(
+      await h.store.moveHead(projectId, {
+        versionId: other.version.id,
+        expectedHeadId: version.id,
+      }),
+    ).toEqual({ ok: false, refusal: "not_found" });
+    const forward = await h.store.moveHead(projectId, {
+      versionId: next.value.id,
+      expectedHeadId: version.id,
+    });
+    expect(forward).toMatchObject({ ok: true, value: { headVersionId: next.value.id } });
+    const running = await h.run();
+    expect((await h.store.claimRun(projectId, running)).ok).toBe(true);
+    expect(
+      await h.store.moveHead(projectId, { versionId: version.id, expectedHeadId: next.value.id }),
+    ).toEqual({ ok: false, refusal: "run_active" });
+  });
+
   it("refuses a parent from another project", async () => {
     const h = await make();
     const mine = await seeded(h);
@@ -671,6 +713,47 @@ describe.each(KINDS)("the studio store contract on %s", (_name, make) => {
 });
 
 describe("the Postgres studio store beyond the shared contract", () => {
+  it("refuses a head that is not one of the project's own versions, even in raw SQL", async () => {
+    const tenant = await asAppLogin(db, () => createGuestWorkspace(db));
+    const store = asLogin(createDbStudioStore(db, tenant));
+    const runId = (
+      await asAppLogin(db, () =>
+        withTenant(db, tenant.userId, (tx) =>
+          tx
+            .insert(runs)
+            .values({ workspaceId: tenant.workspaceId, mission: "studio", input: {} })
+            .returning({ id: runs.id }),
+        ),
+      )
+    )[0]?.id;
+    if (runId === undefined) throw new Error("run not created");
+    const ids = [randomUUID(), randomUUID()];
+    const versions: string[] = [];
+    for (const id of ids) {
+      expect((await store.createProject({ id, name: "Paws", archetype: "landing" })).ok).toBe(true);
+      const committed = await store.commitVersion(
+        newVersion(id, runId, sampleSpec(id), null, { status: "scaffold", checks: null }),
+      );
+      if (!committed.ok) throw new Error(committed.refusal);
+      versions.push(committed.value.id);
+    }
+    const failure: unknown = await asAppLogin(db, () =>
+      withTenant(db, tenant.userId, (tx) =>
+        tx.execute(
+          sql`update studio_projects set head_version_id = ${versions[1] ?? ""}::uuid
+              where id = ${ids[0] ?? ""}::uuid`,
+        ),
+      ),
+    ).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    const cause = failure instanceof Error ? failure.cause : null;
+    expect(cause instanceof Error ? cause.message : String(failure)).toMatch(/its own versions/);
+    expect((await store.getProject(ids[0] ?? ""))?.headVersionId).toBe(versions[0]);
+  });
+
   it("frees a claim whose run already finished, and only then", async () => {
     const h = await dbHarness();
     const { projectId } = await seeded(h);

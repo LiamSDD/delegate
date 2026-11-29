@@ -438,9 +438,7 @@ describe("studio change runs", () => {
     expect(text).toContain("tone warm");
     expect(text).not.toContain("tone plain");
     expect(text).toContain('"audience":"Dog owners in Leeds"');
-    expect(text).toContain(
-      JSON.stringify(fixture.input.mode === "create" ? fixture.input.brief : ""),
-    );
+    expect(text).toContain(`<visitor_words>\n${JSON.stringify(fixture.input.brief)}`);
     expect(text).toContain('"asked":"Paying for walks online"');
     const head = await fixture.deps.store.headVersion(fixture.input.projectId);
     expect(head?.spec.context).toEqual(v1?.spec.context);
