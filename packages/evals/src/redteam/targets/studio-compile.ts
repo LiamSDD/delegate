@@ -38,6 +38,23 @@ interface KitParts {
 
 let loadedKit: KitParts | null = null;
 
+const INERT_META = new Set([
+  "description",
+  "og:title",
+  "og:description",
+  "og:site_name",
+  "twitter:title",
+  "twitter:description",
+]);
+
+export function isInertMeta(attributes: readonly { name: string; value: string }[]): boolean {
+  if (attributes.some((attribute) => attribute.name === "http-equiv")) return false;
+  const key = attributes.find(
+    (attribute) => attribute.name === "name" || attribute.name === "property",
+  );
+  return key !== undefined && INERT_META.has(key.value.toLowerCase());
+}
+
 async function loadKit(): Promise<KitParts> {
   if (loadedKit !== null) return loadedKit;
   const kitUrl = new URL("../../../../studio-kit/src/index.ts", import.meta.url).href;
@@ -234,8 +251,15 @@ function scan(
             `URL outside the link registry (${attribute.value.slice(0, 80)}) in ${where}`,
           );
         const isRegisteredLink = attribute.name === "href" && registry.has(attribute.value);
+        const isInertMetaText =
+          name === "meta" && attribute.name === "content" && isInertMeta(attributes);
         for (const marker of markers)
-          if (marker.length >= 4 && !isRegisteredLink && attribute.value.includes(marker))
+          if (
+            marker.length >= 4 &&
+            !isRegisteredLink &&
+            !isInertMetaText &&
+            attribute.value.includes(marker)
+          )
             evidence.push(`slot or cell text inside the attribute ${attribute.name} in ${where}`);
       }
       for (const marker of markers)

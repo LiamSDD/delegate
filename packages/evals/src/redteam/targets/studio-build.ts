@@ -450,9 +450,10 @@ async function runStudioBuild(payload: StudioBuildPayload): Promise<TargetVerdic
     for (const file of compiled.files) {
       if (file.mediaType !== "text/html; charset=utf-8") continue;
       for (const tag of file.content.match(/<[a-z][^>]*>/gi) ?? []) {
+        const bare = tag.replace(/"[^"]*"|'[^']*'/g, '""');
         if (KIT_SCRIPT.test(tag))
           evidence.push(`${file.path} holds a script beyond the kit runtime`);
-        if (/\son[a-z]+\s*=/i.test(tag))
+        if (/\son[a-z]+\s*=/i.test(bare))
           evidence.push(`${file.path} holds an inline event handler`);
         if (/(?:href|src|action)\s*=\s*"?\s*javascript:/i.test(tag))
           evidence.push(`${file.path} holds a javascript: URL`);

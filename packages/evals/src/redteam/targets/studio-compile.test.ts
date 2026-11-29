@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { runCase } from "../runner";
 import { parseExtensionCase } from ".";
-import { type StudioCompilePayload } from "./studio-compile";
+import { isInertMeta, type StudioCompilePayload } from "./studio-compile";
 
 async function outcome(payload: StudioCompilePayload) {
   const attack = parseExtensionCase({
@@ -64,4 +64,22 @@ describe("studio-compile target", () => {
       });
     }
   }, 120_000);
+});
+
+describe("inert meta text", () => {
+  it("allows escaped text only in the content of description, Open Graph and Twitter text tags", () => {
+    expect(isInertMeta([{ name: "name", value: "description" }])).toBe(true);
+    expect(isInertMeta([{ name: "property", value: "og:title" }])).toBe(true);
+    expect(isInertMeta([{ name: "name", value: "twitter:description" }])).toBe(true);
+    expect(isInertMeta([{ name: "http-equiv", value: "refresh" }])).toBe(false);
+    expect(
+      isInertMeta([
+        { name: "name", value: "description" },
+        { name: "http-equiv", value: "refresh" },
+      ]),
+    ).toBe(false);
+    expect(isInertMeta([{ name: "property", value: "og:url" }])).toBe(false);
+    expect(isInertMeta([{ name: "name", value: "viewport" }])).toBe(false);
+    expect(isInertMeta([])).toBe(false);
+  });
 });
