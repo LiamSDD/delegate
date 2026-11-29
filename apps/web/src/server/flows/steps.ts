@@ -8,7 +8,7 @@ import {
   type StepConfig,
   type StepNode,
 } from "@/lib/flows/graph";
-import { type FlowScope, renderTemplate, renderValue } from "@/lib/flows/template";
+import { type FlowScope, renderBody, renderTemplate, renderValue } from "@/lib/flows/template";
 
 import type { AppDatabase } from "../db";
 import type { GuestSession } from "../session";
@@ -164,7 +164,7 @@ async function httpStep(
   const headers: Record<string, string> = {};
   for (const header of config.headers) headers[header.name] = renderTemplate(header.value, scope);
   for (const [name, value] of Object.entries(ctx.secrets.headers ?? {})) headers[name] = value;
-  const body = config.method === "GET" ? null : renderTemplate(config.body, scope);
+  const body = config.method === "GET" ? null : renderBody(config.body, scope);
   if (
     body !== null &&
     body !== "" &&
@@ -385,7 +385,7 @@ export function stepInput(node: StepNode, scope: FlowScope): Record<string, unkn
         method: config.method,
         url: renderTemplate(config.url, scope),
         headers: [...config.headers.map((header) => header.name), ...config.secretHeaders],
-        body: config.method === "GET" ? null : renderTemplate(config.body, scope),
+        body: config.method === "GET" ? null : renderBody(config.body, scope),
       };
     case "notify":
       return { channel: config.channel, text: renderTemplate(config.text, scope) };

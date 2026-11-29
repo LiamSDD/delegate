@@ -64,3 +64,25 @@ export function templateRoots(template: string): string[] {
   }
   return [...roots];
 }
+
+function renderJsonValue(value: unknown, scope: FlowScope): unknown {
+  if (typeof value === "string") return renderValue(value, scope) ?? null;
+  if (Array.isArray(value)) return value.map((item) => renderJsonValue(item, scope));
+  if (typeof value === "object" && value !== null)
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, renderJsonValue(entry, scope)]),
+    );
+  return value;
+}
+
+export function renderBody(template: string, scope: FlowScope): string {
+  const trimmed = template.trim();
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    try {
+      return JSON.stringify(renderJsonValue(JSON.parse(trimmed) as unknown, scope));
+    } catch {
+      return renderTemplate(template, scope);
+    }
+  }
+  return renderTemplate(template, scope);
+}
