@@ -997,7 +997,7 @@ function StepEditor({
         <Field
           label="Wait (seconds)"
           htmlFor={id("seconds")}
-          hint="Up to 7 days. Long waits release the worker and resume from the queue."
+          hint="Up to one week. Long waits release the worker and resume from the queue."
         >
           <input
             id={id("seconds")}

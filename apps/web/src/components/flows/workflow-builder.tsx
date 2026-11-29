@@ -323,7 +323,7 @@ export function WorkflowBuilder({
             <button
               key={kind}
               type="button"
-              className={quietButton}
+              className={`${quietButton} shrink-0 whitespace-nowrap`}
               onClick={() => {
                 addStep(kind);
               }}
@@ -334,7 +334,7 @@ export function WorkflowBuilder({
         </div>
       </div>
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <WorkflowCanvas
           graph={graph}
           selectedId={selectedId}

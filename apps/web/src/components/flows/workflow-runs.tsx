@@ -195,7 +195,7 @@ function RunDetail({
                 {note}
               </p>
             ))}
-            <div className="grid min-w-0 gap-2 md:grid-cols-2">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-1">
                 <span className="text-2xs tracking-label text-text-subtle uppercase">Input</span>
                 <Json value={step.input} />
