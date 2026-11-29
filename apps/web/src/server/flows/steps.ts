@@ -199,6 +199,11 @@ async function httpStep(
   });
 }
 
+function workflowName(scope: FlowScope): string {
+  const name = (scope.workflow as { name?: unknown } | undefined)?.name;
+  return typeof name === "string" ? name : "update";
+}
+
 function notificationBody(
   channel: "slack" | "discord" | "webhook",
   text: string,
@@ -227,11 +232,7 @@ async function notifyStep(
     if (config.to === null) throw new StepFailure("The email step has no recipient.");
     await ctx.deps.email.send({
       to: config.to,
-      subject:
-        `Workflow: ${String((scope.workflow as { name?: unknown } | undefined)?.name ?? "update")}`.slice(
-          0,
-          200,
-        ),
+      subject: `Workflow: ${workflowName(scope)}`.slice(0, 200),
       text,
     });
     return done({ channel: "email", delivered: true });

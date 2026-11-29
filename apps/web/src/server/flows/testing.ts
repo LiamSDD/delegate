@@ -34,9 +34,10 @@ function sse(text: string): Response {
 }
 
 export function fakeModelFetch(reply: ModelReply): typeof fetch {
-  return async (input, init) => {
+  return (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
-    if (!url.startsWith("https://fake.test/")) return new Response("not found", { status: 404 });
+    if (!url.startsWith("https://fake.test/"))
+      return Promise.resolve(new Response("not found", { status: 404 }));
     const body = JSON.parse(typeof init?.body === "string" ? init.body : "{}") as {
       messages?: { role: string; content: unknown }[];
     };
@@ -47,11 +48,13 @@ export function fakeModelFetch(reply: ModelReply): typeof fetch {
       )
       .join("\n");
     const answer = reply(prompt);
-    if (typeof answer === "string") return sse(answer);
-    return new Response(JSON.stringify({ error: { message: "upstream failed" } }), {
-      status: answer.status,
-      headers: { "content-type": "application/json" },
-    });
+    if (typeof answer === "string") return Promise.resolve(sse(answer));
+    return Promise.resolve(
+      new Response(JSON.stringify({ error: { message: "upstream failed" } }), {
+        status: answer.status,
+        headers: { "content-type": "application/json" },
+      }),
+    );
   };
 }
 

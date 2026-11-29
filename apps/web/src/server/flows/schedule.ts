@@ -43,8 +43,8 @@ export async function fireTaskTick(
   const owner = await ownerOf(app, "task", id);
   if (owner === null) return "missing";
   const task = await readTask(app, owner, id);
-  if (task === null || task.spec.schedule === null) return "missing";
-  const schedule = task.spec.schedule;
+  const schedule = task?.spec.schedule ?? null;
+  if (task === null || schedule === null) return "missing";
   if (task.nextRunAt?.getTime() !== dueAt.getTime()) return "stale";
   const now = deps.now();
   if (dueAt.getTime() > now.getTime()) {

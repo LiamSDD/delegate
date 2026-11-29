@@ -112,7 +112,7 @@ function fieldSchema(type: (typeof OUTPUT_FIELD_TYPES)[number]): z.ZodType {
     case "string":
       return z.string().max(20_000);
     case "number":
-      return z.number().finite();
+      return z.number();
     case "boolean":
       return z.boolean();
     case "list":

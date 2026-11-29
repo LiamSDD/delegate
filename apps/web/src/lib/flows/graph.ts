@@ -170,8 +170,8 @@ export type StepConfig = z.infer<typeof StepConfigSchema>;
 export type StepKind = StepConfig["kind"];
 
 const PositionSchema = z.strictObject({
-  x: z.number().finite().min(-100_000).max(100_000),
-  y: z.number().finite().min(-100_000).max(100_000),
+  x: z.number().min(-100_000).max(100_000),
+  y: z.number().min(-100_000).max(100_000),
 });
 
 export const TriggerNodeSchema = z.strictObject({

@@ -35,7 +35,7 @@ function readString(source: string, start: number): { value: string; end: number
       continue;
     }
     if (char === quote) return { value, end: index + 1 };
-    value += char;
+    value += char ?? "";
   }
   throw new ExpressionError("A quoted string is not closed.");
 }
@@ -220,7 +220,8 @@ function truthy(value: unknown): boolean {
 
 function looseEqual(left: unknown, right: unknown): boolean {
   if (left === right) return true;
-  if (left === undefined || right === undefined) return left == null && right == null;
+  if (left === undefined || right === undefined)
+    return (left === undefined || left === null) && (right === undefined || right === null);
   if (typeof left === "number" && typeof right === "string") return String(left) === right;
   if (typeof left === "string" && typeof right === "number") return left === String(right);
   if (typeof left === "object" && typeof right === "object")

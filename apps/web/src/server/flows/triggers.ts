@@ -125,7 +125,7 @@ export async function fireMessageWorkflows(
     workflows,
     (workflow) => {
       const trigger = triggered(workflow, "message");
-      if (trigger === null || !trigger.sources.includes(info.source)) return null;
+      if (trigger?.sources.includes(info.source) !== true) return null;
       return {
         message: info.message,
         source: info.source,

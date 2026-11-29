@@ -553,7 +553,7 @@ export async function resolveEntry(app: AppDatabase, token: string): Promise<Ent
   if (identity === null) return null;
   const session = { userId: identity.userId, workspaceId: identity.workspaceId };
   const workflow = await readWorkflow(app, session, identity.workflowId);
-  if (workflow === null || !workflow.enabled) return null;
+  if (workflow?.enabled !== true) return null;
   return { app, session, workflow };
 }
 
@@ -631,7 +631,7 @@ function fieldSchema(field: FormField): z.ZodType<string | number | null> {
     field.type === "email"
       ? z.email().max(254)
       : field.type === "number"
-        ? z.coerce.number().finite()
+        ? z.coerce.number()
         : z
             .string()
             .trim()

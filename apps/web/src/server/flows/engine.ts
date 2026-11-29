@@ -287,7 +287,7 @@ export async function processWorkflowRun(
     }
     return "busy";
   }
-  let outcome: ProcessOutcome = "yielded";
+  let outcome: ProcessOutcome;
   try {
     if (run.status === "queued" || run.startedAt === null)
       await updateWorkflowRun(app.db, session, run.id, {
@@ -354,7 +354,7 @@ export async function processWorkflowRun(
         outcome = await finish(handle, "failed", "The workflow graph points at a missing step.");
         break;
       }
-      const fresh = action.resume === null || !action.resume.started;
+      const fresh = action.resume?.started !== true;
       const result = await executeNode(
         handle,
         state,
