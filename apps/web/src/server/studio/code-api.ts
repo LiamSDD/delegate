@@ -593,7 +593,13 @@ export async function handleSandboxUsage(
   env: Env = process.env,
 ): Promise<Response> {
   const started = await beginCodeRequest(request, deps, env, false);
-  if (started instanceof Response) return started;
+  if (started instanceof Response) {
+    if (started.status !== 503) return started;
+    return Response.json(
+      { usage: null, message: STUDIO_CODE_COPY.sandboxUnavailable, templates: [] },
+      { headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } },
+    );
+  }
   const { studio, code } = started;
   const usage = await code.meter.usage(studio.session.workspaceId, code.tier);
   return Response.json(

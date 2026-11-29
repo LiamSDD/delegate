@@ -124,6 +124,21 @@ describe("code tier API", () => {
     }
   });
 
+  it("reports an unavailable sandbox as a plain answer, not a server error", async () => {
+    const wired = wire({ unavailable: true });
+    const response = await handleSandboxUsage(
+      studioTestRequest("/api/studio/code/usage"),
+      wired.deps,
+      STUDIO_ON,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      usage: null,
+      message: STUDIO_CODE_COPY.sandboxUnavailable,
+      templates: [],
+    });
+  });
+
   it("offers the kit and charges nothing when the sandbox or the code tier is unavailable", async () => {
     const wired = wire({ unavailable: true });
     const response = await create(wired);

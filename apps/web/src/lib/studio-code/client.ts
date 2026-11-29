@@ -64,7 +64,7 @@ export const CodeTemplateOptionSchema = z.object({
 export type CodeTemplateOption = z.infer<typeof CodeTemplateOptionSchema>;
 
 export const CodeUsageSchema = z.object({
-  usage: SandboxUsageSchema,
+  usage: SandboxUsageSchema.nullable(),
   message: z.string().nullable(),
   templates: z.array(CodeTemplateOptionSchema).max(12).optional(),
 });
