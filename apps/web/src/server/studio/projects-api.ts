@@ -24,7 +24,9 @@ import {
   STUDIO_QUOTAS,
   STUDIO_RETENTION,
   tierLimits,
+  VersionFilesSchema,
   VersionViewSchema,
+  servedFiles,
   type ChangeRequest,
   type CompileResult,
   type DatasetTables,
@@ -909,6 +911,45 @@ export async function handleRunDraft(
         deps.now?.() ?? new Date(),
         runId,
       ),
+    }),
+    opened.headers,
+  );
+}
+
+function utf8(file: { encoding: "utf8" | "base64"; content: string }): string {
+  return file.encoding === "utf8"
+    ? file.content
+    : new TextDecoder("utf-8", { fatal: false }).decode(Buffer.from(file.content, "base64"));
+}
+
+export async function handleVersionFiles(
+  request: Request,
+  projectId: string,
+  versionId: string,
+  deps: ApiDeps,
+  env: Env = process.env,
+): Promise<Response> {
+  const opened = await open(request, deps, env, false);
+  if (opened instanceof Response) return opened;
+  const version = await versionOf(opened, projectId, versionId);
+  if (version instanceof Response) return version;
+  const { compiled } = await compileVersion(opened.parts, version);
+  if (!compiled.ok)
+    return studioError(409, "invalid_request", PROJECT_COPY.compileFailed, {
+      headers: opened.headers,
+    });
+  return respond(
+    200,
+    VersionFilesSchema.parse({
+      versionId: version.id,
+      outputHash: compiled.manifest.outputHash,
+      files: servedFiles(compiled.files).map((file) => ({
+        path: file.path,
+        mediaType: file.mediaType,
+        sha256: file.sha256,
+        bytes: file.bytes,
+        content: utf8(file),
+      })),
     }),
     opened.headers,
   );

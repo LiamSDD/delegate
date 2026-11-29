@@ -15,6 +15,7 @@ import {
   STUDIO_RETENTION,
   StudioApiErrorSchema,
   VerificationReportSchema,
+  VersionFilesSchema,
   VersionViewSchema,
   type ProjectStarted,
   type ProjectView,
@@ -44,6 +45,7 @@ import {
   handleMoveHead,
   handleRunDraft,
   handleUploadDataset,
+  handleVersionFiles,
 } from "./projects-api";
 import { previewContentOutcome } from "./preview-api";
 import { studioStore } from "./store";
@@ -828,36 +830,37 @@ describe("the thread's own words, undo and redo, and the live draft", () => {
     await drain(deps);
     const before = await view(owner, started.projectId, deps);
     const head = before.head;
-    if (head === null || head.parentVersionId === null) throw new Error("no built head");
+    const parentId = head?.parentVersionId ?? null;
+    if (head === null || parentId === null) throw new Error("no built head");
     const back = await move(owner, deps, started.projectId, {
-      versionId: head.parentVersionId,
+      versionId: parentId,
       expectedHeadId: head.id,
     });
     expect(back.status).toBe(200);
     const undone = ProjectViewSchema.parse(await back.json());
-    expect(undone.head?.id).toBe(head.parentVersionId);
+    expect(undone.head?.id).toBe(parentId);
     expect(undone.versions).toHaveLength(before.versions.length);
     expect(undone.project.versions).toBe(before.project.versions);
     const stale = await move(owner, deps, started.projectId, {
-      versionId: head.parentVersionId,
+      versionId: parentId,
       expectedHeadId: head.id,
     });
     expect(stale.status).toBe(409);
     expect((await errorOf(stale)).message).toContain("Reload to see the latest version");
     const foreign = await move(owner, deps, started.projectId, {
       versionId: randomUUID(),
-      expectedHeadId: head.parentVersionId,
+      expectedHeadId: parentId,
     });
     expect(foreign.status).toBe(404);
     const forward = await move(owner, deps, started.projectId, {
       versionId: head.id,
-      expectedHeadId: head.parentVersionId,
+      expectedHeadId: parentId,
     });
     expect(forward.status).toBe(200);
     expect(ProjectViewSchema.parse(await forward.json()).head?.id).toBe(head.id);
     const stranger = await guest();
     const theirs = await move(stranger, deps, started.projectId, {
-      versionId: head.parentVersionId,
+      versionId: parentId,
       expectedHeadId: head.id,
     });
     expect(theirs.status).toBe(404);
@@ -976,6 +979,42 @@ describe("reads", () => {
     expect(shown.manifest.kitVersion).toBe(shown.version.kitVersion);
     expect(shown.report?.browser).toBe("not_reported");
     expect(shown.preview.versionId).toBe(started.scaffoldVersionId);
+  });
+
+  it("answers the exact served files of a version for the code view, and nothing export-only", async () => {
+    const owner = await guest();
+    const deps = apiDeps(recordingRunner().runner);
+    const started = await created(owner, deps);
+    const response = await handleVersionFiles(
+      call(
+        `/api/studio/projects/${started.projectId}/versions/${started.scaffoldVersionId}/files`,
+        owner,
+      ),
+      started.projectId,
+      started.scaffoldVersionId,
+      deps,
+      STUDIO_ON,
+    );
+    expect(response.status).toBe(200);
+    const listed = VersionFilesSchema.parse(await response.json());
+    const paths = listed.files.map((file) => file.path);
+    expect(paths).toContain("index.html");
+    expect(paths).not.toContain("site.json");
+    const home = listed.files.find((file) => file.path === "index.html");
+    expect(home?.content.startsWith("<!doctype html>")).toBe(true);
+    expect(home?.bytes).toBe(new TextEncoder().encode(home?.content ?? "").byteLength);
+    const stranger = await guest();
+    const refused = await handleVersionFiles(
+      call(
+        `/api/studio/projects/${started.projectId}/versions/${started.scaffoldVersionId}/files`,
+        stranger,
+      ),
+      started.projectId,
+      started.scaffoldVersionId,
+      deps,
+      STUDIO_ON,
+    );
+    expect(refused.status).toBe(404);
   });
 
   it("attaches a browser report for display only and never stores it", async () => {

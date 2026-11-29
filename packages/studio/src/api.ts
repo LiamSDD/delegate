@@ -16,6 +16,8 @@ import { SpecOpSchema } from "./ops";
 import { PublicationSchema } from "./ship";
 import { DatasetSchema, ProjectSpecSchema } from "./spec";
 import {
+  FileMediaTypeSchema,
+  FilePathSchema,
   PreviewBundleSchema,
   ProjectManifestSchema,
   ProjectSchema,
@@ -40,6 +42,8 @@ export const STUDIO_API = {
   publication: (slug: string) => `/api/studio/publications/${slug}`,
   attachments: "/api/studio/attachments",
   head: (projectId: string) => `/api/studio/projects/${projectId}/head`,
+  files: (projectId: string, versionId: string) =>
+    `/api/studio/projects/${projectId}/versions/${versionId}/files`,
   draft: (projectId: string, runId: string) =>
     `/api/studio/projects/${projectId}/runs/${runId}/draft`,
   enhance: "/api/studio/enhance",
@@ -72,6 +76,31 @@ export function runRequestOf(runId: string, input: StudioInput): RunRequest {
     ...(input.target === undefined ? {} : { scoped: true }),
   };
 }
+
+export const BrowserProbeReportSchema = z.strictObject({
+  report: VerificationReportSchema,
+  label: z.string().min(1).max(80),
+  note: z.string().min(1).max(400),
+  stored: z.literal(false),
+});
+export type BrowserProbeReport = z.infer<typeof BrowserProbeReportSchema>;
+
+export const VersionFilesSchema = z.strictObject({
+  versionId: z.uuid(),
+  outputHash: Sha256Schema,
+  files: z
+    .array(
+      z.strictObject({
+        path: FilePathSchema,
+        mediaType: FileMediaTypeSchema,
+        sha256: Sha256Schema,
+        bytes: z.number().int().nonnegative(),
+        content: z.string(),
+      }),
+    )
+    .max(STUDIO_LIMITS.outputFiles),
+});
+export type VersionFiles = z.infer<typeof VersionFilesSchema>;
 
 export const DraftPreviewSchema = z.strictObject({
   runId: z.uuid(),
