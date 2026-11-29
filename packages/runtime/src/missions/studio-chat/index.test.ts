@@ -23,6 +23,7 @@ import {
   WITHHELD,
   draftStudioPlan,
   enhanceStudioRequest,
+  plainText,
   streamStudioChat,
   type StudioProjectContext,
 } from "./index";
@@ -200,6 +201,12 @@ describe("studio request improvement", () => {
     expect(user).toContain("dog walking site leeds, take payments");
     expect(user).toContain("<out_of_scope>");
     expect(prompts.studioEnhance.version).toBe(1);
+  });
+
+  it("keeps the suggestion plain text when the model answers in markdown", () => {
+    expect(plainText("**Home page**: hero and `prices`\n## Contact\nA __booking__ form")).toBe(
+      "Home page: hero and prices\nContact\nA booking form",
+    );
   });
 
   it("answers honestly when the model gives no usable answer", async () => {

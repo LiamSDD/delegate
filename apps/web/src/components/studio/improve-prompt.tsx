@@ -154,7 +154,7 @@ export function ImproveSuggestion({
         onChange={(event) => {
           prompt.edit(event.target.value);
         }}
-        className="field field-area min-h-24 text-sm leading-6"
+        className="field field-area max-h-72 min-h-24 text-sm leading-6 field-sizing-content"
       />
       {state.notes.length === 0 ? null : (
         <ul id={notesId} className="flex flex-col gap-0.5 text-xs text-text-muted">

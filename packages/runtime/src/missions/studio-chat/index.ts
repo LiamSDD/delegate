@@ -370,6 +370,15 @@ export async function draftStudioPlan(options: {
   }
 }
 
+export function plainText(text: string): string {
+  return text
+    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+    .replace(/__([^_\n]+)__/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .trim();
+}
+
 export const EnhanceAnswerSchema = z
   .object({
     text: lenientText(ENHANCE_LIMITS.outputChars),
@@ -377,7 +386,7 @@ export const EnhanceAnswerSchema = z
   })
   .transform((answer) =>
     EnhanceResponseSchema.parse({
-      text: answer.text,
+      text: plainText(answer.text),
       notes: answer.notes
         .map((note) => note.trim().slice(0, 160))
         .filter((note) => note !== "")
