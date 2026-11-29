@@ -205,7 +205,7 @@ A subscription is an ordinary endpoint: the URL rules and the limit of 5 above a
 - Answer with any `2xx` within **10 seconds**. Do the real work after you have answered.
 - Anything else (another status, a redirect, a timeout, a connection error) is a failed attempt. Delegate retries after **1 minute, 5 minutes, 30 minutes, 2 hours and 8 hours**: six attempts in all, then the delivery is marked failed. A `Retry-After` header on your answer can lengthen a wait, up to a day.
 - Delivery is **at least once**. A retry carries the same `id` and body with a new timestamp and signature.
-- Delegate runs on serverless functions without a queue. The first attempt is made right after the event happens. A retry that has become due is sent on the workspace's next API request or visit to the Webhooks page, so on a workspace that has gone quiet a retry can be later than the schedule above. The delivery log shows when the next attempt is due.
+- The first attempt is made right after the event happens. Each retry is queued for its time on the same queue as workflow schedules (Vercel Queues on the hosted app, an in-process timer when self-hosting), and a due retry is also sent on the workspace's next API request or visit to the Webhooks page. If the queue is unavailable, a retry on a quiet workspace can be later than the schedule above. The delivery log shows when the next attempt is due.
 - **Settings → Webhooks** lists the last 50 deliveries: status, attempts, last response code and the next attempt time. Of your endpoint's response Delegate keeps at most 200 characters, with e-mail addresses, long tokens and other personal data redacted; the response body is not stored.
 
 ## Rotating a secret

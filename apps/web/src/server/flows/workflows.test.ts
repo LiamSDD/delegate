@@ -26,7 +26,7 @@ import {
 import { cancelWorkflowRun, processWorkflowRun } from "./engine";
 import { createFlowHttp } from "./http";
 import { delaySecondsUntil, type FlowMessage, vercelFlowQueue } from "./queue";
-import { fireWorkflowTick } from "./schedule";
+import { fireWorkflowTick, processFlowMessage } from "./schedule";
 import {
   agentSpec,
   flowTestApi,
@@ -698,6 +698,25 @@ describe("workflow schedules", () => {
     expect(
       delaySecondsUntil(new Date(clock.now().getTime() + 30 * 86_400_000), clock.now().getTime()),
     ).toBe(604_680);
+    const retryAt = "2026-11-29T11:00:00.000Z";
+    await queue.enqueue(
+      { kind: "webhook", workspaceId: session.workspaceId, userId: session.userId, dueAt: retryAt },
+      new Date(retryAt),
+    );
+    expect(sends.at(-1)?.idempotencyKey).toBe(
+      `flows-webhook:${session.workspaceId}:${String(Date.parse(retryAt))}`,
+    );
+    expect(
+      await processFlowMessage(
+        {
+          kind: "webhook",
+          workspaceId: session.workspaceId,
+          userId: session.userId,
+          dueAt: retryAt,
+        },
+        deps,
+      ),
+    ).toBe("nothing_due");
 
     expect(await fireWorkflowTick(app, workflow.id, new Date("2026-11-29T10:15:00Z"), deps)).toBe(
       "early",

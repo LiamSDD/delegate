@@ -40,6 +40,10 @@ async function wakeInProcess(message: FlowMessage): Promise<void> {
   await processFlowMessage(message, flowDeps({ ...apiDeps(), schedule: detached }));
 }
 
+export function flowQueueFromEnv(env: Record<string, string | undefined> = process.env): FlowQueue {
+  return defaultFlowQueue(wakeInProcess, env);
+}
+
 export function flowDeps(
   api: ApiDeps,
   env: Record<string, string | undefined> = process.env,

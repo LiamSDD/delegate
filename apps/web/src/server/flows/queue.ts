@@ -16,13 +16,20 @@ export const FlowMessageSchema = z.discriminatedUnion("kind", [
     id: z.uuid(),
     dueAt: z.iso.datetime({ offset: true }),
   }),
+  z.strictObject({
+    kind: z.literal("webhook"),
+    workspaceId: z.uuid(),
+    userId: z.uuid(),
+    dueAt: z.iso.datetime({ offset: true }),
+  }),
 ]);
 export type FlowMessage = z.infer<typeof FlowMessageSchema>;
 
 export function flowMessageKey(message: FlowMessage): string {
-  return message.kind === "run"
-    ? `flows-run:${message.runId}:${String(message.wake)}`
-    : `flows-tick:${message.target}:${message.id}:${String(Date.parse(message.dueAt))}`;
+  if (message.kind === "run") return `flows-run:${message.runId}:${String(message.wake)}`;
+  if (message.kind === "webhook")
+    return `flows-webhook:${message.workspaceId}:${String(Date.parse(message.dueAt))}`;
+  return `flows-tick:${message.target}:${message.id}:${String(Date.parse(message.dueAt))}`;
 }
 
 export interface FlowQueue {

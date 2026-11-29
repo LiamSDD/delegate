@@ -481,7 +481,7 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
       <Section
         id="webhook-deliveries"
         title="Recent deliveries"
-        lede={`The last 50 deliveries with their outcome. A failed attempt is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 8 hours, ${overview.maxAttempts} attempts in all. There is no background queue: a retry that is due is sent on this workspace's next API request or visit to this page. Only a short, redacted excerpt of each response is kept.`}
+        lede={`The last 50 deliveries with their outcome. A failed attempt is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 8 hours, ${overview.maxAttempts} attempts in all. Each retry is queued for its time, and a retry that is due is also sent on this workspace's next API request or visit to this page. Only a short, redacted excerpt of each response is kept.`}
         actions={
           <button
             type="button"
