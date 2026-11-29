@@ -41,7 +41,13 @@ export default async function StudioProjectPage({
   const code =
     guest === null ? null : await findCodeProjectPage(guest.app, guest.session, projectId);
   if (code !== null)
-    return <CodeProjectView page={code} embeds={isStudioEnabled(process.env, "embeds")} />;
+    return (
+      <CodeProjectView
+        page={code}
+        embeds={isStudioEnabled(process.env, "embeds")}
+        hosting={isStudioEnabled(process.env, "hosting")}
+      />
+    );
   const version = (await searchParams).version;
   const initialVersionId =
     typeof version === "string" && z.uuid().safeParse(version).success ? version : null;

@@ -14,6 +14,7 @@ import type { MissionRunner } from "../mission-runner";
 import type { RunRegistry } from "../run-registry";
 import { createRunRecord, type Execution, type RunContext } from "../runs";
 import type { GuestSession } from "../session";
+import { autoDeployAfterRun } from "./hosting";
 import { studioError, type StudioSession } from "./http";
 
 export type StudioRunRequest =
@@ -86,6 +87,14 @@ export async function scheduleStudioRun(
 ): Promise<void> {
   const { ctx, request, input } = run;
   const missionDeps = deps.studio === undefined ? undefined : await deps.studio(app, ctx);
+  const session = { userId: ctx.userId, workspaceId: ctx.workspaceId };
+  const onSettled =
+    request.missionId === STUDIO_SHIP_MISSION_ID
+      ? options.onSettled
+      : async () => {
+          await options.onSettled?.();
+          await autoDeployAfterRun(app, session, "kit", input);
+        };
   deps.schedule(() =>
     executeRun({
       app,
@@ -97,7 +106,7 @@ export async function scheduleStudioRun(
       autoApprovePlan: true,
       lease: createDbLease(app, ctx),
       ...(missionDeps === undefined ? {} : { studio: missionDeps }),
-      ...(options.onSettled === undefined ? {} : { onSettled: options.onSettled }),
+      ...(onSettled === undefined ? {} : { onSettled }),
       ...(request.missionId === STUDIO_SHIP_MISSION_ID
         ? {
             ...(request.awaitShipApproval === undefined

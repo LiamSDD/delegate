@@ -29,6 +29,7 @@ import type { GuestSession } from "../session";
 import { studioCodeMissionDeps } from "./code-deps";
 import { isCodeTierReady } from "./code-store";
 import { quotaTake } from "./create-project";
+import { autoDeployAfterRun } from "./hosting";
 import {
   guardStudio,
   studioClientAddress,
@@ -277,7 +278,15 @@ async function startCodeRun(
       autoApprovePlan: true,
       lease: createDbLease(studio.app, ctx),
       studioCode: code,
-      ...(options.onSettled === undefined ? {} : { onSettled: options.onSettled }),
+      onSettled: async () => {
+        await options.onSettled?.();
+        await autoDeployAfterRun(
+          studio.app,
+          { userId: studio.session.userId, workspaceId: studio.session.workspaceId },
+          "code",
+          input,
+        );
+      },
     }),
   );
   return { runId };

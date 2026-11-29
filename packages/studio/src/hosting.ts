@@ -160,3 +160,50 @@ export function deployProjectName(name: string, projectId: string): string {
 export function isApprovedVersion(tier: HostingTier, status: string): boolean {
   return tier === "kit" ? status === "checked" : status === "verified";
 }
+
+export const PREVIEW_KINDS = ["in_place", "sandbox", "none"] as const;
+
+export const ProjectHostingSchema = z.strictObject({
+  tier: HostingTierSchema,
+  projectId: z.uuid(),
+  projectName: z.string().min(1).max(200),
+  deployable: z.boolean(),
+  previewKind: z.enum(PREVIEW_KINDS),
+  connection: HostingConnectionSchema.nullable(),
+  target: DeployTargetSchema.nullable(),
+  envNames: z.array(z.string().max(200)).max(100),
+  deploys: z.array(DeployRecordSchema).max(50),
+  preview: PreviewRecordSchema.nullable(),
+  head: z
+    .strictObject({ id: z.uuid(), number: z.number().int().nonnegative(), approved: z.boolean() })
+    .nullable(),
+});
+export type ProjectHosting = z.infer<typeof ProjectHostingSchema>;
+
+export const DeployDetailSchema = z.strictObject({
+  deploy: DeployRecordSchema,
+  logs: z.array(LogLineSchema).max(400),
+});
+export type DeployDetail = z.infer<typeof DeployDetailSchema>;
+
+export const RuntimeLogsSchema = z.strictObject({
+  logs: z.array(LogLineSchema).max(400),
+});
+
+export const DomainListSchema = z.strictObject({
+  defaultUrl: z.string().max(2048).nullable(),
+  domains: z.array(DomainViewSchema).max(50),
+});
+export type DomainList = z.infer<typeof DomainListSchema>;
+
+export const PreviewStateSchema = z.strictObject({
+  preview: PreviewRecordSchema.nullable(),
+  logs: z.array(LogLineSchema).max(400),
+});
+export type PreviewState = z.infer<typeof PreviewStateSchema>;
+
+export const HostingSettingsSchema = z.strictObject({
+  available: z.boolean(),
+  connection: HostingConnectionSchema.nullable(),
+});
+export type HostingSettings = z.infer<typeof HostingSettingsSchema>;

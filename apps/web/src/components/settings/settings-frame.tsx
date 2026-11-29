@@ -6,8 +6,10 @@ import {
   type InteropFeature,
   isByokEnabled,
   isInteropEnabled,
+  isStudioEnabled,
   type ByokEnv,
   type InteropEnv,
+  type StudioEnv,
 } from "@/flags";
 import { cn } from "@/lib/utils";
 
@@ -56,8 +58,14 @@ export const INTEGRATIONS_SETTINGS_PAGE = {
   summary: "Setup for n8n, OpenClaw, Cursor, Copilot Studio and the other agent builders.",
 } as const;
 
+export const HOSTING_SETTINGS_PAGE = {
+  href: "/settings/hosting",
+  label: "Hosting",
+  summary: "Connect your own Vercel account so each project can go live at a permanent address.",
+} as const;
+
 export function visibleSettingsPages(
-  env: ByokEnv & InteropEnv = process.env,
+  env: ByokEnv & InteropEnv & StudioEnv = process.env,
   interop: Readonly<Record<InteropFeature, boolean>> = INTEROP,
 ): readonly { href: string; label: string; summary: string }[] {
   const [overview, connections, ...rest] = SETTINGS_PAGES;
@@ -68,6 +76,7 @@ export function visibleSettingsPages(
     overview,
     ...(isByokEnabled(env) ? [MODELS_SETTINGS_PAGE] : []),
     connections,
+    ...(isStudioEnabled(env, "hosting") ? [HOSTING_SETTINGS_PAGE] : []),
     ...integrations,
     ...rest,
   ];

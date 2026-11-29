@@ -29,6 +29,8 @@ import { cn } from "@/lib/utils";
 
 import { actionButton, Chip, useNow } from "../run/primitives";
 import { AiPanel } from "../studio-ai/ai-panel";
+import { DeployPanel } from "../studio-hosting/deploy-panel";
+import { AutoDeployNotes } from "../studio-hosting/thread-notes";
 import { ShipPanel } from "../studio-ship/ship-panel";
 import { CompareView } from "./compare-view";
 import { DataTab } from "./data-tab";
@@ -47,9 +49,10 @@ export interface WorkbenchFeatures {
   pullRequests: boolean;
   embeds?: boolean;
   publicLinks?: boolean;
+  hosting?: boolean;
 }
 
-type RightTab = "checks" | "ai" | "ship" | "files" | "data" | "trace";
+type RightTab = "checks" | "ai" | "ship" | "deploy" | "files" | "data" | "trace";
 type Area = "thread" | "preview" | "panel";
 type Loaded =
   { kind: "loading" } | { kind: "error"; notice: Notice } | { kind: "ready"; view: ProjectView };
@@ -408,6 +411,7 @@ export function Workbench({
     },
     { id: "ai", label: "AI" },
     { id: "ship", label: "Ship" },
+    ...(features.hosting === true ? [{ id: "deploy" as const, label: "Deploy" }] : []),
     { id: "files", label: "Files" },
     { id: "data", label: "Data" },
     { id: "trace", label: "Trace" },
@@ -603,6 +607,13 @@ export function Workbench({
                 <>
                   {live}
                   {failure}
+                  {features.hosting === true ? (
+                    <AutoDeployNotes
+                      tier="kit"
+                      projectId={projectId}
+                      refreshKey={head?.id ?? null}
+                    />
+                  ) : null}
                 </>
               }
             >
@@ -699,7 +710,7 @@ export function Workbench({
             />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-            {(["checks", "ai", "ship", "files", "data", "trace"] as const).map((tab) => (
+            {rightTabs.map(({ id: tab }) => (
               <StudioTabPanel key={tab} group="studio-inspect" id={tab} active={rightTab === tab}>
                 {tab === "checks" ? (
                   <ChecksTab
@@ -718,6 +729,8 @@ export function Workbench({
                     embeds={features.embeds === true}
                     publicLinks={features.publicLinks === true}
                   />
+                ) : tab === "deploy" ? (
+                  <DeployPanel tier="kit" projectId={projectId} />
                 ) : tab === "files" ? (
                   <FilesTab version={selectedView} parent={parentEntry} />
                 ) : tab === "data" ? (
