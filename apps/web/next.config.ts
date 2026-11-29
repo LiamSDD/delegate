@@ -19,14 +19,31 @@ export const PUBLIC_HOST_SECURITY_HEADERS: readonly { key: string; value: string
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
 
-export function publicHostName(value: string | undefined): string | null {
-  const trimmed = value?.trim();
-  if (trimmed === undefined || trimmed === "") return null;
+type Env = Record<string, string | undefined>;
+
+function parsedOrigin(value: string): URL | null {
   try {
-    return new URL(trimmed).hostname;
+    return new URL(value);
   } catch {
     return null;
   }
+}
+
+export function publicHostName(value: string | undefined, env: Env = process.env): string | null {
+  const trimmed = value?.trim().replace(/\/$/, "").toLowerCase();
+  if (trimmed === undefined || trimmed === "") return null;
+  const url = parsedOrigin(trimmed);
+  if (url?.pathname !== "/" || url.search !== "" || url.username !== "") return null;
+  const local =
+    env.NODE_ENV !== "production" &&
+    url.protocol === "http:" &&
+    ["localhost", "127.0.0.1"].includes(url.hostname);
+  if (!local && (url.protocol !== "https:" || url.port !== "")) return null;
+  const app = env.VERCEL_PROJECT_PRODUCTION_URL?.trim().toLowerCase().split(/[/:]/)[0] ?? "";
+  const host = url.hostname;
+  if (app !== "" && (host === app || host.endsWith(`.${app}`) || app.endsWith(`.${host}`)))
+    return null;
+  return host;
 }
 
 interface HeaderRule {
@@ -36,8 +53,11 @@ interface HeaderRule {
   missing?: { type: "host"; value: string }[];
 }
 
-export function securityHeaderRules(publicOrigin: string | undefined): HeaderRule[] {
-  const host = publicHostName(publicOrigin);
+export function securityHeaderRules(
+  publicOrigin: string | undefined,
+  env: Env = process.env,
+): HeaderRule[] {
+  const host = publicHostName(publicOrigin, env);
   if (host === null) return [{ source: "/:path*", headers: [...STATIC_SECURITY_HEADERS] }];
   const exact = [{ type: "host" as const, value: host.replaceAll(".", "\\.") }];
   return [

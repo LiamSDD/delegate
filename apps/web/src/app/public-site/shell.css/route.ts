@@ -1,5 +1,7 @@
 import { cssResponse } from "@delegate/public-sites/site";
 
-export function GET() {
-  return cssResponse();
+import { offPublicHost } from "@/lib/public-host";
+
+export function GET(request: Request) {
+  return offPublicHost(request) ?? cssResponse();
 }

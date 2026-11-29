@@ -33,15 +33,35 @@ export function publicHost(env: Env): string | null {
     appOrigin: deploymentOrigin(env),
     production: env.NODE_ENV === "production",
   });
-  return config.enabled ? new URL(config.origin).host : null;
+  return config.enabled ? normalizeHost(new URL(config.origin).host) : null;
 }
 
-export function requestHost(request: NextRequest): string {
-  return (request.headers.get("host") ?? request.nextUrl.host).trim().toLowerCase();
+export function normalizeHost(value: string): string {
+  return value.trim().toLowerCase().replace(/:443$/, "").replace(/\.$/, "");
+}
+
+export function requestHost(request: Request): string {
+  return normalizeHost(request.headers.get("host") ?? new URL(request.url).host);
+}
+
+function decoded(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
 }
 
 export function isPublicSitePath(pathname: string): boolean {
-  return pathname === PUBLIC_SITE_PREFIX || pathname.startsWith(`${PUBLIC_SITE_PREFIX}/`);
+  return [pathname, decoded(pathname)].some((candidate) => {
+    const path = candidate.toLowerCase();
+    return path === PUBLIC_SITE_PREFIX || path.startsWith(`${PUBLIC_SITE_PREFIX}/`);
+  });
+}
+
+export function offPublicHost(request: Request, env: Env = process.env): Response | null {
+  const host = publicHost(env);
+  return host !== null && requestHost(request) === host ? null : notFoundResponse();
 }
 
 export function isPublicPath(pathname: string): boolean {
