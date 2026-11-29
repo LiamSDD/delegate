@@ -10,7 +10,10 @@ import { WELL_KNOWN_REWRITES } from "../../../next.config";
 
 import { INTEROP } from "@/flags";
 
+import { AgentSpecSchema } from "@delegate/runtime";
+
 import type { InteropSwitch } from "../agents/api";
+import { agentStore } from "../agents/store";
 import { createApiToken } from "../api-tokens";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import { updateAutomation } from "../workspace-settings";
@@ -185,6 +188,57 @@ describe("A2A cards", () => {
       deps(),
     );
     expect(missing.status).toBe(404);
+  });
+});
+
+describe("A2A agent trigger", () => {
+  it("reaches an agent over A2A only when its A2A trigger is on", async () => {
+    const owner = await workspace();
+    const store = agentStore(app, owner.session);
+    const base = {
+      instructions: "Answer briefly.",
+      roles: { main: "worker" },
+      tools: [],
+      knowledge: [],
+      evals: [],
+      approvals: { sideEffects: "ask" },
+    };
+    const closed = await store.create(
+      AgentSpecSchema.parse({
+        ...base,
+        name: "Closed",
+        slug: "closed",
+        triggers: [{ kind: "manual" }],
+      }),
+    );
+    const open = await store.create(
+      AgentSpecSchema.parse({
+        ...base,
+        name: "Open",
+        slug: "open",
+        triggers: [{ kind: "manual" }, { kind: "a2a" }],
+      }),
+    );
+    const card = (ref: string) =>
+      handleAgentCard(
+        new Request(`${ORIGIN}/a2a/${ref}/.well-known/agent-card.json`, {
+          headers: { authorization: `Bearer ${owner.token}` },
+        }),
+        ref,
+        deps(),
+      );
+    expect((await card(closed.id)).status).toBe(404);
+    expect((await card(open.id)).status).toBe(200);
+    const send = (agentId: string) =>
+      handleA2aRequest(
+        rpc(`/a2a/${agentId}`, "SendMessage", userMessage("Hello"), owner.token, {
+          "a2a-version": "1.0",
+        }),
+        { kind: "agent", ref: agentId },
+        deps(),
+      );
+    const refused = await send(closed.id);
+    expect(refused.status).toBe(404);
   });
 });
 

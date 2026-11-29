@@ -11,7 +11,7 @@ export const BUILDER_COPY = {
   saveFirst: "Save the agent to try it. The test chat always runs the saved version.",
   webhook:
     "Other systems start this agent with a POST and its own trigger token. Create the token after saving; it is shown once.",
-  a2a: "Other agents reach it over the A2A protocol once that endpoint is switched on for this deployment.",
+  a2a: "Other agents reach it over the A2A protocol with an API token of this workspace. Off: its agent card and A2A address answer 404.",
   triggersOff:
     "Schedule and webhook triggers are saved with the agent but do not start runs on this deployment yet.",
   invalid: "Fix these fields to save:",

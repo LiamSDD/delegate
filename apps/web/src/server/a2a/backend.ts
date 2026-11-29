@@ -164,6 +164,10 @@ async function authenticated(
   return { app, session, origin };
 }
 
+export function acceptsA2a(spec: { triggers: readonly { kind: string }[] }): boolean {
+  return spec.triggers.some((trigger) => trigger.kind === "a2a");
+}
+
 export async function handleAgentCard(
   request: Request,
   ref: string,
@@ -175,6 +179,8 @@ export async function handleAgentCard(
   if (auth instanceof Response) return auth;
   try {
     const agent = await readAgent(auth.app, auth.session, ref.slice(0, 64));
+    if (!acceptsA2a(agent.spec))
+      return httpError(404, "No agent with that id is visible to this token.");
     const card = agentCardFor(
       { id: agent.id, slug: agent.slug, description: agent.spec.description, spec: agent.spec },
       auth.origin,
@@ -212,7 +218,7 @@ async function resolveTarget(
   if (!agentsEnabled(interop)) return null;
   try {
     const agent = await readAgent(app, session, target.ref.slice(0, 64));
-    return agent.status === "active"
+    return agent.status === "active" && acceptsA2a(agent.spec)
       ? { kind: "agent", agentId: agent.id, slug: agent.slug }
       : null;
   } catch (error) {
