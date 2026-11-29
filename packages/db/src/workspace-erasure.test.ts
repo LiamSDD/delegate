@@ -124,6 +124,17 @@ const ERASED_BY_CASCADE = [
   "agent_knowledge",
   "agent_memories",
   "agent_api_keys",
+  "studio_project_services",
+  "studio_data_tables",
+  "studio_data_rows",
+  "studio_data_keys",
+  "studio_project_secrets",
+  "studio_project_integrations",
+  "studio_app_users",
+  "studio_app_sessions",
+  "studio_app_password_resets",
+  "studio_app_buckets",
+  "studio_app_files",
 ] as const;
 
 const KEPT = ["members", "studio_sandbox_cpu"] as const;
@@ -149,6 +160,17 @@ const agentWorkflowEventsTable = workspaceOnly("agent_workflow_events");
 const agentKnowledgeTable = workspaceOnly("agent_knowledge");
 const agentMemoriesTable = workspaceOnly("agent_memories");
 const agentApiKeysTable = workspaceOnly("agent_api_keys");
+const studioProjectServicesTable = workspaceOnly("studio_project_services");
+const studioDataTablesTable = workspaceOnly("studio_data_tables");
+const studioDataRowsTable = workspaceOnly("studio_data_rows");
+const studioDataKeysTable = workspaceOnly("studio_data_keys");
+const studioProjectSecretsTable = workspaceOnly("studio_project_secrets");
+const studioProjectIntegrationsTable = workspaceOnly("studio_project_integrations");
+const studioAppUsersTable = workspaceOnly("studio_app_users");
+const studioAppSessionsTable = workspaceOnly("studio_app_sessions");
+const studioAppPasswordResetsTable = workspaceOnly("studio_app_password_resets");
+const studioAppBucketsTable = workspaceOnly("studio_app_buckets");
+const studioAppFilesTable = workspaceOnly("studio_app_files");
 
 const receiptSchema = z.object({
   receipt: z.number().int().positive(),
@@ -217,6 +239,25 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["agent_knowledge", agentKnowledgeTable, agentKnowledgeTable.workspaceId],
   ["agent_memories", agentMemoriesTable, agentMemoriesTable.workspaceId],
   ["agent_api_keys", agentApiKeysTable, agentApiKeysTable.workspaceId],
+  ["studio_project_services", studioProjectServicesTable, studioProjectServicesTable.workspaceId],
+  ["studio_data_tables", studioDataTablesTable, studioDataTablesTable.workspaceId],
+  ["studio_data_rows", studioDataRowsTable, studioDataRowsTable.workspaceId],
+  ["studio_data_keys", studioDataKeysTable, studioDataKeysTable.workspaceId],
+  ["studio_project_secrets", studioProjectSecretsTable, studioProjectSecretsTable.workspaceId],
+  [
+    "studio_project_integrations",
+    studioProjectIntegrationsTable,
+    studioProjectIntegrationsTable.workspaceId,
+  ],
+  ["studio_app_users", studioAppUsersTable, studioAppUsersTable.workspaceId],
+  ["studio_app_sessions", studioAppSessionsTable, studioAppSessionsTable.workspaceId],
+  [
+    "studio_app_password_resets",
+    studioAppPasswordResetsTable,
+    studioAppPasswordResetsTable.workspaceId,
+  ],
+  ["studio_app_buckets", studioAppBucketsTable, studioAppBucketsTable.workspaceId],
+  ["studio_app_files", studioAppFilesTable, studioAppFilesTable.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {

@@ -13,6 +13,9 @@ import {
   type CodeTemplateManifest,
   type CodeUnitResult,
   type Diagnostic,
+  type PlannedDataTable,
+  PlannedDataTableSchema,
+  PROJECT_DATA_LIMITS,
 } from "@delegate/studio";
 import { codeFile, sha256Hex } from "@delegate/studio/node";
 import { z } from "zod";
@@ -118,8 +121,39 @@ export const PlannerAnswerSchema = z.object({
     .min(1)
     .max(CODE_LIMITS_BYOK.files + 20),
   unsupported: z.array(z.string().max(400)).max(20).default([]),
+  tables: z.array(z.unknown()).max(12).default([]),
 });
 export type PlannerAnswer = z.infer<typeof PlannerAnswerSchema>;
+
+export function sanitiseTables(
+  proposed: readonly unknown[],
+  existing: readonly string[] = [],
+): { tables: PlannedDataTable[]; dropped: number } {
+  const tables: PlannedDataTable[] = [];
+  let dropped = 0;
+  for (const entry of proposed) {
+    const parsed = PlannedDataTableSchema.safeParse(entry);
+    if (
+      !parsed.success ||
+      tables.some((table) => table.name === parsed.data.name) ||
+      tables.length >= PROJECT_DATA_LIMITS.tables
+    ) {
+      dropped += 1;
+      continue;
+    }
+    tables.push(parsed.data);
+  }
+  const names = new Set([...existing, ...tables.map((table) => table.name)]);
+  return {
+    tables: tables.map((table) => ({
+      ...table,
+      columns: table.columns.filter(
+        (column) => column.type !== "reference" || names.has(column.references ?? ""),
+      ),
+    })),
+    dropped,
+  };
+}
 
 export function sanitisePlan(input: {
   manifest: CodeTemplateManifest;

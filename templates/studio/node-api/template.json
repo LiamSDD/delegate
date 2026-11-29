@@ -24,7 +24,26 @@
     "port": 3000,
     "start": { "cmd": "npm", "args": ["run", "start"], "timeoutMs": 600000 }
   },
-  "env": { "vars": [] },
+  "env": {
+    "vars": [
+      {
+        "name": "DELEGATE_DATA_URL",
+        "kind": "url",
+        "purpose": "Address of this project's database API on Delegate, from the Database tab",
+        "feature": "database",
+        "whereToGet": "https://trydelegate.app/studio",
+        "requiredForDeploy": false
+      },
+      {
+        "name": "DELEGATE_DATA_KEY",
+        "kind": "secret",
+        "purpose": "Data key of this project, created in the Database tab and shown once",
+        "feature": "database",
+        "whereToGet": "https://trydelegate.app/studio",
+        "requiredForDeploy": false
+      }
+    ]
+  },
   "smoke": {
     "steps": [{ "kind": "api", "method": "GET", "path": "/api/health", "expectStatus": 200 }]
   }

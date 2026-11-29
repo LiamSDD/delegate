@@ -15,5 +15,5 @@
     "outDir": "dist",
     "noEmit": true
   },
-  "include": ["main.ts", "src/**/*.ts", "tests/**/*.ts"]
+  "include": ["main.ts", "lib/**/*.ts", "src/**/*.ts", "tests/**/*.ts"]
 }

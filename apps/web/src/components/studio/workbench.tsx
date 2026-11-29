@@ -37,14 +37,17 @@ import { CompareView } from "./compare-view";
 import { DataTab } from "./data-tab";
 import { DraftBar, EditPanel } from "./edit-panel";
 import { ChecksTab, FilesTab, TraceTab, type Highlight } from "./inspect-tabs";
+import { IntegrationsPanel } from "./integrations-panel";
 import { LiveBuildPanel } from "./live-build-panel";
 import { StudioNotice } from "./notice";
 import { PreviewPane, type DeviceWidth } from "./preview-pane";
 import { ProjectSettingsPanel } from "./project-settings-tab";
 import { ChatTurns, PlanCard } from "./prompt-modes";
+import { StoragePanel } from "./storage-panel";
 import { StudioTabPanel, StudioTabs, type TabItem } from "./tabs";
 import { useAttachments } from "./attachments";
 import { ChangeComposer, ThreadPanel, type BlockScope } from "./thread-panel";
+import { UsersPanel } from "./users-panel";
 import { VersionStates } from "./version-states";
 import { useWorkbenchExtras } from "./workbench-extras";
 
@@ -55,9 +58,24 @@ export interface WorkbenchFeatures {
   embeds?: boolean;
   publicLinks?: boolean;
   hosting?: boolean;
+  projectData?: boolean;
+  integrations?: boolean;
+  appUsers?: boolean;
+  appStorage?: boolean;
 }
 
-type RightTab = "checks" | "ai" | "ship" | "deploy" | "files" | "data" | "trace" | "settings";
+type RightTab =
+  | "checks"
+  | "ai"
+  | "ship"
+  | "deploy"
+  | "files"
+  | "data"
+  | "users"
+  | "storage"
+  | "integrations"
+  | "trace"
+  | "settings";
 type Area = "thread" | "preview" | "panel";
 type Loaded =
   { kind: "loading" } | { kind: "error"; notice: Notice } | { kind: "ready"; view: ProjectView };
@@ -435,6 +453,15 @@ export function Workbench({
     ...(features.hosting === true ? [{ id: "deploy" as const, label: "Deploy" }] : []),
     { id: "files", label: "Files" },
     { id: "data", label: "Data" },
+    ...(features.appUsers === true
+      ? [{ id: "users", label: "Users" } satisfies TabItem<RightTab>]
+      : []),
+    ...(features.appStorage === true
+      ? [{ id: "storage", label: "Storage" } satisfies TabItem<RightTab>]
+      : []),
+    ...(features.integrations === true
+      ? [{ id: "integrations", label: "Integrations" } satisfies TabItem<RightTab>]
+      : []),
     { id: "trace", label: "Trace" },
     ...(STUDIO_SETTINGS.projectSettings ? [{ id: "settings" as const, label: "Settings" }] : []),
   ];
@@ -792,6 +819,7 @@ export function Workbench({
                       dispatch({ type: "set_dataset", dataset });
                       setEditing(true);
                     }}
+                    database={features.projectData === true}
                   />
                 ) : tab === "settings" ? (
                   <ProjectSettingsPanel
@@ -813,6 +841,12 @@ export function Workbench({
                       canChange: gate.allowed ? null : gate.reason,
                     }}
                   />
+                ) : tab === "users" ? (
+                  <UsersPanel projectId={projectId} />
+                ) : tab === "storage" ? (
+                  <StoragePanel projectId={projectId} />
+                ) : tab === "integrations" ? (
+                  <IntegrationsPanel projectId={projectId} />
                 ) : (
                   <TraceTab version={selectedView} activeRunId={activeRunId} />
                 )}

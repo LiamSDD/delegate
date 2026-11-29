@@ -11,6 +11,7 @@ import type { ChangeGate } from "@/lib/studio/workbench-model";
 
 import { Chip, Eyebrow, primaryButton } from "../run/primitives";
 import { CsvButton, CsvPreviewCard, useCsvPick } from "./csv-preview";
+import { DatabasePanel } from "./database-panel";
 import { StudioNotice } from "./notice";
 
 export function DataTab({
@@ -20,6 +21,7 @@ export function DataTab({
   gate,
   pending,
   onBind,
+  database = false,
 }: {
   client: StudioClient;
   projectId: string;
@@ -27,6 +29,7 @@ export function DataTab({
   gate: ChangeGate;
   pending: readonly Dataset[];
   onBind: (dataset: Dataset) => void;
+  database?: boolean;
 }) {
   const csv = useCsvPick();
   const [uploading, setUploading] = useState(false);
@@ -134,6 +137,23 @@ export function DataTab({
           Binding adds the dataset to your unsaved changes; Save makes it a version.
         </p>
       </section>
+      {database ? (
+        <section
+          aria-labelledby="data-project-database"
+          className="flex min-w-0 flex-col gap-4 border-t border-border pt-5"
+        >
+          <div className="flex flex-col gap-1">
+            <h3 id="data-project-database" className="text-sm font-medium text-text">
+              Project database
+            </h3>
+            <p className="text-xs text-text-muted text-pretty">
+              Tables hosted by Delegate for this project, reached through the Data API below.
+              Datasets above are fixed files inside a version; these rows change without one.
+            </p>
+          </div>
+          <DatabasePanel projectId={projectId} />
+        </section>
+      ) : null}
     </div>
   );
 }

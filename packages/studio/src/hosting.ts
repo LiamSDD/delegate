@@ -112,7 +112,10 @@ export const DomainNameSchema = z
     error: "A .vercel.app address is already given to every deployment.",
   });
 
-export type ProjectEnvSource = (projectId: string) => Promise<Record<string, string>>;
+export type ProjectEnvSource = (
+  projectId: string,
+  userId: string,
+) => Promise<Record<string, string>>;
 
 export const HOSTED_PREVIEW_MS = 30 * 60_000;
 

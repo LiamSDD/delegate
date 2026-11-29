@@ -38,6 +38,10 @@ export const STUDIO: Readonly<Record<StudioFeature, boolean>> = {
   ownSandbox: true,
   hosting: true,
   attachments: true,
+  projectData: true,
+  integrations: true,
+  appUsers: true,
+  appStorage: true,
 };
 
 export type StudioFeature =
@@ -52,7 +56,11 @@ export type StudioFeature =
   | "embeds"
   | "ownSandbox"
   | "hosting"
-  | "attachments";
+  | "attachments"
+  | "projectData"
+  | "integrations"
+  | "appUsers"
+  | "appStorage";
 
 export interface StudioEnv {
   NODE_ENV?: string | undefined;

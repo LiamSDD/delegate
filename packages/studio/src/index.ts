@@ -31,3 +31,4 @@ export * from "./embed";
 export * from "./hosting";
 export * from "./ports";
 export * from "./api";
+export * from "./project-data";

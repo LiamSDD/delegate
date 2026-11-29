@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { CodeProjectPage } from "@/server/studio/code-project-page";
 
+import { DATABASE_COPY } from "../studio/database-panel";
 import { EMBED_PANEL_COPY } from "../studio/embed-panel";
 import { CODE_PROJECT_COPY, CodeProjectView } from "./code-project-view";
 
@@ -72,9 +73,39 @@ describe("the code project view", () => {
     expect(html).toContain(EMBED_PANEL_COPY.noVersion);
   });
 
+  it("puts the project database first, then integrations and the embed, as tabs", () => {
+    const html = markup(<CodeProjectView page={page()} embeds data integrations />);
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain(CODE_PROJECT_COPY.database);
+    expect(html).toContain(CODE_PROJECT_COPY.integrations);
+    expect(html).toContain(EMBED_PANEL_COPY.title);
+    expect(html).toContain(CODE_PROJECT_COPY.databaseIntro);
+    expect(html).toContain(DATABASE_COPY.loading);
+    expect(html).not.toContain(EMBED_PANEL_COPY.intro);
+    expect(html.indexOf(CODE_PROJECT_COPY.database)).toBeLessThan(
+      html.indexOf(CODE_PROJECT_COPY.integrations),
+    );
+  });
+
+  it("adds users and storage after the database when they are switched on", () => {
+    const html = markup(<CodeProjectView page={page()} embeds data users storage integrations />);
+    const database = html.indexOf(`>${CODE_PROJECT_COPY.database}<`);
+    const users = html.indexOf(`>${CODE_PROJECT_COPY.users}<`);
+    const storage = html.indexOf(`>${CODE_PROJECT_COPY.storage}<`);
+    const integrations = html.indexOf(`>${CODE_PROJECT_COPY.integrations}<`);
+    expect(database).toBeGreaterThan(-1);
+    expect(users).toBeGreaterThan(database);
+    expect(storage).toBeGreaterThan(users);
+    expect(integrations).toBeGreaterThan(storage);
+    expect(markup(<CodeProjectView page={page()} embeds data />)).not.toContain(
+      `>${CODE_PROJECT_COPY.users}<`,
+    );
+  });
+
   it("shows no embed section while embeds are switched off", () => {
     const html = markup(<CodeProjectView page={page()} embeds={false} />);
     expect(html).toContain("Todos");
     expect(html).not.toContain(EMBED_PANEL_COPY.title);
+    expect(html).not.toContain('role="tablist"');
   });
 });

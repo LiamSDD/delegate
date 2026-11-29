@@ -251,7 +251,13 @@ async function load(mission: StudioCodeMissionDeps, input: StudioCodeShipInput):
     return { ok: false, failure: STUDIO_CODE_SHIP_FAILURES.template };
   const files = projectFiles(manifest, archive, stored.files);
   if (files === null) return { ok: false, failure: STUDIO_CODE_SHIP_FAILURES.integrity };
-  const check = checkEnvManifest(manifest.env, sourceTexts(files));
+  const declared = new Set(manifest.env.vars.map((spec) => spec.name));
+  const connected =
+    (await mission.projectServices?.context(input.projectId).catch(() => null))?.envSpecs ?? [];
+  const check = checkEnvManifest(
+    { vars: [...manifest.env.vars, ...connected.filter((spec) => !declared.has(spec.name))] },
+    sourceTexts(files),
+  );
   if (!check.ok) return { ok: false, failure: envFailure(check.issues), blocked: true };
   const { pins, filesHash } = pinShipFiles(files);
   return {

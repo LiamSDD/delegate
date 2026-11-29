@@ -29,6 +29,7 @@ import { type SmokePlan } from "./fullstack";
 import { type PublicLink, type PublicOriginConfig, type PublicScanResult } from "./public";
 import { type Archetype } from "./ids";
 import { type SpecOp } from "./ops";
+import { type PlannedDataTable, type ProjectServicesContext } from "./project-data";
 import { type QuotaBatchDecision, type QuotaDecision, type QuotaTake } from "./quota";
 import { type Publication, type ReportReason } from "./ship";
 import {
@@ -372,6 +373,7 @@ export interface CodeSandboxJob {
   reservedMs: number;
   preview: "static" | "server" | "none";
   smoke: SmokePlan | null;
+  env?: Readonly<Record<string, string>>;
 }
 
 export interface CodeSandboxRunner {
@@ -402,6 +404,22 @@ export interface StudioCodeMissionDeps {
   connectedGithubLogin?: string;
   sandboxSource?: "own" | "delegate";
   sandboxNotices?: () => readonly string[];
+  projectServices?: ProjectServicesPort;
+}
+
+export interface ProvisionedTables {
+  created: string[];
+  existing: string[];
+  refused: { name: string; reason: string }[];
+}
+
+export interface ProjectServicesPort {
+  context(projectId: string): Promise<ProjectServicesContext>;
+  provisionTables(
+    projectId: string,
+    tables: readonly PlannedDataTable[],
+  ): Promise<ProvisionedTables>;
+  env(projectId: string): Promise<Readonly<Record<string, string>>>;
 }
 
 export type PublicLinkRefusal =

@@ -44,6 +44,10 @@
     "./agent-flows": {
       "types": "./src/agent-flows/index.ts",
       "default": "./src/agent-flows/index.ts"
+    },
+    "./studio-data": {
+      "types": "./src/studio-data/index.ts",
+      "default": "./src/studio-data/index.ts"
     }
   },
   "scripts": {

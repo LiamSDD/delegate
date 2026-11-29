@@ -644,3 +644,119 @@ describe("studio-code budgets per audience", () => {
     expect(freeModels.calls()).toBeLessThanOrEqual(CODE_BUDGETS.create.modelCalls);
   });
 });
+
+describe("studio-code mission with the project database", () => {
+  it("tells the planner about the project's services, injects its env into the sandbox and creates the planned tables once the build is accepted", async () => {
+    const NEXT = FAKE_CODE_TEMPLATES[1];
+    if (NEXT === undefined) throw new Error("fake next template missing");
+    const deps = createFakeStudioCodeDeps({ outcomes: [(job) => passing(job)], guest: true });
+    deps.memory.registerRun(SCAFFOLD_RUN);
+    deps.memory.registerRun(RUN);
+    await deps.store.createProject({ id: PROJECT, name: "Shop", templateId: "next-fullstack" });
+    await deps.store.commitVersion({
+      id: SCAFFOLD,
+      projectId: PROJECT,
+      parentVersionId: null,
+      runId: SCAFFOLD_RUN,
+      templateId: "next-fullstack",
+      templateVersion: NEXT.version,
+      files: deps.templates
+        .files("next-fullstack")
+        .map((file) => ({ ...file, source: "template" as const })),
+      status: "scaffold",
+      buildHash: null,
+    });
+    const provisioned: unknown[] = [];
+    const prompts: string[] = [];
+    const servicesDeps = {
+      ...deps,
+      projectServices: {
+        context: () =>
+          Promise.resolve({
+            tables: [
+              {
+                name: "customers",
+                columns: [{ name: "email", type: "text" as const, required: true, unique: true }],
+              },
+            ],
+            integrations: [{ kind: "stripe" as const, envNames: ["STRIPE_SECRET_KEY"] }],
+            envSpecs: [],
+          }),
+        provisionTables: (_projectId: string, tables: readonly unknown[]) => {
+          provisioned.push(...tables);
+          return Promise.resolve({ created: ["orders"], existing: [], refused: [] });
+        },
+        env: () =>
+          Promise.resolve({ RESEND_API_KEY: "re_live_value", DATABASE_URL: "postgres://real" }),
+      },
+    };
+    const plan = {
+      templateId: "next-fullstack",
+      stack: [],
+      files: [{ path: "app/page.tsx", purpose: "The order list" }],
+      unsupported: [],
+      tables: [
+        {
+          name: "orders",
+          columns: [
+            { name: "total", type: "number", required: true },
+            { name: "customer", type: "reference", references: "customers" },
+            { name: "ghost", type: "reference", references: "missing_table" },
+          ],
+        },
+        { name: "Bad Name", columns: [] },
+      ],
+    };
+    const provider = scriptedProvider("fake", (request) => {
+      prompts.push(request.messages[0]?.content ?? "");
+      if (request.system.includes("You plan a small, real web project"))
+        return textTurn(JSON.stringify(plan));
+      return textTurn(
+        JSON.stringify({
+          path: "app/page.tsx",
+          content: "export default function Page() { return null; }\n",
+        }),
+      );
+    });
+    const { ctx, events } = context(provider);
+    const status = await runStudioCode({
+      ctx,
+      input: {
+        ...input,
+        templateId: "next-fullstack" as const,
+        brief: "An order tracker for my shop",
+      },
+      deps: servicesDeps,
+    });
+    expect(status).toBe("completed");
+    expect(prompts[0]).toContain("project_services");
+    expect(prompts[0]).toContain("customers: email text required");
+    expect(prompts[0]).toContain("STRIPE_SECRET_KEY");
+    expect(prompts.slice(1).every((text) => text.includes("planned_tables"))).toBe(true);
+    expect(provisioned).toEqual([
+      {
+        name: "orders",
+        columns: [
+          { name: "total", type: "number", required: true, unique: false },
+          {
+            name: "customer",
+            type: "reference",
+            references: "customers",
+            required: false,
+            unique: false,
+          },
+        ],
+      },
+    ]);
+    expect(deps.runner.jobs[0]?.env).toEqual({
+      RESEND_API_KEY: "re_live_value",
+      DATABASE_URL: "postgres://real",
+    });
+    const messages = types(events, "agent.message").map(
+      (event) => (event.payload as { text: string }).text,
+    );
+    expect(messages.some((text) => text.includes("Created in the project database: orders."))).toBe(
+      true,
+    );
+  });
+});

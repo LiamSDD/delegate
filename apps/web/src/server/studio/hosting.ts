@@ -67,6 +67,7 @@ import type { AppDatabase } from "../db";
 import { secretBoxFromEnv, type SecretBox } from "../secrets";
 import type { GuestSession } from "../session";
 import { codeProjectStore, sandboxMeter } from "./code-store";
+import { projectEnv } from "./data/secrets";
 import { guardStudio, studioError, studioSession, type StudioSession } from "./http";
 import { studioStore } from "./store";
 
@@ -83,8 +84,13 @@ export interface HostingDeps {
 
 export const noProjectEnv: ProjectEnvSource = () => Promise.resolve({});
 
-export function defaultProjectEnv(): ProjectEnvSource {
-  return noProjectEnv;
+export function defaultProjectEnv(
+  app: () => Promise<AppDatabase>,
+  env: Env = process.env,
+): ProjectEnvSource {
+  return async (projectId, userId) => ({
+    ...(await projectEnv(projectId, { app: await app(), userId, box: secretBoxFromEnv(env) })),
+  });
 }
 
 export type HostingRuntime = Pick<HostingDeps, "env" | "projectEnv" | "fetchImpl">;
@@ -278,6 +284,7 @@ export async function handleDisconnectHosting(
 interface ProjectInfo {
   tier: HostingTier;
   projectId: string;
+  userId: string;
   name: string;
   headVersionId: string | null;
   templateId: CodeTemplateId | null;
@@ -306,6 +313,7 @@ async function loadProject(
     return {
       tier,
       projectId,
+      userId: studio.session.userId,
       name: project.name,
       headVersionId: head?.id ?? null,
       templateId: null,
@@ -316,6 +324,7 @@ async function loadProject(
   return {
     tier,
     projectId,
+    userId: studio.session.userId,
     name: project.name,
     headVersionId: project.headVersionId,
     templateId: project.templateId,
@@ -389,8 +398,11 @@ function previewKindFor(project: ProjectInfo): ProjectHosting["previewKind"] {
   return kind === null ? "none" : kind === "static" ? "in_place" : "sandbox";
 }
 
-async function envFor(deps: HostingRuntime, projectId: string): Promise<Record<string, string>> {
-  const raw = await deps.projectEnv(projectId);
+async function envFor(
+  deps: HostingRuntime,
+  project: Pick<ProjectInfo, "projectId" | "userId">,
+): Promise<Record<string, string>> {
+  const raw = await deps.projectEnv(project.projectId, project.userId);
   return Object.fromEntries(
     Object.entries(raw).filter(
       ([key, value]) => /^[A-Za-z_][A-Za-z0-9_]{0,199}$/.test(key) && typeof value === "string",
@@ -431,7 +443,7 @@ async function hostingState(deps: HostingDeps, context: ProjectContext): Promise
     store.target(project.projectId),
     store.listDeploys(project.projectId, HISTORY_LIMIT),
     store.latestPreview(project.projectId),
-    envFor(deps, project.projectId),
+    envFor(deps, project),
   ]);
   const head =
     project.headVersionId === null
@@ -491,7 +503,7 @@ async function deployVersion(
       versionNumber: version.versionNumber,
       trigger,
       bundle,
-      env: await envFor(deps, project.projectId),
+      env: await envFor(deps, project),
     },
   );
   return { ok: true, deploy };
@@ -595,7 +607,7 @@ export async function handleProjectHosting(
           providerProjectId: linked.id,
           providerProjectName: linked.name,
           from: record,
-          env: await envFor(deps, project.projectId),
+          env: await envFor(deps, project),
         });
         return json(studio.headers, { deploy }, 201);
       }
@@ -727,7 +739,7 @@ async function previewRoute(
       latest.status === "failed"
     )
       return json(studio.headers, { preview: latest, logs: [] });
-    const env = await envFor(deps, project.projectId);
+    const env = await envFor(deps, project);
     const state = await livePreviewState(sandboxes(), {
       sandboxId: latest.sandboxId,
       port: latest.port,
@@ -792,7 +804,7 @@ async function previewRoute(
     ...Object.fromEntries(
       manifest.env.vars.map((spec) => [spec.name, previewEnvValue(spec.name, seed)]),
     ),
-    ...(await envFor(deps, project.projectId)),
+    ...(await envFor(deps, project)),
   };
   const plan: LivePreviewPlan = {
     files,
@@ -879,7 +891,10 @@ export async function autoDeployAfterRun(
   session: GuestSession,
   tier: HostingTier,
   input: unknown,
-  runtime: HostingRuntime = { env: process.env, projectEnv: defaultProjectEnv() },
+  runtime: HostingRuntime = {
+    env: process.env,
+    projectEnv: defaultProjectEnv(() => Promise.resolve(app)),
+  },
 ): Promise<void> {
   const parsed = RunProjectSchema.safeParse(input);
   if (!parsed.success) return;

@@ -44,6 +44,7 @@ import type { ModelSettingsDeps } from "./model-settings-api";
 import { settleRunSpend } from "./model-spend";
 import { createToolApprovalGate } from "./tool-approval";
 import { registerFlowsBundleSection } from "./flows/bundle-section";
+import { connectFlowsToProjectData } from "./flows/data-bridge";
 
 export function selectRunner(env: Record<string, string | undefined>): {
   execution: Execution;
@@ -129,6 +130,7 @@ const scheduleInRequest = createScheduler({
 });
 
 export function apiDeps(): ApiDeps {
+  connectFlowsToProjectData(getAppDatabase);
   const deps: ApiDeps = {
     app: getAppDatabase,
     secret: sessionSecret,
@@ -157,7 +159,8 @@ export function apiDeps(): ApiDeps {
 }
 
 export function hostingDeps(): HostingDeps {
-  return { api: apiDeps(), env: process.env, projectEnv: defaultProjectEnv() };
+  const api = apiDeps();
+  return { api, env: process.env, projectEnv: defaultProjectEnv(api.app) };
 }
 
 export function agentsDeps(): AgentsDeps {

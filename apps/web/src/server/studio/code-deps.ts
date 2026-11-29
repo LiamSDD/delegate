@@ -20,8 +20,17 @@ import {
   isCodeTierReady,
   sandboxMeter,
 } from "./code-store";
+import { projectServicesPort } from "./data/services";
 import { chooseSandbox } from "./sandbox-choice";
 import { connectedGithubLogin } from "./store";
+
+function boxOrNull(env: Record<string, string | undefined>) {
+  try {
+    return secretBoxFromEnv(env);
+  } catch {
+    return null;
+  }
+}
 
 export async function studioCodeMissionDeps(
   app: AppDatabase,
@@ -60,6 +69,9 @@ export async function studioCodeMissionDeps(
       workspaceId: ctx.workspaceId,
       subject: ctx.userId,
       newId: randomUUID,
+      ...(isStudioEnabled(env, "projectData")
+        ? { projectServices: projectServicesPort(app, ctx.userId, boxOrNull(env)) }
+        : {}),
       ...(login === undefined ? {} : { connectedGithubLogin: login }),
     };
   } catch (error: unknown) {
