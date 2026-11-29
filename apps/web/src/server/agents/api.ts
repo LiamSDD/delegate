@@ -253,8 +253,22 @@ export async function createAgent(
   const request = parsed(CreateAgentRequestSchema.extend({ spec: z.unknown() }), body, "request");
   const spec = parseAgentSpec(request.spec);
   const agent = await storeCall(() => agentStore(app, session).create(spec));
+  await scheduleOnSave(agent, deps);
   await checkOnSave(app, session, agent, deps);
   return { agent, ...(await indexSite(app, session, agent, deps)) };
+}
+
+async function scheduleOnSave(agent: CustomAgent, deps: ApiDeps): Promise<void> {
+  if (!agent.spec.triggers.some((trigger) => trigger.kind === "schedule")) return;
+  try {
+    const [{ scheduleAgentTick }, { flowDeps }] = await Promise.all([
+      import("./schedule"),
+      import("../flows/deps"),
+    ]);
+    await scheduleAgentTick(agent.id, agent.spec, deps.now?.() ?? new Date(), flowDeps(deps).queue);
+  } catch (error) {
+    console.error("scheduling the agent failed", error instanceof Error ? error.name : "");
+  }
 }
 
 async function checkOnSave(
@@ -285,7 +299,10 @@ export async function updateAgent(
   const agent = await storeCall(() =>
     agentStore(app, session).update(current.id, spec, request.version),
   );
-  if (agent.specHash !== current.specHash) await checkOnSave(app, session, agent, deps);
+  if (agent.specHash !== current.specHash) {
+    await scheduleOnSave(agent, deps);
+    await checkOnSave(app, session, agent, deps);
+  }
   return { agent, ...(await indexSite(app, session, agent, deps)) };
 }
 

@@ -1,11 +1,31 @@
 import { describe, expect, it } from "vitest";
 
-import { latestScheduledFire } from "./schedule";
+import { latestScheduledFire, nextScheduledFire } from "./schedule";
 
 const schedule = (time: string, timezone: string) => ({
   kind: "schedule" as const,
   time,
   timezone,
+});
+
+describe("nextScheduledFire", () => {
+  it("is today's time while it is still ahead, otherwise tomorrow's", () => {
+    expect(
+      nextScheduledFire(schedule("08:30", "Europe/Paris"), new Date("2099-01-15T06:00:00Z")),
+    ).toEqual(new Date("2099-01-15T07:30:00Z"));
+    expect(
+      nextScheduledFire(schedule("08:30", "Europe/Paris"), new Date("2099-01-15T07:30:00Z")),
+    ).toEqual(new Date("2099-01-16T07:30:00Z"));
+  });
+
+  it("keeps the wall-clock time across a daylight-saving change and a month end", () => {
+    expect(
+      nextScheduledFire(schedule("08:00", "Europe/Paris"), new Date("2099-03-28T12:00:00Z")),
+    ).toEqual(new Date("2099-03-29T06:00:00Z"));
+    expect(nextScheduledFire(schedule("00:15", "UTC"), new Date("2099-01-31T23:00:00Z"))).toEqual(
+      new Date("2099-02-01T00:15:00Z"),
+    );
+  });
 });
 
 describe("latestScheduledFire", () => {

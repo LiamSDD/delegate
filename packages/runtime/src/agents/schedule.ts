@@ -68,6 +68,20 @@ function zonedInstant(
   return new Date(local - offsetMs(first, timeZone));
 }
 
+export function nextScheduledFire(trigger: ScheduleTrigger, now: Date): Date {
+  const [hour = 0, minute = 0] = trigger.time.split(":").map(Number);
+  const today = wallClock(now, trigger.timezone);
+  const todayFire = zonedInstant(today, hour, minute, trigger.timezone);
+  if (todayFire.getTime() > now.getTime()) return todayFire;
+  const next = new Date(Date.UTC(today.year, today.month - 1, today.day + 1));
+  return zonedInstant(
+    { year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate() },
+    hour,
+    minute,
+    trigger.timezone,
+  );
+}
+
 export function latestScheduledFire(trigger: ScheduleTrigger, now: Date): Date {
   const [hour = 0, minute = 0] = trigger.time.split(":").map(Number);
   const today = wallClock(now, trigger.timezone);

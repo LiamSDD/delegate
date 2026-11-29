@@ -11,7 +11,8 @@ import { createBackground, TEST_ORIGIN, testApiDeps, workspaceWithToken } from "
 import { handleCreateAgent, handleRotateWebhookToken, type InteropSwitch } from "./api";
 import { agentStore } from "./store";
 import { AGENT_HOOK_RUNS_PER_HOUR, handleAgentHook, type HookDeps } from "./hooks";
-import { runDueScheduledAgents, withScheduledAgents } from "./schedule";
+import { recordingQueue } from "../flows/testing";
+import { fireAgentTick, runDueScheduledAgents, withScheduledAgents } from "./schedule";
 
 const ON: InteropSwitch = { env: { DELEGATE_INTEROP: "1", NODE_ENV: "test" } };
 
@@ -245,6 +246,50 @@ describe("schedule trigger", () => {
     const nextDay = new Date(now.getTime() + 86_400_000);
     expect(await runDueScheduledAgents(app, nextDay, deps)).toBe(1);
     await background.settle();
+  });
+
+  it("fires at the queued minute and queues the next day's tick", async () => {
+    const seen: MissionRunArgs[] = [];
+    const { agent } = await agentWithToken("queued-daily", {
+      triggers: [{ kind: "schedule", time: "08:30", timezone: "Europe/Paris" }],
+    });
+    const queue = recordingQueue();
+    const due = new Date(agent.createdAt.getTime() + 2 * 86_400_000);
+    due.setUTCHours(7, 30, 0, 0);
+    const api = hookDeps(seen).api;
+    const early = await fireAgentTick(
+      app,
+      due,
+      { api, now: () => new Date(due.getTime() - 60_000), queue },
+      ON.env,
+    );
+    expect(early).toBe("early");
+    const fired = await fireAgentTick(
+      app,
+      due,
+      { api, now: () => new Date(due.getTime() + 5_000), queue },
+      ON.env,
+    );
+    expect(fired).toBe("fired");
+    await background.settle();
+    expect(
+      seen.filter((args) => CustomAgentInputSchema.parse(args.input).agentId === agent.id),
+    ).toHaveLength(1);
+    expect(queue.sent.map((entry) => entry.message)).toContainEqual({
+      kind: "tick",
+      target: "agent",
+      id: agent.id,
+      dueAt: new Date(due.getTime() + 86_400_000).toISOString(),
+    });
+    expect(
+      await fireAgentTick(
+        app,
+        due,
+        { api, now: () => new Date(due.getTime() + 5_000), queue },
+        { NODE_ENV: "test" },
+        { ...INTEROP, agentTriggers: false },
+      ),
+    ).toBe("off");
   });
 
   it("a scheduled run takes from the workspace's trigger budget", async () => {

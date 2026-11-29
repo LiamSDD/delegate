@@ -12,7 +12,7 @@ export const FlowMessageSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("run"), runId: z.uuid(), wake: z.int().min(0).max(1_000_000) }),
   z.strictObject({
     kind: z.literal("tick"),
-    target: z.enum(["task", "workflow"]),
+    target: z.enum(["task", "workflow", "agent"]),
     id: z.uuid(),
     dueAt: z.iso.datetime({ offset: true }),
   }),

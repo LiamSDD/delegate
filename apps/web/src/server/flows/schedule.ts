@@ -91,6 +91,10 @@ export async function processFlowMessage(message: FlowMessage, deps: FlowDeps): 
   const app = await deps.api.app();
   if (message.kind === "tick") {
     const dueAt = new Date(message.dueAt);
+    if (message.target === "agent") {
+      const { fireAgentTick } = await import("../agents/schedule");
+      return fireAgentTick(app, dueAt, deps);
+    }
     return message.target === "task"
       ? fireTaskTick(app, message.id, dueAt, deps)
       : fireWorkflowTick(app, message.id, dueAt, deps);

@@ -1,7 +1,8 @@
 import { type AgentSpec, AgentSpecSchema } from "@delegate/runtime";
 
 export const BUILDER_COPY = {
-  schedule: "Runs once a day at the time you choose (Vercel Hobby runs scheduled work daily).",
+  schedule:
+    "Runs once a day at the time you choose. Delegate queues each run for that minute; if the queue is unavailable, the run starts at the next daily sweep instead.",
   noConnector: "Add a connector first",
   noConnectorDetail:
     "Connector tools come from the MCP servers this workspace connected. Add one, then pick the tools this agent may call.",

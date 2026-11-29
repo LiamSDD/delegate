@@ -54,3 +54,9 @@ The Hobby plan runs crons at most once a day, so schedules do not depend on cron
 3. If the queue is unavailable, due schedules are picked up by an opportunistic check on app traffic (at most every 10 minutes) and by the daily sweep at 04:17 UTC.
 
 On the hosted app a schedule usually fires within about a minute. If the queue path fails, it can be late by hours. A missed tick is not replayed; the next one runs. Outside Vercel the same messages are delivered by an in-process timer.
+
+A saved agent's daily schedule (its Schedule trigger) uses the same queue: saving the agent queues a tick for the next local time, each run queues the following day's tick, and the traffic check and daily sweep stay as the backstop.
+
+## Stopping and re-running a workflow run
+
+Open a run in the run log to cancel it (queued, running or waiting) or to run it again with the same trigger input. Cancelling records `run.cancelled`, stops the agent or task run a step had started and frees the slot for the next queued run. Turning a workflow off or archiving it cancels its unfinished runs. A step with several incoming connections runs once every branch into it has finished; branches a condition did not take are skipped.
