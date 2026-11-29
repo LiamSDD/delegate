@@ -56,6 +56,8 @@ describe("proxy matcher", () => {
       expect(matches(url), url).toBe(true);
     for (const url of ["/_next/static/chunks/app.js", "/_next/image", "/favicon.ico"])
       expect(matches(url), url).toBe(false);
+    for (const url of ["/favicon.icox", "/_next/imagex", "/_next/staticfoo"])
+      expect(matches(url), url).toBe(true);
   });
 
   it("leaves every /api/** route, the isolated content routes included, outside the page CSP", () => {
@@ -155,8 +157,23 @@ describe("proxy on the public host", () => {
 
   it("keeps the internal prefix unreachable on Delegate's own host", () => {
     onPublicHost();
-    for (const path of ["/public-site", "/public-site/p/x", "/public-site/embed.js"])
+    for (const path of [
+      "/public-site",
+      "/public-site/p/x",
+      "/public-site/embed.js",
+      "/Public-Site/p/x",
+      "/%70ublic-site/e/x/",
+    ])
       expect(at(`https://trydelegate.app${path}`).status, path).toBe(404);
+  });
+
+  it("treats a trailing dot or :443 on the public host as the public host", () => {
+    onPublicHost();
+    for (const host of ["delegate-pages.vercel.app.", "delegate-pages.vercel.app:443"]) {
+      const response = proxy(new NextRequest("https://x/runs", { headers: { host } }));
+      expect(response.status, host).toBe(404);
+      expect(response.headers.get("set-cookie"), host).toBeNull();
+    }
   });
 
   it("routes by the Host header the request arrived with", () => {

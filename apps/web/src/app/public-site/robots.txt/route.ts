@@ -1,5 +1,7 @@
 import { robotsResponse } from "@delegate/public-sites/site";
 
-export function GET() {
-  return robotsResponse();
+import { offPublicHost } from "@/lib/public-host";
+
+export function GET(request: Request) {
+  return offPublicHost(request) ?? robotsResponse();
 }
