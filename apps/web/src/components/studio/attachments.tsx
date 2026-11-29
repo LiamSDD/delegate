@@ -225,7 +225,7 @@ export function AttachmentChips({
           return (
             <li
               key={item.key}
-              className="flex min-w-0 max-w-full items-start gap-2 rounded-lg border border-border bg-surface px-2.5 py-2 sm:max-w-sm"
+              className="flex w-full min-w-0 items-start gap-2 rounded-lg border border-border bg-surface px-2.5 py-2 sm:w-auto sm:max-w-sm"
             >
               <KindIcon kind={attachmentKind(item)} />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
