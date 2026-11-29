@@ -8,6 +8,8 @@ import {
 } from "@delegate/studio";
 import { z } from "zod";
 
+import { ModelRoleSchema } from "./model-roles";
+
 export const RUN_EVENT_TYPES = [
   "run.created",
   "plan.proposed",
@@ -81,9 +83,7 @@ export const AGENT_ROLES = [
 export const AgentRoleSchema = z.enum(AGENT_ROLES);
 export type AgentRole = z.infer<typeof AgentRoleSchema>;
 
-export const MODEL_ROLES = ["planner", "worker", "fast"] as const;
-export const ModelRoleSchema = z.enum(MODEL_ROLES);
-export type ModelRole = z.infer<typeof ModelRoleSchema>;
+export { MODEL_ROLES, ModelRoleSchema, type ModelRole } from "./model-roles";
 
 export const ActorSchema = z.object({
   type: z.enum(["member", "guest", "agent", "system"]),

@@ -5,7 +5,7 @@ import {
   loadProviderCatalog,
   MODEL_ROLES,
   type ModelRole,
-} from "@delegate/runtime";
+} from "@delegate/runtime/catalog";
 
 import { MODELS_COPY, modelSuggestions, withModel, type RoleEntry } from "@/lib/models-settings";
 

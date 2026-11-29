@@ -1,6 +1,6 @@
 "use client";
 
-import { loadProviderCatalog, type EffortLevel } from "@delegate/runtime";
+import { loadProviderCatalog, type EffortLevel } from "@delegate/runtime/catalog";
 import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";

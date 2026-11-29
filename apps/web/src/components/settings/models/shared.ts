@@ -1,4 +1,4 @@
-import { EffortLevelSchema } from "@delegate/runtime";
+import { EffortLevelSchema } from "@delegate/runtime/catalog";
 import { z } from "zod";
 
 export { errorText, NoContent, sendJson as send } from "@/lib/client-request";

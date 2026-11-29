@@ -5,7 +5,7 @@ import {
   loadCredentialCatalog,
   loadProviderCatalog,
   SANDBOX_PROVIDER_ID,
-} from "@delegate/runtime";
+} from "@delegate/runtime/catalog";
 import { useState } from "react";
 
 import {

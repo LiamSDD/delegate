@@ -1,6 +1,6 @@
 "use client";
 
-import { type CatalogProvider } from "@delegate/runtime";
+import { type CatalogProvider } from "@delegate/runtime/catalog";
 
 import { inputClass } from "./shared";
 

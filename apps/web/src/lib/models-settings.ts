@@ -7,7 +7,7 @@ import {
   type CatalogProvider,
   type EffortLevel,
   type KeyHint,
-} from "@delegate/runtime";
+} from "@delegate/runtime/catalog";
 
 export const MODELS_COPY = {
   title: "Models",

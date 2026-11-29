@@ -1,6 +1,6 @@
 "use client";
 
-import { type CatalogProvider } from "@delegate/runtime";
+import { type CatalogProvider } from "@delegate/runtime/catalog";
 import { useState, type SyntheticEvent } from "react";
 
 import { checkMessage, fieldsFor, pastedKeyPreview, type CheckLike } from "@/lib/models-settings";

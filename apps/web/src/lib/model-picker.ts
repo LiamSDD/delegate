@@ -9,7 +9,7 @@ import {
   type EffortParameter,
   type ModelRole,
   type ProviderCatalog,
-} from "@delegate/runtime";
+} from "@delegate/runtime/catalog";
 import { z } from "zod";
 
 import {
