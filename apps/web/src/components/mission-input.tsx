@@ -18,7 +18,7 @@ import {
   runRequestFor,
   startStudioBuild,
 } from "@/lib/run-request";
-import { AUTO_APPROVE_COOKIE, writeClientCookie } from "@/lib/runs/preferences";
+import { saveAutoApprovePlans } from "@/lib/runs/automation-client";
 import { startRun } from "@/lib/runs/start-run";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +58,8 @@ export function MissionInput({
   const [mission, setMission] = useState<CompanyMission>("automation-audit");
   const [department, setDepartment] = useState("");
   const [autoApprove, setAutoApprove] = useState(initialAutoApprove);
+  const [savingAuto, setSavingAuto] = useState(false);
+  const autoHintId = useId();
   const [autopilot, setAutopilot] = useState(false);
   const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null);
   const departmentId = useId();
@@ -362,20 +364,39 @@ export function MissionInput({
           ) : null}
           <label
             htmlFor={autoId}
-            className="ml-auto flex cursor-pointer items-center gap-2 pr-1 text-xs text-text-muted"
+            title="Applies to every run in this workspace. Also under Settings, Automation."
+            className={cn(
+              "ml-auto flex cursor-pointer items-center gap-2 pr-1 text-xs text-text-muted",
+              savingAuto ? "cursor-progress opacity-70" : null,
+            )}
           >
             <input
               id={autoId}
               type="checkbox"
               checked={autoApprove}
+              disabled={savingAuto}
+              aria-describedby={autoHintId}
               onChange={(event) => {
-                setAutoApprove(event.target.checked);
-                writeClientCookie(AUTO_APPROVE_COOKIE, event.target.checked ? "1" : "0");
+                const next = event.target.checked;
+                setAutoApprove(next);
+                setSavingAuto(true);
+                void saveAutoApprovePlans(next).then((result) => {
+                  setSavingAuto(false);
+                  if (result.ok) {
+                    setAutoApprove(result.data);
+                    return;
+                  }
+                  setAutoApprove(!next);
+                  setStartError(`Auto-approve was not changed. ${result.message}`);
+                });
               }}
               className="peer sr-only"
             />
             <span aria-hidden="true" className={SWITCH_CLASS} />
             Auto-approve plans
+            <span id={autoHintId} className="sr-only">
+              Applies to every run in this workspace.
+            </span>
           </label>
         </div>
       </div>

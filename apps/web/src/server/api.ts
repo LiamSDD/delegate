@@ -24,7 +24,6 @@ import { busyMessage } from "@/lib/busy";
 import { COMPANY_URL_REJECTION_MESSAGES, normaliseCompanyUrl } from "@/lib/runs/company-url";
 import { validatePlanEdit } from "@/lib/runs/plan";
 import { runTarget } from "@/lib/runs/target";
-import { AUTO_APPROVE_COOKIE } from "@/lib/runs/preferences";
 
 import type { AgentLimits } from "./agents/limits";
 import { authenticateBearer, hasBearer } from "./api-tokens";
@@ -517,7 +516,7 @@ export async function handleCreateRun(request: Request, deps: ApiDeps): Promise<
     if (guest instanceof Response) return guest;
     const { session, headers: cookieHeaders } = guest;
     const started = await startRunForSession(app, session, parsed.data, deps, {
-      autoApprovePlan: readCookie(request, AUTO_APPROVE_COOKIE) === "1",
+      autoApprovePlan: false,
       headers: cookieHeaders,
     });
     if (!started.ok) return started.response;

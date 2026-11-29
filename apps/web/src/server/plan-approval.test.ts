@@ -303,8 +303,29 @@ describe("widening revisions under auto-approve", () => {
     expect(decisions).toEqual([{ decision: "approved", auto: true }, { decision: "approved" }]);
   }
 
-  it("holds a widening revision for a human click when the guest auto-approve cookie is set", async () => {
-    await expectHumanClick(await startWith([`${AUTO_APPROVE_COOKIE}=1`]));
+  it("ignores the retired per-browser auto-approve cookie: the workspace setting alone decides", async () => {
+    const { ctx, cookie, decisions, runDeps, running } = await startWith([
+      `${AUTO_APPROVE_COOKIE}=1`,
+    ]);
+    await waitForPending(ctx);
+    expect(decisions).toEqual([]);
+    const first = await handlePlanDecision(
+      post(ctx.runId, cookie, { decision: "approved" }),
+      ctx.runId,
+      runDeps,
+    );
+    expect(first.status).toBe(200);
+    for (let attempt = 0; decisions.length === 0 && attempt < 200; attempt += 1)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    await waitForPending(ctx);
+    const second = await handlePlanDecision(
+      post(ctx.runId, cookie, { decision: "approved" }),
+      ctx.runId,
+      runDeps,
+    );
+    expect(second.status).toBe(200);
+    await Promise.all(running);
+    expect(decisions).toEqual([{ decision: "approved" }, { decision: "approved" }]);
   });
 
   it("holds a widening revision for a human click when the workspace auto-approves plans", async () => {
