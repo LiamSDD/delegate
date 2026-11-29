@@ -285,6 +285,7 @@ interface PageContext {
   blockIds: ReadonlySet<string>;
   pinned: ReadonlySet<string>;
   executable: ReadonlyMap<string, string>;
+  bundleWide?: boolean;
 }
 
 type TextFile = Pick<ProjectFile, "path" | "content">;
@@ -302,7 +303,9 @@ function scanHtml(file: TextFile, context: PageContext, out: Collector, pageText
   const pinnedAsset = (value: string, script: boolean) => {
     if (!isRelative(value.trim())) return false;
     const resolved = resolvePath(context.path, value.trim());
-    if (!resolved?.startsWith(ASSETS_DIRECTORY)) return false;
+    if (resolved === null) return false;
+    if (!resolved.startsWith(ASSETS_DIRECTORY) && !(context.bundleWide === true && !script))
+      return false;
     return script ? context.executable.has(resolved) : context.pinned.has(resolved);
   };
   const field = (text: string, at: Where) => {
@@ -681,4 +684,76 @@ export function createEmbedScanner(): EmbedScanner {
     scannerVersion: PUBLIC_SCANNER_VERSION,
     scan: ({ files }) => Promise.resolve(scanEmbedFiles(files)),
   };
+}
+
+const HOSTED_MEDIA_TYPES: ReadonlySet<string> = new Set([
+  ...EMBED_MEDIA_TYPES,
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/x-icon",
+  "image/vnd.microsoft.icon",
+  "font/woff",
+  "font/woff2",
+  "application/manifest+json",
+  "text/markdown; charset=utf-8",
+]);
+
+export function scanHostedFiles(files: readonly BuildFile[]): EmbedScanResult {
+  const out = collector();
+  const decoder = new TextDecoder();
+  if (!files.some((entry) => entry.path === "index.html"))
+    out.add("not-kit-output", "index.html", "a build without an index.html");
+  const pinned = new Set(
+    files
+      .filter((entry) => !entry.mediaType.startsWith("text/javascript"))
+      .map((entry) => entry.path),
+  );
+  const executable = new Map(
+    files
+      .filter(
+        (entry) =>
+          entry.mediaType.startsWith("text/javascript") && entry.path.startsWith(ASSETS_DIRECTORY),
+      )
+      .map((entry) => [entry.path, entry.sha256]),
+  );
+  for (const entry of files) {
+    if (sha256Hex(entry.bytes) !== entry.sha256)
+      out.add("not-kit-output", entry.path, "a file whose content does not match its digest");
+    if (!HOSTED_MEDIA_TYPES.has(entry.mediaType))
+      out.add("not-kit-output", entry.path, `a file of type ${cut(entry.mediaType, 60)}`);
+    if (entry.mediaType.startsWith("text/javascript") && !entry.path.startsWith(ASSETS_DIRECTORY))
+      out.add("not-kit-output", entry.path, "a script outside the build's assets");
+    if (!entry.mediaType.startsWith("text/") && entry.mediaType !== "image/svg+xml") continue;
+    const text = { path: entry.path, content: decoder.decode(entry.bytes) };
+    if (entry.mediaType.startsWith("text/html")) {
+      const pageText: string[] = [];
+      scanHtml(
+        text,
+        {
+          path: entry.path,
+          pageId: null,
+          blockIds: new Set(),
+          pinned,
+          executable,
+          bundleWide: true,
+        },
+        out,
+        pageText,
+      );
+      for (const hit of brandLures(pageText.join(" \n ")))
+        out.add("brand-impersonation", entry.path, `the name ${hit.brand} beside "${hit.lure}"`);
+    } else if (entry.mediaType.startsWith("text/css")) scanCss(text, pinned, out);
+    else if (entry.mediaType === "image/svg+xml" && /<script\b|\son[a-z]+\s*=/i.test(text.content))
+      out.add("inline-handler", entry.path, "an SVG image with script");
+  }
+  const findings = out.list();
+  return EmbedScanResultSchema.parse({
+    scannerVersion: PUBLIC_SCANNER_VERSION,
+    outputHash: embedOutputHash(files),
+    verdict: publicScanVerdict(findings),
+    findings,
+  });
 }

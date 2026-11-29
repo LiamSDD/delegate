@@ -39,6 +39,7 @@ export const STUDIO_API = {
 export const STUDIO_API_ERROR_CODES = [
   "not_available",
   "hosting_not_connected",
+  "hosting_not_set_up",
   "hosting_refused",
   "not_implemented",
   "forbidden_origin",

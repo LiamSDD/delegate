@@ -33,6 +33,10 @@
       "types": "./src/studio-deploys/index.ts",
       "default": "./src/studio-deploys/index.ts"
     },
+    "./hosted-apps": {
+      "types": "./src/hosted-apps/index.ts",
+      "default": "./src/hosted-apps/index.ts"
+    },
     "./custom-agents": {
       "types": "./src/custom-agents/index.ts",
       "default": "./src/custom-agents/index.ts"

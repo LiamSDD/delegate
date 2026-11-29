@@ -89,6 +89,7 @@ const ERASED_DIRECTLY = [
   "hosting_connections",
   "studio_deploy_targets",
   "studio_previews",
+  "hosted_apps",
   "oauth_grants",
   "oauth_codes",
   "build_batch_items",
@@ -97,6 +98,8 @@ const ERASED_DIRECTLY = [
 
 const ERASED_BY_CASCADE = [
   "studio_deploys",
+  "hosted_app_deploys",
+  "hosted_app_reports",
   "run_events",
   "artifacts",
   "approvals",
@@ -138,6 +141,9 @@ const hostingConnectionsTable = workspaceOnly("hosting_connections");
 const studioDeployTargetsTable = workspaceOnly("studio_deploy_targets");
 const studioDeploysTable = workspaceOnly("studio_deploys");
 const studioPreviewsTable = workspaceOnly("studio_previews");
+const hostedAppsTable = workspaceOnly("hosted_apps");
+const hostedAppDeploysTable = workspaceOnly("hosted_app_deploys");
+const hostedAppReportsTable = workspaceOnly("hosted_app_reports");
 const agentTasksTable = workspaceOnly("agent_tasks");
 const agentTaskRunsTable = workspaceOnly("agent_task_runs");
 const agentWorkflowsTable = workspaceOnly("agent_workflows");
@@ -194,6 +200,9 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["studio_deploy_targets", studioDeployTargetsTable, studioDeployTargetsTable.workspaceId],
   ["studio_deploys", studioDeploysTable, studioDeploysTable.workspaceId],
   ["studio_previews", studioPreviewsTable, studioPreviewsTable.workspaceId],
+  ["hosted_apps", hostedAppsTable, hostedAppsTable.workspaceId],
+  ["hosted_app_deploys", hostedAppDeploysTable, hostedAppDeploysTable.workspaceId],
+  ["hosted_app_reports", hostedAppReportsTable, hostedAppReportsTable.workspaceId],
   ["oauth_grants", oauthGrants, oauthGrants.workspaceId],
   ["oauth_codes", oauthCodes, oauthCodes.workspaceId],
   ["a2a_push_configs", a2aPushConfigs, a2aPushConfigs.workspaceId],
@@ -606,6 +615,9 @@ describe("delete_workspace_data", () => {
       studioDeployTargets: 0,
       studioDeploys: 0,
       studioPreviews: 0,
+      hostedApps: 0,
+      hostedAppDeploys: 0,
+      hostedAppReports: 0,
       buildBatchItems: 1,
       buildSources: 1,
       auditEntries: 1,

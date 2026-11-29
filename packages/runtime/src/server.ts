@@ -948,7 +948,12 @@ export {
   isFullStackReady,
   smokeHarnessSource,
 } from "./studio-fullstack";
-export { createEmbedScanner, createPublicPageScanner, isPublicScannerReady } from "./studio-public";
+export {
+  createEmbedScanner,
+  createPublicPageScanner,
+  isPublicScannerReady,
+  scanHostedFiles,
+} from "./studio-public";
 export {
   STUDIO_CODE_NOT_AVAILABLE,
   type StudioCodeRunDependencies,

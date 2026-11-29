@@ -204,6 +204,13 @@
       "when": 1795696844169,
       "tag": "0039_studio_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795696844170,
+      "tag": "0040_hosted_apps",
+      "breakpoints": true
     }
   ]
 }

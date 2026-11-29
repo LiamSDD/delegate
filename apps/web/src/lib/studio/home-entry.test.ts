@@ -59,6 +59,7 @@ const FLAGS_OFF = {
   embeds: false,
   ownSandbox: false,
   hosting: false,
+  hostedApps: false,
   attachments: false,
 } as const;
 
@@ -76,6 +77,7 @@ describe("the shipped flags", () => {
       embeds: true,
       ownSandbox: true,
       hosting: true,
+      hostedApps: true,
       attachments: true,
     });
   });

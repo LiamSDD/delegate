@@ -32,6 +32,7 @@ describe("isStudioEnabled", () => {
     embeds: true,
     ownSandbox: true,
     hosting: true,
+    hostedApps: true,
     attachments: true,
   };
 
@@ -167,6 +168,7 @@ describe("what Studio ships", () => {
       embeds: true,
       ownSandbox: true,
       hosting: true,
+      hostedApps: true,
       attachments: true,
     });
   });

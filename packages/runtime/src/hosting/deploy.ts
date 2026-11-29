@@ -100,8 +100,14 @@ export async function ensureVercelProject(
 ): Promise<{ id: string; name: string }> {
   const target = await deps.history.ensureTarget(input.projectId, input.tier);
   if (target.providerProjectId !== null && target.providerProjectName !== null) {
-    const linked = await deps.client.findProject(target.providerProjectId);
-    if (linked !== null) return linked;
+    const linked =
+      (await deps.client.findProject(target.providerProjectId)) ??
+      (await deps.client.findProject(target.providerProjectName));
+    if (linked !== null) {
+      if (linked.id !== target.providerProjectId)
+        await deps.history.linkTarget(input.projectId, linked.id, linked.name);
+      return linked;
+    }
   }
   const project =
     (await deps.client.findProject(input.projectName)) ??
