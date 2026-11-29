@@ -9,6 +9,7 @@ import { StudioUnavailable } from "@/components/studio/studio-unavailable";
 import { Workbench } from "@/components/studio/workbench";
 import { isStudioEnabled } from "@/flags";
 import { studioPageMode } from "@/lib/studio/page-mode";
+import { workbenchFeatures } from "@/lib/studio/workbench-features";
 import { currentGuest } from "@/server/page-session";
 import { findCodeProjectPage } from "@/server/studio/code-project-page";
 import { isStudioReady } from "@/server/studio/deps";
@@ -50,12 +51,7 @@ export default async function StudioProjectPage({
       projectId={projectId}
       initialVersionId={initialVersionId}
       catalogue={kitCatalogue()}
-      features={{
-        ai: isStudioEnabled(process.env, "aiGateway"),
-        sharing: isStudioEnabled(process.env, "sharing"),
-        pullRequests: isStudioEnabled(process.env, "pullRequests"),
-        embeds: isStudioEnabled(process.env, "embeds"),
-      }}
+      features={workbenchFeatures()}
     />
   );
 }
