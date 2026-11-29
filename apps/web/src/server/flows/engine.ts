@@ -1,4 +1,5 @@
 import {
+  ACTIVE_WORKFLOW_RUN_STATUSES,
   acquireWorkflowLease,
   type AgentWorkflowRunRow,
   appendWorkflowEvents,
@@ -11,11 +12,14 @@ import {
   type WorkflowEventDraft,
 } from "@delegate/db/agent-flows";
 import { redactPii } from "@delegate/runtime";
+import { z } from "zod";
 
 import { type FlowGraph, FlowGraphSchema, nodeById, type StepNode } from "@/lib/flows/graph";
 import type { FlowScope } from "@/lib/flows/template";
 
+import { cancelRun } from "../api";
 import type { AppDatabase } from "../db";
+import { getRunRecord } from "../runs";
 import type { GuestSession } from "../session";
 import type { FlowDeps } from "./deps";
 import { type FlowEvent, nextFlowAction, replayFlowRun, type ReplayState } from "./replay";
@@ -31,7 +35,14 @@ const MAX_ERROR_CHARS = 600;
 const MAX_VALUE_CHARS = 40_000;
 
 export type ProcessOutcome =
-  "succeeded" | "failed" | "waiting" | "yielded" | "busy" | "missing" | "finished";
+  "succeeded" | "failed" | "cancelled" | "waiting" | "yielded" | "busy" | "missing" | "finished";
+
+export const CANCEL_REASONS = {
+  user: "Cancelled by you.",
+  disabled: "Cancelled because the workflow was turned off.",
+  archived: "Cancelled because the workflow was archived.",
+} as const;
+export type CancelReason = keyof typeof CANCEL_REASONS;
 
 function clip(text: string, max = MAX_ERROR_CHARS): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
@@ -95,6 +106,14 @@ async function finish(
   status: "succeeded" | "failed",
   error: string | null,
 ): Promise<ProcessOutcome> {
+  const settled = await updateWorkflowRun(
+    handle.app.db,
+    handle.session,
+    handle.run.id,
+    { status, error, wakeAt: null, finishedAt: handle.deps.now() },
+    { from: ACTIVE_WORKFLOW_RUN_STATUSES },
+  );
+  if (!settled) return "cancelled";
   await append(handle, [
     {
       type: status === "succeeded" ? "run.succeeded" : "run.failed",
@@ -102,12 +121,6 @@ async function finish(
       payload: error === null ? {} : { error },
     },
   ]);
-  await updateWorkflowRun(handle.app.db, handle.session, handle.run.id, {
-    status,
-    error,
-    wakeAt: null,
-    finishedAt: handle.deps.now(),
-  });
   return status;
 }
 
@@ -120,10 +133,14 @@ async function park(
   await append(handle, [
     { type: "run.yielded", nodeId: null, payload: { reason, until: until.toISOString() } },
   ]);
-  await updateWorkflowRun(handle.app.db, handle.session, handle.run.id, {
-    status: reason === "waiting" ? "waiting" : "running",
-    wakeAt: until,
-  });
+  const parked = await updateWorkflowRun(
+    handle.app.db,
+    handle.session,
+    handle.run.id,
+    { status: reason === "waiting" ? "waiting" : "running", wakeAt: until },
+    { from: ACTIVE_WORKFLOW_RUN_STATUSES },
+  );
+  if (!parked) return;
   try {
     await handle.deps.queue.enqueue({ kind: "run", runId: handle.run.id, wake }, until);
   } catch (error) {
@@ -222,9 +239,11 @@ async function executeNode(
   }
 }
 
-async function kickNextQueued(handle: RunHandle): Promise<void> {
-  const runs = await listWorkflowRuns(handle.app.db, handle.session, handle.run.workflowId, 20);
-  const next = runs.filter((run) => run.status === "queued" && run.id !== handle.run.id).at(-1);
+async function kickNextQueued(handle: Pick<RunHandle, "app" | "session" | "run" | "deps">) {
+  const runs = await listWorkflowRuns(handle.app.db, handle.session, handle.run.workflowId, 20, {
+    statuses: ["queued"],
+  });
+  const next = runs.filter((run) => run.id !== handle.run.id).at(-1);
   if (next === undefined) return;
   try {
     await handle.deps.queue.enqueue({ kind: "run", runId: next.id, wake: 0 });
@@ -256,12 +275,12 @@ export async function processWorkflowRun(
     graph: graph.success ? graph.data : { nodes: [], edges: [] },
     deps,
   };
-  if (workflowRow === null || !graph.success)
-    return finish(
-      handle,
-      "failed",
-      "The workflow was removed or its saved graph no longer parses.",
-    );
+  if (workflowRow === null) {
+    const cancelled = await cancelWorkflowRun(app, session, run.id, deps, "archived");
+    return cancelled === "cancelled" ? "cancelled" : "finished";
+  }
+  if (!graph.success)
+    return finish(handle, "failed", "The workflow's saved graph no longer parses.");
   const startedAt = deps.now();
   const deadline = startedAt.getTime() + deps.sliceMs;
   const leased = await acquireWorkflowLease(
@@ -290,11 +309,13 @@ export async function processWorkflowRun(
   let outcome: ProcessOutcome;
   try {
     if (run.status === "queued" || run.startedAt === null)
-      await updateWorkflowRun(app.db, session, run.id, {
-        status: "running",
-        startedAt: run.startedAt ?? startedAt,
-        wakeAt: null,
-      });
+      await updateWorkflowRun(
+        app.db,
+        session,
+        run.id,
+        { status: "running", startedAt: run.startedAt ?? startedAt, wakeAt: null },
+        { from: ACTIVE_WORKFLOW_RUN_STATUSES },
+      );
     let events = eventsOf(await readWorkflowEvents(app.db, session, run.id));
     if (events.length === 0) {
       await append(handle, [
@@ -385,4 +406,75 @@ export async function processWorkflowRun(
   if (outcome === "succeeded" || outcome === "failed" || outcome === "waiting")
     await kickNextQueued(handle).catch(() => undefined);
   return outcome;
+}
+
+const DispatchedRunSchema = z.object({ runId: z.uuid() });
+
+function dispatchedRunIds(state: ReplayState): string[] {
+  const current = state.current;
+  if (current === null) return [];
+  return [current.dispatched, ...current.itemDispatches.values()].flatMap((payload) => {
+    const parsed = DispatchedRunSchema.safeParse(payload);
+    return parsed.success ? [parsed.data.runId] : [];
+  });
+}
+
+export async function cancelWorkflowRun(
+  app: AppDatabase,
+  session: GuestSession,
+  runId: string,
+  deps: FlowDeps,
+  reason: CancelReason,
+): Promise<"cancelled" | "finished" | "missing"> {
+  const run = await getWorkflowRun(app.db, session, runId);
+  if (run === null) return "missing";
+  const message = CANCEL_REASONS[reason];
+  const stopped = await updateWorkflowRun(
+    app.db,
+    session,
+    run.id,
+    { status: "cancelled", error: message, wakeAt: null, finishedAt: deps.now() },
+    { from: ACTIVE_WORKFLOW_RUN_STATUSES },
+  );
+  if (!stopped) return "finished";
+  await appendWorkflowEvents(app.db, session, run.id, [
+    { type: "run.cancelled", nodeId: null, payload: { reason: message, by: reason } },
+  ]);
+  const graph = FlowGraphSchema.safeParse(run.graph);
+  if (graph.success) {
+    const state = replayFlowRun(
+      graph.data,
+      eventsOf(await readWorkflowEvents(app.db, session, run.id)),
+    );
+    for (const dispatched of dispatchedRunIds(state)) {
+      const record = await getRunRecord(app, session.userId, dispatched);
+      if (record === null) continue;
+      await cancelRun(app, session, record, deps.api).catch((error: unknown) => {
+        console.error(
+          "cancelling a workflow step's run failed",
+          dispatched,
+          error instanceof Error ? error.name : "",
+        );
+      });
+    }
+  }
+  await kickNextQueued({ app, session, run, deps }).catch(() => undefined);
+  return "cancelled";
+}
+
+export async function cancelActiveWorkflowRuns(
+  app: AppDatabase,
+  session: GuestSession,
+  workflowId: string,
+  deps: FlowDeps,
+  reason: Exclude<CancelReason, "user">,
+): Promise<number> {
+  const active = await listWorkflowRuns(app.db, session, workflowId, 50, {
+    statuses: ACTIVE_WORKFLOW_RUN_STATUSES,
+  });
+  let cancelled = 0;
+  for (const run of active)
+    if ((await cancelWorkflowRun(app, session, run.id, deps, reason)) === "cancelled")
+      cancelled += 1;
+  return cancelled;
 }

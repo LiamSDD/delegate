@@ -719,24 +719,35 @@ export async function getWorkflowRun(
   return row ?? null;
 }
 
+export interface WorkflowRunFilter {
+  statuses?: readonly WorkflowRunStatus[];
+  before?: { createdAt: Date; id: string };
+}
+
 export async function listWorkflowRuns(
   db: Database,
   tenant: FlowTenant,
   workflowId: string,
   limit: number,
+  filter: WorkflowRunFilter = {},
 ): Promise<AgentWorkflowRunRow[]> {
   const scope = tenantOf(tenant);
+  const conditions: SQL[] = [
+    eq(agentWorkflowRuns.workflowId, z.uuid().parse(workflowId)),
+    eq(agentWorkflowRuns.workspaceId, scope.workspaceId),
+  ];
+  if (filter.statuses !== undefined && filter.statuses.length > 0)
+    conditions.push(inArray(agentWorkflowRuns.status, [...filter.statuses]));
+  if (filter.before !== undefined)
+    conditions.push(
+      sql`(${agentWorkflowRuns.createdAt}, ${agentWorkflowRuns.id}) < (${filter.before.createdAt.toISOString()}::timestamptz, ${z.uuid().parse(filter.before.id)}::uuid)`,
+    );
   return withTenant(db, scope.userId, (tx) =>
     tx
       .select()
       .from(agentWorkflowRuns)
-      .where(
-        and(
-          eq(agentWorkflowRuns.workflowId, z.uuid().parse(workflowId)),
-          eq(agentWorkflowRuns.workspaceId, scope.workspaceId),
-        ),
-      )
-      .orderBy(desc(agentWorkflowRuns.createdAt))
+      .where(and(...conditions))
+      .orderBy(desc(agentWorkflowRuns.createdAt), desc(agentWorkflowRuns.id))
       .limit(limit),
   );
 }
@@ -749,24 +760,34 @@ export interface WorkflowRunPatch {
   finishedAt?: Date | null;
 }
 
+export const ACTIVE_WORKFLOW_RUN_STATUSES = [
+  "queued",
+  "running",
+  "waiting",
+] as const satisfies readonly WorkflowRunStatus[];
+
 export async function updateWorkflowRun(
   db: Database,
   tenant: FlowTenant,
   id: string,
   patch: WorkflowRunPatch,
-): Promise<void> {
+  options: { from?: readonly WorkflowRunStatus[] } = {},
+): Promise<boolean> {
   const scope = tenantOf(tenant);
-  await withTenant(db, scope.userId, (tx) =>
+  const conditions: SQL[] = [
+    eq(agentWorkflowRuns.id, z.uuid().parse(id)),
+    eq(agentWorkflowRuns.workspaceId, scope.workspaceId),
+  ];
+  if (options.from !== undefined)
+    conditions.push(inArray(agentWorkflowRuns.status, [...options.from]));
+  const rows = await withTenant(db, scope.userId, (tx) =>
     tx
       .update(agentWorkflowRuns)
       .set(patch)
-      .where(
-        and(
-          eq(agentWorkflowRuns.id, z.uuid().parse(id)),
-          eq(agentWorkflowRuns.workspaceId, scope.workspaceId),
-        ),
-      ),
+      .where(and(...conditions))
+      .returning({ id: agentWorkflowRuns.id }),
   );
+  return rows.length > 0;
 }
 
 export interface WorkflowEventDraft {

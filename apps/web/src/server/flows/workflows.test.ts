@@ -16,8 +16,14 @@ import {
   TEST_ORIGIN,
   workspaceWithToken,
 } from "../v1/testing";
-import { handleWorkflowHook } from "./api";
-import { processWorkflowRun } from "./engine";
+import {
+  handleCancelWorkflowRun,
+  handleListWorkflowRuns,
+  handleRerunWorkflowRun,
+  handleUpdateWorkflow,
+  handleWorkflowHook,
+} from "./api";
+import { cancelWorkflowRun, processWorkflowRun } from "./engine";
 import { createFlowHttp } from "./http";
 import { delaySecondsUntil, type FlowMessage, vercelFlowQueue } from "./queue";
 import { fireWorkflowTick } from "./schedule";
@@ -387,6 +393,143 @@ describe("workflow runs", () => {
     expect(server.received).toHaveLength(1);
     const wrap = events.find((event) => event.type === "step.succeeded" && event.nodeId === "wrap");
     expect(wrap?.payload.output).toEqual({ done: true });
+  });
+});
+
+describe("stopping and re-running workflow runs", () => {
+  function waitingDraft(name: string, enabled = true) {
+    return WorkflowDraftSchema.parse({
+      name,
+      enabled,
+      graph: {
+        nodes: [
+          {
+            id: "start",
+            kind: "trigger",
+            label: "Manual",
+            position: at,
+            trigger: { kind: "manual" },
+          },
+          {
+            id: "pause",
+            kind: "step",
+            label: "Pause",
+            position: at,
+            retries: 0,
+            step: { kind: "wait", seconds: 3_600 },
+          },
+          {
+            id: "after",
+            kind: "step",
+            label: "After",
+            position: at,
+            retries: 0,
+            step: { kind: "transform", fields: [{ name: "who", value: "{{trigger.body.who}}" }] },
+          },
+        ],
+        edges: [
+          { id: "e1", source: "start", target: "pause", port: "next" },
+          { id: "e2", source: "pause", target: "after", port: "next" },
+        ],
+      },
+    });
+  }
+
+  function bearer(method: string, path: string, token: string, body?: unknown): Request {
+    return new Request(`${TEST_ORIGIN}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  }
+
+  it("cancels a waiting run, refuses a second cancel and re-runs it with the same input", async () => {
+    const { session, token } = await workspaceWithToken(app, "cancel-flow");
+    const agent = await agentStore(app, session).create(agentSpec("cancel-flow"));
+    const deps = testFlowDeps(flowTestApi(app, background, () => "unused"));
+    const workflow = await createWorkflow(app, session, agent.id, waitingDraft("Pauses"), {}, deps);
+    const started = await startWorkflowRun(app, session, workflow, { body: { who: "ops" } }, deps);
+    if (!started.ok) throw new Error(started.message);
+    await background.settle();
+    expect((await getWorkflowRun(app.db, session, started.runId))?.status).toBe("waiting");
+
+    const flowDeps = { api: deps.api, flows: deps, env: {} };
+    const path = `/api/workflows/${workflow.id}/runs/${started.runId}`;
+    const cancelled = await handleCancelWorkflowRun(
+      bearer("POST", `${path}/cancel`, token, {}),
+      workflow.id,
+      started.runId,
+      flowDeps,
+    );
+    expect(cancelled.status).toBe(200);
+    const run = await getWorkflowRun(app.db, session, started.runId);
+    expect(run?.status).toBe("cancelled");
+    expect(run?.error).toBe("Cancelled by you.");
+    expect((await eventsOf(session, started.runId)).at(-1)?.type).toBe("run.cancelled");
+    expect(await processWorkflowRun(app, session, started.runId, deps)).toBe("finished");
+    expect((await getWorkflowRun(app.db, session, started.runId))?.status).toBe("cancelled");
+
+    const again = await handleCancelWorkflowRun(
+      bearer("POST", `${path}/cancel`, token, {}),
+      workflow.id,
+      started.runId,
+      flowDeps,
+    );
+    expect(again.status).toBe(409);
+
+    const rerun = await handleRerunWorkflowRun(
+      bearer("POST", `${path}/rerun`, token, {}),
+      workflow.id,
+      started.runId,
+      flowDeps,
+    );
+    expect(rerun.status).toBe(201);
+    const { runId } = (await rerun.json()) as { runId: string };
+    await background.settle();
+    const copy = await getWorkflowRun(app.db, session, runId);
+    expect(copy?.triggerPayload).toMatchObject({ body: { who: "ops" }, rerunOf: started.runId });
+
+    const list = await handleListWorkflowRuns(
+      bearer("GET", `/api/workflows/${workflow.id}/runs?status=cancelled`, token),
+      workflow.id,
+      flowDeps,
+    );
+    const listed = (await list.json()) as { data: { id: string }[]; nextCursor: string | null };
+    expect(listed.data.map((entry) => entry.id)).toEqual([started.runId]);
+    expect(listed.nextCursor).toBeNull();
+  });
+
+  it("stops running and waiting runs when the workflow is turned off", async () => {
+    const { session, token } = await workspaceWithToken(app, "switch-off-flow");
+    const agent = await agentStore(app, session).create(agentSpec("switch-off-flow"));
+    const deps = testFlowDeps(flowTestApi(app, background, () => "unused"));
+    const workflow = await createWorkflow(app, session, agent.id, waitingDraft("Off"), {}, deps);
+    const ids: string[] = [];
+    for (const who of ["a", "b"]) {
+      const started = await startWorkflowRun(app, session, workflow, { body: { who } }, deps);
+      if (!started.ok) throw new Error(started.message);
+      ids.push(started.runId);
+    }
+    await background.settle();
+    const response = await handleUpdateWorkflow(
+      bearer("PATCH", `/api/workflows/${workflow.id}`, token, {
+        draft: waitingDraft("Off", false),
+        secrets: {},
+        version: workflow.version,
+      }),
+      workflow.id,
+      { api: deps.api, flows: deps, env: {} },
+    );
+    expect(response.status).toBe(200);
+    for (const id of ids) {
+      const run = await getWorkflowRun(app.db, session, id);
+      expect(run?.status).toBe("cancelled");
+      expect(run?.error).toBe("Cancelled because the workflow was turned off.");
+    }
+    expect(await cancelWorkflowRun(app, session, ids[0] ?? "", deps, "user")).toBe("finished");
   });
 });
 

@@ -41,6 +41,7 @@ import {
   SESSION_COOKIE,
 } from "../session";
 import { type FlowDeps, flowDeps } from "./deps";
+import { cancelActiveWorkflowRuns, cancelWorkflowRun } from "./engine";
 import {
   archiveTask,
   createTask,
@@ -86,6 +87,7 @@ class FlowApiError extends Error {
       | "version_conflict"
       | "agent_limit"
       | "rate_limited"
+      | "run_finished"
       | "forbidden",
     message: string,
     readonly issues?: string[],
@@ -432,6 +434,14 @@ export function handleUpdateWorkflow(request: Request, workflowId: string, deps:
       caller.flows,
     );
     if (workflow === null) throw notFound("workflow");
+    if (current.enabled && !workflow.enabled)
+      await cancelActiveWorkflowRuns(
+        caller.app,
+        caller.session,
+        workflowId,
+        caller.flows,
+        "disabled",
+      );
     return json(workflowResource(workflow, caller.origin));
   });
 }
@@ -441,6 +451,13 @@ export function handleArchiveWorkflow(request: Request, workflowId: string, deps
     await ownWorkflow(caller, workflowId);
     if (!(await archiveWorkflow(caller.app, caller.session, workflowId)))
       throw notFound("workflow");
+    await cancelActiveWorkflowRuns(
+      caller.app,
+      caller.session,
+      workflowId,
+      caller.flows,
+      "archived",
+    );
     return new Response(null, { status: 204, headers: NO_STORE });
   });
 }
@@ -505,11 +522,117 @@ function runResource(run: NonNullable<Awaited<ReturnType<typeof getWorkflowRun>>
   };
 }
 
+export const WORKFLOW_RUN_PAGE = 20;
+
+const RUN_STATUS_FILTERS = {
+  active: ["queued", "running", "waiting"],
+  succeeded: ["succeeded"],
+  failed: ["failed"],
+  cancelled: ["cancelled"],
+} as const;
+
+const RunListQuerySchema = z.object({
+  status: z.enum(["active", "succeeded", "failed", "cancelled"]).optional().catch(undefined),
+  before: z
+    .string()
+    .regex(/^[^_]{1,40}_[0-9a-f-]{36}$/)
+    .optional()
+    .catch(undefined),
+});
+
+function runCursorOf(run: { createdAt: Date; id: string }): string {
+  return `${run.createdAt.toISOString()}_${run.id}`;
+}
+
+function cursorOf(value: string | undefined): { createdAt: Date; id: string } | undefined {
+  if (value === undefined) return undefined;
+  const [at, id] = value.split("_");
+  const parsed = z.object({ at: z.iso.datetime({ offset: true }), id: z.uuid() }).safeParse({
+    at,
+    id,
+  });
+  return parsed.success ? { createdAt: new Date(parsed.data.at), id: parsed.data.id } : undefined;
+}
+
 export function handleListWorkflowRuns(request: Request, workflowId: string, deps: FlowApiDeps) {
   return guarded(request, deps, "read", async (caller) => {
     await ownWorkflow(caller, workflowId);
-    const runs = await listWorkflowRuns(caller.app.db, caller.session, workflowId, 30);
-    return json({ data: runs.map(runResource) });
+    const params = new URL(request.url).searchParams;
+    const query = RunListQuerySchema.parse({
+      status: params.get("status") ?? undefined,
+      before: params.get("before") ?? undefined,
+    });
+    const before = cursorOf(query.before);
+    const rows = await listWorkflowRuns(
+      caller.app.db,
+      caller.session,
+      workflowId,
+      WORKFLOW_RUN_PAGE + 1,
+      {
+        ...(query.status === undefined ? {} : { statuses: RUN_STATUS_FILTERS[query.status] }),
+        ...(before === undefined ? {} : { before }),
+      },
+    );
+    const page = rows.slice(0, WORKFLOW_RUN_PAGE);
+    const last = page.at(-1);
+    return json({
+      data: page.map(runResource),
+      nextCursor: rows.length > WORKFLOW_RUN_PAGE && last !== undefined ? runCursorOf(last) : null,
+    });
+  });
+}
+
+export function handleCancelWorkflowRun(
+  request: Request,
+  workflowId: string,
+  runId: string,
+  deps: FlowApiDeps,
+) {
+  return guarded(request, deps, "write", async (caller) => {
+    await ownWorkflow(caller, workflowId);
+    const run = await getWorkflowRun(caller.app.db, caller.session, runId);
+    if (run?.workflowId !== workflowId) throw notFound("run");
+    const outcome = await cancelWorkflowRun(
+      caller.app,
+      caller.session,
+      runId,
+      caller.flows,
+      "user",
+    );
+    if (outcome === "missing") throw notFound("run");
+    if (outcome === "finished")
+      throw new FlowApiError(409, "run_finished", "This run has already finished.");
+    const updated = await getWorkflowRun(caller.app.db, caller.session, runId);
+    if (updated === null) throw notFound("run");
+    return json(runResource(updated));
+  });
+}
+
+const RERUN_DROPPED_KEYS = new Set(["kind", "rerunOf"]);
+
+export function handleRerunWorkflowRun(
+  request: Request,
+  workflowId: string,
+  runId: string,
+  deps: FlowApiDeps,
+) {
+  return guarded(request, deps, "write", async (caller) => {
+    const workflow = await ownWorkflow(caller, workflowId);
+    const run = await getWorkflowRun(caller.app.db, caller.session, runId);
+    if (run?.workflowId !== workflowId) throw notFound("run");
+    const payload = Object.fromEntries(
+      Object.entries(run.triggerPayload).filter(([key]) => !RERUN_DROPPED_KEYS.has(key)),
+    );
+    const started = await startWorkflowRun(
+      caller.app,
+      caller.session,
+      workflow,
+      { ...payload, rerunOf: run.id },
+      caller.flows,
+      { allowDisabled: true },
+    );
+    if (!started.ok) throw new FlowApiError(429, "rate_limited", started.message);
+    return json({ runId: started.runId }, 201);
   });
 }
 
