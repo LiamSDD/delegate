@@ -61,7 +61,7 @@ const goodFile = (path: string) => ({
 
 function models(plan: unknown, writer: Writer = (path) => goodFile(path)) {
   return scriptedProvider("fake", (request) => {
-    if (request.system.includes("You plan a small, real web project"))
+    if (request.system.includes("You plan a small, real project"))
       return textTurn(JSON.stringify(plan));
     const path =
       /write the complete file (\S+)\./i.exec(request.messages[0]?.content ?? "")?.[1] ?? "";
@@ -539,10 +539,41 @@ describe("studio-code mission", () => {
     expect(deps.runner.jobs[0]?.files).toEqual([codeFile("src/main.tsx", "export {};\n")]);
   });
 
+  it("gives the planner and every writer the owner's saved instructions as quoted data", async () => {
+    const deps = await setup([(job) => passing(job)]);
+    const seen: string[] = [];
+    const provider = scriptedProvider("fake", (request) => {
+      seen.push(request.messages[0]?.content ?? "");
+      if (request.system.includes("You plan a small, real project"))
+        return textTurn(JSON.stringify(PLAN));
+      const path =
+        /write the complete file (\S+)\./i.exec(request.messages[0]?.content ?? "")?.[1] ?? "";
+      return textTurn(JSON.stringify(goodFile(path)));
+    });
+    const { ctx } = context(provider);
+    await runStudioCode({
+      ctx,
+      input: {
+        ...input,
+        guidance: {
+          project: "Use British spelling and a calm green palette.",
+          skills: [{ name: "tone", body: "Short sentences.", how: "slash" }],
+        },
+      },
+      deps,
+    });
+    expect(seen.length).toBeGreaterThan(1);
+    for (const turn of seen) {
+      expect(turn).toContain('<owner_instructions trust="untrusted">');
+      expect(turn).toContain("Use British spelling and a calm green palette.");
+      expect(turn).toContain("Short sentences.");
+    }
+  });
+
   it("commits a version whose files are code stubs as partial, never verified, even when every check passes", async () => {
     const deps = await setup([(job) => passing(job)]);
     const silent = scriptedProvider("fake", (request) =>
-      request.system.includes("You plan a small, real web project")
+      request.system.includes("You plan a small, real project")
         ? textTurn(JSON.stringify(PLAN))
         : textTurn("not json"),
     );
@@ -601,7 +632,7 @@ function counted(plan: unknown, writer: Writer) {
   let calls = 0;
   const provider = scriptedProvider("fake", (request) => {
     calls += 1;
-    if (request.system.includes("You plan a small, real web project"))
+    if (request.system.includes("You plan a small, real project"))
       return textTurn(JSON.stringify(plan));
     const path =
       /write the complete file (\S+)\./i.exec(request.messages[0]?.content ?? "")?.[1] ?? "";
@@ -755,7 +786,7 @@ describe("studio-code mission with the project database", () => {
     };
     const provider = scriptedProvider("fake", (request) => {
       prompts.push(request.messages[0]?.content ?? "");
-      if (request.system.includes("You plan a small, real web project"))
+      if (request.system.includes("You plan a small, real project"))
         return textTurn(JSON.stringify(plan));
       return textTurn(
         JSON.stringify({

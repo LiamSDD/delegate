@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { EnvManifestSchema, SmokePlanSchema, StackFeatureSchema } from "./fullstack";
+import { StudioGuidanceSchema } from "./guidance";
 import { Sha256Schema } from "./ids";
 
 export const CODE_TIER_LABEL = "Experimental" as const;
@@ -458,12 +459,14 @@ export const CodeCreateInputSchema = z.strictObject({
   scaffoldVersionId: z.uuid(),
   brief: z.string().trim().min(3).max(CODE_LIMITS.briefChars),
   templateId: CodeTemplateIdSchema,
+  guidance: StudioGuidanceSchema.optional(),
 });
 export const CodeChangeInputSchema = z.strictObject({
   mode: z.literal("change"),
   projectId: z.uuid(),
   parentVersionId: z.uuid(),
   request: z.string().trim().min(1).max(CODE_LIMITS.changeRequestChars),
+  guidance: StudioGuidanceSchema.optional(),
 });
 export const StudioCodeInputSchema = z.discriminatedUnion("mode", [
   CodeCreateInputSchema,
@@ -558,7 +561,9 @@ export const STUDIO_CODE_COPY = {
   tierNote:
     "The code tier writes a real project and checks it by installing, type-checking, building and testing it in an isolated sandbox. It is slower and less reliable than the kit, which stays the default.",
   fallbackToKit:
-    "This could not be built as code within its limits. The kit version of your idea is ready instead.",
+    "This could not be built as code within its limits. A site from Delegate's building blocks can still be built instantly.",
+  failedBuild:
+    "The project did not pass its checks in the sandbox, so this version is kept as failed and cannot be hosted. The errors are listed under Checks; ask for a fix.",
   quotaMonth:
     "Code builds are busy until the month resets. The kit still builds this instantly, and your project is saved.",
   quotaDay:
@@ -575,12 +580,14 @@ export const STUDIO_CODE_COPY = {
     "The fix loop stopped with errors still open. They are listed with the file and line; the last version that built is kept.",
   stubbed:
     "No model wrote some of the planned files, so code left stubs in their place: an empty component, an empty module or a skipped test. The version is kept as partial and cannot be hosted until they are written; ask for those parts again.",
+  stubbedFailed:
+    "No model wrote some of the planned files, so code left stubs in their place: an empty component, an empty module or a skipped test.",
   notPublic:
     "Code projects are never hosted as public links by Delegate. Download them or open a pull request in your own GitHub account.",
 } as const;
 
-export function codeStubNote(paths: readonly string[]): string {
+export function codeStubNote(paths: readonly string[], passed = true): string {
   const shown = paths.slice(0, 8).join(", ");
   const more = paths.length > 8 ? ` and ${String(paths.length - 8)} more` : "";
-  return `${STUDIO_CODE_COPY.stubbed} Stubs: ${shown}${more}.`;
+  return `${passed ? STUDIO_CODE_COPY.stubbed : STUDIO_CODE_COPY.stubbedFailed} Stubs: ${shown}${more}.`;
 }

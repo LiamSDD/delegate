@@ -365,10 +365,93 @@ describe("code source guard", () => {
     if (fullstack === null) throw new Error("missing");
     const client = '"use client";\nexport const key = process.env.STRIPE_SECRET_KEY;\n';
     expect(checkCodeSource(fullstack, "app/page.tsx", client)).toContain(
-      "reads process (environment, argv or exit)",
+      "reads STRIPE_SECRET_KEY, which is not a connected integration of this project",
+    );
+    expect(
+      checkCodeSource(fullstack, "app/page.tsx", client, undefined, {
+        envNames: ["STRIPE_SECRET_KEY"],
+      }),
+    ).toContain(
+      "reads STRIPE_SECRET_KEY outside a server-only file (a route handler or a lib/ module)",
     );
     const integration = "export const key = process.env.HUBSPOT_CRM_API_KEY;\n";
     expect(checkCodeSource(fullstack, "lib/features/crm.ts", integration)).toContain(
+      "reads HUBSPOT_CRM_API_KEY, which is not a connected integration of this project",
+    );
+  });
+
+  it("lets server code read a connected integration by its exact name, and nothing else", () => {
+    const fullstack = templates.get("next-fullstack");
+    const api = templates.get("node-api");
+    if (fullstack === null || api === null) throw new Error("missing");
+    const context = { envNames: ["HUBSPOT_CRM_API_KEY", "NEXT_PUBLIC_MAPS_KEY"] };
+    const read = "export const key = process.env.HUBSPOT_CRM_API_KEY;\n";
+    expect(checkCodeSource(fullstack, "lib/features/crm.ts", read, undefined, context)).toEqual([]);
+    expect(checkCodeSource(fullstack, "app/api/crm/route.ts", read, undefined, context)).toEqual(
+      [],
+    );
+    expect(checkCodeSource(fullstack, "app/page.tsx", read, undefined, context)).toContain(
+      "reads HUBSPOT_CRM_API_KEY outside a server-only file (a route handler or a lib/ module)",
+    );
+    expect(
+      checkCodeSource(
+        fullstack,
+        "lib/features/crm.ts",
+        `"use client";\n${read}`,
+        undefined,
+        context,
+      ),
+    ).toContain(
+      "reads HUBSPOT_CRM_API_KEY outside a server-only file (a route handler or a lib/ module)",
+    );
+    expect(
+      checkCodeSource(
+        fullstack,
+        "app/page.tsx",
+        "export const maps = process.env.NEXT_PUBLIC_MAPS_KEY;\n",
+        undefined,
+        context,
+      ),
+    ).toEqual([]);
+    const secret = "export const key = process.env.STRIPE_SECRET_KEY;\n";
+    expect(checkCodeSource(fullstack, "lib/features/pay.ts", secret, undefined, context)).toContain(
+      "reads STRIPE_SECRET_KEY, which is not a connected integration of this project",
+    );
+    for (const sneaky of [
+      "const all = process.env;\n",
+      'const key = process.env["HUBSPOT_CRM_API_KEY"];\n',
+      "process.exit(1);\n",
+    ])
+      expect(checkCodeSource(api, "src/routes/crm.ts", sneaky, undefined, context)).toContain(
+        "reads process (environment, argv or exit)",
+      );
+    expect(checkCodeSource(api, "src/routes/crm.ts", read, undefined, context)).toEqual([]);
+    expect(checkCodeSource(manifest, "src/App.tsx", read, undefined, context)).toContain(
+      "reads process (environment, argv or exit)",
+    );
+  });
+
+  it("lets a command-line tool use files, paths, prompts and its own arguments", () => {
+    const cli = templates.get("node-cli");
+    if (cli === null) throw new Error("missing");
+    const source = [
+      'import { readFile, writeFile } from "node:fs/promises";',
+      'import path from "node:path";',
+      'import { createInterface } from "node:readline/promises";',
+      "const [file] = process.argv.slice(2);",
+      "const home = process.env.HOME ?? process.cwd();",
+      "process.stdout.write(path.join(home, file ?? ''));",
+      "process.exitCode = 0;",
+      "export { readFile, writeFile, createInterface };",
+    ].join("\n");
+    expect(checkCodeSource(cli, "src/commands.ts", source)).toEqual([]);
+    expect(
+      checkCodeSource(cli, "src/commands.ts", 'import { exec } from "node:child_process";\n'),
+    ).toContain("imports the Node.js module node:child_process");
+    expect(checkCodeSource(cli, "src/commands.ts", 'import http from "node:http";\n')).toContain(
+      "imports the Node.js module node:http",
+    );
+    expect(checkCodeSource(cli, "src/commands.ts", "process.kill(1);\n")).toContain(
       "reads process (environment, argv or exit)",
     );
   });

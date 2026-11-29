@@ -20,7 +20,7 @@ import {
 import { codeFile, sha256Hex } from "@delegate/studio/node";
 import { z } from "zod";
 
-import { checkCodeSource } from "../../studio-code/guards";
+import { checkCodeSource, type SourceContext } from "../../studio-code/guards";
 
 export type SourcedFile = CodeFile & { source: CodeFileSource };
 
@@ -38,6 +38,7 @@ export function fileAnswerSchema(
   manifest: CodeTemplateManifest,
   path: string,
   limits: Pick<CodeLimits, "fileBytes"> = CODE_LIMITS,
+  context: SourceContext = {},
 ) {
   return z
     .object({ path: z.string(), content: z.string().max(limits.fileBytes) })
@@ -50,7 +51,7 @@ export function fileAnswerSchema(
         });
       if (answer.content.trim() === "")
         ctx.addIssue({ code: "custom", path: ["content"], message: "must not be empty" });
-      for (const issue of checkCodeSource(manifest, answer.path, answer.content, limits))
+      for (const issue of checkCodeSource(manifest, answer.path, answer.content, limits, context))
         ctx.addIssue({ code: "custom", path: ["content"], message: issue });
     });
 }
