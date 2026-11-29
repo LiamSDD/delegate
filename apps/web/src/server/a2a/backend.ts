@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { BackendError, type DelegateBackend } from "@delegate/mcp-server";
 import {
   A2A_ERRORS,
@@ -432,10 +434,11 @@ async function sendMessage(ctx: Ctx, params: unknown, streaming: boolean): Promi
       throw error;
     }
   }
-  const started = await startRun(ctx, messageContent(message), message.contextId);
+  const conversation =
+    ctx.target.kind === "agent" ? (message.contextId ?? randomUUID()) : undefined;
+  const started = await startRun(ctx, messageContent(message), conversation);
   if (typeof started === "string") return invalidParams(ctx, started);
-  const contextId =
-    ctx.target.kind === "agent" ? (message.contextId ?? started.runId) : started.runId;
+  const contextId = conversation ?? started.runId;
   if (push !== undefined)
     await createPushConfig(
       ctx.app,

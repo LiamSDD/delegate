@@ -15,6 +15,7 @@ import { AgentSpecSchema } from "@delegate/runtime";
 import type { InteropSwitch } from "../agents/api";
 import { agentStore } from "../agents/store";
 import { createApiToken } from "../api-tokens";
+import { getRunRecord } from "../runs";
 import { type AppDatabase, createPgliteAppDatabase } from "../db";
 import { updateAutomation } from "../workspace-settings";
 import { createRateLimiter, type GuestSession, resolveGuest } from "../session";
@@ -239,6 +240,12 @@ describe("A2A agent trigger", () => {
       );
     const refused = await send(closed.id);
     expect(refused.status).toBe(404);
+    const task = TaskSchema.parse(
+      z.object({ task: z.unknown() }).parse(await resultOf(await send(open.id))).task,
+    );
+    const record = await getRunRecord(app, owner.session.userId, task.id);
+    expect(record?.input.contextId).toBe(task.contextId);
+    expect(task.contextId).not.toBe(task.id);
   });
 });
 
