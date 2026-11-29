@@ -26,6 +26,7 @@ Run the new migrations before you deploy the code. From this repository, run `sh
 | `0030_custom_agents` | Saved agents per workspace, with webhook and daily schedule triggers |
 | `0031_oauth` | OAuth 2.1 clients, codes and audience-bound tokens for MCP and A2A |
 | `0032_public_reader_login` | Lets the app login switch to `delegate_public_reader` (no inheritance), so the public host needs no second connection string |
+| `0040_hosted_apps` | Hosted apps on Delegate's hosting account: caps, reports, claims, takedown; exempts hosted projects and their versions from the 90-day sweep; extends `delete_workspace_data` |
 
 Run `neon-migrate.sh` only from the fully merged release. The migrator applies a migration only when it is newer than the last one the database has, so applying `0027` from a partial merge would make it skip any lower-numbered migration merged later.
 
@@ -48,6 +49,20 @@ Public links and embeds are served by this project on a second `*.vercel.app` do
 2. Add the Production variable `STUDIO_PUBLIC_ORIGIN` = `https://delegate-pages.vercel.app` and redeploy. On that host the proxy serves only `/`, `/embed.js`, `/shell.css`, `/robots.txt`, `/p/…`, `/r/…`, `/e/…` and `/api/studio/content/…`; everything else answers 404.
 
 No new secret: the public routes query as `delegate_public_reader` over the app's own `DATABASE_URL` (migration `0032_public_reader_login`). A dedicated `PUBLIC_READER_DATABASE_URL`, when set, takes precedence.
+
+## One-click hosting: a dedicated hosting account
+
+"Host your Project" (ADR 0033) puts a visitor's Studio project online at its own `https://dlg-<name>.vercel.app` with no account or sign-in on the visitor's side. Each hosted app is its own Vercel project on **Delegate's dedicated hosting account**: a separate Vercel account the owner creates once, used only for visitors' apps, never linked to a personal Vercel account or to the account that runs `trydelegate.app`. The token of that account is stored as an environment variable on the `delegate` project; only the token's account is separate.
+
+1. Sign up for a new Vercel account for hosting only (Hobby is free), with its own email. Do not add it to any team that owns `trydelegate.app`.
+2. While signed in to that hosting account, create a token at https://vercel.com/account/settings/tokens. Scope it to the hosting account (or its team), with no expiry or the longest you are comfortable rotating.
+3. In this repository, run `sh scripts/set-hosting-token.sh`. It asks for the token and, optionally, the hosting team id, both at hidden prompts, and stores them as sensitive Production variables `DELEGATE_HOSTING_TOKEN` and `DELEGATE_HOSTING_TEAM_ID` on the `delegate` project (`--scope freshsumm-7743`). It never prints or logs them.
+4. Redeploy production so the variables take effect.
+5. Apply migration `0040_hosted_apps` with `sh scripts/neon-migrate.sh` before that redeploy.
+
+Without `DELEGATE_HOSTING_TOKEN` the button stays visible and says plainly that hosting is not set up on this Delegate; nothing is deployed and visitors can still deploy to their own Vercel under Advanced. Claiming ("Claim on Vercel") also needs `DELEGATE_ENCRYPTION_KEY`, which seals each claim's callback secret.
+
+Takedown: `node scripts/hosted-app-takedown.mjs takedown <app-id> "<reason>"` suspends an app and removes its production aliases (see the script header for the one-line SQL). The app id is in the app's report link, `https://trydelegate.app/hosted/<app-id>/report`.
 
 ## Ship-a-PR: Vercel Sandbox and the GitHub App
 
