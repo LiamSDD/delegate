@@ -8,6 +8,7 @@ import { RunAgainButton } from "@/components/run/run-status";
 import { missionLabel } from "@/lib/m2-contract";
 import { draftFromQuery } from "@/lib/mission-draft";
 import { runRequestFor } from "@/lib/run-request";
+import { NEW_RUN_HREF } from "@/lib/runs/new-run";
 
 export const metadata: Metadata = { title: "New run" };
 
@@ -29,10 +30,10 @@ export default async function NewRunPage({ searchParams }: PageProps<"/runs/new"
       <PageShell width="narrow">
         <PageHeader eyebrow="New run" title="Nothing to run yet" />
         <EmptyState
-          title="Start from the home page"
-          description="Paste a company URL, a GitHub repository or a goal into the box there."
+          title="Start from Studio"
+          description="Paste a company URL, a GitHub repository or a goal into the box on the Studio page."
           action={
-            <Link href="/?focus=mission" className="btn btn-primary">
+            <Link href={NEW_RUN_HREF} className="btn btn-primary">
               New run
             </Link>
           }
@@ -116,7 +117,7 @@ export default async function NewRunPage({ searchParams }: PageProps<"/runs/new"
       </Section>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Link href="/?focus=mission" className="btn btn-secondary">
+        <Link href={NEW_RUN_HREF} className="btn btn-secondary">
           Try another input
         </Link>
         <Link href="/runs" className="btn btn-ghost">

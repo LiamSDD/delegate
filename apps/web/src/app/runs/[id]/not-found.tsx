@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { PageHeader, PageShell } from "@/components/ui/page";
 import { RETENTION_NOTE } from "@/lib/retention";
+import { NEW_RUN_HREF } from "@/lib/runs/new-run";
 
 export default function RunNotFound() {
   return (
@@ -14,7 +15,7 @@ export default function RunNotFound() {
         }
         actions={
           <>
-            <Link href="/?focus=mission" className="btn btn-primary">
+            <Link href={NEW_RUN_HREF} className="btn btn-primary">
               New run
             </Link>
             <Link href="/runs" className="btn btn-ghost">

@@ -10,6 +10,7 @@ import { Ago, Elapsed } from "./clock";
 import { formatCount, formatSpan, shortId } from "./format";
 import { EmptyState, Fact, textLink, toneBadge, toneText } from "./section";
 import { StopRunButton } from "./stop-run-button";
+import { NEW_RUN_HREF } from "@/lib/runs/new-run";
 
 export const RUN_STATUS: Record<RunStatus, { label: string; tone: Tone }> = {
   planning: { label: "Planning", tone: "accent" },
@@ -178,7 +179,7 @@ export function ActiveRunsList({
       <EmptyState
         title="No runs are active"
         action={
-          <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
+          <Link href={NEW_RUN_HREF} className="btn btn-secondary btn-sm">
             Start a run
           </Link>
         }

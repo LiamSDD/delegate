@@ -35,6 +35,7 @@ import {
   filterCommands,
   moveIndex,
 } from "@/lib/commands";
+import { NEW_RUN_HREF } from "@/lib/runs/new-run";
 import { toggleTheme } from "@/lib/theme-dom";
 import { cn } from "@/lib/utils";
 
@@ -132,13 +133,12 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
   const run = (command: CommandDefinition) => {
     onClose();
     switch (command.id) {
-      case "new-run":
-        if (pathname === "/") {
-          requestAnimationFrame(() => document.getElementById(MISSION_INPUT_ID)?.focus());
-        } else {
-          router.push("/?focus=mission");
-        }
+      case "new-run": {
+        const input = document.getElementById(MISSION_INPUT_ID);
+        if (input === null) router.push(NEW_RUN_HREF);
+        else requestAnimationFrame(() => input.focus());
         return;
+      }
       case "toggle-theme":
         toggleTheme();
         return;

@@ -11,6 +11,7 @@ import { apiDeps } from "@/server/deps";
 import { reviveOrSweep } from "@/server/durable";
 import { currentGuest } from "@/server/page-session";
 import { getRunRecord, listOpenRuns, listRuns, type RunListItem } from "@/server/runs";
+import { NEW_RUN_HREF } from "@/lib/runs/new-run";
 
 export const maxDuration = 300;
 
@@ -63,7 +64,7 @@ export default async function RunsPage() {
           <>Runs started from this browser. Each one replays from its event log. {RETENTION_NOTE}</>
         }
         actions={
-          <Link href="/?focus=mission" className="btn btn-primary">
+          <Link href={NEW_RUN_HREF} className="btn btn-primary">
             <Plus aria-hidden="true" />
             New run
           </Link>
@@ -83,7 +84,7 @@ export default async function RunsPage() {
           title="No runs yet"
           description="Paste a company URL, a GitHub repository or a goal on the home page to start a run."
           action={
-            <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
+            <Link href={NEW_RUN_HREF} className="btn btn-secondary btn-sm">
               Start a run
             </Link>
           }

@@ -8,6 +8,7 @@ import { listAgents } from "@/server/agents/api";
 import { isAgentBuilderOn, isAgentStudioOn } from "@/server/agents/builder";
 import { listAssistants } from "@/server/assistants";
 import { currentGuest } from "@/server/page-session";
+import { NEW_RUN_HREF } from "@/lib/runs/new-run";
 
 export const metadata: Metadata = { title: "Agents" };
 
@@ -72,7 +73,7 @@ export default async function AgentsPage() {
                 Start from a template
               </Link>
             ) : (
-              <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
+              <Link href={NEW_RUN_HREF} className="btn btn-secondary btn-sm">
                 Start an Audit
               </Link>
             )

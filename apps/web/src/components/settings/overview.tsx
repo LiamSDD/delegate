@@ -8,6 +8,7 @@ import type { WorkspaceOverview } from "@/server/control/workspace";
 import { SettingsBody, SettingsEmpty, settingsList } from "./section";
 import { SettingsFrame, SettingsSection, visibleSettingsPages } from "./settings-frame";
 import { ThemeChoice } from "./theme-choice";
+import { NEW_RUN_HREF } from "@/lib/runs/new-run";
 
 export const OVERVIEW_TITLE = "Your workspace, its rules and its data";
 export const OVERVIEW_SUMMARY =
@@ -84,7 +85,7 @@ function WorkspaceFacts({ workspace }: { workspace: WorkspaceOverview | null }) 
         <SettingsEmpty
           title="No workspace yet"
           action={
-            <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
+            <Link href={NEW_RUN_HREF} className="btn btn-secondary btn-sm">
               Start a run
             </Link>
           }

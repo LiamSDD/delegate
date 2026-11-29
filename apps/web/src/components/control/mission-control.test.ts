@@ -39,7 +39,7 @@ describe("Mission Control with nothing in the workspace", () => {
 
   it("says there is no workspace yet and where one comes from", () => {
     expect(page).toContain("This browser has no workspace yet");
-    expect(html).toContain('href="/?focus=mission"');
+    expect(html).toContain('href="/studio?focus=mission"');
   });
 
   it("gives every list an empty state that says what will appear", () => {

@@ -14,6 +14,7 @@ import {
   type AuditListing,
 } from "@/server/audit";
 import { currentGuest } from "@/server/page-session";
+import { NEW_RUN_HREF } from "@/lib/runs/new-run";
 
 export const metadata: Metadata = { title: "Audit log" };
 
@@ -158,7 +159,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/control/au
           title="No policy decisions yet"
           description="Each tool call a run makes in this workspace is checked by policy and its decision is listed here."
           action={
-            <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
+            <Link href={NEW_RUN_HREF} className="btn btn-secondary btn-sm">
               Start a run
             </Link>
           }

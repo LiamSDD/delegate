@@ -40,6 +40,7 @@ import { OutcomeBanner, ResumedBanner, StreamBanner } from "./run-status";
 import { METRIC_CARD, METRIC_GRID, RunTopBar } from "./run-top-bar";
 import { SummaryStrip } from "./summary-strip";
 import { useRunStream } from "./use-run-stream";
+import { NEW_RUN_HREF } from "@/lib/runs/new-run";
 
 type TabId = "plan" | "activity" | "brief";
 
@@ -63,7 +64,7 @@ function UnknownRun() {
         }
         actions={
           <>
-            <Link href="/?focus=mission" className="btn btn-primary">
+            <Link href={NEW_RUN_HREF} className="btn btn-primary">
               New run
             </Link>
             <Link href="/runs" className="btn btn-ghost">
