@@ -1,9 +1,9 @@
 import { createDbPlaybookStore } from "@delegate/db";
 import type { PlaybookStore } from "@delegate/runtime";
-import { systemResolveDns } from "@delegate/runtime/server";
+import { canSeeImages, systemResolveDns } from "@delegate/runtime/server";
 import { after } from "next/server";
 
-import { isFakeRunnerEnabled, isOwnerModeEnabled, isShipAPrEnabled } from "@/flags";
+import { isByokEnabled, isFakeRunnerEnabled, isOwnerModeEnabled, isShipAPrEnabled } from "@/flags";
 
 import type { AgentsDeps } from "./agents/api";
 import { agentLimits } from "./agents/limits";
@@ -74,6 +74,24 @@ function healthSnapshot(env: Record<string, string | undefined>) {
   return created;
 }
 
+export async function attachmentVision(
+  env: Record<string, string | undefined>,
+  scope: { workspaceId: string; userId: string },
+): Promise<boolean> {
+  const audience = isOwnerModeEnabled(env) ? "owner" : "public-demo";
+  const loaded = isByokEnabled(env)
+    ? await getAppDatabase().then((app) =>
+        loadRunCredentials(
+          { app, box: secretBoxFromEnv(env), endpoint: modelEndpointPolicy(env) },
+          scope,
+          new Date(),
+        ),
+      )
+    : null;
+  const byok = loaded === null || "unavailable" in loaded ? undefined : loaded;
+  return canSeeImages({ env, audience, byok });
+}
+
 export function modelEndpointPolicy(env: Record<string, string | undefined>) {
   return {
     production: env.NODE_ENV === "production",
@@ -113,6 +131,7 @@ export function apiDeps(): ApiDeps {
     studioCode: (app, ctx) => studioCodeMissionDeps(app, ctx),
     studioPublic: (app, ctx) => studioPublicMissionDeps(app, ctx),
     studioEmbed: (app, ctx) => studioEmbedMissionDeps(app, ctx),
+    attachmentVision: (scope) => attachmentVision(process.env, scope),
     connections: (app, ctx) =>
       loadMissionConnections(app, ctx, {
         ...connectorDeps(process.env),

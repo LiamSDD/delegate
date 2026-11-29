@@ -36,6 +36,7 @@ export const STUDIO: Readonly<Record<StudioFeature, boolean>> = {
   publicLinks: true,
   embeds: true,
   ownSandbox: true,
+  attachments: true,
 };
 
 export type StudioFeature =
@@ -48,7 +49,8 @@ export type StudioFeature =
   | "fullStack"
   | "publicLinks"
   | "embeds"
-  | "ownSandbox";
+  | "ownSandbox"
+  | "attachments";
 
 export interface StudioEnv {
   NODE_ENV?: string | undefined;

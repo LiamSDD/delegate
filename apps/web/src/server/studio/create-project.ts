@@ -26,6 +26,7 @@ import {
   type QuotaTake,
   type StoreRefusal,
   type StudioApiErrorCode,
+  type StudioAttachmentInput,
   type StudioCreateInput,
   type StudioMissionDeps,
   type StudioTier,
@@ -75,6 +76,7 @@ export interface StudioCreateRequest {
   fromRunId?: string;
   content?: ContentPack;
   csv?: CsvUpload;
+  attachments?: StudioAttachmentInput[];
 }
 
 export interface StudioCreateOptions {
@@ -312,6 +314,9 @@ export async function createStudioProject(
       ...(request.archetype === undefined ? {} : { archetype: request.archetype }),
       ...(content === undefined ? {} : { content }),
       ...(parsed === undefined ? {} : { datasets: [parsed.dataset] }),
+      ...(request.attachments === undefined || request.attachments.length === 0
+        ? {}
+        : { attachments: request.attachments }),
     });
     let created: Awaited<ReturnType<typeof createStudioRun>>;
     try {

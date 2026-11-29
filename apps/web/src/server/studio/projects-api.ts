@@ -51,6 +51,8 @@ import {
   takeStudioQuotas,
   type StudioFailure,
 } from "./create-project";
+import { resolveAttachments } from "./attachments/api";
+import { filesUsedByRun } from "./attachments/files-used";
 import { parseCsv } from "./csv";
 import { guardStudio, studioClientAddress, studioError, studioSession } from "./http";
 import { createStudioRun, scheduleStudioRun, studioRunnerUnavailable } from "./start-run";
@@ -310,6 +312,7 @@ export async function projectView(
     preview,
     publications: await parts.store.listPublications(fresh.id),
     allowance: await studioAllowance(app, session, parts, identity),
+    filesUsed: await filesUsedByRun(app, session, versions),
   });
 }
 
@@ -356,6 +359,8 @@ export async function handleCreateProject(
       issues: issuesOf(parsed.error),
       headers: studio.headers,
     });
+  const attached = await resolveAttachments(studio.app, studio.session, parsed.data.attachments);
+  if (!attached.ok) return failureResponse(attached.failure, studio.headers);
   const created = await createStudioProject(
     studio.app,
     studio.session,
@@ -364,6 +369,7 @@ export async function handleCreateProject(
       ...(parsed.data.archetype === undefined ? {} : { archetype: parsed.data.archetype }),
       ...(parsed.data.fromRunId === undefined ? {} : { fromRunId: parsed.data.fromRunId }),
       ...(parsed.data.csv === undefined ? {} : { csv: parsed.data.csv }),
+      ...(attached.files === undefined ? {} : { attachments: attached.files }),
     },
     deps,
     { address: studioClientAddress(request), bodyBytes: body.bytes },
@@ -405,7 +411,10 @@ export async function handleGetProject(
   return respond(200, await projectView(opened, project, deps, { revive: true }), opened.headers);
 }
 
-export type ChangeKind = Pick<ChangeRequest, "request" | "ops" | "restoreVersionId" | "target">;
+export type ChangeKind = Pick<
+  ChangeRequest,
+  "request" | "ops" | "restoreVersionId" | "target" | "attachments"
+>;
 
 export type ChangeStart =
   { ok: true; projectId: string; runId: string } | { ok: false; failure: StudioFailure };
@@ -487,6 +496,9 @@ export async function startStudioChange(
     ...(change.ops === undefined ? {} : { ops: change.ops }),
     ...(change.restoreVersionId === undefined ? {} : { restoreVersionId: change.restoreVersionId }),
     ...(change.target === undefined ? {} : { target: change.target }),
+    ...(change.attachments === undefined || change.attachments.length === 0
+      ? {}
+      : { attachments: change.attachments }),
   });
   const created = await createStudioRun(
     app,
@@ -532,10 +544,16 @@ export async function handleCreateChange(
   const project = await liveProject(opened.parts, projectId);
   if (project === null)
     return studioError(404, "not_found", PROJECT_COPY.notFound, { headers: opened.headers });
-  const started = await startStudioChange(opened, project, parsed.data, deps, {
-    address: studioClientAddress(request),
-    bodyBytes: body.bytes,
-  });
+  const { attachments: refs, ...change } = parsed.data;
+  const attached = await resolveAttachments(opened.app, opened.session, refs);
+  if (!attached.ok) return failureResponse(attached.failure, opened.headers);
+  const started = await startStudioChange(
+    opened,
+    project,
+    { ...change, ...(attached.files === undefined ? {} : { attachments: attached.files }) },
+    deps,
+    { address: studioClientAddress(request), bodyBytes: body.bytes },
+  );
   if (!started.ok) {
     if (started.failure.status === 503) return studioRunnerUnavailable(opened.headers);
     return failureResponse(started.failure, opened.headers);

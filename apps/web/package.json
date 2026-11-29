@@ -34,6 +34,7 @@
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
     "drizzle-orm": "catalog:",
+    "fflate": "catalog:",
     "lucide-react": "catalog:",
     "marked": "catalog:",
     "motion": "catalog:",
@@ -42,6 +43,7 @@
     "react-dom": "catalog:",
     "recharts": "catalog:",
     "tailwind-merge": "catalog:",
+    "unpdf": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

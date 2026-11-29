@@ -8,6 +8,7 @@ import { isStudioEnabled } from "@/flags";
 
 import type { AppDatabase } from "../db";
 import type { RunContext } from "../runs";
+import { attachmentImages } from "./attachments/store";
 import { connectedGithubLogin, isStudioStoreReady, studioQuotas, studioStore } from "./store";
 
 export interface StudioReadiness {
@@ -42,6 +43,7 @@ export async function studioMissionDeps(
       store: studioStore(app, session),
       quotas: studioQuotas(app),
       newId: randomUUID,
+      attachments: attachmentImages(app, session),
       ...(login === undefined ? {} : { connectedGithubLogin: login }),
     };
   } catch (error: unknown) {
