@@ -76,7 +76,7 @@ async function upload(
   bytes: Uint8Array,
 ): Promise<Response> {
   const form = new FormData();
-  form.set("file", new File([bytes], name));
+  form.set("file", new File([new Uint8Array(bytes)], name));
   return handleUploadAttachment(
     new Request(`${STUDIO_TEST_ORIGIN}/api/studio/attachments`, {
       method: "POST",
