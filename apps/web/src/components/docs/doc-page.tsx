@@ -1,10 +1,9 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { isLiveDirective, type LiveDirective } from "@/lib/docs/directives";
 import { loadRedteamSummary } from "@/lib/docs/facts";
-import { repoBlobUrl, repoEditUrl } from "@/lib/docs/links";
 import { DOC_SECTIONS } from "@/lib/docs/manifest";
 import type { DocEntry, DocsRegistry, LoadedDoc } from "@/lib/docs/registry";
 
@@ -119,27 +118,10 @@ export function DocPage({ doc, registry }: { doc: LoadedDoc; registry: DocsRegis
           />
         </div>
         <footer className="mt-14 flex flex-col gap-6 border-t border-border pt-5">
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm">
-            <a
-              href={repoEditUrl(entry.source)}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-text-muted underline-offset-4 transition-colors hover:text-accent hover:underline"
-            >
-              Edit on GitHub
-              <ArrowUpRight className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-            <a
-              href={repoBlobUrl(entry.source)}
-              target="_blank"
-              rel="noreferrer"
-              className="font-mono text-2xs text-text-subtle underline-offset-4 transition-colors [overflow-wrap:anywhere] hover:text-text hover:underline"
-            >
-              {entry.source}
-              <span className="sr-only"> (source file, opens on GitHub)</span>
-            </a>
-          </div>
+          <p className="font-mono text-2xs text-text-subtle [overflow-wrap:anywhere]">
+            <span className="sr-only">Source file: </span>
+            {entry.source}
+          </p>
           {previous === null && next === null ? null : (
             <nav
               aria-label="Previous and next page"

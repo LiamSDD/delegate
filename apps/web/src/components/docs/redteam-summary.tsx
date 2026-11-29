@@ -1,5 +1,4 @@
 import { REDTEAM_RESULTS_PATH, type RedteamSummary } from "@/lib/docs/facts";
-import { repoBlobUrl } from "@/lib/docs/links";
 
 const generatedFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
@@ -84,16 +83,8 @@ export function RedteamSummaryPanel({ summary }: { summary: RedteamSummary | nul
         </tbody>
       </table>
       <p className="border-t border-border bg-surface-2 px-4 py-2.5 font-mono text-2xs text-text-muted">
-        Read from{" "}
-        <a
-          href={repoBlobUrl(REDTEAM_RESULTS_PATH)}
-          target="_blank"
-          rel="noreferrer"
-          className="text-text underline decoration-border-strong underline-offset-[3px] hover:text-accent"
-        >
-          {REDTEAM_RESULTS_PATH}
-        </a>{" "}
-        as shipped with this deployment · suite {summary.suite} · written by pnpm redteam on{" "}
+        Read from <span className="text-text">{REDTEAM_RESULTS_PATH}</span> as shipped with this
+        deployment · suite {summary.suite} · written by pnpm redteam on{" "}
         <time dateTime={summary.generatedAt}>
           {generatedFormat.format(new Date(summary.generatedAt))} UTC
         </time>

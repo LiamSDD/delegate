@@ -8,7 +8,7 @@ import {
 import { signWebhookPayload, standardWebhookSignature } from "@delegate/sdk/webhooks";
 import { STANDARD_WEBHOOK_HEADERS, WEBHOOK_HEADERS } from "@delegate/sdk/contract";
 
-import { REPO_URL } from "@/lib/site";
+import { SITE_ORIGIN } from "@/lib/site";
 
 import type { AppDatabase } from "../db";
 import { SecretStoreError } from "../secrets";
@@ -24,7 +24,7 @@ import {
 import { type WebhookRuntime, webhookRuntime } from "./runtime";
 import type { WebhookSendOutcome } from "./transport";
 
-export const WEBHOOK_USER_AGENT = `Delegate-Webhooks/1.0 (+${REPO_URL})`;
+export const WEBHOOK_USER_AGENT = `Delegate-Webhooks/1.0 (+${SITE_ORIGIN})`;
 
 export const DELIVERY_ERRORS = [
   "http_error",

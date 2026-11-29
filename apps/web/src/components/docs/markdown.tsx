@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
 import { isLiveDirective, type LiveDirective } from "@/lib/docs/directives";
-import { repoBlobUrl, resolveLink } from "@/lib/docs/links";
+import { resolveLink } from "@/lib/docs/links";
 import {
   asMarkedToken,
   decodeEntities,
@@ -67,7 +67,7 @@ function isPageLink(href: string): boolean {
   return !pathname.startsWith("/api/") && !/\.[a-z0-9]+$/i.test(pathname);
 }
 
-function ExternalMark({ repo }: { repo: boolean }) {
+function ExternalMark() {
   return (
     <>
       <ArrowUpRight
@@ -75,7 +75,7 @@ function ExternalMark({ repo }: { repo: boolean }) {
         strokeWidth={1.75}
         aria-hidden="true"
       />
-      <span className="sr-only">{repo ? " (opens on GitHub)" : " (opens in a new tab)"}</span>
+      <span className="sr-only"> (opens in a new tab)</span>
     </>
   );
 }
@@ -114,6 +114,7 @@ function renderLink(
         </a>
       );
     case "repo":
+      return <span title={hint ?? resolved.path}>{children}</span>;
     case "external":
       return (
         <a
@@ -124,7 +125,7 @@ function renderLink(
           className={LINK_CLASS}
         >
           {children}
-          <ExternalMark repo={resolved.kind === "repo"} />
+          <ExternalMark />
         </a>
       );
   }
@@ -347,20 +348,7 @@ function renderBlock(token: Token, context: RenderContext, nested: boolean): Rea
         ? withAdrLinks(decodeEntities(known.text), context)
         : renderInline(known.tokens, context);
     case "code": {
-      const mermaid = (known.lang ?? "").trim().toLowerCase() === "mermaid";
-      return (
-        <CodeBlock
-          code={known.text}
-          lang={known.lang}
-          renderedUrl={
-            mermaid
-              ? `${repoBlobUrl(context.source)}${
-                  context.section.id === null ? "" : `#${encodeURIComponent(context.section.id)}`
-                }`
-              : undefined
-          }
-        />
-      );
+      return <CodeBlock code={known.text} lang={known.lang} />;
     }
     case "blockquote":
       return (

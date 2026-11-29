@@ -35,7 +35,6 @@ import {
   filterCommands,
   moveIndex,
 } from "@/lib/commands";
-import { DOCS_URL } from "@/lib/site";
 import { toggleTheme } from "@/lib/theme-dom";
 import { cn } from "@/lib/utils";
 
@@ -141,9 +140,6 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
         return;
       case "toggle-theme":
         toggleTheme();
-        return;
-      case "open-docs":
-        window.open(DOCS_URL, "_blank", "noopener,noreferrer");
         return;
       case "agent-focus":
       case "agent-reset":
@@ -266,9 +262,6 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
                 >
                   <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   <span className="flex-1">{command.label}</span>
-                  {command.id === "open-docs" ? (
-                    <span className="font-mono text-2xs text-text-subtle">github.com</span>
-                  ) : null}
                 </div>
               </li>
             );

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { parseMarkdown } from "@/lib/docs/markdown";
 import { buildDocsRegistry } from "@/lib/docs/registry";
-import { REPO_URL } from "@/lib/site";
 
 import { Markdown } from "./markdown";
 
@@ -93,14 +92,13 @@ describe("Markdown rendering: links", () => {
     expect(html).not.toContain("_blank");
   });
 
-  it("opens repository files and external sites in a new tab with a label", () => {
+  it("names repository files as text and opens external sites in a new tab with a label", () => {
     const html = render(
       "[code](../../packages/runtime/src/router.ts) and https://example.com/page.",
     );
-    expect(html).toContain(
-      `<a href="${REPO_URL}/blob/main/packages/runtime/src/router.ts" target="_blank" rel="noreferrer"`,
-    );
-    expect(html).toContain("(opens on GitHub)");
+    expect(html).toContain('<span title="packages/runtime/src/router.ts">code</span>');
+    expect(html).not.toContain("github.com");
+    expect(html).not.toContain("(opens on GitHub)");
     expect(html).toContain('<a href="https://example.com/page" target="_blank" rel="noreferrer"');
     expect(html).toContain("(opens in a new tab)");
     expect(html).toMatch(/<\/a>\.<\/p>/);
@@ -157,13 +155,14 @@ describe("Markdown rendering: structure", () => {
     expect(html.match(/<button type="button"/g)).toHaveLength(2);
   });
 
-  it("labels a Mermaid block as source and links to its rendering under the right heading", () => {
+  it("labels a Mermaid block as source without a link to the private repository", () => {
     const html = render(
       "## System overview\n\n```mermaid\nflowchart LR\n  A[One<br/>two] --> B\n```\n",
       "docs/ARCHITECTURE.md",
     );
     expect(html).toContain("Mermaid diagram source");
-    expect(html).toContain(`href="${REPO_URL}/blob/main/docs/ARCHITECTURE.md#system-overview"`);
+    expect(html).not.toContain("Rendered on GitHub");
+    expect(html).not.toContain("github.com");
     expect(html).toContain("A[One&lt;br/&gt;two] --&gt; B");
   });
 
