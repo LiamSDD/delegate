@@ -10,6 +10,15 @@ export const BRIDGE_VERSION = 1 as const;
 export const BRIDGE_STORAGE_VALUE_MAX_CHARS = 65_536;
 export const BRIDGE_STORAGE_KEYS_MAX = 32;
 
+export const FRAME_ERROR_KINDS = [
+  "runtime",
+  "rejection",
+  "console",
+  "resource",
+  "blocked",
+] as const;
+export type FrameErrorKind = (typeof FRAME_ERROR_KINDS)[number];
+
 const envelope = { channel: z.literal(BRIDGE_CHANNEL), v: z.literal(BRIDGE_VERSION) };
 const requestId = z.string().regex(/^[a-z0-9]{6,24}$/);
 const storageKey = z.string().regex(/^[a-z][a-z0-9._-]{0,63}$/);
@@ -33,6 +42,9 @@ export const FrameMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("error"),
     message: z.string().max(300),
     line: z.number().int().nonnegative().optional(),
+    kind: z.enum(FRAME_ERROR_KINDS).optional(),
+    source: z.string().max(200).optional(),
+    blockId: SlugSchema.optional(),
   }),
   z.strictObject({ ...envelope, type: z.literal("probe"), probe: BrowserProbeSchema }),
   z.strictObject({ ...envelope, type: z.literal("storage.get"), requestId, key: storageKey }),

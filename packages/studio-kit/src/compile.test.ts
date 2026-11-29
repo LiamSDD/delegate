@@ -208,4 +208,56 @@ describe("compile", () => {
     expect(page).toContain('data-sample="true"');
     expect(page).toContain('<span class="k-sample-badge">Sample content</span>');
   });
+
+  it("describes every page to search engines and link previews", () => {
+    const spec = specFor("business");
+    const described: ProjectSpec = {
+      ...spec,
+      description: 'Dog walks in Leeds, "rain or shine" <every> day of the week for busy owners.',
+      pages: spec.pages.map((page, index) =>
+        index === 1 ? { ...page, description: "Prices for solo and group walks." } : page,
+      ),
+    };
+    const result = compileProject(described, "preview");
+    if (!result.ok) throw new Error("did not compile");
+    const home = result.files.find((file) => file.path === "index.html")?.content ?? "";
+    expect(home).toContain(
+      '<meta name="description" content="Dog walks in Leeds, &quot;rain or shine&quot; &lt;every&gt; day of the week for busy owners." />',
+    );
+    expect(home).toContain('<meta property="og:type" content="website" />');
+    expect(home).toContain(
+      `<meta property="og:title" content="${spec.name.replace(/&/g, "&amp;")}" />`,
+    );
+    expect(home).toContain('<meta property="og:locale" content="en" />');
+    expect(home).toContain('<meta name="twitter:card" content="summary" />');
+    const second = described.pages[1];
+    if (second === undefined) return;
+    const inner =
+      result.files.find((file) => file.path === `${second.path.slice(1)}/index.html`)?.content ??
+      "";
+    expect(inner).toContain(
+      '<meta name="description" content="Prices for solo and group walks." />',
+    );
+  });
+
+  it("falls back to the page's own supporting sentence and clips long descriptions", () => {
+    const spec = specFor("landing");
+    const long = `${"Friendly, insured dog walks around Roundhay Park ".repeat(4)}end`;
+    const withLead: ProjectSpec = {
+      ...spec,
+      pages: spec.pages.map((page) => ({
+        ...page,
+        blocks: page.blocks.map((block) =>
+          block.type === "hero" ? { ...block, slots: { ...block.slots, subline: long } } : block,
+        ),
+      })),
+    };
+    const result = compileProject(withLead, "preview");
+    if (!result.ok) throw new Error("did not compile");
+    const home = result.files.find((file) => file.path === "index.html")?.content ?? "";
+    const match = /<meta name="description" content="([^"]*)"/.exec(home);
+    expect(match?.[1]?.startsWith("Friendly, insured dog walks")).toBe(true);
+    expect(match?.[1]?.endsWith("…")).toBe(true);
+    expect(match?.[1]?.length ?? 0).toBeLessThanOrEqual(160);
+  });
 });

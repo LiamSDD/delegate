@@ -35,6 +35,7 @@ const KIT_MODE_WAIT_MS = 1_500;
 const KIT_STORAGE_WAIT_MS = 3_000;
 const KIT_AI_WAIT_MS = 45_000;
 const KIT_VALUE_MAX = 65_536;
+const KIT_REPORTS_MAX = 40;
 
 function kitIsObject(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -86,10 +87,12 @@ export function boot(): void {
   const memory = new Map<string, string>();
   const modeWaiters: ((value: KitMode) => void)[] = [];
 
+  const early: Json[] = [];
   const settleMode = (value: KitMode) => {
     if (mode !== "pending") return;
     mode = value;
     for (const resolve of modeWaiters.splice(0)) resolve(value);
+    for (const body of early.splice(0)) post(body);
   };
   const modeReady = (): Promise<KitMode> =>
     mode === "pending"
@@ -116,18 +119,93 @@ export function boot(): void {
       interactions.push({ blockId, name: name.slice(0, 60), passed });
   };
 
-  window.addEventListener("error", (event) => {
-    consoleErrors += 1;
-    if (bridged())
-      post({
-        type: "error",
-        message: (event.message === "" ? "Script error" : event.message).slice(0, 300),
-        ...(event.lineno > 0 ? { line: Math.floor(event.lineno) } : {}),
+  let reported = 0;
+  const report = (kind: string, message: string, extra: Json = {}) => {
+    if (mode === "export" || reported >= KIT_REPORTS_MAX) return;
+    reported += 1;
+    const body = {
+      type: "error",
+      kind,
+      message: (message === "" ? "Error" : message).slice(0, 300),
+      ...extra,
+    };
+    if (mode === "pending") early.push(body);
+    else post(body);
+  };
+  const blockOf = (node: unknown): Json => {
+    if (typeof Element === "undefined" || !(node instanceof Element)) return {};
+    const id = node.closest("[data-block-id]")?.getAttribute("data-block-id") ?? "";
+    return KIT_SLUG.test(id) ? { blockId: id } : {};
+  };
+  const describe = (value: unknown): string => {
+    if (typeof value === "string") return value;
+    if (kitIsObject(value) && typeof value.message === "string") return value.message;
+    if (!kitIsObject(value) && !Array.isArray(value)) return String(value);
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return "A value that could not be shown";
+    }
+  };
+  const sourceOf = (value: string): Json => (value === "" ? {} : { source: value.slice(0, 200) });
+
+  window.addEventListener(
+    "error",
+    (event: Event) => {
+      consoleErrors += 1;
+      if (typeof ErrorEvent !== "undefined" && event instanceof ErrorEvent) {
+        report("runtime", event.message === "" ? "Script error" : event.message, {
+          ...(event.lineno > 0 ? { line: Math.floor(event.lineno) } : {}),
+        });
+        return;
+      }
+      const target = event.target;
+      if (typeof Element === "undefined" || !(target instanceof Element)) return;
+      const source = target.getAttribute("src") ?? target.getAttribute("href") ?? "";
+      report("resource", `A ${target.tagName.toLowerCase()} could not be loaded`, {
+        ...sourceOf(source),
+        ...blockOf(target),
       });
-  });
-  window.addEventListener("unhandledrejection", () => {
+    },
+    true,
+  );
+  window.addEventListener("unhandledrejection", (event) => {
     consoleErrors += 1;
+    report("rejection", describe(event.reason));
   });
+  doc.addEventListener("securitypolicyviolation", (event: SecurityPolicyViolationEvent) => {
+    report(
+      "blocked",
+      `The page tried to load ${event.blockedURI === "" ? "a resource" : event.blockedURI} and the preview's rules blocked it (${event.effectiveDirective})`,
+      {
+        ...sourceOf(event.blockedURI),
+        ...blockOf(event.target),
+      },
+    );
+  });
+  if (typeof console === "object" && typeof console.error === "function") {
+    const nativeError = console.error.bind(console);
+    console.error = (...args: unknown[]) => {
+      consoleErrors += 1;
+      report("console", args.map(describe).join(" "));
+      nativeError(...args);
+    };
+  }
+  if (typeof window.fetch === "function") {
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      try {
+        const response = await nativeFetch(input, init);
+        if (!response.ok)
+          report("resource", `A request answered ${String(response.status)}`, sourceOf(url));
+        return response;
+      } catch (error) {
+        report("resource", `A request failed: ${describe(error)}`, sourceOf(url));
+        throw error;
+      }
+    };
+  }
 
   const storageKey = (key: string) => `delegate:${projectId}:${key}`;
   const storageGet = async (key: string): Promise<string | null> => {
