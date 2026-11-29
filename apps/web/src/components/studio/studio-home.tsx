@@ -191,17 +191,22 @@ export function StudioHome() {
           />
           <SkillMenu matches={menu.matches} active={menu.active} onPick={menu.pick} />
           <div className="flex min-h-12 flex-wrap items-center gap-2 border-t border-border py-2 pr-2 pl-3">
-            {STUDIO_SETTINGS.modes ? <ModeSwitch mode={mode} onMode={setMode} /> : null}
+            {STUDIO_SETTINGS.modes ? (
+              <ModeSwitch mode={mode} onMode={setMode} showHint={false} />
+            ) : null}
             <CsvButton
               disabled={blocked}
               onPick={(file) => {
                 void csv.pick(file);
               }}
             />
-            <span id={hintId} className="min-w-0 flex-1 truncate text-xs text-text-subtle">
+            <span
+              id={hintId}
+              className="order-last min-w-0 basis-full text-xs text-text-subtle sm:order-none sm:flex-1 sm:basis-auto sm:truncate"
+            >
               {blocked && mode === "build"
                 ? "New projects are paused"
-                : `Ctrl + Enter to ${MODE_COPY[mode].send.toLowerCase()}`}
+                : `${MODE_COPY[mode].hint} Ctrl + Enter to ${MODE_COPY[mode].send.toLowerCase()}`}
               <span className="font-mono tabular">
                 {" "}
                 · {brief.length}/{STUDIO_LIMITS.briefChars}
@@ -211,7 +216,7 @@ export function StudioHome() {
               type="submit"
               aria-disabled={!canSubmit}
               className={cn(
-                "inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
+                "ml-auto inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
                 canSubmit
                   ? "bg-accent text-accent-fg hover:bg-accent/90"
                   : "cursor-not-allowed bg-surface-2 text-text-subtle",

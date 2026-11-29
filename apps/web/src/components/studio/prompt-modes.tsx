@@ -71,11 +71,13 @@ export function ModeSwitch({
   onMode,
   disabled = false,
   size = "md",
+  showHint = true,
 }: {
   mode: StudioPromptMode;
   onMode: (mode: StudioPromptMode) => void;
   disabled?: boolean;
   size?: "sm" | "md";
+  showHint?: boolean;
 }) {
   const hintId = useId();
   return (
@@ -83,7 +85,8 @@ export function ModeSwitch({
       <div
         role="radiogroup"
         aria-label="Prompt mode (Alt + P to switch)"
-        aria-describedby={hintId}
+        aria-describedby={showHint ? hintId : undefined}
+        title={MODE_COPY[mode].hint}
         className="inline-flex shrink-0 rounded-md border border-border bg-surface-2/60 p-0.5"
       >
         {STUDIO_PROMPT_MODES.map((entry) => {
@@ -111,9 +114,11 @@ export function ModeSwitch({
           );
         })}
       </div>
-      <span id={hintId} className="hidden truncate text-2xs text-text-subtle sm:inline">
-        {MODE_COPY[mode].hint} <span className="font-mono">Alt + P</span>
-      </span>
+      {showHint ? (
+        <span id={hintId} className="hidden truncate text-2xs text-text-subtle sm:inline">
+          {MODE_COPY[mode].hint} <span className="font-mono">Alt + P</span>
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -331,7 +336,11 @@ export function ChatTurns({ entries }: { entries: readonly ChatEntry[] }) {
                 entry.state === "refused" ? "text-text-muted" : "text-text",
               )}
             >
-              {entry.answer}
+              {entry.state === "streaming" && entry.answer === "" ? (
+                <span className="text-text-muted">Waiting for a model to answer…</span>
+              ) : (
+                entry.answer
+              )}
               {entry.state === "streaming" ? (
                 <span
                   className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 bg-accent motion-safe:animate-pulse"
