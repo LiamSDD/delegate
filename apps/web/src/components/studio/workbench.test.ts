@@ -38,7 +38,6 @@ const text = (markup: string) => markup.replace(/<!-- -->/g, "");
 
 describe("workbench screens render from the API's data only", () => {
   const { view, versions } = projectFixture({ stage: "built" });
-  const v0 = versions.get(FIXTURE_V0) ?? null;
   const v1 = versions.get(FIXTURE_V1) ?? null;
 
   it("Checks: every result with status, evidence and measured value; browser results apart", () => {
