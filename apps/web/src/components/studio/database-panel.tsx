@@ -52,10 +52,14 @@ export const DATABASE_COPY = {
   noTables: "No tables yet. Create one, then add columns or import a CSV.",
   tableName: "Lowercase letters, digits and underscores, starting with a letter.",
   publicRead:
-    "Anyone can read its rows from the Data API without a key. Adding, changing and deleting rows still needs a key.",
+    "Anyone, signed in or not, can read every row from the Data API without a key. Adding, changing and deleting rows still needs a key or, with owned rows, the row's owner.",
   ownedRowsLabel: "Rows belong to the signed-in app user",
   ownedRows:
-    "With it on, app users reach only their own rows through the Data API; the project key still sees every row.",
+    "App users add rows they own and change or delete only their own. Unless the table is public, they read only their own rows too. The project key sees every row.",
+  confirmPublic: (table: string) =>
+    `Make every row of ${table} readable by anyone on the internet, without a key?`,
+  confirmPublicOwned: (table: string) =>
+    `Make every row of ${table} readable by anyone on the internet, including the rows app users own? Signed-in app users will also see everyone's rows.`,
   noColumns:
     "No columns yet. Add one, or import a CSV and its header becomes the columns of this empty table.",
   importIntro: "CSV columns are matched to this table's columns by name; others are skipped.",
@@ -921,6 +925,7 @@ function TableDetail({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ title: string; error: DataClientError } | null>(null);
   const [rowsToken, setRowsToken] = useState(0);
+  const [confirmingPublic, setConfirmingPublic] = useState(false);
 
   const rename = (raw: string) => {
     if (raw === table.name) {
@@ -1024,10 +1029,11 @@ function TableDetail({
           <SettingToggle
             label="Public read"
             help={DATABASE_COPY.publicRead}
-            checked={table.publicRead}
-            disabled={busy}
+            checked={table.publicRead || confirmingPublic}
+            disabled={busy || confirmingPublic}
             onChange={(publicRead) => {
-              changeSetting({ publicRead });
+              if (publicRead) setConfirmingPublic(true);
+              else changeSetting({ publicRead });
             }}
           />
           <SettingToggle
@@ -1040,6 +1046,42 @@ function TableDetail({
             }}
           />
         </div>
+        {confirmingPublic ? (
+          <div
+            role="group"
+            aria-label="Confirm public read"
+            className="flex min-w-0 animate-fade-in flex-col gap-2.5 rounded-lg border border-warning/30 bg-warning-soft p-3"
+          >
+            <p className="text-sm text-text text-pretty">
+              {table.ownedRows
+                ? DATABASE_COPY.confirmPublicOwned(table.name)
+                : DATABASE_COPY.confirmPublic(table.name)}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={busy}
+                onClick={() => {
+                  setConfirmingPublic(false);
+                  changeSetting({ publicRead: true });
+                }}
+              >
+                Make public
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                autoFocus
+                onClick={() => {
+                  setConfirmingPublic(false);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
         {error === null ? null : <RequestError error={error.error} title={error.title} />}
       </header>
       <div className={detailSection}>

@@ -263,6 +263,29 @@ export async function serveDataApi(
       );
     }
     owner = caller.session.userId;
+    if (method === "GET" && stored.publicRead) {
+      const self = caller.session.userId;
+      const visible = (row: DataRow) => (row.owner_id === self ? row : publicRow(row));
+      if (rowId !== undefined) {
+        const row = await store.getRow(projectId, table.data, rowId);
+        return row.ok ? json({ row: visible(row.value) }) : refusalResponse(row, headers);
+      }
+      const query = parseDataQuery(stored.columns, new URL(request.url).searchParams);
+      if (!query.ok)
+        return dataError(400, "invalid_request", "The query is not valid.", {
+          issues: query.issues,
+          headers,
+        });
+      const page = await store.listRows(projectId, table.data, query.query);
+      return page.ok
+        ? json({
+            ...page.value,
+            rows: page.value.rows.map(visible),
+            limit: query.query.limit,
+            offset: query.query.offset,
+          })
+        : refusalResponse(page, headers);
+    }
   }
 
   if (method === "GET") {

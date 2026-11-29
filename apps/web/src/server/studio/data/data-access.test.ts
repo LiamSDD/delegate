@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import { previewEnvValue } from "@delegate/studio";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { type AppDatabase, createPgliteAppDatabase } from "../../db";
 import { createSecretBox } from "../../secrets";
@@ -15,6 +16,8 @@ import { dataHarness } from "./data-testing";
 import { projectEnv } from "./secrets";
 import { dataChangeListenerCount, onDataChange } from "./events";
 import { dataApiRouteDeps } from "./route-deps";
+
+const RowResponse = z.object({ row: z.object({ id: z.uuid() }).catchall(z.unknown()) });
 
 let app: AppDatabase;
 const box = createSecretBox(randomBytes(32));
@@ -137,5 +140,58 @@ describe("generated app data client", () => {
       DELEGATE_DATA_KEY: previewEnvValue("DELEGATE_DATA_KEY", "1"),
     });
     expect(preview).toBe(dataClient({ NODE_ENV: "development" }));
+  });
+});
+
+const Rows = z.object({ rows: z.array(z.record(z.string(), z.unknown())), total: z.number() });
+
+describe("public read together with owned rows", () => {
+  it("shows every row to everyone while owners still change only their own", async () => {
+    const who = await harness.owner();
+    await harness.ownerCall(who, "POST", [], {
+      name: "posts",
+      columns: [{ name: "body", type: "text", required: true }],
+    });
+    expect((await harness.ownerCall(who, "PATCH", ["posts"], { ownedRows: true })).status).toBe(
+      200,
+    );
+    const ann = await harness.signUp(who.projectId, "ann@example.com");
+    const bob = await harness.signUp(who.projectId, "bob@example.com");
+    const write = (token: string, body: string) =>
+      harness.api([who.projectId, "posts"], { method: "POST", token, body: { body } });
+    expect((await write(ann.token, "from ann")).status).toBe(201);
+    const bobs = RowResponse.parse(await (await write(bob.token, "from bob")).json()).row;
+
+    const privateRead = Rows.parse(
+      await (await harness.api([who.projectId, "posts"], { token: ann.token })).json(),
+    );
+    expect(privateRead.rows.map((row) => row.body)).toEqual(["from ann"]);
+    expect((await harness.api([who.projectId, "posts"])).status).toBe(401);
+
+    expect((await harness.ownerCall(who, "PATCH", ["posts"], { publicRead: true })).status).toBe(
+      200,
+    );
+    const anonymous = Rows.parse(await (await harness.api([who.projectId, "posts"])).json());
+    expect(anonymous.rows.map((row) => row.body).sort()).toEqual(["from ann", "from bob"]);
+    expect(anonymous.rows.every((row) => !("owner_id" in row))).toBe(true);
+    const signedIn = Rows.parse(
+      await (await harness.api([who.projectId, "posts"], { token: ann.token })).json(),
+    );
+    expect(signedIn.total).toBe(2);
+    expect(signedIn.rows.find((row) => row.body === "from ann")?.owner_id).toBe(ann.id);
+    expect(signedIn.rows.find((row) => row.body === "from bob")).not.toHaveProperty("owner_id");
+    const single = await harness.api([who.projectId, "posts", bobs.id], { token: ann.token });
+    expect(await single.json()).toMatchObject({ row: { body: "from bob" } });
+    const foreign = await harness.api([who.projectId, "posts", bobs.id], {
+      method: "PATCH",
+      token: ann.token,
+      body: { body: "edited by ann" },
+    });
+    expect(foreign.status).toBe(404);
+    const removed = await harness.api([who.projectId, "posts", bobs.id], {
+      method: "DELETE",
+      token: ann.token,
+    });
+    expect(removed.status).toBe(404);
   });
 });
