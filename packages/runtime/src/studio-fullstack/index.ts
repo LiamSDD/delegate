@@ -226,6 +226,7 @@ export function createDeployHandoff(input: {
   if (!check.ok) throw new DeployHandoffError(check.issues);
   const repositoryUrl = `https://github.com/${input.repository}`;
   const features = new Set(env.vars.map((spec) => spec.feature));
+  const names = new Set(env.vars.map((spec) => spec.name));
   const deployUrl = vercelDeployUrl({
     repositoryUrl,
     projectName: projectName(input.repository),
@@ -237,24 +238,26 @@ export function createDeployHandoff(input: {
     input.pullRequestUrl === null
       ? `Push the project to ${input.repository} on GitHub.`
       : `Review and merge the pull request: ${input.pullRequestUrl}`,
-    ...(features.has("database")
+    ...(names.has("DELEGATE_DATA_URL")
       ? [
-          "Create a Postgres database in your own Neon or Supabase account and copy its connection string for DATABASE_URL.",
+          "In the project's Database tab on Delegate, create a data key and copy it with the Data API address for DELEGATE_DATA_KEY and DELEGATE_DATA_URL: sign-in and records use the users and database Delegate hosts for this project.",
         ]
       : []),
     ...(features.has("auth")
       ? [
-          "Create a GitHub OAuth app for sign-in and set AUTH_SECRET to a long random string of your own.",
+          "Set AUTH_SECRET to a long random string of your own. GitHub sign-in is optional: add AUTH_GITHUB_ID and AUTH_GITHUB_SECRET from a GitHub OAuth app.",
         ]
       : []),
     ...(features.has("payments")
-      ? ["Copy your own Stripe test or live keys from the Stripe dashboard."]
+      ? ["Checkout stays off until you add your own Stripe test or live keys."]
       : []),
     env.vars.length === 0
       ? "Click Deploy to Vercel to create the project in your own Vercel account."
-      : "Click Deploy to Vercel and paste each value when Vercel asks for it.",
-    ...(features.has("database")
-      ? ["Run npm run db:migrate once against your database before the first sign-in."]
+      : "Click Deploy to Vercel and paste each value when Vercel asks for it; leave the optional ones empty.",
+    ...(names.has("DATABASE_URL")
+      ? [
+          "Only if you set DATABASE_URL to a Postgres database of your own: run npm run db:migrate once against it.",
+        ]
       : []),
   ];
   return DeployHandoffSchema.parse({

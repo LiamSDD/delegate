@@ -1,6 +1,6 @@
 {
   "id": "next-fullstack",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "framework": "next",
   "stack": ["auth", "database", "api", "payments"],
   "dependencies": {
@@ -48,34 +48,34 @@
       {
         "name": "AUTH_GITHUB_ID",
         "kind": "secret",
-        "purpose": "Client ID of your GitHub OAuth app for sign-in",
+        "purpose": "Optional: client ID of a GitHub OAuth app, to add GitHub sign-in",
         "feature": "auth",
         "whereToGet": "https://github.com/settings/developers",
-        "requiredForDeploy": true
+        "requiredForDeploy": false
       },
       {
         "name": "AUTH_GITHUB_SECRET",
         "kind": "secret",
-        "purpose": "Client secret of your GitHub OAuth app for sign-in",
+        "purpose": "Optional: client secret of a GitHub OAuth app, to add GitHub sign-in",
         "feature": "auth",
         "whereToGet": "https://github.com/settings/developers",
-        "requiredForDeploy": true
+        "requiredForDeploy": false
       },
       {
         "name": "DATABASE_URL",
         "kind": "url",
-        "purpose": "Postgres connection string of your own database",
+        "purpose": "Optional: connection string of a Postgres database of your own",
         "feature": "database",
         "whereToGet": "https://neon.com/docs/connect/connect-from-any-app",
-        "requiredForDeploy": true
+        "requiredForDeploy": false
       },
       {
         "name": "STRIPE_SECRET_KEY",
         "kind": "secret",
-        "purpose": "Your Stripe secret key, test or live, for Checkout",
+        "purpose": "Optional: your Stripe secret key, test or live, to turn on Checkout",
         "feature": "payments",
         "whereToGet": "https://dashboard.stripe.com/test/apikeys",
-        "requiredForDeploy": true
+        "requiredForDeploy": false
       },
       {
         "name": "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
@@ -88,10 +88,10 @@
       {
         "name": "DELEGATE_DATA_URL",
         "kind": "url",
-        "purpose": "Address of this project's database API on Delegate, from the Database tab",
+        "purpose": "Address of this project's users and database API on Delegate, from the Database tab",
         "feature": "database",
         "whereToGet": "https://trydelegate.app/studio",
-        "requiredForDeploy": false
+        "requiredForDeploy": true
       },
       {
         "name": "DELEGATE_DATA_KEY",
@@ -99,7 +99,7 @@
         "purpose": "Data key of this project, created in the Database tab and shown once",
         "feature": "database",
         "whereToGet": "https://trydelegate.app/studio",
-        "requiredForDeploy": false
+        "requiredForDeploy": true
       }
     ]
   },

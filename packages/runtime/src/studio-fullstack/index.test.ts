@@ -291,7 +291,9 @@ describe("deploy hand-off", () => {
     expect(url.searchParams.get("env")?.split(",")).toEqual(env.vars.map((spec) => spec.name));
     expect(JSON.stringify(h)).not.toMatch(/delegate-preview-only-/);
     expect(JSON.stringify(h)).not.toContain(PREVIEW_ENV_PREFIX);
-    expect(h.steps.some((step) => step.includes("db:migrate"))).toBe(true);
+    expect(h.steps.some((step) => step.includes("DELEGATE_DATA_KEY"))).toBe(true);
+    expect(h.steps.some((step) => step.includes("Only if you set DATABASE_URL"))).toBe(true);
+    expect(h.steps.join(" ")).not.toContain("Neon or Supabase");
   });
 
   it("names the pull request when there is one", () => {

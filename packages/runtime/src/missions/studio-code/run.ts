@@ -506,11 +506,10 @@ export function createStudioCodeMission(
       const found = templateId === undefined ? null : mission.templates.get(templateId);
       if (found === null)
         throw new FatalStepError("template_unavailable", "The template is not available");
-      if (
-        baseVersion !== null &&
-        baseVersion.version.templateVersion !== found.version &&
-        input.mode === "change"
-      )
+      const outdated =
+        baseVersion !== null && baseVersion.version.templateVersion !== found.version;
+      const restart = outdated && baseVersion.version.status === "scaffold";
+      if (outdated && !restart && input.mode === "change")
         throw new FatalStepError(
           "template_changed",
           "The template changed since this version was built",
@@ -522,7 +521,7 @@ export function createStudioCodeMission(
         baseVersion?.version.files.map((entry) => [entry.path, entry.source]) ?? [],
       );
       base =
-        baseVersion === null
+        baseVersion === null || restart
           ? templateSources.map((file) => asCodeFile(file.path, file.content, "template"))
           : baseVersion.files.map((file) =>
               asCodeFile(file.path, file.content, sources.get(file.path) ?? "template"),

@@ -539,6 +539,45 @@ describe("studio-code mission", () => {
     expect(deps.runner.jobs[0]?.files).toEqual([codeFile("src/main.tsx", "export {};\n")]);
   });
 
+  it("starts a change from the current template when the project only has a scaffold of an older template release", async () => {
+    const deps = createFakeStudioCodeDeps({ outcomes: [(job) => passing(job)], guest: true });
+    deps.memory.registerRun(SCAFFOLD_RUN);
+    deps.memory.registerRun(RUN);
+    await deps.store.createProject({ id: PROJECT, name: "Todos", templateId: "vite-react" });
+    const old = await deps.store.commitVersion({
+      id: SCAFFOLD,
+      projectId: PROJECT,
+      parentVersionId: null,
+      runId: SCAFFOLD_RUN,
+      templateId: "vite-react",
+      templateVersion: "0.9.0",
+      files: [{ ...codeFile("src/main.tsx", "export const old = true;\n"), source: "template" }],
+      status: "scaffold",
+      buildHash: null,
+    });
+    expect(old.ok).toBe(true);
+    const { ctx, events } = context(models(PLAN));
+    const status = await runStudioCode({
+      ctx,
+      input: {
+        mode: "change",
+        projectId: PROJECT,
+        parentVersionId: SCAFFOLD,
+        request: "A todo list that remembers my tasks",
+      },
+      deps,
+    });
+    expect(status).toBe("completed");
+    const committed = types(events, "studio.code.version.committed")[0]?.payload as {
+      templateVersion: string;
+      parentVersionId: string;
+    };
+    expect(committed).toMatchObject({
+      templateVersion: VITE.version,
+      parentVersionId: SCAFFOLD,
+    });
+  });
+
   it("gives the planner and every writer the owner's saved instructions as quoted data", async () => {
     const deps = await setup([(job) => passing(job)]);
     const seen: string[] = [];

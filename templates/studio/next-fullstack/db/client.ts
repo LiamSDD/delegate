@@ -29,9 +29,13 @@ async function previewDatabase(): Promise<Database> {
   return preview;
 }
 
+export const NO_DATABASE_URL =
+  "DATABASE_URL is not set. This app keeps its records in the project database through lib/delegate-data.ts; set DATABASE_URL only to use a Postgres database of your own.";
+
 export function db(): Promise<Database> {
   if (current !== null) return current;
   const url = databaseUrl();
+  if (url === null) return Promise.reject(new Error(NO_DATABASE_URL));
   current = isPreview(url)
     ? previewDatabase()
     : Promise.resolve(drizzleNeon({ client: neon(url), schema }));
