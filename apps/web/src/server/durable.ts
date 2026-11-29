@@ -51,6 +51,7 @@ import {
 import type { MissionRunner } from "./mission-runner";
 import type { RunRegistry } from "./run-registry";
 import type { RateLimiter } from "./session";
+import { autoDeployAfterRun } from "./studio/hosting";
 import {
   appendEvent,
   type Execution,
@@ -229,9 +230,17 @@ async function resumeRun(
       ...(SHIPPING_MISSIONS.has(missionId) && mayAsk && deps.shipInstallations !== undefined
         ? { findInstallation: deps.shipInstallations(record.workspaceId, userId) }
         : {}),
-      ...(link === undefined
-        ? {}
-        : { onSettled: () => advanceAutopilot(app, userId, link.parentRunId, deps) }),
+      onSettled: async () => {
+        if (link !== undefined) await advanceAutopilot(app, userId, link.parentRunId, deps);
+        const tier = missionId === "studio" ? "kit" : missionId === "studio-code" ? "code" : null;
+        if (tier !== null)
+          await autoDeployAfterRun(
+            app,
+            { userId, workspaceId: record.workspaceId },
+            tier,
+            record.input,
+          );
+      },
     });
     return handedOff
       ? run.finally(() => {
