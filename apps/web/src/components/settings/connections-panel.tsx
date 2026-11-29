@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type SyntheticEvent } from "react";
+import { type ReactNode, useState, type SyntheticEvent } from "react";
 
 import { clientSnippets, type ClientSnippet } from "@/lib/connection-snippets";
 import type { ConnectionsOverview } from "@/server/connections-api";
@@ -257,9 +257,11 @@ function ConnectorCard({
 export function ConnectionsPanel({
   initial,
   origin,
+  githubSetup = null,
 }: {
   initial: ConnectionsOverview;
   origin: string;
+  githubSetup?: ReactNode;
 }) {
   const [overview, setOverview] = useState(initial);
   const [freshToken, setFreshToken] = useState<string | null>(null);
@@ -532,10 +534,10 @@ export function ConnectionsPanel({
         {overview.github.configured ? null : (
           <SettingsBody>
             <p className="max-w-2xl text-sm break-words text-text-muted text-pretty">
-              This deployment has no GitHub App configured (GITHUB_APP_CLIENT_ID,
-              GITHUB_APP_CLIENT_SECRET, GITHUB_APP_SLUG). Pull requests fall back to downloadable
-              patches.
+              GitHub is not set up on this deployment. Changes are handed over as downloadable
+              patches instead of pull requests.
             </p>
+            {githubSetup}
           </SettingsBody>
         )}
         {errorFor("github") === null ? null : (

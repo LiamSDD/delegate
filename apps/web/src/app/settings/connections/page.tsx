@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 
+import { GitHubAppChecklist } from "@/components/github-app-setup";
 import { ConnectionsPanel } from "@/components/settings/connections-panel";
 import { SettingsFrame } from "@/components/settings/settings-frame";
 import { connectionsOverview } from "@/server/connections-api";
 import { connectionsDeps } from "@/server/deps";
+import { githubAppStatus, isOperatorSetupVisible } from "@/server/github-app-status";
 import { currentGuest } from "@/server/page-session";
+import { requestOrigin } from "@/server/request-origin";
 
 export const metadata: Metadata = { title: "Connections" };
 
@@ -15,7 +18,7 @@ const GITHUB_OUTCOMES: Record<string, { tone: "ok" | "warn"; text: string }> = {
     tone: "ok",
     text: "GitHub authorized. Now install the app on the repositories Delegate may open PRs on.",
   },
-  not_configured: { tone: "warn", text: "The GitHub App is not configured on this deployment." },
+  not_configured: { tone: "warn", text: "GitHub is not set up on this deployment." },
   state_rejected: {
     tone: "warn",
     text: "The GitHub response did not match this browser session, so it was ignored. Start again from this page.",
@@ -30,13 +33,6 @@ const GITHUB_OUTCOMES: Record<string, { tone: "ok" | "warn"; text: string }> = {
   github_unavailable: { tone: "warn", text: "GitHub could not be reached. Try again shortly." },
 };
 
-async function requestOrigin(): Promise<string> {
-  const list = await headers();
-  const host = list.get("x-forwarded-host") ?? list.get("host") ?? "localhost:3000";
-  const proto = list.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto.split(",")[0]?.trim() ?? "https"}://${host.split(",")[0]?.trim() ?? host}`;
-}
-
 export default async function ConnectionsPage({
   searchParams,
 }: PageProps<"/settings/connections">) {
@@ -47,6 +43,8 @@ export default async function ConnectionsPage({
     guest?.session ?? null,
     deps,
   );
+  const origin = requestOrigin(await headers());
+  const github = githubAppStatus(process.env);
   const outcomeKey = (await searchParams).github;
   const outcome = typeof outcomeKey === "string" ? GITHUB_OUTCOMES[outcomeKey] : undefined;
   return (
@@ -67,7 +65,15 @@ export default async function ConnectionsPage({
           {outcome.text}
         </p>
       )}
-      <ConnectionsPanel initial={overview} origin={await requestOrigin()} />
+      <ConnectionsPanel
+        initial={overview}
+        origin={origin}
+        githubSetup={
+          isOperatorSetupVisible(process.env) && !github.complete ? (
+            <GitHubAppChecklist status={github} origin={origin} />
+          ) : null
+        }
+      />
     </SettingsFrame>
   );
 }

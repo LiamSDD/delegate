@@ -1,34 +1,24 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 
-import { GitHubAppSetup, type GitHubAppStatus } from "@/components/github-app-setup";
+import { GitHubAppChecklist } from "@/components/github-app-setup";
 import { SettingsOverview } from "@/components/settings/overview";
-import { isOwnerModeEnabled, isShipAPrEnabled } from "@/flags";
 import { workspaceOverview } from "@/server/control/workspace";
+import { githubAppStatus, isOperatorSetupVisible } from "@/server/github-app-status";
 import { currentGuest } from "@/server/page-session";
+import { requestOrigin } from "@/server/request-origin";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export const dynamic = "force-dynamic";
 
-function sandboxKind(env: NodeJS.ProcessEnv): GitHubAppStatus["sandbox"] {
-  const requested = env.DELEGATE_SANDBOX?.trim().toLowerCase();
-  if (requested === undefined || requested === "")
-    return env.NODE_ENV === "production" ? "vercel" : "local";
-  return requested === "local" || requested === "vercel" ? requested : "invalid";
-}
-
 export default async function SettingsPage() {
-  const env = process.env;
-  const slug = env.GITHUB_APP_SLUG?.trim();
-  const status: GitHubAppStatus = {
-    configured:
-      (env.GITHUB_APP_ID?.trim() ?? "") !== "" && (env.GITHUB_APP_PRIVATE_KEY?.trim() ?? "") !== "",
-    slug: slug !== undefined && /^[a-z0-9-]{1,100}$/i.test(slug) ? slug : null,
-    ownerMode: isOwnerModeEnabled(env),
-    shipEnabled: isShipAPrEnabled(env),
-    sandbox: sandboxKind(env),
-  };
+  const github = githubAppStatus(process.env);
   const guest = await currentGuest();
   const workspace = guest === null ? null : await workspaceOverview(guest.app, guest.session);
-  return <SettingsOverview workspace={workspace} deployment={<GitHubAppSetup status={status} />} />;
+  const deployment =
+    isOperatorSetupVisible(process.env) && !github.complete ? (
+      <GitHubAppChecklist status={github} origin={requestOrigin(await headers())} />
+    ) : undefined;
+  return <SettingsOverview workspace={workspace} deployment={deployment} />;
 }
