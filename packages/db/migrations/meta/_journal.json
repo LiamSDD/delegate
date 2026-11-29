@@ -216,13 +216,20 @@
       "idx": 30,
       "version": "7",
       "when": 1795696844171,
-      "tag": "0041_project_data",
+      "tag": "0040_hosted_apps",
       "breakpoints": true
     },
     {
       "idx": 31,
       "version": "7",
       "when": 1795696844172,
+      "tag": "0041_project_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795696844173,
       "tag": "0042_project_app_services",
       "breakpoints": true
     }

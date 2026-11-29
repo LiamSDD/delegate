@@ -17,6 +17,7 @@ describe("workbenchFeatures", () => {
       integrations: STUDIO.integrations,
       appUsers: STUDIO.appUsers,
       appStorage: STUDIO.appStorage,
+      hostedApps: STUDIO.hosting && STUDIO.hostedApps,
     });
     expect(workbenchFeatures({ NODE_ENV: "production" }).publicLinks).toBe(true);
   });
@@ -24,6 +25,6 @@ describe("workbenchFeatures", () => {
   it("turns every option off with the Studio kill switch", () => {
     expect(
       Object.values(workbenchFeatures({ NODE_ENV: "production", DELEGATE_STUDIO: "0" })),
-    ).toEqual([false, false, false, false, false, false, false, false, false, false]);
+    ).toEqual([false, false, false, false, false, false, false, false, false, false, false]);
   });
 });

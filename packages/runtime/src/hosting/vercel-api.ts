@@ -473,6 +473,27 @@ export function createVercelClient(options: VercelClientOptions) {
     async removeDomain(projectId: string, name: string) {
       await send("DELETE", `/v9/projects/${path(projectId)}/domains/${path(name)}`);
     },
+    async deleteProject(idOrName: string): Promise<boolean> {
+      try {
+        await send("DELETE", `/v9/projects/${path(idOrName)}`);
+        return true;
+      } catch (error) {
+        if (error instanceof VercelApiError && error.code === "not_found") return false;
+        throw error;
+      }
+    },
+    async createTransferRequest(
+      idOrName: string,
+      callback: { callbackUrl: string; callbackSecret: string },
+    ): Promise<string> {
+      const created = await json(
+        z.object({ code: z.string().min(1).max(200) }),
+        "POST",
+        `/projects/${path(idOrName)}/transfer-request`,
+        { json: callback },
+      );
+      return created.code;
+    },
     async promote(projectId: string, deploymentId: string) {
       await send("POST", `/v10/projects/${path(projectId)}/promote/${path(deploymentId)}`);
     },

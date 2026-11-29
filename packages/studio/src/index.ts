@@ -29,6 +29,7 @@ export * from "./pick-template";
 export * from "./public";
 export * from "./embed";
 export * from "./hosting";
+export * from "./hosted-apps";
 export * from "./ports";
 export * from "./api";
 export * from "./project-data";

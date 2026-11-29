@@ -11,6 +11,7 @@ import { issuesOf, operatorFor, postgresCode } from "../control/http";
 import { stopAllRuns } from "../control/switches";
 import type { AppDatabase } from "../db";
 import { type GuestSession, SESSION_COOKIE } from "../session";
+import { removeHostedAppsForErasure, type HostedRuntime } from "../studio/hosted-apps";
 
 export const DELETE_CONFIRMATION = "delete my data";
 
@@ -76,6 +77,7 @@ function expired(name: string, options: { httpOnly: boolean; secure: boolean }):
 
 export interface DeleteDeps extends ApiDeps {
   assistantStore?: () => unknown;
+  hosting?: Pick<HostedRuntime, "env" | "fetchImpl">;
 }
 
 export async function handleDeleteData(request: Request, deps: DeleteDeps): Promise<Response> {
@@ -91,6 +93,16 @@ export async function handleDeleteData(request: Request, deps: DeleteDeps): Prom
   if (!isConfirmed(parsed.data.confirm))
     return apiError(400, "invalid_request", `Type "${DELETE_CONFIRMATION}" to confirm.`);
   const { app, session } = operator;
+  try {
+    await removeHostedAppsForErasure(deps.hosting ?? { env: process.env }, app, session);
+  } catch (error: unknown) {
+    console.error("hosted app removal failed", error instanceof Error ? error.name : "unknown");
+    return apiError(
+      502,
+      "unavailable",
+      "Your hosted app could not be removed from Vercel, so nothing was deleted. Try again in a minute.",
+    );
+  }
   try {
     await stopAllRuns(app, session, deps);
     const assistants = await assistantIds(app, session);

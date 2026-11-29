@@ -13,11 +13,12 @@ import {
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 
-import { hostingClient, isActiveDeploy } from "@/lib/studio/hosting-client";
+import { hostingClient, isActiveDeploy, type HostingResult } from "@/lib/studio/hosting-client";
 import { cn } from "@/lib/utils";
 
 import { actionButton, Chip, primaryButton, type Tone } from "../run/primitives";
 import { ConnectedAccount, ConnectVercelForm } from "./connect-vercel";
+import { HostPanel } from "./host-panel";
 
 export const DEPLOY_PANEL_COPY = {
   loading: "Loading hosting…",
@@ -54,6 +55,7 @@ export const DEPLOY_PANEL_COPY = {
   noDomains: "No custom domains yet.",
   copy: "Copy",
   copied: "Copied",
+  advanced: "Advanced: deploy to your own Vercel",
 } as const;
 
 const STATUS_TONE: Record<string, Tone> = {
@@ -68,15 +70,20 @@ const STATUS_TONE: Record<string, Tone> = {
   pending: "warning",
   canceled: "neutral",
   stopped: "neutral",
+  live: "success",
+  deploying: "accent",
+  suspended: "danger",
+  claimed: "neutral",
+  blocked: "danger",
 };
 
 const POLL_MS = 3_000;
 
-function StatusChip({ status }: { status: string }) {
+export function StatusChip({ status }: { status: string }) {
   return <Chip tone={STATUS_TONE[status] ?? "neutral"}>{status}</Chip>;
 }
 
-function Section({
+export function Section({
   title,
   children,
   aside,
@@ -96,7 +103,7 @@ function Section({
   );
 }
 
-function Problem({ message }: { message: string | null }) {
+export function Problem({ message }: { message: string | null }) {
   if (message === null) return null;
   return (
     <p role="alert" className="text-sm text-danger">
@@ -105,7 +112,7 @@ function Problem({ message }: { message: string | null }) {
   );
 }
 
-function LogView({ lines, label }: { lines: readonly LogLine[]; label: string }) {
+export function LogView({ lines, label }: { lines: readonly LogLine[]; label: string }) {
   return (
     <pre
       aria-label={label}
@@ -128,7 +135,7 @@ function LogView({ lines, label }: { lines: readonly LogLine[]; label: string })
   );
 }
 
-function CopyButton({ value }: { value: string }) {
+export function CopyButton({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -393,21 +400,40 @@ function DomainRow({
   );
 }
 
-function DomainsSection({
+export interface DomainOps {
+  list: () => Promise<HostingResult<DomainList>>;
+  add: (name: string) => Promise<HostingResult<DomainList>>;
+  verify: (name: string) => Promise<HostingResult<DomainList>>;
+  remove: (name: string) => Promise<HostingResult<DomainList>>;
+}
+
+function ownDomainOps(tier: HostingTier, projectId: string): DomainOps {
+  return {
+    list: () => hostingClient.domains(tier, projectId),
+    add: (name) => hostingClient.addDomain(tier, projectId, name),
+    verify: (name) => hostingClient.verifyDomain(tier, projectId, name),
+    remove: (name) => hostingClient.removeDomain(tier, projectId, name),
+  };
+}
+
+export function DomainsSection({
   tier,
   projectId,
   linked,
+  ops,
 }: {
   tier: HostingTier;
   projectId: string;
   linked: boolean;
+  ops?: DomainOps;
 }) {
   const id = useId();
+  const [domainOps] = useState(() => ops ?? ownDomainOps(tier, projectId));
   const [list, setList] = useState<DomainList | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const apply = useCallback((result: Awaited<ReturnType<typeof hostingClient.domains>>) => {
+  const apply = useCallback((result: HostingResult<DomainList>) => {
     setBusy(false);
     if (result.ok) {
       setList(result.data);
@@ -415,8 +441,8 @@ function DomainsSection({
     } else setError(result.message);
   }, []);
   useEffect(() => {
-    if (linked) void hostingClient.domains(tier, projectId).then(apply);
-  }, [linked, tier, projectId, apply]);
+    if (linked) void domainOps.list().then(apply);
+  }, [linked, domainOps, apply]);
   const defaultUrl = list?.defaultUrl ?? null;
   if (!linked)
     return (
@@ -445,7 +471,7 @@ function DomainsSection({
           event.preventDefault();
           if (name.trim() === "" || busy) return;
           setBusy(true);
-          void hostingClient.addDomain(tier, projectId, name.trim()).then((result) => {
+          void domainOps.add(name.trim()).then((result) => {
             if (result.ok) setName("");
             apply(result);
           });
@@ -483,8 +509,8 @@ function DomainsSection({
                 setBusy(true);
                 void (
                   action === "verify"
-                    ? hostingClient.verifyDomain(tier, projectId, domain.name)
-                    : hostingClient.removeDomain(tier, projectId, domain.name)
+                    ? domainOps.verify(domain.name)
+                    : domainOps.remove(domain.name)
                 ).then(apply);
               }}
             />
@@ -637,7 +663,26 @@ function HistorySection({
   );
 }
 
-export function DeployPanel({ tier, projectId }: { tier: HostingTier; projectId: string }) {
+function AdvancedHosting({ open, children }: { open: boolean; children: React.ReactNode }) {
+  return (
+    <details className="group flex flex-col gap-4" open={open}>
+      <summary className="cursor-pointer text-sm font-semibold text-text">
+        {DEPLOY_PANEL_COPY.advanced}
+      </summary>
+      <div className="mt-3 flex flex-col gap-4">{children}</div>
+    </details>
+  );
+}
+
+export function DeployPanel({
+  tier,
+  projectId,
+  hostedApps = false,
+}: {
+  tier: HostingTier;
+  projectId: string;
+  hostedApps?: boolean;
+}) {
   const [state, setState] = useState<ProjectHosting | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -663,6 +708,7 @@ export function DeployPanel({ tier, projectId }: { tier: HostingTier; projectId:
   const linked = state.target !== null && state.target.providerProjectId !== null;
   return (
     <div className="flex flex-col gap-4">
+      {hostedApps ? <HostPanel tier={tier} projectId={projectId} /> : null}
       {state.previewKind === "sandbox" ? (
         <PreviewSection tier={tier} projectId={projectId} />
       ) : (
@@ -670,94 +716,96 @@ export function DeployPanel({ tier, projectId }: { tier: HostingTier; projectId:
           <p className="text-sm text-text-muted">{DEPLOY_PANEL_COPY.previewInPlace}</p>
         </Section>
       )}
-      <Section title={DEPLOY_PANEL_COPY.hosting}>
-        {state.connection === null ? (
+      <AdvancedHosting open={!hostedApps || state.connection !== null}>
+        <Section title={DEPLOY_PANEL_COPY.hosting}>
+          {state.connection === null ? (
+            <>
+              <p className="max-w-prose text-sm text-text-muted">{HOSTING_COPY.notConnected}</p>
+              <ConnectVercelForm onConnected={load} />
+            </>
+          ) : (
+            <ConnectedAccount connection={state.connection} onDisconnected={load} />
+          )}
+        </Section>
+        {state.connection === null ? null : (
           <>
-            <p className="max-w-prose text-sm text-text-muted">{HOSTING_COPY.notConnected}</p>
-            <ConnectVercelForm onConnected={load} />
-          </>
-        ) : (
-          <ConnectedAccount connection={state.connection} onDisconnected={load} />
-        )}
-      </Section>
-      {state.connection === null ? null : (
-        <>
-          <Section
-            title={DEPLOY_PANEL_COPY.deploy}
-            aside={
-              <label className="inline-flex items-center gap-2 text-sm text-text">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={state.target?.autoDeploy === true}
-                  disabled={busy}
-                  className="size-4 accent-[var(--color-accent)]"
-                  onChange={(event) => {
-                    setBusy(true);
-                    void hostingClient
-                      .setAutoDeploy(tier, projectId, event.target.checked)
-                      .then((result) => {
-                        setBusy(false);
-                        if (result.ok) setState(result.data);
-                        else setError(result.message);
-                      });
-                  }}
-                />
-                {DEPLOY_PANEL_COPY.autoDeploy}
-              </label>
-            }
-          >
-            <p className="text-2xs text-text-subtle">{HOSTING_COPY.autoDeploy}</p>
-            {head === null ? (
-              <p className="text-sm text-text-muted">{DEPLOY_PANEL_COPY.noHead}</p>
-            ) : !head.approved ? (
-              <p className="text-sm text-text-muted">{DEPLOY_PANEL_COPY.notApproved}</p>
-            ) : null}
-            <button
-              type="button"
-              className={cn(primaryButton, "self-start")}
-              disabled={busy || !(head?.approved ?? false)}
-              onClick={() => {
-                if (head === null) return;
-                setBusy(true);
-                setError(null);
-                void hostingClient.deploy(tier, projectId, head.id).then((result) => {
-                  setBusy(false);
-                  if (!result.ok) setError(result.message);
-                  load();
-                });
-              }}
+            <Section
+              title={DEPLOY_PANEL_COPY.deploy}
+              aside={
+                <label className="inline-flex items-center gap-2 text-sm text-text">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={state.target?.autoDeploy === true}
+                    disabled={busy}
+                    className="size-4 accent-[var(--color-accent)]"
+                    onChange={(event) => {
+                      setBusy(true);
+                      void hostingClient
+                        .setAutoDeploy(tier, projectId, event.target.checked)
+                        .then((result) => {
+                          setBusy(false);
+                          if (result.ok) setState(result.data);
+                          else setError(result.message);
+                        });
+                    }}
+                  />
+                  {DEPLOY_PANEL_COPY.autoDeploy}
+                </label>
+              }
             >
-              {busy
-                ? DEPLOY_PANEL_COPY.deploying
-                : DEPLOY_PANEL_COPY.deployVersion(head?.number ?? 0)}
-            </button>
-            <Problem message={error} />
-            <div className="flex flex-col gap-1">
-              <h4 className="text-xs font-medium text-text-muted">{DEPLOY_PANEL_COPY.env}</h4>
-              {state.envNames.length === 0 ? (
-                <p className="text-2xs text-text-subtle">{DEPLOY_PANEL_COPY.noEnv}</p>
-              ) : (
-                <ul className="flex flex-wrap gap-1">
-                  {state.envNames.map((name) => (
-                    <li key={name}>
-                      <Chip>{name}</Chip>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="text-2xs text-text-subtle">{HOSTING_COPY.envNote}</p>
-            </div>
-          </Section>
-          <HistorySection
-            tier={tier}
-            projectId={projectId}
-            deploys={state.deploys}
-            onChanged={load}
-          />
-          <DomainsSection tier={tier} projectId={projectId} linked={linked} />
-        </>
-      )}
+              <p className="text-2xs text-text-subtle">{HOSTING_COPY.autoDeploy}</p>
+              {head === null ? (
+                <p className="text-sm text-text-muted">{DEPLOY_PANEL_COPY.noHead}</p>
+              ) : !head.approved ? (
+                <p className="text-sm text-text-muted">{DEPLOY_PANEL_COPY.notApproved}</p>
+              ) : null}
+              <button
+                type="button"
+                className={cn(primaryButton, "self-start")}
+                disabled={busy || !(head?.approved ?? false)}
+                onClick={() => {
+                  if (head === null) return;
+                  setBusy(true);
+                  setError(null);
+                  void hostingClient.deploy(tier, projectId, head.id).then((result) => {
+                    setBusy(false);
+                    if (!result.ok) setError(result.message);
+                    load();
+                  });
+                }}
+              >
+                {busy
+                  ? DEPLOY_PANEL_COPY.deploying
+                  : DEPLOY_PANEL_COPY.deployVersion(head?.number ?? 0)}
+              </button>
+              <Problem message={error} />
+              <div className="flex flex-col gap-1">
+                <h4 className="text-xs font-medium text-text-muted">{DEPLOY_PANEL_COPY.env}</h4>
+                {state.envNames.length === 0 ? (
+                  <p className="text-2xs text-text-subtle">{DEPLOY_PANEL_COPY.noEnv}</p>
+                ) : (
+                  <ul className="flex flex-wrap gap-1">
+                    {state.envNames.map((name) => (
+                      <li key={name}>
+                        <Chip>{name}</Chip>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="text-2xs text-text-subtle">{HOSTING_COPY.envNote}</p>
+              </div>
+            </Section>
+            <HistorySection
+              tier={tier}
+              projectId={projectId}
+              deploys={state.deploys}
+              onChanged={load}
+            />
+            <DomainsSection tier={tier} projectId={projectId} linked={linked} />
+          </>
+        )}
+      </AdvancedHosting>
     </div>
   );
 }

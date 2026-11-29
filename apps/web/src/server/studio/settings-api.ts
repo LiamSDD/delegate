@@ -31,6 +31,7 @@ import { isStudioSettingsEnabled, type StudioSettingsFeature } from "@/flags";
 import { guardStudio, studioError, studioSession, studioUnavailable } from "./http";
 import { studioParts } from "./projects-api";
 import { embedStore } from "./embed-store";
+import { removeHostedAppForProject } from "./hosted-apps";
 import { listProjectPublicLinks, publicLinkStore } from "./public-store";
 
 type Env = Record<string, string | undefined>;
@@ -199,6 +200,16 @@ export async function handleDeleteProject(
   const opened = await open(request, deps, env, true);
   if (opened instanceof Response) return opened;
   if (!isUuid(projectId)) return notFound(opened.headers);
+  try {
+    await removeHostedAppForProject({ env }, opened.app, opened.session, projectId);
+  } catch {
+    return studioError(
+      502,
+      "hosting_refused",
+      "The hosted app of this project could not be removed from Vercel, so the project was kept. Try again in a minute.",
+      { headers: opened.headers },
+    );
+  }
   const outcome = await deleteStudioProject(opened.app.db, tenantOf(opened.session), projectId);
   if (outcome === "not_found") return notFound(opened.headers);
   if (outcome === "run_active")

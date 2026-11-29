@@ -50,6 +50,7 @@ export default async function StudioProjectPage({
         integrations={isStudioEnabled(process.env, "integrations")}
         users={isStudioEnabled(process.env, "appUsers")}
         storage={isStudioEnabled(process.env, "appStorage")}
+        hostedApps={isStudioEnabled(process.env, "hostedApps")}
       />
     );
   const version = (await searchParams).version;

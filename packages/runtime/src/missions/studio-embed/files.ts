@@ -80,17 +80,25 @@ async function codeFiles(
   return { ok: true, files };
 }
 
+export async function collectStaticBuild(
+  sources: EmbedFileSources,
+  projectId: string,
+  versionId: string,
+): Promise<EmbedFilesResult> {
+  const { studio, compiler, code } = sources;
+  if (studio !== undefined && compiler !== undefined) {
+    const kit = await studio.getProject(projectId);
+    if (kit !== null) return kitFiles(studio, compiler, projectId, versionId);
+  }
+  if (code !== undefined) return codeFiles(code, projectId, versionId);
+  return { ok: false, refusal: "not_found" };
+}
+
 export function createEmbedFileCollector(
   sources: EmbedFileSources,
 ): StudioEmbedMissionDeps["files"] {
   return async (embed, versionId) => {
     if (embed.kind !== "static") return { ok: false, refusal: "static_only" };
-    const { studio, compiler, code } = sources;
-    if (studio !== undefined && compiler !== undefined) {
-      const kit = await studio.getProject(embed.projectId);
-      if (kit !== null) return kitFiles(studio, compiler, embed.projectId, versionId);
-    }
-    if (code !== undefined) return codeFiles(code, embed.projectId, versionId);
-    return { ok: false, refusal: "not_found" };
+    return collectStaticBuild(sources, embed.projectId, versionId);
   };
 }

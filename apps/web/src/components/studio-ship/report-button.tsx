@@ -23,8 +23,14 @@ async function readMessage(response: Response, fallback: string): Promise<string
   }
 }
 
-export function ReportButton({ slug }: { slug: string }) {
-  const [phase, setPhase] = useState<Phase>({ kind: "closed" });
+type ReportTarget = { slug: string } | { endpoint: string; title: string; initiallyOpen: boolean };
+
+export function ReportButton(target: ReportTarget) {
+  const endpoint = "slug" in target ? STUDIO_API.report(target.slug) : target.endpoint;
+  const title = "slug" in target ? "Report this page" : target.title;
+  const [phase, setPhase] = useState<Phase>(
+    "slug" in target || !target.initiallyOpen ? { kind: "closed" } : { kind: "open" },
+  );
   const [reason, setReason] = useState<ReportReason>("phishing");
   const [note, setNote] = useState("");
   const id = useId();
@@ -32,7 +38,7 @@ export function ReportButton({ slug }: { slug: string }) {
   const send = async () => {
     setPhase({ kind: "sending" });
     try {
-      const response = await fetch(STUDIO_API.report(slug), {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ reason, ...(note.trim() === "" ? {} : { note: note.trim() }) }),
@@ -75,7 +81,7 @@ export function ReportButton({ slug }: { slug: string }) {
       }}
     >
       <p id={`${id}-title`} className="text-sm font-medium">
-        Report this page
+        {title}
       </p>
       <fieldset className="flex flex-col gap-1.5">
         <legend className="sr-only">Reason</legend>

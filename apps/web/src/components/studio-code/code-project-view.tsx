@@ -12,6 +12,7 @@ import { actionButton } from "../run/primitives";
 import { DatabasePanel } from "../studio/database-panel";
 import { EMBED_PANEL_COPY, EmbedPanel } from "../studio/embed-panel";
 import { DeployPanel } from "../studio-hosting/deploy-panel";
+import { HostButton, HostedAppNotes } from "../studio-hosting/host-panel";
 import { AutoDeployNotes } from "../studio-hosting/thread-notes";
 import { ProjectSettingsPanel } from "../studio/project-settings-tab";
 import { IntegrationsPanel } from "../studio/integrations-panel";
@@ -68,6 +69,7 @@ export function CodeProjectView({
   users = false,
   storage = false,
   integrations = false,
+  hostedApps = false,
 }: {
   page: CodeProjectPage;
   embeds: boolean;
@@ -76,6 +78,7 @@ export function CodeProjectView({
   users?: boolean;
   storage?: boolean;
   integrations?: boolean;
+  hostedApps?: boolean;
 }) {
   const { project, head, embed } = page;
   const tabs: TabItem<CodeTab>[] = [
@@ -99,7 +102,10 @@ export function CodeProjectView({
         </p>
         <h1 className="font-serif text-display-sm tracking-display text-balance">{project.name}</h1>
         <p className="text-md text-text-muted">{headLine(head)}</p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {hosting && hostedApps && head !== null ? (
+            <HostButton tier="code" projectId={project.id} />
+          ) : null}
           {project.activeRunId === null ? null : (
             <Link href={`/runs/${project.activeRunId}`} className={actionButton}>
               {CODE_PROJECT_COPY.followBuild}
@@ -140,7 +146,14 @@ export function CodeProjectView({
                     projectId={project.id}
                     refreshKey={head?.id ?? null}
                   />
-                  <DeployPanel tier="code" projectId={project.id} />
+                  {hostedApps ? (
+                    <HostedAppNotes
+                      tier="code"
+                      projectId={project.id}
+                      refreshKey={head?.id ?? null}
+                    />
+                  ) : null}
+                  <DeployPanel tier="code" projectId={project.id} hostedApps={hostedApps} />
                 </>
               ) : tab.id === "settings" ? (
                 <>

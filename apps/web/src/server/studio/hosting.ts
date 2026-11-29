@@ -31,6 +31,7 @@ import {
   systemResolveDns,
   type DeployKind,
   type LivePreviewPlan,
+  type HostedWaits,
   type SandboxProvider,
   type SourceFile,
   type VercelClient,
@@ -68,6 +69,7 @@ import { secretBoxFromEnv, type SecretBox } from "../secrets";
 import type { GuestSession } from "../session";
 import { codeProjectStore, sandboxMeter } from "./code-store";
 import { projectEnv } from "./data/secrets";
+import { autoRedeployHosted, handleHostedApp } from "./hosted-apps";
 import { guardStudio, studioError, studioSession, type StudioSession } from "./http";
 import { studioStore } from "./store";
 
@@ -80,6 +82,8 @@ export interface HostingDeps {
   fetchImpl?: typeof fetch;
   sandboxes?: () => SandboxProvider;
   now?: () => Date;
+  hostedWaits?: HostedWaits;
+  nameSuffix?: () => string;
 }
 
 export const noProjectEnv: ProjectEnvSource = () => Promise.resolve({});
@@ -93,7 +97,10 @@ export function defaultProjectEnv(
   });
 }
 
-export type HostingRuntime = Pick<HostingDeps, "env" | "projectEnv" | "fetchImpl">;
+export type HostingRuntime = Pick<
+  HostingDeps,
+  "env" | "projectEnv" | "fetchImpl" | "hostedWaits" | "nameSuffix"
+>;
 
 const PRIVATE = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" };
 const TOKEN_CONTEXT = "hosting:vercel:";
@@ -533,6 +540,8 @@ export async function handleProjectHosting(
   deps: HostingDeps,
   params: { tier: string; id: string; rest: readonly string[] },
 ): Promise<Response> {
+  if (params.rest[0] === "host")
+    return handleHostedApp(request, deps, { ...params, rest: params.rest.slice(1) });
   const method = request.method.toUpperCase();
   const write = method !== "GET";
   const context = await projectContext(request, deps, params.tier, params.id, write);
@@ -901,6 +910,11 @@ export async function autoDeployAfterRun(
   await autoDeployLatest(runtime, app, session, tier, parsed.data.projectId).catch(
     (error: unknown) => {
       console.error("auto-deploy failed", error instanceof Error ? error.name : "unknown");
+    },
+  );
+  await autoRedeployHosted(runtime, app, session, tier, parsed.data.projectId).catch(
+    (error: unknown) => {
+      console.error("hosted redeploy failed", error instanceof Error ? error.name : "unknown");
     },
   );
 }
