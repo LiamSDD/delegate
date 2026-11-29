@@ -176,6 +176,7 @@ export const ProjectHostingSchema = z.strictObject({
   target: DeployTargetSchema.nullable(),
   envNames: z.array(z.string().max(200)).max(100),
   dataEnvMissing: z.boolean(),
+  expiresAt: z.string().nullable(),
   deploys: z.array(DeployRecordSchema).max(50),
   preview: PreviewRecordSchema.nullable(),
   head: z

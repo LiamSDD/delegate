@@ -45,6 +45,7 @@ export const DataOverviewSchema = z.object({
   tables: z.array(DataTableViewSchema),
   keys: z.array(DataKeyViewSchema),
   buildsKeyPrefix: z.string().nullable(),
+  expiresAt: z.string().nullable(),
   dataUrl: z.string(),
   encryption: z.boolean(),
   limits: z.object({
@@ -155,6 +156,7 @@ export const UsersOverviewSchema = z.object({
   resetAvailable: z.boolean(),
   signups: z.enum(SIGNUP_MODES),
   invites: z.array(AppInviteSchema),
+  expiresAt: z.string().nullable(),
   limits: z.object({ users: z.number().int(), invites: z.number().int() }),
 });
 export type UsersOverview = z.infer<typeof UsersOverviewSchema>;
@@ -194,6 +196,7 @@ export const StorageOverviewSchema = z.object({
   buckets: z.array(BucketViewSchema),
   usage: StorageUsageSchema,
   publicBase: z.string(),
+  expiresAt: z.string().nullable(),
 });
 export type StorageOverview = z.infer<typeof StorageOverviewSchema>;
 
@@ -311,6 +314,7 @@ export const integrationsPath = (projectId: string) =>
   `/api/studio/projects/${segment(projectId)}/integrations`;
 export const exportPath = (projectId: string, table: string) =>
   `${dataPath(projectId)}/${segment(table)}/export`;
+export const projectExportPath = (projectId: string) => `${dataPath(projectId)}/_export`;
 export const usersPath = (projectId: string) => `${dataPath(projectId)}/_users`;
 export const bucketsPath = (projectId: string) => `${dataPath(projectId)}/_buckets`;
 export const bucketFilesPath = (projectId: string, bucket: string) =>

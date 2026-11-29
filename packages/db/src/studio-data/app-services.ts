@@ -423,12 +423,13 @@ export function createAppServicesStore(db: Database, actor: { userId: string }) 
       return { users: row?.users ?? 0, buckets: row?.buckets ?? 0 };
     },
 
-    async listUsers(projectId: string): Promise<AppUserView[]> {
+    async listUsers(projectId: string, limit = 500): Promise<AppUserView[]> {
       const found = await as((tx) =>
         rows(
           UserRow,
           tx,
-          sql`select ${USER_COLUMNS} from studio_app_users where project_id = ${projectId} order by created_at desc limit 500`,
+          sql`select ${USER_COLUMNS} from studio_app_users where project_id = ${projectId}
+              order by created_at desc limit ${Math.min(limit, APP_SERVICE_LIMITS.users)}`,
         ),
       );
       return found.map(userView);
@@ -706,6 +707,30 @@ export function createAppServicesStore(db: Database, actor: { userId: string }) 
 
     bucket(projectId: string, name: string) {
       return guarded(() => as(async (tx) => bucketView(await bucket(tx, projectId, name))));
+    },
+
+    async exportFiles(
+      projectId: string,
+      visit: (bucket: string, file: StoredFile) => void,
+    ): Promise<number> {
+      return as(async (tx) => {
+        const listed = await rows(
+          z.object({ id: z.uuid(), bucket: z.string() }),
+          tx,
+          sql`select f.id, b.name as bucket from studio_app_files f join studio_app_buckets b on b.id = f.bucket_id
+              where f.project_id = ${projectId} order by b.name, f.created_at`,
+        );
+        for (const entry of listed) {
+          const [row] = await rows(
+            FileRow.extend({ content: bytesOf }),
+            tx,
+            sql`select f.id, f.name, f.content_type, f.bytes, f.sha256, f.owner_id, f.created_at, f.content
+                from studio_app_files f where f.id = ${entry.id}`,
+          );
+          if (row !== undefined) visit(entry.bucket, { ...fileView(row), content: row.content });
+        }
+        return listed.length;
+      });
     },
 
     listFiles(projectId: string, name: string, owner: string | null = null) {

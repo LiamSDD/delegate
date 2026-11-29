@@ -28,6 +28,7 @@ import {
   PanelHeading,
   panelEmpty,
   RequestError,
+  RetentionNotice,
   SettingToggle,
   tileButton,
   UsageStat,
@@ -160,6 +161,7 @@ export function StoragePanel({ projectId }: { projectId: string }) {
 
   return (
     <div className="@container flex min-w-0 flex-col gap-6">
+      <RetentionNotice projectId={projectId} expiresAt={overview.expiresAt} />
       <UsageSummary usage={overview.usage} />
       {state.refreshError === null ? null : (
         <RequestError error={state.refreshError} title="The latest figures could not be loaded" />

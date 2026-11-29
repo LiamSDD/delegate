@@ -7,6 +7,7 @@ import {
   type QuotaStore,
   type QuotaTake,
 } from "@delegate/studio";
+import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -467,5 +468,40 @@ describe("app sign-up controls", () => {
     expect(
       (await harness.ownerCall(who, "DELETE", ["_users", "_invites", "nobody@example.com"])).status,
     ).toBe(404);
+  });
+});
+
+describe("project data export and retention", () => {
+  it("downloads every table, the app users without hashes and the stored files in one zip", async () => {
+    const who = await harness.owner();
+    await harness.ownerCall(who, "POST", [], {
+      name: "notes",
+      columns: [{ name: "body", type: "text" }],
+    });
+    await harness.ownerCall(who, "POST", ["notes", "rows"], { row: { body: "=SUM(A1)" } });
+    await harness.signUp(who.projectId, "reader@example.com");
+    await harness.ownerCall(who, "POST", ["_buckets"], { name: "photos" });
+    await harness.ownerCall(who, "POST", ["_buckets", "photos", "files"], undefined, {
+      query: "?name=cat.png",
+      raw: new Uint8Array([137, 80, 78, 71]),
+      type: "image/png",
+    });
+    const overview = (await (await harness.ownerCall(who, "GET", [])).json()) as {
+      expiresAt: string | null;
+    };
+    expect(overview.expiresAt).not.toBeNull();
+    const response = await harness.ownerCall(who, "GET", ["_export"]);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/zip");
+    const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+    const names = Object.keys(files).sort();
+    expect(names).toEqual(
+      expect.arrayContaining(["README.txt", "app-users.csv", "schema.json", "tables/notes.csv"]),
+    );
+    expect(names.some((name) => /^storage\/photos\/[0-9a-f-]{36}-cat\.png$/.test(name))).toBe(true);
+    const users = strFromU8(files["app-users.csv"] ?? new Uint8Array());
+    expect(users).toContain("reader@example.com");
+    expect(users).not.toMatch(/scrypt/);
+    expect(strFromU8(files["tables/notes.csv"] ?? new Uint8Array())).toContain("'=SUM(A1)");
   });
 });

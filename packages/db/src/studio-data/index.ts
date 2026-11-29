@@ -688,6 +688,19 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
   return {
     project: (projectId: string) => as((tx) => project(tx, projectId)),
 
+    async expiresAt(projectId: string): Promise<string | null> {
+      if (!z.uuid().safeParse(projectId).success) return null;
+      const [row] = await as((tx) =>
+        rows(
+          z.object({ expires_at: isoOrNull }),
+          tx,
+          sql`select expires_at from studio_projects where id = ${projectId}
+              union all select expires_at from studio_code_projects where id = ${projectId}`,
+        ),
+      );
+      return row?.expires_at ?? null;
+    },
+
     ensure: (projectId: string) => guarded(() => as((tx) => services(tx, projectId))),
 
     async usage(projectId: string): Promise<DataUsage | null> {

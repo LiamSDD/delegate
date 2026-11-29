@@ -487,6 +487,11 @@ async function hostingState(deps: HostingDeps, context: ProjectContext): Promise
     target,
     envNames: Object.keys(env).sort(),
     dataEnvMissing: backend && (env[DATA_ENV.key] === undefined || env[DATA_ENV.url] === undefined),
+    expiresAt: backend
+      ? await createDbProjectDataStore(studio.app.db, {
+          userId: studio.session.userId,
+        }).expiresAt(project.projectId)
+      : null,
     deploys,
     preview,
     head:

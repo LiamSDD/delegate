@@ -28,11 +28,12 @@ import type { ApiDeps } from "../../api";
 import type { AppDatabase } from "../../db";
 import { boxFromEnvironment } from "../../webhooks/runtime";
 import type { SecretBox } from "../../secrets";
-import { isFormulaLike, parseCsv } from "../csv";
+import { parseCsv } from "../csv";
 import { guardStudio, requestOrigin, studioSession } from "../http";
 import { studioQuotas } from "../store";
 import { appRefusal, fileResponse, readUpload, uploadLimit } from "./app-api";
 import { emitDataChange, keepAfterResponse, type KeepAlive } from "./events";
+import { projectExport, rowsToCsv } from "./export";
 import { dataError, NO_STORE, readBody, refusalResponse } from "./http";
 import { newDataKey } from "./keys";
 import { dataApiUrl, sealSecrets, secretContext } from "./secrets";
@@ -141,22 +142,6 @@ function coerceCell(column: DataColumn, cell: string | number | boolean | null):
   }
 }
 
-function csvCell(value: DataValue | undefined): string {
-  if (value === null || value === undefined) return "";
-  const text = typeof value === "object" ? JSON.stringify(value) : String(value);
-  const safe = typeof value === "string" && isFormulaLike(text) ? `'${text}` : text;
-  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
-export function rowsToCsv(columns: readonly DataColumn[], rows: readonly DataRow[]): string {
-  const names = ["id", ...columns.map((column) => column.name), "created_at", "updated_at"];
-  return (
-    [names.join(","), ...rows.map((row) => names.map((name) => csvCell(row[name])).join(","))].join(
-      "\r\n",
-    ) + "\r\n"
-  );
-}
-
 const CSV_TYPES: Readonly<Record<string, DataColumn["type"]>> = {
   text: "text",
   number: "number",
@@ -245,6 +230,7 @@ export async function serveProjectData(
         usage,
         tables,
         keys,
+        expiresAt: await store.expiresAt(projectId),
         buildsKeyPrefix: await buildsKeyPrefix(store, parts.box(), projectId),
         dataUrl: dataApiUrl(requestOrigin(request), projectId),
         encryption: parts.box() !== null,
@@ -270,6 +256,39 @@ export async function serveProjectData(
       return created.ok ? json({ table: created.value }, 201) : refusalResponse(created, headers);
     }
     return dataError(405, "method_not_allowed", "Use GET or POST.", { headers });
+  }
+
+  if (first === "_export" && second === undefined && method === "GET") {
+    const ref = await store.project(projectId);
+    if (ref === null) return dataError(404, "not_found", "There is no such project.", { headers });
+    const rule = STUDIO_QUOTAS["export.workspace.hour"];
+    const allowance = await parts.quotas(auth.app).take({
+      scope: "export.workspace.hour",
+      subject: ref.workspaceId,
+      limit: rule.limit,
+      windowSeconds: rule.windowSeconds,
+    });
+    if (!allowance.allowed)
+      return dataError(429, "rate_limited", "Busy right now; try the download again later.", {
+        headers: { ...headers, "Retry-After": "600" },
+      });
+    const services = createAppServicesStore(auth.app.db, { userId: auth.session.userId });
+    const day = new Date().toISOString().slice(0, 10);
+    return new Response(
+      projectExport(store, services, projectId, {
+        users: isStudioEnabled(env, "appUsers"),
+        files: isStudioEnabled(env, "appStorage"),
+      }),
+      {
+        status: 200,
+        headers: {
+          ...headers,
+          "Content-Type": "application/zip",
+          "Content-Disposition": `attachment; filename="project-data-${day}.zip"`,
+          "X-Content-Type-Options": "nosniff",
+        },
+      },
+    );
   }
 
   if (first === "_keys") {
@@ -338,6 +357,7 @@ export async function serveProjectData(
             resend.envNames.includes("RESEND_FROM"),
           signups: await services.signupMode(projectId),
           invites: await services.listInvites(projectId),
+          expiresAt: await store.expiresAt(projectId),
           limits: { users: APP_SERVICE_LIMITS.users, invites: APP_SERVICE_LIMITS.invites },
         });
       }
@@ -395,6 +415,7 @@ export async function serveProjectData(
         return json({
           buckets: await services.listBuckets(projectId),
           usage: { ...(await services.usage(projectId)), fileLimit: uploadLimit(env) },
+          expiresAt: await store.expiresAt(projectId),
           publicBase: `${dataApiUrl(requestOrigin(request), projectId)}/storage`,
         });
       if (method === "POST") {

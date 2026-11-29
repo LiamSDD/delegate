@@ -32,6 +32,7 @@ import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from
 import {
   createDataClient,
   exportPath,
+  projectExportPath,
   type DataClient,
   type DataClientError,
   type DataOverview,
@@ -233,6 +234,48 @@ export function SettingToggle({
         </span>
       </span>
     </label>
+  );
+}
+
+export const RETENTION_COPY = {
+  title: (date: string) => `This project's data is deleted on ${date}`,
+  body: "Its database, app users and stored files are deleted that day with the Studio project, and an app that uses them stops working. A project with a hosted app is kept with no expiry. Download everything to keep a copy.",
+  download: "Download everything",
+  keyNote: (date: string) =>
+    `This key and the data it reaches are deleted on ${date} with the project, unless it is hosted.`,
+} as const;
+
+export function retentionDate(expiresAt: string): string {
+  const at = new Date(expiresAt);
+  return Number.isNaN(at.getTime())
+    ? expiresAt
+    : at.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+export function RetentionNotice({
+  projectId,
+  expiresAt,
+}: {
+  projectId: string;
+  expiresAt: string | null;
+}) {
+  const now = useNow(true, 3_600_000);
+  if (expiresAt === null) return null;
+  const soon = new Date(expiresAt).getTime() - now < 14 * 86_400_000;
+  return (
+    <StudioNotice
+      role="status"
+      tone={soon ? "warning" : "neutral"}
+      compact
+      title={RETENTION_COPY.title(retentionDate(expiresAt))}
+      action={
+        <a href={projectExportPath(projectId)} className="btn btn-secondary btn-sm" download>
+          {RETENTION_COPY.download}
+        </a>
+      }
+    >
+      {RETENTION_COPY.body}
+    </StudioNotice>
   );
 }
 
@@ -812,6 +855,7 @@ export function DatabasePanel({ projectId }: { projectId: string }) {
 
   return (
     <div className="@container flex min-w-0 flex-col gap-6">
+      <RetentionNotice projectId={projectId} expiresAt={overview.expiresAt} />
       <UsageSummary usage={overview.usage} />
       {state.refreshError === null ? null : (
         <RequestError error={state.refreshError} title="The latest figures could not be loaded" />
@@ -2548,6 +2592,11 @@ function DataApiSection({
           <p className="min-w-0 text-xs text-text-muted">
             Data URL: <code className="font-mono break-all text-text">{created.dataUrl}</code>
           </p>
+          {overview.expiresAt === null ? null : (
+            <p className="text-xs text-text-muted text-pretty">
+              {RETENTION_COPY.keyNote(retentionDate(overview.expiresAt))}
+            </p>
+          )}
           <p className="text-xs text-text-muted text-pretty">
             {created.savedForBuilds
               ? "Saved as DELEGATE_DATA_KEY and DELEGATE_DATA_URL, so builds and deploys of this project use it."

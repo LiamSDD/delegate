@@ -16,7 +16,14 @@ import { EmptyState } from "@/components/ui/page";
 import { relativeTime } from "@/lib/studio/labels";
 
 import { useNow } from "../run/primitives";
-import { ConfirmAction, panelEmpty, RequestError, UsageStat, usageShare } from "./database-panel";
+import {
+  ConfirmAction,
+  panelEmpty,
+  RequestError,
+  RetentionNotice,
+  UsageStat,
+  usageShare,
+} from "./database-panel";
 import { StudioNotice } from "./notice";
 
 export const USERS_COPY = {
@@ -165,6 +172,7 @@ export function UsersPanel({ projectId }: { projectId: string }) {
 
   return (
     <div className="@container flex min-w-0 flex-col gap-6">
+      <RetentionNotice projectId={projectId} expiresAt={overview.expiresAt} />
       <section aria-labelledby="users-count" className="flex min-w-0 flex-col gap-3">
         <h3 id="users-count" className="title-card">
           App users
