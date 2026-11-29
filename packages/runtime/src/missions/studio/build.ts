@@ -53,6 +53,7 @@ import {
   composeMessage,
   editMessage,
   fillMessage,
+  withGuidance,
 } from "./messages";
 import { type StudioPromptKey } from "./prompt-files";
 import {
@@ -400,6 +401,11 @@ export class StudioBuild {
     });
   }
 
+  private guided(message: string): string {
+    if (this.input.mode === "branch") return message;
+    return withGuidance(message, { guidance: this.input.guidance, plan: this.input.plan });
+  }
+
   briefUnitId(): string {
     return studioUnitId({
       runKey: this.runKey,
@@ -417,11 +423,13 @@ export class StudioBuild {
       kind: "brief",
       purpose: "build",
       system: prompt.body,
-      user: briefMessage({
-        words: this.words(),
-        spec: this.working,
-        content: this.input.mode === "create" ? this.input.content : undefined,
-      }),
+      user: this.guided(
+        briefMessage({
+          words: this.words(),
+          spec: this.working,
+          content: this.input.mode === "create" ? this.input.content : undefined,
+        }),
+      ),
       schema: BriefAnswerSchema,
       maxTokens: STUDIO_LIMITS.unitOutputTokens,
       accept: (answer) => this.acceptBrief(answer),
@@ -482,7 +490,9 @@ export class StudioBuild {
         kind: "compose",
         purpose: "build",
         system: prompt.body,
-        user: `Task: pages and blocks.\n${composeMessage({ brief: this.brief, spec: this.working, catalogue })}`,
+        user: this.guided(
+          `Task: pages and blocks.\n${composeMessage({ brief: this.brief, spec: this.working, catalogue })}`,
+        ),
         schema,
         maxTokens: STUDIO_LIMITS.unitOutputTokens,
         accept: (value) => {
@@ -499,7 +509,9 @@ export class StudioBuild {
       kind: "compose",
       purpose: "build",
       system: prompt.body,
-      user: `Task: collections.\n${collectionsMessage({ brief: this.brief, spec: this.working })}`,
+      user: this.guided(
+        `Task: collections.\n${collectionsMessage({ brief: this.brief, spec: this.working })}`,
+      ),
       schema: CollectionsAnswerSchema,
       maxTokens: STUDIO_LIMITS.unitOutputTokens,
       accept: (value) => {
@@ -561,12 +573,14 @@ export class StudioBuild {
       kind: "edit",
       purpose: "build",
       system: prompt.body,
-      user: editMessage({
-        request,
-        target: this.input.mode === "change" ? this.input.target : undefined,
-        spec: this.working,
-        catalogue,
-      }),
+      user: this.guided(
+        editMessage({
+          request,
+          target: this.input.mode === "change" ? this.input.target : undefined,
+          spec: this.working,
+          catalogue,
+        }),
+      ),
       schema,
       maxTokens: STUDIO_LIMITS.unitOutputTokens,
       accept: (value) =>
@@ -643,6 +657,7 @@ export class StudioBuild {
     });
     if (user === null) return null;
     const schema = fillAnswerSchema(definition);
+    const guided = this.guided(user);
     return {
       unitId,
       step: fix ? "fix" : "fill",
@@ -650,7 +665,7 @@ export class StudioBuild {
       target: ref,
       purpose: (fix ? "fix" : "build") satisfies CallPurpose,
       system: prompt.body,
-      user,
+      user: guided,
       schema,
       maxTokens: STUDIO_LIMITS.unitOutputTokens,
       accept: (value) => this.acceptSlots(ref, definition, value as Slots),

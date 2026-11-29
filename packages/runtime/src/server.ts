@@ -65,6 +65,7 @@ import { STUDIO_AI_PROMPT_FILES } from "./missions/studio-assistant/prompt-files
 import { STUDIO_SHIP_PROMPT_FILES } from "./missions/studio-ship/prompt-files";
 import { type AwaitStudioShipApproval } from "./missions/studio-ship/run";
 import { STUDIO_PROMPT_FILES } from "./missions/studio/prompt-files";
+import { STUDIO_CHAT_PROMPT_FILES } from "./missions/studio-chat";
 import { STUDIO_CODE_PROMPT_FILES } from "./missions/studio-code/prompt-files";
 import { STUDIO_CODE_SHIP_PROMPT_FILES } from "./missions/studio-code-ship/prompt-files";
 import { STUDIO_PUBLIC_PROMPT_FILES } from "./missions/studio-public/prompt-files";
@@ -206,6 +207,7 @@ export const CORE_PROMPT_FILES = {
 
 export const FEATURE_PROMPT_FILES = {
   ...STUDIO_PROMPT_FILES,
+  ...STUDIO_CHAT_PROMPT_FILES,
   ...STUDIO_SHIP_PROMPT_FILES,
   ...STUDIO_AI_PROMPT_FILES,
   ...STUDIO_CODE_PROMPT_FILES,
@@ -773,6 +775,69 @@ export function answerQuestion(options: AnswerQuestionOptions): AsyncGenerator<A
   );
 }
 
+export const STUDIO_ASK_BUDGETS: Record<Audience, RunBudgetLimits> = {
+  "public-demo": { maxTokens: 40_000, maxMicroUsd: 0 },
+  owner: { maxTokens: 60_000, maxMicroUsd: 200_000 },
+};
+
+export interface StudioAskContextOptions {
+  label: string;
+  onOwnKeyUsage?: (spend: { microUsd: number; tokens: number }) => void;
+  byok?: RunByok;
+  env: Record<string, string | undefined>;
+  audience: Audience;
+  modelsConfig?: unknown;
+  fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
+  latency?: LatencyMode;
+  now?: () => Date;
+  sleep?: (ms: number) => Promise<void>;
+  createProvider?: (entry: ChainEntry) => ModelProvider;
+}
+
+export function createStudioAskContext(options: StudioAskContextOptions) {
+  return createRunContext({
+    runId: `studio-ask-${options.label}`,
+    workspaceId: "studio-ask",
+    audience: options.audience,
+    classification: "public",
+    config: loadModelsConfig(options.modelsConfig),
+    env: options.env,
+    emitter: createRunEmitter(reportOwnKeyUsage(options.onOwnKeyUsage)),
+    budget: new Budget({
+      run: hasByokEntries(options.byok)
+        ? byokRunBudget(options.byok.caps, anyByokEntryUnpriced(options.byok))
+        : STUDIO_ASK_BUDGETS[options.audience],
+    }),
+    policies: assistantPolicies(options.audience, options.byok),
+    createProvider:
+      options.createProvider ??
+      ((entry) =>
+        createServerProvider(
+          entry,
+          options.env,
+          options.fetchImpl,
+          byokCredentialFor(options.byok, entry),
+        )),
+    ...(options.byok === undefined ? {} : { byok: options.byok }),
+    environment: "server",
+    ...(options.latency === undefined ? {} : { latency: options.latency }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+    ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+  });
+}
+
+export {
+  STUDIO_ASK_LIMITS,
+  STUDIO_CHAT_PROMPT_FILES,
+  UNAVAILABLE_COPY as STUDIO_ASK_UNAVAILABLE,
+  draftStudioPlan,
+  quarantineText,
+  streamStudioChat,
+  type StudioPlanResult,
+  type StudioProjectContext,
+} from "./missions/studio-chat";
 export { AnswerQuestionInputSchema, type RateLimitHook } from "./missions/build-agent/chat";
 export {
   MAX_QUALITY_TIMEOUTS,
