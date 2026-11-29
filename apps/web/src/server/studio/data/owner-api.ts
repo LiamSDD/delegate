@@ -29,7 +29,7 @@ import { isFormulaLike, parseCsv } from "../csv";
 import { guardStudio, requestOrigin, studioSession } from "../http";
 import { studioQuotas } from "../store";
 import { appRefusal, fileResponse, readUpload } from "./app-api";
-import { emitDataChange } from "./events";
+import { emitDataChange, keepAfterResponse, type KeepAlive } from "./events";
 import { dataError, NO_STORE, readBody, refusalResponse } from "./http";
 import { newDataKey } from "./keys";
 import { dataApiUrl, sealSecrets } from "./secrets";
@@ -39,9 +39,14 @@ type Env = Record<string, string | undefined>;
 export interface OwnerDataParts {
   box: () => SecretBox | null;
   quotas: (app: AppDatabase) => QuotaStore;
+  keepAlive: KeepAlive;
 }
 
-export const OWNER_DATA_PARTS: OwnerDataParts = { box: boxFromEnvironment, quotas: studioQuotas };
+export const OWNER_DATA_PARTS: OwnerDataParts = {
+  box: boxFromEnvironment,
+  quotas: studioQuotas,
+  keepAlive: keepAfterResponse,
+};
 
 const MAX_JSON_BYTES = 262_144;
 
@@ -186,6 +191,9 @@ export async function serveProjectData(
     });
   const store = createDbProjectDataStore(auth.app.db, { userId: auth.session.userId });
   const json = (body: unknown, status = 200) => Response.json(body, { status, headers });
+  const changed = (tableName: string, op: "insert" | "update" | "delete", row: DataRow) => {
+    parts.keepAlive(emitDataChange(projectId, tableName, op, row));
+  };
   const [first, second, third] = path;
 
   if (first === undefined) {
@@ -446,7 +454,7 @@ export async function serveProjectData(
       if (!body.ok) return body.response;
       const inserted = await store.insertRows(projectId, table, [body.value.row]);
       if (!inserted.ok) return refusalResponse(inserted, headers);
-      for (const row of inserted.value.rows) emitDataChange(projectId, table, "insert", row);
+      for (const row of inserted.value.rows) changed(table, "insert", row);
       return json({ row: inserted.value.rows[0] }, 201);
     }
     if (third === undefined)
@@ -456,13 +464,13 @@ export async function serveProjectData(
       if (!body.ok) return body.response;
       const updated = await store.updateRow(projectId, table, third, body.value.row);
       if (!updated.ok) return refusalResponse(updated, headers);
-      emitDataChange(projectId, table, "update", updated.value.row);
+      changed(table, "update", updated.value.row);
       return json({ row: updated.value.row });
     }
     if (method === "DELETE") {
       const deleted = await store.deleteRow(projectId, table, third);
       if (!deleted.ok) return refusalResponse(deleted, headers);
-      emitDataChange(projectId, table, "delete", deleted.value.row);
+      changed(table, "delete", deleted.value.row);
       return json({ row: deleted.value.row });
     }
     return dataError(405, "method_not_allowed", "Use PATCH or DELETE.", { headers });
@@ -510,7 +518,7 @@ export async function serveProjectData(
     });
     const inserted = await store.insertRows(projectId, table, rows);
     if (!inserted.ok) return refusalResponse(inserted, headers);
-    for (const row of inserted.value.rows) emitDataChange(projectId, table, "insert", row);
+    for (const row of inserted.value.rows) changed(table, "insert", row);
     return json(
       {
         imported: inserted.value.rows.length,

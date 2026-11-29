@@ -24,7 +24,7 @@ import { requestOrigin, studioClientAddress } from "../http";
 import { studioPublicOrigin } from "../public-origin";
 import { studioQuotas } from "../store";
 import { resolveSessionToken, serveAppAuth, serveAppStorage, type AppApiContext } from "./app-api";
-import { emitDataChange } from "./events";
+import { emitDataChange, type KeepAlive } from "./events";
 import { dataError, readBody, refusalResponse } from "./http";
 import { DEFAULT_INTEGRATION_PARTS, type IntegrationParts } from "./integrations";
 import { bearerKey, dataKeyLookup } from "./keys";
@@ -42,6 +42,7 @@ export interface DataApiDeps {
   ) => Promise<ResolvedDataKey | null>;
   box?: () => SecretBox | null;
   outbound?: Pick<IntegrationParts, "fetch" | "resolveDns">;
+  keepAlive?: KeepAlive;
 }
 
 const MAX_BODY_BYTES = 262_144;
@@ -179,6 +180,9 @@ export async function serveDataApi(
     return dataError(404, "not_found", "Name a table: /api/data/v1/{project}/{table}.", {
       headers,
     });
+  const changed = (op: "insert" | "update" | "delete", row: DataRow) => {
+    deps.keepAlive?.(emitDataChange(projectId, table.data, op, row));
+  };
 
   if (caller.kind === "public") {
     if (method !== "GET")
@@ -287,7 +291,7 @@ export async function serveDataApi(
       owner,
     );
     if (!inserted.ok) return refusalResponse(inserted, headers);
-    for (const row of inserted.value.rows) emitDataChange(projectId, table.data, "insert", row);
+    for (const row of inserted.value.rows) changed("insert", row);
     return json(many ? { rows: inserted.value.rows } : { row: inserted.value.rows[0] }, 201);
   }
   if (method === "PATCH" && rowId !== undefined) {
@@ -295,13 +299,13 @@ export async function serveDataApi(
     if (!body.ok) return body.response;
     const updated = await store.updateRow(projectId, table.data, rowId, body.value, owner);
     if (!updated.ok) return refusalResponse(updated, headers);
-    emitDataChange(projectId, table.data, "update", updated.value.row);
+    changed("update", updated.value.row);
     return json({ row: updated.value.row });
   }
   if (method === "DELETE" && rowId !== undefined) {
     const deleted = await store.deleteRow(projectId, table.data, rowId, owner);
     if (!deleted.ok) return refusalResponse(deleted, headers);
-    emitDataChange(projectId, table.data, "delete", deleted.value.row);
+    changed("delete", deleted.value.row);
     return json({ row: deleted.value.row });
   }
   return dataError(
