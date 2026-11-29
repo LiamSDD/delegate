@@ -333,6 +333,38 @@ describe("custom-agent mission", () => {
     expect(workerRequests[0]?.tools?.map((tool) => tool.name)).toEqual(["mcp__crm__find_contact"]);
   });
 
+  it("never offers write tools or touches memory during a check run", async () => {
+    const connectors = await workspaceConnectors([]);
+    const agent = spec({
+      tools: [crmRef(["find_contact", "add_note"]), { kind: "mission", missionId: "custom-goal" }],
+      memory: { enabled: true, perVisitor: true, global: true, retentionDays: 30 },
+    });
+    let recalled = false;
+    const { workerRequests, events } = await setup({
+      agent,
+      connectors,
+      agentInput: {
+        ...input(agent),
+        check: { batchId: "5b1f0f7e-9a0c-4c8e-8d3b-2a1e4f6c7d8e", index: 0 },
+      },
+      deps: {
+        memory: {
+          recall: () => {
+            recalled = true;
+            return Promise.resolve([]);
+          },
+          remember: () => Promise.resolve(0),
+        },
+      },
+      worker: [reply("Dana Ruiz.")],
+    });
+    expect(workerRequests[0]?.tools?.map((tool) => tool.name)).toEqual(["mcp__crm__find_contact"]);
+    expect(recalled).toBe(false);
+    expect(
+      events.some((event) => event.type === "agent.message" && event.agentId === "memory"),
+    ).toBe(false);
+  });
+
   it("refuses an agent whose connector is gone", async () => {
     const agent = spec({ tools: [crmRef(["find_contact"])] });
     const { status, events, provider } = await setup({

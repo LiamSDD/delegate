@@ -53,7 +53,7 @@ import { createDbLease } from "../leases";
 import { siteOrigin } from "../origin";
 import { createRunRecord, type RunContext } from "../runs";
 import { agentHistoryAccess } from "./conversation";
-import { type AgentLimits, agentLimits } from "./limits";
+import { type AgentLimits, agentLimits, type AgentRunQuota, quotaLimiter } from "./limits";
 import { agentMemoryAccess } from "./memory";
 import {
   type GuestSession,
@@ -253,7 +253,23 @@ export async function createAgent(
   const request = parsed(CreateAgentRequestSchema.extend({ spec: z.unknown() }), body, "request");
   const spec = parseAgentSpec(request.spec);
   const agent = await storeCall(() => agentStore(app, session).create(spec));
+  await checkOnSave(app, session, agent, deps);
   return { agent, ...(await indexSite(app, session, agent, deps)) };
+}
+
+async function checkOnSave(
+  app: AppDatabase,
+  session: GuestSession,
+  agent: CustomAgent,
+  deps: ApiDeps,
+): Promise<void> {
+  if (agent.spec.evals.length === 0 || deps.runner().execution !== "live") return;
+  try {
+    const { startAgentChecks } = await import("./checks");
+    await startAgentChecks(app, session, agent, deps);
+  } catch (error) {
+    console.error("starting the agent's checks failed", error instanceof Error ? error.name : "");
+  }
 }
 
 export async function updateAgent(
@@ -269,6 +285,7 @@ export async function updateAgent(
   const agent = await storeCall(() =>
     agentStore(app, session).update(current.id, spec, request.version),
   );
+  if (agent.specHash !== current.specHash) await checkOnSave(app, session, agent, deps);
   return { agent, ...(await indexSite(app, session, agent, deps)) };
 }
 
@@ -286,6 +303,7 @@ export interface AgentRunOrigin {
   visitor?: string | undefined;
   source?: AgentRunSource | undefined;
   replyFormat?: AgentReplyFormat | undefined;
+  check?: { batchId: string; index: number } | undefined;
 }
 
 export function agentRunInput(
@@ -302,6 +320,7 @@ export function agentRunInput(
     channel: origin.channel,
     ...(origin.visitor === undefined ? {} : { visitor: origin.visitor }),
     ...(origin.replyFormat === undefined ? {} : { replyFormat: origin.replyFormat }),
+    ...(origin.check === undefined ? {} : { check: origin.check }),
   });
 }
 
@@ -385,7 +404,7 @@ export async function startAgentRun(
   deps: ApiDeps,
   headers: Record<string, string> = {},
   options: {
-    quota: "session" | "trigger";
+    quota: AgentRunQuota;
     onCreated?: (ctx: RunContext) => Promise<void>;
     origin?: AgentRunOrigin;
   } = { quota: "session" },
@@ -395,7 +414,9 @@ export async function startAgentRun(
   const quota =
     options.quota === "session"
       ? deps.guestLimiter.take(session.userId)
-      : limitsOf(deps).triggers.take(session.workspaceId);
+      : quotaLimiter(limitsOf(deps), options.quota).take(
+          options.quota === "embed" ? agent.id : session.workspaceId,
+        );
   if (!quota.ok) return busy(headers, quota.retryAfterMs);
   const origin: AgentRunOrigin = options.origin ?? {
     channel: options.quota === "session" ? "chat" : "trigger",
@@ -403,21 +424,30 @@ export async function startAgentRun(
   const input = agentRunInput(agent, request, origin);
   const source: AgentRunSource =
     origin.source ?? (origin.channel === "trigger" ? "workflow" : origin.channel);
+  const quiet = origin.check !== undefined;
   const runId = await scheduleRun(
     app,
     session,
     { missionId: AGENT_MISSION_ID, input, autoApprovePlan: false },
     deps,
     options.onCreated,
-    (ctx) =>
-      agentRunSettled(app, session, { agentId: agent.id, runId: ctx.runId, origin: source }, deps),
+    quiet
+      ? undefined
+      : (ctx) =>
+          agentRunSettled(
+            app,
+            session,
+            { agentId: agent.id, runId: ctx.runId, origin: source },
+            deps,
+          ),
   );
-  agentRunStarted(
-    app,
-    session,
-    { agentId: agent.id, runId, message: input.message, origin: source },
-    deps,
-  );
+  if (!quiet)
+    agentRunStarted(
+      app,
+      session,
+      { agentId: agent.id, runId, message: input.message, origin: source },
+      deps,
+    );
   return { ok: true, runId };
 }
 

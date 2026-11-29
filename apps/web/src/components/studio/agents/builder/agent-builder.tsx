@@ -11,6 +11,7 @@ import { type ReactNode, useState } from "react";
 
 import { ModelPicker } from "@/components/model-picker/model-picker";
 
+import { CheckResults } from "./check-results";
 import { saveAgent, savedNotice } from "./client";
 import { BUILDER_COPY, blankSpec, checkSpec, errorsUnder } from "./draft";
 import { EvalEditor } from "./eval-editor";
@@ -747,7 +748,7 @@ export function AgentBuilder({
           <Section
             id="builder-evals"
             title="Checks"
-            lede="Messages the agent should handle, with the phrases its reply must and must not contain."
+            lede="Messages the agent should handle, with the phrases its reply must and must not contain. They run on the saved version after every save, and whenever you run them."
           >
             <EvalEditor
               evals={spec.evals}
@@ -755,6 +756,12 @@ export function AgentBuilder({
               onChange={(evals) => {
                 change({ evals });
               }}
+            />
+            <CheckResults
+              agentId={agentId}
+              checks={(savedSpec ?? spec).evals.length}
+              dirty={dirty}
+              {...(fetchImpl === undefined ? {} : { fetchImpl })}
             />
           </Section>
 

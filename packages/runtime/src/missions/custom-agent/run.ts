@@ -400,7 +400,13 @@ async function checkScope(dependencies: CustomAgentRunDependencies): Promise<Sco
 async function recallMemory(dependencies: CustomAgentRunDependencies): Promise<AgentMemoryFact[]> {
   const { input, deps } = dependencies;
   const settings = input.spec.memory;
-  if (settings === undefined || !memoryEnabled(input.spec) || deps?.memory === undefined) return [];
+  if (
+    settings === undefined ||
+    !memoryEnabled(input.spec) ||
+    deps?.memory === undefined ||
+    input.check !== undefined
+  )
+    return [];
   const facts = await deps.memory.recall({
     agentId: input.agentId,
     visitor: input.visitor ?? null,
@@ -418,7 +424,13 @@ async function rememberTurn(
 ): Promise<number> {
   const { input, deps, ctx } = dependencies;
   const settings = input.spec.memory;
-  if (settings === undefined || !memoryEnabled(input.spec) || deps?.memory === undefined) return 0;
+  if (
+    settings === undefined ||
+    !memoryEnabled(input.spec) ||
+    deps?.memory === undefined ||
+    input.check !== undefined
+  )
+    return 0;
   const visitor = input.visitor ?? null;
   const field = input.spec.workField;
   let extracted;
@@ -740,7 +752,7 @@ export async function runCustomAgentTurn(
       return -1;
     },
   );
-  if (memoryEnabled(input.spec))
+  if (memoryEnabled(input.spec) && input.check === undefined)
     await emit({
       runId,
       type: "agent.message",

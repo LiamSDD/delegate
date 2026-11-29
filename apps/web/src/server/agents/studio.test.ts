@@ -24,7 +24,13 @@ import {
 import { readAllEvents } from "../runs";
 import { createRuntimeRunner, loadRepoPrompts } from "../runtime-runner";
 import { createSecretBox } from "../secrets";
-import { type GuestSession, resolveGuest, SESSION_COOKIE, signSession } from "../session";
+import {
+  createRateLimiter,
+  type GuestSession,
+  resolveGuest,
+  SESSION_COOKIE,
+  signSession,
+} from "../session";
 import type { V1Deps } from "../v1/handlers";
 import {
   createBackground,
@@ -38,6 +44,7 @@ import {
 } from "../v1/testing";
 import { handleCreateAgent, handleRunAgent, handleUpdateAgent } from "./api";
 import { registerAgentBundleSection, unregisterAgentBundleSection } from "./bundle";
+import { handleListChecks, handleRunChecks } from "./checks";
 import {
   type AgentStudioDeps,
   handleAddKnowledge,
@@ -487,6 +494,155 @@ describe("memory", () => {
     sent.length = 0;
     await chat(owner, agent.id, "Which loaf can I eat?");
     expect(mainCalls().at(0)?.text).not.toContain("sesame");
+  });
+});
+
+describe("agent checks", () => {
+  const BatchBody = z.object({
+    batch: z
+      .object({
+        current: z.boolean(),
+        total: z.number(),
+        passed: z.number(),
+        failed: z.number(),
+        running: z.number(),
+        results: z.array(
+          z.object({
+            outcome: z.string(),
+            missing: z.array(z.string()),
+            forbidden: z.array(z.string()),
+            reply: z.string().nullable(),
+            runId: z.string().nullable(),
+          }),
+        ),
+      })
+      .nullable(),
+  });
+
+  it("runs the checks on save and on demand, and grades each reply with its evidence", async () => {
+    const owner = await visitor();
+    const credentialId = await ownKey(owner);
+    answer = (raw) =>
+      raw.includes("open on Sunday") ? "Yes, we are open on Sunday from 9:00." : "Try the rye.";
+    sent.length = 0;
+    const agent = await createAgent(
+      owner,
+      agentSpec("checked", {
+        model: { kind: "own", credentialId, providerId: "anthropic", model: MODEL },
+        memory: { enabled: true, perVisitor: true, global: true, retentionDays: 30 },
+        evals: [
+          { input: "Are you open on Sunday?", mustInclude: ["sunday"], mustNotInclude: ["closed"] },
+          { input: "What bread do you sell?", mustInclude: ["sourdough"], mustNotInclude: [] },
+        ],
+      }),
+    );
+    await background.settle();
+    const listed = BatchBody.parse(
+      await (
+        await handleListChecks(
+          browser("GET", `/api/agents/${agent.id}/checks`, owner),
+          agent.id,
+          deps(),
+        )
+      ).json(),
+    );
+    expect(listed.batch).toMatchObject({
+      current: true,
+      total: 2,
+      passed: 1,
+      failed: 1,
+      running: 0,
+    });
+    expect(listed.batch?.results.map((result) => result.outcome)).toEqual(["passed", "failed"]);
+    expect(listed.batch?.results[1]?.missing).toEqual(["sourdough"]);
+    expect(listed.batch?.results[1]?.reply).toBe("Try the rye.");
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.some((call) => call.text.includes("You keep the memory"))).toBe(false);
+
+    answer = () => "Sourdough every Sunday.";
+    const started = await handleRunChecks(
+      browser("POST", `/api/agents/${agent.id}/checks`, owner, {}),
+      agent.id,
+      deps(),
+    );
+    expect(started.status).toBe(202);
+    await background.settle();
+    const again = BatchBody.parse(
+      await (
+        await handleListChecks(
+          browser("GET", `/api/agents/${agent.id}/checks`, owner),
+          agent.id,
+          deps(),
+        )
+      ).json(),
+    );
+    expect(again.batch?.passed).toBe(2);
+    expect(again.batch?.results[0]?.runId).not.toBe(listed.batch?.results[0]?.runId);
+  });
+
+  it("says when an agent has no checks to run", async () => {
+    const owner = await visitor();
+    const agent = await createAgent(owner, agentSpec("unchecked"));
+    const response = await handleRunChecks(
+      browser("POST", `/api/agents/${agent.id}/checks`, owner, {}),
+      agent.id,
+      deps(),
+    );
+    expect(response.status).toBe(400);
+    const listed = BatchBody.parse(
+      await (
+        await handleListChecks(
+          browser("GET", `/api/agents/${agent.id}/checks`, owner),
+          agent.id,
+          deps(),
+        )
+      ).json(),
+    );
+    expect(listed.batch).toBeNull();
+  });
+});
+
+describe("separate budgets", () => {
+  it("embed traffic draws on the agent's own budget, not the owner's automations", async () => {
+    const owner = await visitor();
+    const credentialId = await ownKey(owner);
+    const agent = await createAgent(
+      owner,
+      agentSpec("busy-site", {
+        model: { kind: "own", credentialId, providerId: "anthropic", model: MODEL },
+        share: { public: true },
+      }),
+    );
+    answer = () => "Open daily.";
+    const triggers = createRateLimiter({ limit: 1, windowMs: 3_600_000 });
+    const embed = createRateLimiter({ limit: 1, windowMs: 3_600_000 });
+    const budgeted: AgentStudioDeps = {
+      ...deps(),
+      api: testApiDeps(app, background, {
+        runner: () => ({ execution: "live", run: runner() }),
+        agentLimits: {
+          changes: createRateLimiter({ limit: 100, windowMs: 3_600_000 }),
+          triggers,
+          embed,
+        },
+      }),
+    };
+    const message = (visitorKey: string) =>
+      handleEmbedMessage(
+        browser("POST", `/api/embed/agents/${agent.id}/messages`, null, {
+          message: "When are you open?",
+          visitor: visitorKey,
+        }),
+        agent.id,
+        budgeted,
+      );
+    const first = await message("visitor-budget-1");
+    expect(first.status).toBe(200);
+    await first.text();
+    await background.settle();
+    const second = await message("visitor-budget-2");
+    expect(second.status).toBe(429);
+    expect(triggers.take(owner.session.workspaceId).ok).toBe(true);
   });
 });
 

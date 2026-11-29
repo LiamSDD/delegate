@@ -307,7 +307,9 @@ export async function agentActivity(app: AppDatabase, session: GuestSession, age
       .select({
         id: runs.id,
         status: runs.status,
-        channel: sql<string | null>`${runs.input}->>'channel'`,
+        channel: sql<
+          string | null
+        >`case when ${runs.input} ? 'check' then 'check' else ${runs.input}->>'channel' end`,
         message: sql<string | null>`left(${runs.input}->>'message', 160)`,
         createdAt: runs.createdAt,
         finishedAt: runs.finishedAt,
@@ -551,7 +553,7 @@ export async function handleEmbedMessage(
       deps.api,
       {},
       {
-        quota: "trigger",
+        quota: "embed",
         origin: {
           channel: "embed",
           ...(parsed.data.visitor === undefined ? {} : { visitor: parsed.data.visitor }),
