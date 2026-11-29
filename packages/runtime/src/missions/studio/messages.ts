@@ -8,6 +8,7 @@ import {
   type BlockDefinition,
   type BlockTarget,
   type ContentPack,
+  type ContextFact,
   type DatasetTable,
   type KitCatalogue,
   type ProductBrief,
@@ -82,7 +83,7 @@ function briefView(brief: ProductBrief) {
       kind: requirement.kind,
       text: requirement.text,
     })),
-    outOfScope: brief.unsupported.map((item) => item.feature),
+    outOfScope: brief.unsupported.map((item) => ({ feature: item.feature, asked: item.text })),
   };
 }
 
@@ -100,13 +101,27 @@ function attachedView(attached: AttachedFiles | undefined) {
   }));
 }
 
-function factsView(content: ContentPack | undefined, attached?: AttachedFiles) {
+function storedView(stored: readonly ContextFact[] | undefined) {
+  return (stored ?? []).map((fact, index) => ({
+    id: `s${String(index + 1)}`,
+    text: fact.text,
+    ...(fact.source === undefined ? {} : { source: fact.source }),
+    ...(fact.trust === undefined ? {} : { trust: fact.trust }),
+  }));
+}
+
+function factsView(
+  content: ContentPack | undefined,
+  attached?: AttachedFiles,
+  stored?: readonly ContextFact[],
+) {
   return [
     ...(content?.facts ?? []).map((fact) => ({
       id: fact.id,
       text: fact.text,
       ...(fact.sourceTitle === undefined ? {} : { source: fact.sourceTitle }),
     })),
+    ...storedView(stored),
     ...attachedView(attached),
   ];
 }
@@ -270,6 +285,7 @@ export interface FillMessageInput {
   words: string;
   instruction?: string;
   content?: ContentPack | undefined;
+  stored?: readonly ContextFact[] | undefined;
   attached?: AttachedFiles | undefined;
   scrub: DatasetScrubber;
   failing?: readonly { check: string; title: string; evidence: string }[];
@@ -294,7 +310,7 @@ export function fillMessage(input: FillMessageInput): string | null {
     dataBlock("brief", briefView(input.brief)),
     dataBlock("visitor_words", input.words),
     ...(input.instruction === undefined ? [] : [dataBlock("change_request", input.instruction)]),
-    dataBlock("content_facts", factsView(input.content, input.attached)),
+    dataBlock("content_facts", factsView(input.content, input.attached, input.stored)),
     dataBlock("datasets", datasetModelView(input.spec)),
     dataBlock("slots", slots.map(slotGuide)),
     ...(input.showCurrent

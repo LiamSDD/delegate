@@ -179,6 +179,49 @@ describe("one-click hosting on the Delegate hosting account", () => {
     );
   });
 
+  it("gives every hosted page a canonical address and adds a sitemap and robots.txt", () => {
+    const pages = [
+      ...SITE,
+      file(
+        "about/index.html",
+        "text/html; charset=utf-8",
+        "<!doctype html><html><head><title>About</title></head><body><h1>About</h1></body></html>",
+      ),
+      file(
+        "404.html",
+        "text/html; charset=utf-8",
+        "<!doctype html><html><head><title>Not found</title></head><body></body></html>",
+      ),
+    ];
+    const bundle = hostedBundle(pages, { ...OPTIONS, siteUrl: "https://dlg-todos.vercel.app" });
+    const text = (path: string) => {
+      const found = bundle.files.find((entry) => entry.path === path);
+      return found === undefined ? null : new TextDecoder().decode(found.bytes);
+    };
+    expect(text("index.html")).toContain(
+      '<link rel="canonical" href="https://dlg-todos.vercel.app/"><meta property="og:url" content="https://dlg-todos.vercel.app/">',
+    );
+    expect(text("about/index.html")).toContain(
+      '<link rel="canonical" href="https://dlg-todos.vercel.app/about/">',
+    );
+    expect(text("404.html")).not.toContain("canonical");
+    expect(text("sitemap.xml")).toBe(
+      '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://dlg-todos.vercel.app/</loc></url>\n  <url><loc>https://dlg-todos.vercel.app/about/</loc></url>\n</urlset>\n',
+    );
+    expect(text("robots.txt")).toBe(
+      "User-agent: *\nAllow: /\nDisallow: /_delegate/\n\nSitemap: https://dlg-todos.vercel.app/sitemap.xml\n",
+    );
+    const own = hostedBundle(
+      [...SITE, file("robots.txt", "text/plain; charset=utf-8", "User-agent: *\nDisallow: /\n")],
+      { ...OPTIONS, siteUrl: "https://dlg-todos.vercel.app" },
+    );
+    const robots = own.files.find((entry) => entry.path === "robots.txt");
+    expect(new TextDecoder().decode(robots?.bytes)).toBe("User-agent: *\nDisallow: /\n");
+    expect(hostedBundle(SITE, OPTIONS).files.some((entry) => entry.path === "sitemap.xml")).toBe(
+      false,
+    );
+  });
+
   it("blocks brand impersonation, remote scripts and password fields in the scan", () => {
     const lure = file(
       "index.html",

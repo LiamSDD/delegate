@@ -1,6 +1,8 @@
 import { recordLinkAccess } from "@delegate/db/studio-settings";
 import {
   PublicationSlugSchema,
+  type PreviewClaims,
+  type ProjectSpec,
   type ProjectCompiler,
   type PublicStudioReader,
   type PublishGate,
@@ -26,6 +28,7 @@ import {
 
 import type { ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
+import { runDraftSpec } from "./draft";
 import { requestOrigin } from "./http";
 import { studioQuotas, studioReader, studioStore } from "./store";
 
@@ -40,6 +43,11 @@ export interface StudioContentParts {
   gate: () => PublishGate;
   now: () => Date;
   linkAccess?: (app: AppDatabase, slug: string) => Promise<{ visible: boolean }>;
+  draft?: (
+    app: AppDatabase,
+    claims: PreviewClaims,
+    store: StudioStore,
+  ) => Promise<ProjectSpec | null>;
 }
 
 export const STUDIO_CONTENT_PARTS: StudioContentParts = {
@@ -51,6 +59,11 @@ export const STUDIO_CONTENT_PARTS: StudioContentParts = {
   gate: createPublishGate,
   now: () => new Date(),
   linkAccess: (app, slug) => recordLinkAccess(app.db, slug, false),
+  draft: async (app, claims, store) => {
+    if (claims.runId === undefined) return null;
+    const draft = await runDraftSpec(app, claims, store, claims.projectId, claims.runId);
+    return draft?.baseVersionId === claims.versionId ? draft.spec : null;
+  },
 };
 
 function contentRequest(request: Request, segments: readonly string[] | undefined): ContentRequest {
@@ -103,11 +116,15 @@ export async function previewContentOutcome(
       message: CONTENT_MESSAGES.unavailable,
     };
   }
+  const draft = parts.draft;
   return decidePreviewContent(token, contentRequest(request, path), {
     tokens,
     store: async (session) => parts.store(await deps.app(), session),
     compiler: parts.compiler,
     now: parts.now,
+    ...(draft === undefined
+      ? {}
+      : { draft: async (claims, store) => draft(await deps.app(), claims, store) }),
   });
 }
 

@@ -15,6 +15,11 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { ModelPicker } from "@/components/model-picker/model-picker";
+import {
+  ImproveButton,
+  ImproveSuggestion,
+  useImprovePrompt,
+} from "@/components/studio/improve-prompt";
 import { EmptyState } from "@/components/ui/page";
 import { isByokEnabled } from "@/flags";
 import { createStudioClient } from "@/lib/studio/api-client";
@@ -70,7 +75,7 @@ function writeDraft(text: string): void {
 }
 
 export const STUDIO_EXAMPLES: readonly string[] = [
-  "A client portal where customers check order status",
+  "A site for a dog walker in Leeds with prices and a booking request form",
   "A sales dashboard built from a CSV export",
   "A booking page with a request form for a clinic",
 ];
@@ -108,6 +113,7 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
   const skills = useWorkspaceSkills();
   const shortcut = usePromptModeShortcut(mode, setMode);
   const menu = useSkillMenu(brief, setBrief, inputRef, skills);
+  const improve = useImprovePrompt(client);
 
   const fetchList = useCallback(
     () =>
@@ -267,6 +273,14 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                             void csv.pick(file);
                           }}
                         />
+                        {mode === "chat" ? null : (
+                          <ImproveButton
+                            value={brief}
+                            state={improve.state}
+                            onImprove={improve.improve}
+                            disabled={blocked && mode === "build"}
+                          />
+                        )}
                       </div>
                       <div className="ml-auto flex min-w-0 max-w-full items-center gap-1.5">
                         {models ? (
@@ -319,6 +333,14 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
             </div>
 
             <div className="flex flex-col gap-4 empty:hidden">
+              <ImproveSuggestion
+                prompt={improve}
+                onUse={(text) => {
+                  setBrief(text);
+                  setStartError(null);
+                  inputRef.current?.focus();
+                }}
+              />
               <CsvPreviewCard state={csv.state} onClear={csv.clear} />
               {modelError === null ? null : (
                 <StudioNotice role="alert" tone="danger" title={modelError} />

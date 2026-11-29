@@ -5,8 +5,7 @@ import { Check, CircleAlert, CircleDashed, CircleMinus } from "lucide-react";
 import Link from "next/link";
 
 import { checksView, measuredText, resultTarget, STATUS_LABELS } from "@/lib/studio/checks-view";
-import { diffManifests, type FileChange } from "@/lib/studio/compare";
-import { formatBytes, shortHash } from "@/lib/studio/labels";
+import { shortHash } from "@/lib/studio/labels";
 import { cn } from "@/lib/utils";
 
 import { badgeClass } from "./notice";
@@ -180,101 +179,6 @@ export function ChecksTab({
         <dt>output</dt>
         <dd className="truncate text-text" title={view.hashes.outputHash}>
           {shortHash(view.hashes.outputHash)}
-        </dd>
-      </dl>
-    </div>
-  );
-}
-
-const CHANGE_TONE: Record<FileChange["kind"], "neutral" | "success" | "warning" | "danger"> = {
-  same: "neutral",
-  added: "success",
-  changed: "warning",
-  removed: "danger",
-};
-
-export function FilesTab({
-  version,
-  parent,
-}: {
-  version: VersionView | null;
-  parent: VersionView | null | "none";
-}) {
-  if (version === null)
-    return <p className="card-muted px-3 py-2.5 text-sm text-text-muted">Loading the manifest…</p>;
-  const { manifest } = version;
-  const changes = diffManifests(
-    parent === "none" || parent === null ? null : parent.manifest,
-    manifest,
-  );
-  const parentNumber = parent === "none" || parent === null ? null : parent.version.number;
-  return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <p className="text-xs text-text-subtle tabular">
-        {manifest.files.length} files · {formatBytes(manifest.totalBytes)} · kit{" "}
-        {manifest.kitVersion}
-        {parentNumber === null
-          ? parent === "none"
-            ? " · first version"
-            : " · loading the parent"
-          : ` · compared with v${String(parentNumber)}`}
-      </p>
-      <div className="table-wrap">
-        <table className="table-ui text-xs">
-          <caption className="sr-only">Files served by this version</caption>
-          <thead>
-            <tr>
-              <th scope="col">Path</th>
-              <th scope="col" className="text-right">
-                Size
-              </th>
-              <th scope="col">SHA-256</th>
-              <th scope="col">
-                <span className="sr-only">Change</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {changes.map((change) => (
-              <tr
-                key={change.path}
-                className={change.kind === "removed" ? "text-text-subtle line-through" : undefined}
-              >
-                <td
-                  className="max-w-48 truncate py-2 font-mono text-text @2xl:max-w-md"
-                  title={change.path}
-                >
-                  {change.path}
-                </td>
-                <td className="py-2 text-right tabular whitespace-nowrap">
-                  {change.kind === "removed"
-                    ? formatBytes(change.previousBytes ?? 0)
-                    : formatBytes(change.bytes)}
-                </td>
-                <td
-                  className="py-2 font-mono text-text-muted"
-                  title={change.sha256 || (change.previousSha256 ?? "")}
-                >
-                  {shortHash(change.sha256 || (change.previousSha256 ?? ""))}
-                </td>
-                <td className="py-2">
-                  {change.kind === "same" ? null : (
-                    <span className={badgeClass(CHANGE_TONE[change.kind])}>{change.kind}</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <dl className="code-block grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-text-subtle">
-        <dt className="font-sans">Output hash</dt>
-        <dd className="truncate text-text" title={manifest.outputHash}>
-          {manifest.outputHash}
-        </dd>
-        <dt className="font-sans">Executable</dt>
-        <dd className="break-all text-text">
-          {manifest.executable.map((entry) => entry.path).join(", ") || "none"}
         </dd>
       </dl>
     </div>

@@ -18,7 +18,13 @@ import {
   type Scaffolder,
   type SpecChecker,
 } from "../ports";
-import { type Block, type Collection, type ProductBrief } from "../spec";
+import {
+  type Block,
+  type Collection,
+  type Page,
+  type ProductBrief,
+  type ProjectSpec,
+} from "../spec";
 import { type FileMediaType, type ProjectFile } from "../version";
 
 export const FAKE_KIT_VERSION = "0.0.1";
@@ -409,6 +415,27 @@ export function createFakeAppRuntime(): AppRuntime {
   };
 }
 
+function fakeDescription(spec: ProjectSpec, page: Page): string | null {
+  const own = page.description ?? spec.description;
+  if (own !== undefined && own.trim() !== "") return own.trim();
+  for (const block of page.blocks)
+    for (const slot of ["subline", "intro", "body", "text"]) {
+      const value = block.slots[slot];
+      if (typeof value === "string" && value.trim() !== "") return value.trim();
+    }
+  return null;
+}
+
+function fakeSeoHead(spec: ProjectSpec, page: Page): string[] {
+  const description = fakeDescription(spec, page);
+  return [
+    ...(description === null
+      ? []
+      : [`<meta name="description" content="${escapeHtml(description)}">`]),
+    `<meta property="og:title" content="${escapeHtml(page.title)} · ${escapeHtml(spec.name)}">`,
+  ];
+}
+
 export function createFakeCompiler(
   catalogue: KitCatalogue = FAKE_CATALOGUE,
   options: { kitVersion?: string } = {},
@@ -452,6 +479,7 @@ export function createFakeCompiler(
               "<!doctype html>",
               `<html lang="${escapeHtml(spec.language)}"><head><meta charset="utf-8">`,
               `<title>${escapeHtml(page.title)} · ${escapeHtml(spec.name)}</title>`,
+              ...fakeSeoHead(spec, page),
               `<link rel="stylesheet" href="${up}assets/kit.css"></head>`,
               `<body data-theme="${escapeHtml(spec.theme.themeId)}"><main>`,
               ...page.blocks.map(renderBlock),

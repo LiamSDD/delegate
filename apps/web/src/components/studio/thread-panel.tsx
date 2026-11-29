@@ -24,7 +24,12 @@ import { ModelPicker } from "@/components/model-picker/model-picker";
 import { isByokEnabled } from "@/flags";
 import { ATTACHMENT_UI_COPY, type AttachmentItem } from "@/lib/studio/attachments";
 import { fillSummary, relativeTime } from "@/lib/studio/labels";
-import type { ChangeGate, ThreadEntry, VersionAllowance } from "@/lib/studio/workbench-model";
+import {
+  requestText,
+  type ChangeGate,
+  type ThreadEntry,
+  type VersionAllowance,
+} from "@/lib/studio/workbench-model";
 import { cn } from "@/lib/utils";
 
 import {
@@ -38,10 +43,12 @@ import {
   AssistantMessage,
   MessageAction,
   StepLine,
+  SystemLine,
   UserMessage,
   WorkBlock,
   type StepStatus,
 } from "./chat/messages";
+import { ImproveButton, type ImproveState } from "./improve-prompt";
 import { badgeClass } from "./notice";
 import {
   chatTime,
@@ -82,11 +89,32 @@ function timeline(entries: readonly ThreadEntry[], chat: readonly ChatEntry[]): 
 export function lastUserText(
   entries: readonly ThreadEntry[],
   chat: readonly ChatEntry[],
+  pending: string | null = null,
 ): string | null {
+  if (pending !== null) return pending;
   const items = timeline(entries, chat);
-  const last = items.at(-1);
-  if (last === undefined) return null;
-  return last.kind === "version" ? last.entry.version.label : last.entry.question;
+  for (const item of [...items].reverse()) {
+    if (item.kind === "chat") return item.entry.question;
+    const text = requestText(item.entry.request);
+    if (text !== null && item.entry.firstOfRun) return text;
+  }
+  return null;
+}
+
+function systemText(entry: ThreadEntry): string | null {
+  const { version, request } = entry;
+  const number = `v${String(version.number)}`;
+  if (request === null) return version.status === "scaffold" ? null : version.label;
+  if (request.kind === "restore")
+    return entry.restoredFrom === null
+      ? `Restored an earlier version as ${number}`
+      : `Restored v${String(entry.restoredFrom)} as ${number}`;
+  if (request.kind === "edit") {
+    const edits = request.edits ?? 1;
+    return `Saved ${String(edits)} direct ${edits === 1 ? "edit" : "edits"} as ${number}`;
+  }
+  if (request.kind === "branch") return `Copied from another project as ${number}`;
+  return null;
 }
 
 export function ThreadPanel({
@@ -316,25 +344,35 @@ function VersionTurn({
   const checksStatus: StepStatus =
     entry.checks === null ? "pending" : entry.checks.tone === "warning" ? "warning" : "done";
   const scaffold = version.status === "scaffold";
-  const verb = scaffold ? "Set up" : entry.isRestore ? "Restored" : "Built";
+  const kind = entry.request?.kind ?? null;
+  const verb = scaffold
+    ? "Set up"
+    : kind === "restore" || entry.isRestore
+      ? "Restored"
+      : kind === "edit"
+        ? "Saved"
+        : "Built";
   const createdAt = new Date(version.createdAt);
+  const said = entry.firstOfRun ? requestText(entry.request) : null;
+  const note = said === null && entry.firstOfRun ? systemText(entry) : null;
+  const time = relativeTime(version.createdAt, now);
   return (
     <article
       aria-label={`Version ${number}`}
       aria-current={selected ? "true" : undefined}
       className="flex min-w-0 flex-col gap-2.5"
     >
-      {scaffold ? null : (
+      {said === null ? null : (
         <UserMessage
-          text={version.label}
-          time={relativeTime(version.createdAt, now)}
+          text={said}
+          time={time}
           timeTitle={createdAt.toLocaleString()}
           actions={
             onEdit === undefined ? undefined : (
               <MessageAction
                 label="Edit and send again"
                 onClick={() => {
-                  onEdit(version.label);
+                  onEdit(said);
                 }}
               >
                 <Pencil aria-hidden="true" />
@@ -343,13 +381,20 @@ function VersionTurn({
           }
         />
       )}
+      {note === null ? null : (
+        <SystemLine time={time} timeTitle={createdAt.toLocaleString()}>
+          {note}
+        </SystemLine>
+      )}
       <AssistantMessage>
         <WorkBlock
           status={checksStatus === "warning" ? "warning" : "done"}
           summary={
             <>
               <span className="text-text">
-                {verb} v{number}
+                {kind === "restore" && entry.restoredFrom !== null
+                  ? `Restored v${String(entry.restoredFrom)} as v${number}`
+                  : `${verb} v${number}`}
               </span>
               {` · ${String(version.blocks.total)} ${version.blocks.total === 1 ? "block" : "blocks"}`}
               {entry.checks === null ? "" : ` · ${entry.checks.text}`}
@@ -358,9 +403,18 @@ function VersionTurn({
         >
           <ol aria-label={`What happened in version ${number}`} className="flex flex-col">
             <StepLine status="done">
-              {scaffold ? "Laid out the starting pages" : "Read your request"}
+              {scaffold
+                ? "Laid out the starting pages"
+                : kind === "restore"
+                  ? `Took the content of v${String(entry.restoredFrom ?? "?")}`
+                  : kind === "edit"
+                    ? "Applied your direct edits, with no model call"
+                    : "Read your request"}
             </StepLine>
-            <StepLine status="done">Wrote {fillSummary(version.blocks)}</StepLine>
+            <StepLine status="done">
+              {kind === "restore" || kind === "edit" ? "Holds" : "Wrote"}{" "}
+              {fillSummary(version.blocks)}
+            </StepLine>
             <StepLine status={checksStatus}>
               {entry.checks === null ? "Checks not run" : `Checked the files: ${entry.checks.text}`}
             </StepLine>
@@ -582,6 +636,7 @@ export function ChangeComposer({
   onStop,
   stopping = false,
   onRecall,
+  improve,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -608,6 +663,7 @@ export function ChangeComposer({
   onStop?: () => void;
   stopping?: boolean;
   onRecall?: () => string | null;
+  improve?: { state: ImproveState; onImprove: (text: string) => void };
 }) {
   const id = useId();
   const reasonId = useId();
@@ -749,6 +805,14 @@ export function ChangeComposer({
               />
             )}
             {onMode === undefined ? null : <ModeMenu mode={mode} onMode={onMode} />}
+            {improve === undefined || mode === "chat" ? null : (
+              <ImproveButton
+                value={value}
+                state={improve.state}
+                onImprove={improve.onImprove}
+                disabled={disabled}
+              />
+            )}
             <div className="ml-auto flex max-w-full min-w-0 items-center gap-1.5">
               {models ? (
                 <div className="min-w-0">

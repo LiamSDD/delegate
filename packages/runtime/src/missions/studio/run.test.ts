@@ -411,6 +411,39 @@ function blocksOf(spec: ProjectSpec) {
 }
 
 describe("studio change runs", () => {
+  it("keeps the first build's tone, audience, words and facts when a change is written", async () => {
+    const fixture = await builtProject();
+    const v1 = await fixture.deps.store.getVersion(fixture.input.projectId, fixture.v1);
+    expect(v1?.spec.context).toMatchObject({
+      tone: "warm",
+      audience: "Dog owners in Leeds",
+      purpose: "Book a dog walk in Leeds",
+    });
+    const runId = uuid(9);
+    fixture.deps.memory.registerRun(runId);
+    const run = await invoke(
+      { ...fixture, runId },
+      {
+        input: changeInput(fixture, fixture.v1, { request: "Make the headline friendlier" }),
+        script: {
+          edit: () => ({ ops: [], rewrite: [{ page: "home", block: "hero" }] }),
+          fill: (request) => validSlots(blockTypeOf(request), "friendlier"),
+        },
+      },
+    );
+    expect(run.status).toBe("completed");
+    const fill = run.requests.find((request) => promptKind(request) === "fill");
+    if (fill === undefined) throw new Error("no fill request");
+    const text = userText(fill);
+    expect(text).toContain("tone warm");
+    expect(text).not.toContain("tone plain");
+    expect(text).toContain('"audience":"Dog owners in Leeds"');
+    expect(text).toContain(`<visitor_words>\n${JSON.stringify(fixture.input.brief)}`);
+    expect(text).toContain('"asked":"Paying for walks online"');
+    const head = await fixture.deps.store.headVersion(fixture.input.projectId);
+    expect(head?.spec.context).toEqual(v1?.spec.context);
+  });
+
   it("applies direct edits as one user unit and calls no model", async () => {
     const fixture = await builtProject();
     const runId = uuid(1);
@@ -553,6 +586,12 @@ describe("studio change runs", () => {
     expect(head?.parentVersionId).toBe(small.id);
     expect(head?.specHash).toBe(big.specHash);
     expect(head?.blocks.total).toBe(48);
+    expect(head?.label).toBe(`Restored v${String(big.number)}`);
+    const done = run.events.at(-1);
+    const summary = done?.type === "run.completed" ? done.payload.summary : "";
+    expect(summary).toContain(`Restored v${String(big.number)}`);
+    expect(summary).toContain("with no model call");
+    expect(summary).not.toContain(STUDIO_COPY.fallback.badge);
   });
 
   it("branches a version into version 0 of a new project with the source's content", async () => {

@@ -17,11 +17,31 @@ export interface EditDraft {
   base: ProjectSpec;
   working: ProjectSpec;
   error: string | null;
+  past: readonly ProjectSpec[];
+  future: readonly ProjectSpec[];
 }
+
+export type ScalarValue = string | number | boolean;
+
+export const DRAFT_HISTORY = 50;
 
 export type DraftAction =
   | { type: "reset"; versionId: string; spec: ProjectSpec }
   | { type: "set_text"; pageId: string; blockId: string; slot: string; value: string }
+  | { type: "set_slot"; pageId: string; blockId: string; slot: string; value: ScalarValue }
+  | {
+      type: "set_item";
+      pageId: string;
+      blockId: string;
+      slot: string;
+      index: number;
+      field: string;
+      value: ScalarValue;
+    }
+  | { type: "set_variant"; pageId: string; blockId: string; variant: string }
+  | { type: "set_page"; pageId: string; showInNav: boolean }
+  | { type: "undo" }
+  | { type: "redo" }
   | {
       type: "set_item_text";
       pageId: string;
@@ -38,7 +58,11 @@ export type DraftAction =
   | { type: "discard" };
 
 export function createDraft(versionId: string, spec: ProjectSpec): EditDraft {
-  return { versionId, base: spec, working: spec, error: null };
+  return { versionId, base: spec, working: spec, error: null, past: [], future: [] };
+}
+
+function sameKind(current: SlotValue | undefined, value: ScalarValue): boolean {
+  return current === undefined || (!Array.isArray(current) && typeof current === typeof value);
 }
 
 function same(a: unknown, b: unknown): boolean {
@@ -102,7 +126,65 @@ function apply(draft: EditDraft, action: DraftAction): ProjectSpec | EditDraft {
     case "reset":
       return createDraft(action.versionId, action.spec);
     case "discard":
-      return { ...draft, working: draft.base, error: null };
+      return { ...draft, working: draft.base, error: null, past: [], future: [] };
+    case "undo": {
+      const previous = draft.past.at(-1);
+      if (previous === undefined) return draft;
+      return {
+        ...draft,
+        working: previous,
+        error: null,
+        past: draft.past.slice(0, -1),
+        future: [draft.working, ...draft.future].slice(0, DRAFT_HISTORY),
+      };
+    }
+    case "redo": {
+      const next = draft.future[0];
+      if (next === undefined) return draft;
+      return {
+        ...draft,
+        working: next,
+        error: null,
+        past: [...draft.past, draft.working].slice(-DRAFT_HISTORY),
+        future: draft.future.slice(1),
+      };
+    }
+    case "set_slot":
+      return withSlot(draft, action.pageId, action.blockId, action.slot, (current) =>
+        sameKind(current, action.value) ? action.value : undefined,
+      );
+    case "set_item":
+      return withSlot(draft, action.pageId, action.blockId, action.slot, (current) => {
+        if (!Array.isArray(current)) return undefined;
+        const item = current[action.index];
+        if (item === undefined) return undefined;
+        const before = item[action.field];
+        if (before !== undefined && typeof before !== typeof action.value) return undefined;
+        return current.map((entry, index): SlotItem =>
+          index === action.index ? { ...entry, [action.field]: action.value } : entry,
+        );
+      });
+    case "set_variant":
+      return {
+        ...draft.working,
+        pages: draft.working.pages.map((page) =>
+          page.id !== action.pageId
+            ? page
+            : {
+                ...page,
+                blocks: page.blocks.map((block) =>
+                  block.id === action.blockId ? { ...block, variant: action.variant } : block,
+                ),
+              },
+        ),
+      };
+    case "set_page":
+      return {
+        ...draft.working,
+        pages: draft.working.pages.map((page) =>
+          page.id === action.pageId ? { ...page, showInNav: action.showInNav } : page,
+        ),
+      };
     case "set_text":
       return withSlot(draft, action.pageId, action.blockId, action.slot, (current) =>
         typeof current === "string" || current === undefined ? action.value : undefined,
@@ -151,7 +233,14 @@ export const DRAFT_LIMIT_MESSAGE = `One save holds up to ${String(STUDIO_LIMITS.
 export function draftReducer(draft: EditDraft, action: DraftAction): EditDraft {
   const next = apply(draft, action);
   if ("base" in next) return next;
-  const candidate = { ...draft, working: next, error: null };
+  if (same(next, draft.working)) return draft;
+  const candidate: EditDraft = {
+    ...draft,
+    working: next,
+    error: null,
+    past: [...draft.past, draft.working].slice(-DRAFT_HISTORY),
+    future: [],
+  };
   if (draftOps(candidate).length > STUDIO_LIMITS.directEditOps)
     return { ...draft, error: DRAFT_LIMIT_MESSAGE };
   return candidate;
@@ -183,9 +272,17 @@ function pageOps(base: Page, working: Page): SpecOp[] {
     working.blocks.map((block) => block.id),
   );
   const slots: SpecOp[] = [];
+  const variants: SpecOp[] = [];
   for (const block of working.blocks) {
     const before = base.blocks.find((candidate) => candidate.id === block.id);
     if (before === undefined) continue;
+    if (block.variant !== undefined && block.variant !== before.variant)
+      variants.push({
+        op: "set_variant",
+        pageId: base.id,
+        blockId: block.id,
+        variant: block.variant,
+      });
     const changed = Object.fromEntries(
       Object.entries(block.slots).filter(([name, value]) => !same(value, before.slots[name])),
     );
@@ -198,7 +295,11 @@ function pageOps(base: Page, working: Page): SpecOp[] {
         source: "user",
       });
   }
-  return [...removals, ...moves, ...slots];
+  const nav: SpecOp[] =
+    working.showInNav === base.showInNav
+      ? []
+      : [{ op: "update_page", pageId: base.id, showInNav: working.showInNav }];
+  return [...removals, ...moves, ...variants, ...slots, ...nav];
 }
 
 export function draftOps(draft: Pick<EditDraft, "base" | "working">): SpecOp[] {
@@ -236,8 +337,18 @@ export function draftRequest(draft: EditDraft): CreateChangeRequest | null {
 export function describeOp(op: SpecOp, spec: ProjectSpec): string {
   const title = (pageId: string) => spec.pages.find((page) => page.id === pageId)?.title ?? pageId;
   switch (op.op) {
-    case "set_slots":
-      return `Edited text in ${op.blockId} on ${title(op.pageId)}`;
+    case "set_slots": {
+      const names = Object.keys(op.slots);
+      if (names.length === 1 && names[0] === "recipient")
+        return `Set where the ${op.blockId} form sends messages on ${title(op.pageId)}`;
+      return `Edited ${names.join(", ")} in ${op.blockId} on ${title(op.pageId)}`;
+    }
+    case "set_variant":
+      return `Changed the layout of ${op.blockId} to ${op.variant} on ${title(op.pageId)}`;
+    case "update_page":
+      return op.showInNav === false
+        ? `Hid ${title(op.pageId)} from the menu`
+        : `Showed ${title(op.pageId)} in the menu`;
     case "move_block":
       return `Moved ${op.blockId} to position ${String(op.index + 1)} on ${title(op.pageId)}`;
     case "remove_block":

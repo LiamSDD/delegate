@@ -278,7 +278,12 @@ describe("one-click hosting", () => {
     expect(paths).toContain("POST /v11/projects");
     expect(paths).toContain("POST /v10/projects/prj_h1/domains");
     expect(paths).toContain("POST /v10/projects/prj_h1/env");
-    expect(paths.filter((path) => path === "POST /v2/files")).toHaveLength(4);
+    expect(paths.filter((path) => path === "POST /v2/files")).toHaveLength(6);
+    const deployment = fake.requests.find((entry) => entry.url.pathname === "/v13/deployments");
+    const shipped = (
+      JSON.parse(deployment?.body ?? "{}") as { files?: { file: string }[] }
+    ).files?.map((entry) => entry.file);
+    expect(shipped).toEqual(expect.arrayContaining(["sitemap.xml", "robots.txt"]));
     expect(
       fake.requests.every((entry) => entry.url.searchParams.get("teamId") === "team_hosting"),
     ).toBe(true);

@@ -121,6 +121,7 @@ function dbStudio(session: GuestSession): StudioStore {
     commitVersion: unused,
     headVersion: unused,
     listVersions: unused,
+    moveHead: unused,
     putBlob: unused,
     publish: unused,
     listPublications: unused,

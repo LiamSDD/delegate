@@ -16,9 +16,11 @@ import {
   type CompileResult,
   type ContentKind,
   type DatasetTables,
+  type PreviewClaims,
   type PreviewTokens,
   type ProjectCompiler,
   type ProjectFile,
+  type ProjectSpec,
   type PublicStudioReader,
   type PublishGate,
   type QuotaStore,
@@ -96,6 +98,7 @@ export interface PreviewContentParts {
   store(session: { userId: string; workspaceId: string }): StudioStore | Promise<StudioStore>;
   compiler(): ProjectCompiler;
   now(): Date;
+  draft?(claims: PreviewClaims, store: StudioStore): Promise<ProjectSpec | null>;
 }
 
 export interface HostedContentParts {
@@ -189,11 +192,18 @@ export async function decidePreviewContent(
     const version = await store.getVersion(claims.projectId, claims.versionId);
     if (version?.projectId !== claims.projectId || version.id !== claims.versionId)
       return refuse(404, "version");
-    const loaded = await loadDatasetTables(version.spec, (sha256) =>
+    const spec =
+      claims.runId === undefined
+        ? version.spec
+        : parts.draft === undefined
+          ? null
+          : await parts.draft(claims, store);
+    if (spec === null) return refuse(404, "version");
+    const loaded = await loadDatasetTables(spec, (sha256) =>
       store.getBlob(claims.projectId, sha256),
     );
     if (loaded.missing.length > 0) return refuse(500, "dataset");
-    const result = compiled(parts.compiler(), version.spec, loaded.tables);
+    const result = compiled(parts.compiler(), spec, loaded.tables);
     if (!result.ok)
       return result.issues.some((issue) => issue.code === "dataset_missing")
         ? refuse(500, "dataset")

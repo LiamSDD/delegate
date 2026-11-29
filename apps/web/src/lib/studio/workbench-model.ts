@@ -2,6 +2,7 @@ import {
   STUDIO_COPY,
   type ProjectList,
   type ProjectView,
+  type RunRequest,
   type Version,
   type VersionView,
 } from "@delegate/studio";
@@ -13,6 +14,7 @@ import {
   type ChecksLabel,
   type ExpiryLabel,
   type VersionBadge,
+  type VersionOrigin,
 } from "./labels";
 import { WORKBENCH_COPY } from "./notices";
 
@@ -55,30 +57,87 @@ export interface ThreadEntry {
   isHead: boolean;
   isRestore: boolean;
   parentNumber: number | null;
+  request: RunRequest | null;
+  firstOfRun: boolean;
+  restoredFrom: number | null;
   badges: VersionBadge[];
   checks: ChecksLabel | null;
   runHref: string;
   traceHref: string;
 }
 
-export function threadEntries(view: Pick<ProjectView, "versions" | "head">): ThreadEntry[] {
+export function requestMap(view: Pick<ProjectView, "requests">): ReadonlyMap<string, RunRequest> {
+  return new Map((view.requests ?? []).map((request) => [request.runId, request]));
+}
+
+export function versionOrigin(
+  version: Pick<Version, "runId">,
+  view: Pick<ProjectView, "versions" | "requests">,
+): VersionOrigin {
+  const request = requestMap(view).get(version.runId);
+  if (request?.kind === "restore") {
+    const from = view.versions.find((candidate) => candidate.id === request.fromVersionId);
+    return { kind: "restore", from: from ?? null };
+  }
+  return request?.kind === "edit" ? { kind: "edit" } : { kind: "build" };
+}
+
+export function threadEntries(
+  view: Pick<ProjectView, "versions" | "head" | "requests">,
+): ThreadEntry[] {
   const byId = new Map(view.versions.map((version) => [version.id, version]));
+  const requests = requestMap(view);
+  const seen = new Set<string>();
   return [...view.versions]
     .sort((a, b) => a.number - b.number)
     .map((version) => {
       const parent =
         version.parentVersionId === null ? undefined : byId.get(version.parentVersionId);
+      const request = requests.get(version.runId) ?? null;
+      const firstOfRun = !seen.has(version.runId);
+      seen.add(version.runId);
+      const restored =
+        request?.kind === "restore" && request.fromVersionId !== undefined
+          ? byId.get(request.fromVersionId)
+          : undefined;
       return {
         version,
         isHead: view.head?.id === version.id,
-        isRestore: /^restor/i.test(version.label),
+        isRestore: request === null ? /^restor/i.test(version.label) : request.kind === "restore",
         parentNumber: parent?.number ?? null,
-        badges: versionBadges(version),
+        request,
+        firstOfRun,
+        restoredFrom: restored?.number ?? null,
+        badges: versionBadges(version, versionOrigin(version, view)),
         checks: checksLabel(version.checks),
         runHref: `/runs/${version.runId}`,
         traceHref: `/runs/${version.runId}/trace`,
       };
     });
+}
+
+export function requestText(request: RunRequest | null | undefined): string | null {
+  if (request === null || request === undefined) return null;
+  return request.kind === "create" || request.kind === "change" ? (request.text ?? null) : null;
+}
+
+export interface HeadMoves {
+  undo: Version | null;
+  redo: Version | null;
+}
+
+export function headMoves(view: Pick<ProjectView, "versions" | "head">): HeadMoves {
+  const head = view.head;
+  if (head === null) return { undo: null, redo: null };
+  const undo =
+    head.parentVersionId === null
+      ? null
+      : (view.versions.find((version) => version.id === head.parentVersionId) ?? null);
+  const redo =
+    [...view.versions]
+      .filter((version) => version.parentVersionId === head.id && version.number > head.number)
+      .sort((a, b) => b.number - a.number)[0] ?? null;
+  return { undo, redo };
 }
 
 export type ListState =
@@ -134,7 +193,7 @@ export function honestStates(
     });
   if (selected === null) return states;
   const { version, spec } = selected;
-  for (const badge of versionBadges(version))
+  for (const badge of versionBadges(version, versionOrigin(version, view)))
     if (badge.body !== null)
       states.push({
         key: badge.key,

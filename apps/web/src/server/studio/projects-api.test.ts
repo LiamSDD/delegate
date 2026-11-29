@@ -5,6 +5,7 @@ import { runMission, resumeMission } from "@delegate/runtime/server";
 import {
   ChangeStartedSchema,
   DatasetUploadedSchema,
+  DraftPreviewSchema,
   decodeDatasetTable,
   ProjectListSchema,
   ProjectStartedSchema,
@@ -14,6 +15,7 @@ import {
   STUDIO_RETENTION,
   StudioApiErrorSchema,
   VerificationReportSchema,
+  VersionFilesSchema,
   VersionViewSchema,
   type ProjectStarted,
   type ProjectView,
@@ -40,8 +42,12 @@ import {
   handleGetProject,
   handleGetVersion,
   handleListProjects,
+  handleMoveHead,
+  handleRunDraft,
   handleUploadDataset,
+  handleVersionFiles,
 } from "./projects-api";
+import { previewContentOutcome } from "./preview-api";
 import { studioStore } from "./store";
 import {
   STUDIO_OFF,
@@ -762,6 +768,173 @@ describe("changes", () => {
   }, 240_000);
 });
 
+describe("the thread's own words, undo and redo, and the live draft", () => {
+  async function change(owner: Guest, deps: ApiDeps, projectId: string, body: unknown) {
+    const response = await handleCreateChange(
+      call(`/api/studio/projects/${projectId}/changes`, owner, { body }),
+      projectId,
+      deps,
+      STUDIO_ON,
+    );
+    expect(response.status).toBe(202);
+    return ChangeStartedSchema.parse(await response.json()).runId;
+  }
+
+  async function move(owner: Guest, deps: ApiDeps, projectId: string, body: unknown) {
+    return handleMoveHead(
+      call(`/api/studio/projects/${projectId}/head`, owner, { body }),
+      projectId,
+      deps,
+      STUDIO_ON,
+    );
+  }
+
+  it("answers every version with the request that made it, from the run's own input", async () => {
+    const owner = await guest();
+    const deps = apiDeps(realRunner(noModels()));
+    const started = await created(owner, deps, { brief: LANDING });
+    expect(started.view.requests).toContainEqual({
+      runId: started.runId,
+      kind: "create",
+      text: LANDING,
+    });
+    await drain(deps);
+    const built = await view(owner, started.projectId, deps);
+    const head = built.head;
+    if (head === null) throw new Error("no head");
+    const editRun = await change(owner, deps, started.projectId, {
+      parentVersionId: head.id,
+      ops: [{ op: "set_meta", name: "Paws on the Aire, Leeds" }],
+    });
+    await drain(deps);
+    const edited = await view(owner, started.projectId, deps);
+    const restoreRun = await change(owner, deps, started.projectId, {
+      parentVersionId: edited.head?.id,
+      restoreVersionId: started.scaffoldVersionId,
+    });
+    await drain(deps);
+    const read = await view(owner, started.projectId, deps);
+    expect(read.requests).toEqual(
+      expect.arrayContaining([
+        { runId: started.runId, kind: "create", text: LANDING },
+        { runId: editRun, kind: "edit", edits: 1 },
+        { runId: restoreRun, kind: "restore", fromVersionId: started.scaffoldVersionId },
+      ]),
+    );
+  }, 120_000);
+
+  it("moves the head back and forward without spending a version, and refuses stale moves", async () => {
+    const owner = await guest();
+    const deps = apiDeps(realRunner(noModels()));
+    const started = await created(owner, deps, { brief: LANDING });
+    await drain(deps);
+    const before = await view(owner, started.projectId, deps);
+    const head = before.head;
+    const parentId = head?.parentVersionId ?? null;
+    if (head === null || parentId === null) throw new Error("no built head");
+    const back = await move(owner, deps, started.projectId, {
+      versionId: parentId,
+      expectedHeadId: head.id,
+    });
+    expect(back.status).toBe(200);
+    const undone = ProjectViewSchema.parse(await back.json());
+    expect(undone.head?.id).toBe(parentId);
+    expect(undone.versions).toHaveLength(before.versions.length);
+    expect(undone.project.versions).toBe(before.project.versions);
+    const stale = await move(owner, deps, started.projectId, {
+      versionId: parentId,
+      expectedHeadId: head.id,
+    });
+    expect(stale.status).toBe(409);
+    expect((await errorOf(stale)).message).toContain("Reload to see the latest version");
+    const foreign = await move(owner, deps, started.projectId, {
+      versionId: randomUUID(),
+      expectedHeadId: parentId,
+    });
+    expect(foreign.status).toBe(404);
+    const forward = await move(owner, deps, started.projectId, {
+      versionId: head.id,
+      expectedHeadId: parentId,
+    });
+    expect(forward.status).toBe(200);
+    expect(ProjectViewSchema.parse(await forward.json()).head?.id).toBe(head.id);
+    const stranger = await guest();
+    const theirs = await move(stranger, deps, started.projectId, {
+      versionId: parentId,
+      expectedHeadId: head.id,
+    });
+    expect(theirs.status).toBe(404);
+  }, 120_000);
+
+  it("shows the build as it lands: a draft preview rebuilt from the run's settled units", async () => {
+    const owner = await guest();
+    const deps = apiDeps(recordingRunner().runner);
+    const started = await created(owner, deps);
+    await appendEvent(
+      app,
+      {
+        runId: started.runId,
+        workspaceId: owner.session.workspaceId,
+        userId: owner.session.userId,
+      },
+      {
+        type: "studio.unit.settled",
+        stepId: "compose",
+        payload: {
+          unitId: "u_aaaaaaaaaaaaaaaaaaaaaaaa",
+          step: "compose",
+          kind: "user",
+          source: "user",
+          attempts: 0,
+          modelsTried: 0,
+          failures: [],
+          ops: [{ op: "set_meta", name: "Paws mid-build" }],
+        },
+      },
+    );
+    const response = await handleRunDraft(
+      call(`/api/studio/projects/${started.projectId}/runs/${started.runId}/draft`, owner),
+      started.projectId,
+      started.runId,
+      deps,
+      STUDIO_ON,
+    );
+    expect(response.status).toBe(200);
+    const draft = DraftPreviewSchema.parse(await response.json());
+    expect(draft.units).toBe(1);
+    expect(draft.bundle.versionId).toBe(started.scaffoldVersionId);
+    const page = await previewContentOutcome(
+      new Request(`${STUDIO_TEST_ORIGIN}${draft.bundle.basePath}index.html`, {
+        headers: { "sec-fetch-dest": "iframe" },
+      }),
+      draft.bundle.token,
+      ["index.html"],
+      deps,
+      STUDIO_ON,
+    );
+    expect(page.type).toBe("file");
+    expect(page.type === "file" ? page.file.content : "").toContain("Paws mid-build");
+    const stranger = await guest();
+    const refused = await handleRunDraft(
+      call(`/api/studio/projects/${started.projectId}/runs/${started.runId}/draft`, stranger),
+      started.projectId,
+      started.runId,
+      deps,
+      STUDIO_ON,
+    );
+    expect(refused.status).toBe(404);
+    const other = await created(owner, deps);
+    const wrongProject = await handleRunDraft(
+      call(`/api/studio/projects/${other.projectId}/runs/${started.runId}/draft`, owner),
+      other.projectId,
+      started.runId,
+      deps,
+      STUDIO_ON,
+    );
+    expect(wrongProject.status).toBe(404);
+  });
+});
+
 describe("reads", () => {
   it("resumes a yielded run when the project is read, without counting a worker-lost resume", async () => {
     const owner = await guest();
@@ -806,6 +979,42 @@ describe("reads", () => {
     expect(shown.manifest.kitVersion).toBe(shown.version.kitVersion);
     expect(shown.report?.browser).toBe("not_reported");
     expect(shown.preview.versionId).toBe(started.scaffoldVersionId);
+  });
+
+  it("answers the exact served files of a version for the code view, and nothing export-only", async () => {
+    const owner = await guest();
+    const deps = apiDeps(recordingRunner().runner);
+    const started = await created(owner, deps);
+    const response = await handleVersionFiles(
+      call(
+        `/api/studio/projects/${started.projectId}/versions/${started.scaffoldVersionId}/files`,
+        owner,
+      ),
+      started.projectId,
+      started.scaffoldVersionId,
+      deps,
+      STUDIO_ON,
+    );
+    expect(response.status).toBe(200);
+    const listed = VersionFilesSchema.parse(await response.json());
+    const paths = listed.files.map((file) => file.path);
+    expect(paths).toContain("index.html");
+    expect(paths).not.toContain("site.json");
+    const home = listed.files.find((file) => file.path === "index.html");
+    expect(home?.content.startsWith("<!doctype html>")).toBe(true);
+    expect(home?.bytes).toBe(new TextEncoder().encode(home?.content ?? "").byteLength);
+    const stranger = await guest();
+    const refused = await handleVersionFiles(
+      call(
+        `/api/studio/projects/${started.projectId}/versions/${started.scaffoldVersionId}/files`,
+        stranger,
+      ),
+      started.projectId,
+      started.scaffoldVersionId,
+      deps,
+      STUDIO_ON,
+    );
+    expect(refused.status).toBe(404);
   });
 
   it("attaches a browser report for display only and never stores it", async () => {

@@ -16,6 +16,7 @@ interface Harness {
   posted: unknown[];
   send(data: unknown, source?: unknown): void;
   flush(ms: number): Promise<void>;
+  fire(type: string, event: unknown): void;
   classes: Set<string>;
 }
 
@@ -88,6 +89,9 @@ function boot(options: { framed: boolean; origin: string }): Harness {
     send(data, source = parent) {
       for (const handler of handlers.get("message") ?? [])
         handler({ data, source, origin: "https://delegate.example" });
+    },
+    fire(type, event) {
+      for (const handler of handlers.get(type) ?? []) handler(event);
     },
     async flush(ms) {
       now += ms;
@@ -162,6 +166,40 @@ describe("the kit runtime's side of the bridge", () => {
     const top = boot({ framed: false, origin: "https://owner.example" });
     await top.flush(2_000);
     expect(top.posted).toEqual([]);
+  });
+
+  it("holds errors raised before the handshake and reports them, typed, once the preview answers", async () => {
+    const frame = boot({ framed: true, origin: "null" });
+    frame.fire("unhandledrejection", { reason: new Error("The booking list could not load") });
+    expect(frame.posted.some((message) => (message as { type: string }).type === "error")).toBe(
+      false,
+    );
+    frame.send(init);
+    frame.fire("unhandledrejection", { reason: "timeout" });
+    await frame.flush(500);
+    const errors = frame.posted.filter((message) => (message as { type: string }).type === "error");
+    expect(errors).toEqual([
+      {
+        channel: "delegate-studio",
+        v: 1,
+        type: "error",
+        kind: "rejection",
+        message: "The booking list could not load",
+      },
+      { channel: "delegate-studio", v: 1, type: "error", kind: "rejection", message: "timeout" },
+    ]);
+    for (const message of errors)
+      expect(FrameMessageSchema.safeParse(message).success, JSON.stringify(message)).toBe(true);
+    const probe = frame.posted.find((message) => (message as { type: string }).type === "probe");
+    expect(probe).toMatchObject({ probe: { consoleErrors: 2 } });
+  });
+
+  it("reports nothing from an exported site", async () => {
+    const exported = boot({ framed: true, origin: "https://owner.example" });
+    exported.fire("unhandledrejection", { reason: new Error("boom") });
+    exported.send(init);
+    await exported.flush(2_000);
+    expect(exported.posted).toEqual([]);
   });
 
   it("says nothing was sent with the exact wording of the Studio contract", () => {

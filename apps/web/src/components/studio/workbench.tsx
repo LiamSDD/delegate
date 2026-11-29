@@ -2,11 +2,14 @@
 
 import {
   studioPath,
+  type BrowserProbe,
   type CreateChangeRequest,
+  type DraftPreview,
   type FrameMessage,
   type KitCatalogue,
   type ProjectSpec,
   type ProjectView,
+  type VerificationReport,
   type VersionView,
 } from "@delegate/studio";
 import {
@@ -19,18 +22,15 @@ import {
   Ellipsis,
   Eye,
   GitBranch,
-  HardDrive,
   History,
   ListChecks,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
-  Plug,
   Settings,
   Share,
   Trash2,
-  Users,
   Waypoints,
   type LucideIcon,
 } from "lucide-react";
@@ -55,8 +55,21 @@ import { followUps, STARTER_PROMPTS } from "@/lib/studio/follow-ups";
 import { archetypeLabel, expiryLabel } from "@/lib/studio/labels";
 import { errorNotice, WORKBENCH_COPY, type Notice } from "@/lib/studio/notices";
 import {
+  consoleFor,
+  EMPTY_CONSOLE,
+  fixRequest,
+  recordBrowserChecks,
+  recordFrameError,
+  scopeOf,
+  type ConsoleEntry,
+  type ConsoleState,
+} from "@/lib/studio/preview-console";
+import {
   changeGate,
+  headMoves,
   honestStates,
+  requestMap,
+  requestText,
   selectedVersionId,
   threadEntries,
   versionAllowance,
@@ -70,22 +83,24 @@ import { DeployPanel } from "../studio-hosting/deploy-panel";
 import { HostButton, HostedAppNotes } from "../studio-hosting/host-panel";
 import { AutoDeployNotes } from "../studio-hosting/thread-notes";
 import { ShipPanel } from "../studio-ship/ship-panel";
+import { BackendNote } from "./backend-note";
+import { CodeView } from "./code-view";
 import { CompareView } from "./compare-view";
 import { DataTab } from "./data-tab";
 import { DraftBar, EditPanel } from "./edit-panel";
-import { ChecksTab, FilesTab, TraceTab, type Highlight } from "./inspect-tabs";
-import { IntegrationsPanel } from "./integrations-panel";
+import { CHECKPOINT_COPY, HeadControls, UndoKeys, type HeadMove } from "./head-controls";
+import { ImproveSuggestion, useImprovePrompt } from "./improve-prompt";
+import { ChecksTab, TraceTab, type Highlight } from "./inspect-tabs";
 import { LiveBuildPanel } from "./live-build-panel";
 import { StudioNotice } from "./notice";
 import { DeviceToggle, PreviewControls, PreviewPane, type DeviceWidth } from "./preview-pane";
 import { ProjectSettingsPanel } from "./project-settings-tab";
 import { EmptyChat, InlineError, Suggestions, UserMessage } from "./chat/messages";
 import { PlanCard } from "./prompt-modes";
-import { StoragePanel } from "./storage-panel";
+import { PreviewConsole } from "./preview-console";
 import { panelId, StudioTabPanel, StudioTabs, type TabItem } from "./tabs";
 import { useAttachments } from "./attachments";
 import { ChangeComposer, lastUserText, ThreadPanel, type BlockScope } from "./thread-panel";
-import { UsersPanel } from "./users-panel";
 import { VersionStates } from "./version-states";
 import {
   CHAT_DEFAULT,
@@ -112,20 +127,10 @@ export interface WorkbenchFeatures {
   appUsers?: boolean;
   appStorage?: boolean;
   hostedApps?: boolean;
+  codeTier?: boolean;
 }
 
-type InspectTab =
-  | "checks"
-  | "ai"
-  | "ship"
-  | "deploy"
-  | "files"
-  | "data"
-  | "users"
-  | "storage"
-  | "integrations"
-  | "trace"
-  | "settings";
+type InspectTab = "checks" | "ai" | "ship" | "deploy" | "files" | "data" | "trace" | "settings";
 type View = "preview" | InspectTab;
 type Area = "chat" | "main";
 type Loaded =
@@ -134,6 +139,7 @@ type Cached = VersionView | "loading" | Notice;
 type SettingsIntent = { kind: "rename" | "delete"; tick: number } | null;
 
 const POLL_MS = 4_000;
+const DRAFT_SETTLE_MS = 1_200;
 const VIEW_GROUP = "studio-view";
 const PRIMARY_VIEWS: ReadonlySet<View> = new Set(["preview", "files", "data", "checks"]);
 
@@ -150,9 +156,9 @@ const VIEWS: Record<
   files: {
     label: "Code",
     icon: Code,
-    short: "Files, sizes and hashes",
+    short: "Read, search and download the files",
     description:
-      "Every file this version serves, with its size and SHA-256 hash, compared with the version it came from.",
+      "Every file this version serves: read it, search across files, copy or download it, and see what changed since the version it came from.",
     wide: true,
   },
   data: {
@@ -189,28 +195,6 @@ const VIEWS: Record<
     icon: CloudUpload,
     short: "Deploys to your Vercel account",
     description: "Deploy this project to your Vercel account and follow each deploy as it runs.",
-  },
-  users: {
-    label: "Users",
-    icon: Users,
-    short: "Accounts in the project's app",
-    description: "People with an account in this project's app, and whether they can sign in.",
-    wide: true,
-  },
-  storage: {
-    label: "Storage",
-    icon: HardDrive,
-    short: "File buckets and usage",
-    description:
-      "Buckets hold the files this project's app uploads and serves through the Data API.",
-    wide: true,
-  },
-  integrations: {
-    label: "Integrations",
-    icon: Plug,
-    short: "Keys, variables and services",
-    description:
-      "Keys and variables the generated app reads on the server, and the services it is linked to.",
   },
   settings: {
     label: "Settings",
@@ -308,6 +292,15 @@ export function Workbench({
   const [runNote, setRunNote] = useState<string | null>(null);
   const [outcomeRun, setOutcomeRun] = useState<string | null>(null);
   const [hiddenSuggestions, setHiddenSuggestions] = useState<string | null>(null);
+  const [consoleState, setConsoleState] = useState<ConsoleState>(EMPTY_CONSOLE);
+  const [browserReports, setBrowserReports] = useState<
+    Readonly<Record<string, VerificationReport>>
+  >({});
+  const probed = useRef(new Set<string>());
+  const [draftPreview, setDraftPreview] = useState<DraftPreview | null>(null);
+  const [landed, setLanded] = useState(0);
+  const [moving, setMoving] = useState<HeadMove | null>(null);
+  const improve = useImprovePrompt(client, projectId);
 
   const expandChat = useCallback(() => {
     const panel = chatRef.current;
@@ -342,6 +335,16 @@ export function Workbench({
   const parentId = selectedView?.version.parentVersionId ?? null;
   const parentCached = parentId === null ? undefined : cache[parentId];
   const parentEntry = parentId === null ? "none" : isView(parentCached) ? parentCached : null;
+  const basePreview =
+    selectedView?.preview ??
+    (selectedId !== null && selectedId === head?.id ? (loadedView?.preview ?? null) : null);
+  const showingDraft =
+    draftPreview !== null &&
+    draftPreview.runId === (loadedView?.activeRun?.runId ?? null) &&
+    requested === null &&
+    view === "preview" &&
+    comparing === null;
+  const previewBundle = showingDraft ? draftPreview.bundle : basePreview;
 
   const [draft, dispatch] = useReducer(draftReducer, null, () =>
     createDraft("", emptyPlaceholder()),
@@ -415,6 +418,21 @@ export function Workbench({
   useEffect(() => {
     if (view === "files" && parentId !== null) ensure(parentId);
   }, [view, parentId, ensure]);
+
+  useEffect(() => {
+    if (activeRunId === null || landed === 0) return;
+    let cancelled = false;
+    const runId = activeRunId;
+    const timer = setTimeout(() => {
+      void client.draft(projectId, runId).then((result) => {
+        if (!cancelled && result.ok) setDraftPreview(result.data);
+      });
+    }, DRAFT_SETTLE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [activeRunId, landed, client, projectId]);
 
   useEffect(() => {
     if (selectedView === null) return;
@@ -512,7 +530,7 @@ export function Workbench({
     return true;
   };
 
-  const useText = (text: string) => {
+  const fillComposer = (text: string) => {
     setRequest(text);
     revealChat();
     requestAnimationFrame(() => {
@@ -633,8 +651,32 @@ export function Workbench({
     });
   };
 
+  const reportProbe = (probe: BrowserProbe) => {
+    if (selectedView?.manifest.outputHash !== probe.outputHash) return;
+    const versionId = selectedView.version.id;
+    const key = `${versionId}:${probe.outputHash}`;
+    if (probed.current.has(key)) return;
+    probed.current.add(key);
+    void client.reportProbe(projectId, versionId, probe).then((result) => {
+      if (!result.ok) {
+        probed.current.delete(key);
+        return;
+      }
+      setBrowserReports((current) => ({ ...current, [versionId]: result.data.report }));
+      setConsoleState((state) =>
+        recordBrowserChecks(state, probe.outputHash, result.data.report.results),
+      );
+    });
+  };
+
   const onFrameMessage = (message: FrameMessage) => {
     if (message.type === "navigated") setPath(message.path);
+    if (message.type === "error" && previewBundle !== null) {
+      const hash = previewBundle.outputHash;
+      const pageId = previewBundle.pages.find((page) => page.path === path)?.pageId ?? null;
+      setConsoleState((state) => recordFrameError(state, hash, message, pageId));
+    }
+    if (message.type === "probe" && !showingDraft) reportProbe(message.probe);
     if (message.type === "selected" && selectMode) {
       const page = selectedView?.spec.pages.find((candidate) => candidate.id === message.pageId);
       setScope({
@@ -655,6 +697,13 @@ export function Workbench({
     if (page !== undefined) setPath(page.path);
     openView("preview");
   };
+
+  const draftUndo = useCallback(() => {
+    dispatch({ type: "undo" });
+  }, []);
+  const draftRedo = useCallback(() => {
+    dispatch({ type: "redo" });
+  }, []);
 
   const onCommitted = useCallback(() => {
     setRequested(null);
@@ -727,7 +776,6 @@ export function Workbench({
   const pendingDatasets = draft.working.datasets.filter(
     (dataset) => !draft.base.datasets.some((existing) => existing.id === dataset.id),
   );
-  const previewBundle = selectedView?.preview ?? (selectedId === head?.id ? project.preview : null);
   const selectedNumber =
     project.versions.find((version) => version.id === selectedId)?.number ?? null;
   const openHref =
@@ -737,6 +785,41 @@ export function Workbench({
   const settingsOn = STUDIO_SETTINGS.projectSettings;
 
   const openChecks = selectedView?.version.checks?.failed ?? 0;
+  const checksVersion =
+    selectedView === null
+      ? null
+      : { ...selectedView, report: browserReports[selectedView.version.id] ?? selectedView.report };
+  const moves = headMoves(project);
+  const moveBlocked =
+    activeRunId !== null
+      ? WORKBENCH_COPY.runActive
+      : gate.block === "expired"
+        ? gate.reason
+        : dirty
+          ? "Save or discard your direct edits first."
+          : null;
+  const moveHead = (direction: HeadMove) => {
+    const target = direction === "undo" ? moves.undo : moves.redo;
+    if (target === null || head === null || moveBlocked !== null || moving !== null) return;
+    setMoving(direction);
+    setActionNotice(null);
+    void client
+      .moveHead(projectId, { versionId: target.id, expectedHeadId: head.id })
+      .then((result) => {
+        setMoving(null);
+        if (!result.ok) {
+          setActionNotice(errorNotice(result.error, "change"));
+          return;
+        }
+        setRequested(null);
+        window.history.replaceState(window.history.state, "", studioPath(projectId));
+        setLoaded({ kind: "ready", view: result.data });
+      });
+  };
+  const headControls =
+    project.versions.length < 2 ? null : (
+      <HeadControls moves={moves} blocked={moveBlocked} moving={moving} onMove={moveHead} />
+    );
   const views: View[] = [
     "preview",
     "files",
@@ -745,9 +828,6 @@ export function Workbench({
     "ai",
     "ship",
     ...(features.hosting === true ? (["deploy"] as const) : []),
-    ...(features.appUsers === true ? (["users"] as const) : []),
-    ...(features.appStorage === true ? (["storage"] as const) : []),
-    ...(features.integrations === true ? (["integrations"] as const) : []),
     ...(settingsOn ? (["settings"] as const) : []),
     "trace",
   ];
@@ -781,13 +861,17 @@ export function Workbench({
         dispatch({ type: "discard" });
         setSaveError(null);
       }}
+      onUndo={draftUndo}
+      onRedo={draftRedo}
     />
   );
 
   const runHasVersion =
     activeRunId !== null && project.versions.some((version) => version.runId === activeRunId);
   const pendingRequest =
-    activeRunId === null || runHasVersion ? null : (lastChange?.request ?? null);
+    activeRunId === null || runHasVersion
+      ? null
+      : (requestText(requestMap(project).get(activeRunId)) ?? lastChange?.request ?? null);
 
   const live =
     activeRunId === null ? null : (
@@ -802,6 +886,7 @@ export function Workbench({
           onFocusBlock={(target) => {
             onHighlight({ pageId: target.pageId, blockId: target.blockId });
           }}
+          onProgress={setLanded}
         />
       </div>
     );
@@ -896,6 +981,7 @@ export function Workbench({
     !extras.chat.busy &&
     extras.plan.state.kind === "idle" &&
     extras.mode === "build" &&
+    improve.state.kind === "idle" &&
     request === "";
   const ideas =
     idle && head !== null && hiddenSuggestions !== head.id && gate.allowed
@@ -905,12 +991,58 @@ export function Workbench({
     ideas.length === 0 ? null : (
       <Suggestions
         items={ideas}
-        onPick={useText}
+        onPick={fillComposer}
         onDismiss={() => {
           setHiddenSuggestions(head?.id ?? null);
         }}
       />
     );
+
+  const improvement =
+    improve.state.kind === "idle" ? null : (
+      <ImproveSuggestion prompt={improve} onUse={fillComposer} />
+    );
+
+  const fixFromConsole = (entries: readonly ConsoleEntry[]) => {
+    const page = previewBundle?.pages.find((candidate) => candidate.path === path) ?? null;
+    const target = scopeOf(entries);
+    const scoped =
+      target === null
+        ? undefined
+        : headView?.spec.pages
+              .find((candidate) => candidate.id === target.pageId)
+              ?.blocks.some((block) => block.id === target.blockId) === true
+          ? headView.spec.pages.find((candidate) => candidate.id === target.pageId)
+          : undefined;
+    setScope(
+      target === null || scoped === undefined
+        ? null
+        : { pageId: target.pageId, blockId: target.blockId, pageTitle: scoped.title },
+    );
+    if (extras.mode !== "build") extras.setMode("build");
+    fillComposer(
+      fixRequest(entries, { versionNumber: selectedNumber, pageTitle: page?.title ?? null }),
+    );
+  };
+
+  const previewConsole = (
+    <PreviewConsole
+      entries={consoleFor(consoleState, previewBundle?.outputHash ?? null)}
+      probed={
+        !showingDraft &&
+        selectedView !== null &&
+        browserReports[selectedView.version.id] !== undefined
+      }
+      onFix={fixFromConsole}
+      onShowBlock={(target) => {
+        onHighlight({ pageId: target.pageId, blockId: target.blockId });
+      }}
+      onClear={() => {
+        setConsoleState(EMPTY_CONSOLE);
+      }}
+      fixDisabled={gate.allowed ? null : gate.reason}
+    />
+  );
 
   const hostSlot =
     features.hostedApps === true && head !== null ? (
@@ -1014,7 +1146,7 @@ export function Workbench({
         label="Version history"
         triggerTitle="Version history"
         align="end"
-        panelClassName="w-80 max-h-[min(26rem,70dvh)] overflow-y-auto"
+        panelClassName="w-80 max-h-[min(28rem,70dvh)] overflow-y-auto"
         triggerClassName="btn btn-ghost btn-sm shrink-0 gap-1 px-2 text-text-muted"
         trigger={
           <>
@@ -1027,6 +1159,8 @@ export function Workbench({
           </>
         }
       >
+        <p className="px-2.5 pt-2 pb-2.5 text-xs text-text-muted text-pretty">{CHECKPOINT_COPY}</p>
+        <MenuSeparator />
         {[...project.versions]
           .sort((a, b) => b.number - a.number)
           .map((version) => (
@@ -1123,6 +1257,7 @@ export function Workbench({
         <BackToProjects />
         {projectMenu}
         {historyMenu}
+        {headControls}
         <button
           type="button"
           onClick={toggleChat}
@@ -1165,6 +1300,7 @@ export function Workbench({
       <h1 className="sr-only">{project.project.name}</h1>
       <BackToProjects />
       {projectMenu}
+      {roomy ? headControls : null}
       <div className="segmented shrink-0">
         <StudioTabs
           group={VIEW_GROUP}
@@ -1229,15 +1365,15 @@ export function Workbench({
           onRetryChat={(question) => {
             extras.chat.ask(question, selectedId ?? undefined);
           }}
-          onEditMessage={useText}
+          onEditMessage={fillComposer}
           {...(gate.allowed ? { onDropFiles: files.add } : {})}
-          footer={suggestions}
+          footer={improvement ?? suggestions}
           empty={
             <EmptyChat
               title="What should we build next?"
               body="Describe a change and Delegate builds a new version, checks it and shows it in the preview."
               items={STARTER_PROMPTS}
-              onPick={useText}
+              onPick={fillComposer}
             />
           }
           live={
@@ -1292,7 +1428,8 @@ export function Workbench({
             generating={extras.chat.busy || activeRunId !== null}
             onStop={stopGeneration}
             stopping={stopping}
-            onRecall={() => lastUserText(entries, extras.chat.entries)}
+            onRecall={() => lastUserText(entries, extras.chat.entries, pendingRequest)}
+            improve={{ state: improve.state, onImprove: improve.improve }}
           />
         </ThreadPanel>
       )}
@@ -1301,7 +1438,7 @@ export function Workbench({
 
   const inspectPanel = (tab: InspectTab): ReactNode =>
     tab === "checks" ? (
-      <ChecksTab version={selectedView} highlight={highlight} onHighlight={onHighlight} />
+      <ChecksTab version={checksVersion} highlight={highlight} onHighlight={onHighlight} />
     ) : tab === "ai" ? (
       <AiPanel project={project} version={selectedView} enabled={features.ai} />
     ) : tab === "ship" ? (
@@ -1319,30 +1456,36 @@ export function Workbench({
     ) : tab === "deploy" ? (
       <DeployPanel tier="kit" projectId={projectId} hostedApps={features.hostedApps === true} />
     ) : tab === "files" ? (
-      <FilesTab version={selectedView} parent={parentEntry} />
+      <CodeView client={client} projectId={projectId} version={selectedView} parent={parentEntry} />
     ) : tab === "data" ? (
-      <DataTab
-        client={client}
-        projectId={projectId}
-        version={headView}
-        gate={gate}
-        pending={pendingDatasets}
-        onBind={(dataset) => {
-          dispatch({ type: "set_dataset", dataset });
-          setEditing(true);
-          expandChat();
-        }}
-        database={features.projectData === true}
-      />
+      <div className="flex min-w-0 flex-col gap-6">
+        <DataTab
+          client={client}
+          projectId={projectId}
+          version={headView}
+          gate={gate}
+          pending={pendingDatasets}
+          onBind={(dataset) => {
+            dispatch({ type: "set_dataset", dataset });
+            setEditing(true);
+            expandChat();
+          }}
+          database={false}
+        />
+        <BackendNote
+          brief={headView?.spec.context?.words ?? project.project.name}
+          codeTier={features.codeTier === true}
+        />
+      </div>
     ) : tab === "settings" ? (
       <ProjectSettingsPanel
         projectId={projectId}
         kit={{
-          rename: async (name) => {
-            if (head === null) return "There is no version to rename yet.";
+          saveMeta: async (meta) => {
+            if (head === null) return "There is no version to change yet.";
             const result = await client.createChange(projectId, {
               parentVersionId: head.id,
-              ops: [{ op: "set_meta", name }],
+              ops: [{ op: "set_meta", ...meta }],
             });
             if (!result.ok) return errorNotice(result.error, "change").body;
             setRequested(null);
@@ -1354,12 +1497,6 @@ export function Workbench({
           canChange: gate.allowed ? null : gate.reason,
         }}
       />
-    ) : tab === "users" ? (
-      <UsersPanel projectId={projectId} />
-    ) : tab === "storage" ? (
-      <StoragePanel projectId={projectId} />
-    ) : tab === "integrations" ? (
-      <IntegrationsPanel projectId={projectId} />
     ) : (
       <TraceTab version={selectedView} activeRunId={activeRunId} />
     );
@@ -1399,8 +1536,20 @@ export function Workbench({
             highlight={highlight}
             onMessage={onFrameMessage}
             draftBar={editing || dirty ? draftBar : null}
-            notices={<VersionStates states={states} versionNumber={selectedNumber} />}
+            notices={
+              showingDraft ? null : <VersionStates states={states} versionNumber={selectedNumber} />
+            }
             reloadKey={reloadKey}
+            footer={previewConsole}
+            {...(showingDraft
+              ? {
+                  badge: (
+                    <span className="badge badge-accent shadow-sm">
+                      Building: live draft, not saved yet
+                    </span>
+                  ),
+                }
+              : {})}
           />
         ) : (
           <CompareView
@@ -1437,7 +1586,7 @@ export function Workbench({
             <header className="flex min-w-0 flex-col gap-1">
               <h2 className="title-section">{VIEWS[tab].label}</h2>
               <p className="text-sm text-text-muted text-pretty">
-                {tab === "data" && features.projectData !== true
+                {tab === "data"
                   ? "Datasets inside this version, and CSV uploads to add new ones."
                   : VIEWS[tab].description}
               </p>
@@ -1507,6 +1656,16 @@ export function Workbench({
         } as CSSProperties
       }
     >
+      <UndoKeys
+        undo={() => {
+          if (editing) draftUndo();
+          else moveHead("undo");
+        }}
+        redo={() => {
+          if (editing) draftRedo();
+          else moveHead("redo");
+        }}
+      />
       {topBar}
       {notice}
       {wide ? (

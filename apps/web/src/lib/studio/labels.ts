@@ -30,7 +30,7 @@ export function archetypeKind(archetype: Archetype): string {
 export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
 export interface VersionBadge {
-  key: "scaffold" | "fallback" | "mixed" | "partial" | "sample" | "model" | "user";
+  key: "scaffold" | "fallback" | "mixed" | "partial" | "sample" | "model" | "user" | "restored";
   label: string;
   tone: BadgeTone;
   body: string | null;
@@ -64,10 +64,36 @@ export function generationBadge(mode: GenerationMode, status: VersionStatus): Ve
   return GENERATION[mode];
 }
 
+export type VersionOrigin =
+  | { kind: "restore"; from: Pick<Version, "number" | "mode" | "status"> | null }
+  | { kind: "edit" }
+  | { kind: "build" };
+
+function originBadges(
+  version: Pick<Version, "mode" | "status">,
+  origin: VersionOrigin,
+): VersionBadge[] {
+  if (origin.kind === "restore") {
+    const restored: VersionBadge = {
+      key: "restored",
+      label: origin.from === null ? "Restored" : `Restored from v${String(origin.from.number)}`,
+      tone: "neutral",
+      body: null,
+    };
+    return origin.from === null
+      ? [restored]
+      : [restored, { ...generationBadge(origin.from.mode, origin.from.status), body: null }];
+  }
+  if (origin.kind === "edit" && version.status !== "scaffold")
+    return [{ key: "user", label: "Your edits", tone: "neutral", body: null }];
+  return [generationBadge(version.mode, version.status)];
+}
+
 export function versionBadges(
   version: Pick<Version, "mode" | "status" | "blocks">,
+  origin: VersionOrigin = { kind: "build" },
 ): VersionBadge[] {
-  const badges = [generationBadge(version.mode, version.status)];
+  const badges = originBadges(version, origin);
   if (version.status === "partial")
     badges.push({
       key: "partial",

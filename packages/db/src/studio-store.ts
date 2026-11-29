@@ -438,6 +438,23 @@ export function createDbStudioStore(db: Database, scope: StudioScope): StudioSto
       );
       return found.map((row) => withoutSpec(toVersionWithSpec(row)));
     },
+    moveHead(projectId, move) {
+      return guarded(async (tx) => {
+        if (!isUuid(projectId) || !isUuid(move.versionId) || !isUuid(move.expectedHeadId))
+          return refuse("not_found");
+        const [row] = await rows(
+          z.object({ outcome: z.enum(["moved", "stale", "run_active", "not_found"]) }),
+          tx,
+          sql`select studio_move_head(${projectId}::uuid, ${move.versionId}::uuid,
+                                      ${move.expectedHeadId}::uuid) as outcome`,
+        );
+        if (row?.outcome === "stale") return refuse("stale_parent");
+        if (row?.outcome === "run_active") return refuse("run_active");
+        if (row?.outcome !== "moved") return refuse("not_found");
+        const project = await liveProject(tx, projectId);
+        return project === null ? refuse("not_found") : { ok: true, value: project };
+      });
+    },
     putBlob(projectId, blob) {
       if (sha256Hex(blob.bytes) !== blob.sha256)
         return Promise.reject(new Error("A studio blob must be named by the SHA-256 of its bytes"));

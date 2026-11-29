@@ -2,6 +2,7 @@
 
 import {
   GUIDANCE_LIMITS,
+  SITE_DESCRIPTION_CHARS,
   PROJECT_CATEGORIES,
   STUDIO_API,
   type PageViews,
@@ -35,7 +36,7 @@ type Loaded =
   | { kind: "ready"; settings: ProjectSettings };
 
 export interface KitActions {
-  rename: (name: string) => Promise<string | null>;
+  saveMeta: (meta: { name?: string; description?: string }) => Promise<string | null>;
   duplicate: () => void;
   duplicating: boolean;
   canChange: string | null;
@@ -123,6 +124,7 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
     ...(!isKit && draft.name.trim() !== current.name ? { name: draft.name.trim() } : {}),
   };
   const renamed = isKit && draft.name.trim() !== current.name && draft.name.trim() !== "";
+  const described = isKit && kit !== undefined && draft.description !== current.description;
   const dirty = Object.keys(changes).length > 0 || renamed;
 
   const save = async () => {
@@ -138,8 +140,13 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
         );
       } else message = result.message;
     }
-    if (message === null && renamed && kit !== undefined) {
-      message = await kit.rename(draft.name.trim());
+    if (message === null && (renamed || described) && kit !== undefined) {
+      message = await kit.saveMeta({
+        ...(renamed ? { name: draft.name.trim() } : {}),
+        ...(described
+          ? { description: draft.description.trim().slice(0, SITE_DESCRIPTION_CHARS) }
+          : {}),
+      });
       if (message === null)
         setLoaded((existing) =>
           existing.kind === "ready"
@@ -152,7 +159,10 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
       message === null
         ? {
             tone: "success",
-            text: renamed ? "Saved. The new name is being saved as a version." : "Saved.",
+            text:
+              renamed || described
+                ? "Saved. The site's new name and description are being saved as a version."
+                : "Saved.",
           }
         : { tone: "danger", text: message },
     );
@@ -252,6 +262,12 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
                 update({ description: event.target.value });
               }}
             />
+            {isKit && kit !== undefined ? (
+              <p className="field-hint text-pretty">
+                Also the site&apos;s description in search results and link previews (the first{" "}
+                {SITE_DESCRIPTION_CHARS} characters). Saving it makes a new version.
+              </p>
+            ) : null}
           </div>
         </div>
       </Section>

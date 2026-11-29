@@ -15,9 +15,55 @@ export interface RenderedBlock {
   markup: SafeHtml;
 }
 
-function pageTitle(spec: ProjectSpec, page: Page): string {
+export const META_DESCRIPTION_CHARS = 160;
+const DESCRIPTION_SLOTS = ["subline", "intro", "body", "text"] as const;
+
+export function pageTitle(spec: ProjectSpec, page: Page): string {
   if (page.path === "/" || page.title.trim() === spec.name.trim()) return spec.name;
   return `${page.title} · ${spec.name}`;
+}
+
+function clipDescription(text: string): string | null {
+  const flat = text.replace(/\s+/g, " ").trim();
+  if (flat === "") return null;
+  if (flat.length <= META_DESCRIPTION_CHARS) return flat;
+  const cut = flat.slice(0, META_DESCRIPTION_CHARS - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 80 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+function firstLead(page: Page): string | null {
+  for (const block of page.blocks)
+    for (const slot of DESCRIPTION_SLOTS) {
+      const value = block.slots[slot];
+      if (typeof value === "string" && value.trim() !== "") return value;
+    }
+  return null;
+}
+
+export function pageDescription(spec: ProjectSpec, page: Page): string | null {
+  const own = page.description?.trim() ?? "";
+  if (own !== "") return clipDescription(own);
+  const site = spec.description?.trim() ?? "";
+  if (page.path === "/" && site !== "") return clipDescription(site);
+  const lead = firstLead(page);
+  if (lead !== null) return clipDescription(lead);
+  return site === "" ? null : clipDescription(site);
+}
+
+function ogLocale(language: string): string {
+  return language.replace("-", "_");
+}
+
+function seoHead(spec: ProjectSpec, page: Page): SafeHtml {
+  const description = pageDescription(spec, page);
+  return html`${description === null ? null : html`<meta name="description" content="${description}" />`}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="${spec.name}" />
+    <meta property="og:title" content="${pageTitle(spec, page)}" />
+    ${description === null ? null : html`<meta property="og:description" content="${description}" />`}
+    <meta property="og:locale" content="${ogLocale(spec.language)}" />
+    <meta name="twitter:card" content="summary" />`;
 }
 
 function navLinks(ctx: RenderContext, className: string): SafeHtml {
@@ -151,6 +197,7 @@ export function renderPage(
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="generator" content="Delegate Studio kit ${KIT_VERSION}" />
         <title>${pageTitle(spec, page)}</title>
+        ${seoHead(spec, page)}
         <link rel="stylesheet" href="${root}assets/kit.css" />
         <script src="${root}assets/kit.js" defer></script>
       </head>

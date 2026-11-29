@@ -6,11 +6,18 @@ import { CSV_UPLOAD_LIMITS } from "./datasets";
 import { StudioPlanSchema } from "./guidance";
 import { ArchetypeSchema, Sha256Schema, SlugSchema } from "./ids";
 import { STUDIO_LIMITS, STUDIO_RETENTION } from "./limits";
-import { ATTACHMENTS_NEED_REQUEST, CHANGE_KIND_ERROR, exactlyOneChange } from "./mission";
+import {
+  ATTACHMENTS_NEED_REQUEST,
+  CHANGE_KIND_ERROR,
+  exactlyOneChange,
+  type StudioInput,
+} from "./mission";
 import { SpecOpSchema } from "./ops";
 import { PublicationSchema } from "./ship";
 import { DatasetSchema, ProjectSpecSchema } from "./spec";
 import {
+  FileMediaTypeSchema,
+  FilePathSchema,
   PreviewBundleSchema,
   ProjectManifestSchema,
   ProjectSchema,
@@ -34,7 +41,94 @@ export const STUDIO_API = {
   report: (slug: string) => `/api/studio/publications/${slug}/report`,
   publication: (slug: string) => `/api/studio/publications/${slug}`,
   attachments: "/api/studio/attachments",
+  head: (projectId: string) => `/api/studio/projects/${projectId}/head`,
+  files: (projectId: string, versionId: string) =>
+    `/api/studio/projects/${projectId}/versions/${versionId}/files`,
+  draft: (projectId: string, runId: string) =>
+    `/api/studio/projects/${projectId}/runs/${runId}/draft`,
+  enhance: "/api/studio/enhance",
 } as const;
+
+export const RUN_REQUEST_KINDS = ["create", "change", "edit", "restore", "branch"] as const;
+export type RunRequestKind = (typeof RUN_REQUEST_KINDS)[number];
+
+export const RunRequestSchema = z.strictObject({
+  runId: z.uuid(),
+  kind: z.enum(RUN_REQUEST_KINDS),
+  text: z.string().trim().min(1).max(STUDIO_LIMITS.briefChars).optional(),
+  edits: z.number().int().positive().max(STUDIO_LIMITS.directEditOps).optional(),
+  fromVersionId: z.uuid().optional(),
+  scoped: z.boolean().optional(),
+});
+export type RunRequest = z.infer<typeof RunRequestSchema>;
+
+export function runRequestOf(runId: string, input: StudioInput): RunRequest {
+  if (input.mode === "create") return { runId, kind: "create", text: input.brief };
+  if (input.mode === "branch")
+    return { runId, kind: "branch", fromVersionId: input.sourceVersionId };
+  if (input.restoreVersionId !== undefined)
+    return { runId, kind: "restore", fromVersionId: input.restoreVersionId };
+  if (input.ops !== undefined) return { runId, kind: "edit", edits: input.ops.length };
+  return {
+    runId,
+    kind: "change",
+    ...(input.request === undefined ? {} : { text: input.request }),
+    ...(input.target === undefined ? {} : { scoped: true }),
+  };
+}
+
+export const BrowserProbeReportSchema = z.strictObject({
+  report: VerificationReportSchema,
+  label: z.string().min(1).max(80),
+  note: z.string().min(1).max(400),
+  stored: z.literal(false),
+});
+export type BrowserProbeReport = z.infer<typeof BrowserProbeReportSchema>;
+
+export const VersionFilesSchema = z.strictObject({
+  versionId: z.uuid(),
+  outputHash: Sha256Schema,
+  files: z
+    .array(
+      z.strictObject({
+        path: FilePathSchema,
+        mediaType: FileMediaTypeSchema,
+        sha256: Sha256Schema,
+        bytes: z.number().int().nonnegative(),
+        content: z.string(),
+      }),
+    )
+    .max(STUDIO_LIMITS.outputFiles),
+});
+export type VersionFiles = z.infer<typeof VersionFilesSchema>;
+
+export const DraftPreviewSchema = z.strictObject({
+  runId: z.uuid(),
+  units: z.number().int().nonnegative(),
+  specHash: Sha256Schema,
+  bundle: PreviewBundleSchema,
+});
+export type DraftPreview = z.infer<typeof DraftPreviewSchema>;
+
+export const MoveHeadRequestSchema = z.strictObject({
+  versionId: z.uuid(),
+  expectedHeadId: z.uuid(),
+});
+export type MoveHeadRequest = z.infer<typeof MoveHeadRequestSchema>;
+
+export const ENHANCE_LIMITS = { inputChars: STUDIO_LIMITS.briefChars, outputChars: 1_200 } as const;
+
+export const EnhanceRequestSchema = z.strictObject({
+  text: z.string().trim().min(3).max(ENHANCE_LIMITS.inputChars),
+  projectId: z.uuid().optional(),
+});
+export type EnhanceRequest = z.infer<typeof EnhanceRequestSchema>;
+
+export const EnhanceResponseSchema = z.strictObject({
+  text: z.string().trim().min(1).max(ENHANCE_LIMITS.outputChars),
+  notes: z.array(z.string().trim().min(1).max(160)).max(4),
+});
+export type EnhanceResponse = z.infer<typeof EnhanceResponseSchema>;
 
 export const STUDIO_API_ERROR_CODES = [
   "not_available",
@@ -154,6 +248,10 @@ export const ProjectViewSchema = z.strictObject({
   filesUsed: z
     .array(RunFilesUsedSchema)
     .max(STUDIO_RETENTION.connected.versionsPerProject)
+    .optional(),
+  requests: z
+    .array(RunRequestSchema)
+    .max(STUDIO_RETENTION.connected.versionsPerProject + 1)
     .optional(),
 });
 export type ProjectView = z.infer<typeof ProjectViewSchema>;

@@ -2,6 +2,7 @@ import {
   applyOps,
   createBaseSpec,
   ProductBriefSchema,
+  projectContext,
   STUDIO_LIMITS,
   validateSlots,
   type AiFeature,
@@ -355,7 +356,15 @@ export function scaffoldProject(input: ScaffoldInput): ScaffoldResult {
   });
   return {
     brief,
-    ops: [...setup, ...blockOps, { op: "set_requirements", requirements, unsupported }],
+    ops: [
+      ...setup,
+      ...blockOps,
+      { op: "set_requirements", requirements, unsupported },
+      {
+        op: "set_context",
+        context: projectContext({ words: text, brief: provisional, content: input.content }),
+      },
+    ],
   };
 }
 

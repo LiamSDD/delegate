@@ -239,6 +239,13 @@
       "when": 1795696844174,
       "tag": "0043_api_token_lifetimes",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795980843986,
+      "tag": "0044_studio_move_head",
+      "breakpoints": true
     }
   ]
 }

@@ -41,6 +41,7 @@ export interface PreviewFrameProps {
   versionKitVersion?: string;
   currentKitVersion?: string;
   onBundleExpired?: () => void;
+  errorBanner?: boolean;
   className?: string;
 }
 
@@ -157,6 +158,7 @@ function LiveFrame({
   versionKitVersion,
   currentKitVersion,
   onBundleExpired,
+  errorBanner = true,
   className,
 }: PreviewFrameProps & { source: FrameSource }) {
   const frame = useRef<HTMLIFrameElement | null>(null);
@@ -282,7 +284,7 @@ function LiveFrame({
             : "This preview link expired, so Studio is fetching a fresh one."}
         </Notice>
       ) : null}
-      {error === null ? null : (
+      {error === null || !errorBanner ? null : (
         <Notice
           tone="danger"
           action={

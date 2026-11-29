@@ -47,8 +47,36 @@ export interface LiveUnit {
   kind: UnitResult["kind"];
   source: FillSource;
   target: string | null;
+  label: string;
   failures: number;
   servedBy: string | null;
+}
+
+const UNIT_LABELS: Record<UnitResult["kind"], string> = {
+  scaffold: "The starting pages",
+  brief: "The brief",
+  compose: "Pages and blocks",
+  edit: "The plan for this change",
+  fill: "A block",
+  fix: "A fix",
+  user: "Your edits",
+};
+
+function humanType(type: string): string {
+  const spaced = type.replace(/-/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+export function unitLabel(unit: UnitResult, spec: ProjectSpec | null): string {
+  const target = unit.target;
+  if (target === undefined) return UNIT_LABELS[unit.kind];
+  const page = spec?.pages.find((candidate) => candidate.id === target.pageId);
+  const pageTitle = page?.title ?? target.pageId;
+  if (target.blockId === undefined) return `${UNIT_LABELS[unit.kind]} on ${pageTitle}`;
+  const block = page?.blocks.find((candidate) => candidate.id === target.blockId);
+  const heading = typeof block?.slots.heading === "string" ? block.slots.heading.trim() : "";
+  const name = heading !== "" ? heading : humanType(block?.type ?? target.blockId);
+  return `${unit.kind === "fix" ? "Fixed " : ""}${name} on ${pageTitle}`;
 }
 
 export interface LiveBuild {
@@ -218,6 +246,7 @@ export function liveBuild(events: readonly RunEvent[], base: ProjectSpec | null)
             : unit.target.blockId === undefined
               ? unit.target.pageId
               : `${unit.target.pageId}/${unit.target.blockId}`,
+        label: unitLabel(unit, spec),
         failures: unit.failures.length,
         servedBy:
           unit.servedBy === undefined ? null : `${unit.servedBy.provider} · ${unit.servedBy.model}`,

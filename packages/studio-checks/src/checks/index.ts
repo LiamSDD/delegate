@@ -4,6 +4,7 @@ import { type CheckContext } from "../checker/context";
 import { a11yAltText, a11yContrast, a11yLabels } from "./a11y";
 import { appReferences, appScenarios } from "./app";
 import {
+  contentClaimsScope,
   contentInventedProof,
   contentOverflow,
   contentPlaceholders,
@@ -12,6 +13,7 @@ import {
 import { htmlHeadings, htmlLandmarks, htmlWellformed } from "./html";
 import { linksAllowed, linksInternal } from "./links";
 import { requirementsCovered } from "./requirements";
+import { seoMeta, seoTitlesUnique } from "./seo";
 import {
   safetyExecutableSet,
   safetyNoCredentialFields,
@@ -43,6 +45,9 @@ export const STATIC_CHECKS: Readonly<Record<StaticCheckId, StaticCheck>> = {
   "content.overflow": contentOverflow,
   "content.sample-labelled": contentSampleLabelled,
   "content.invented-proof": contentInventedProof,
+  "content.claims-scope": contentClaimsScope,
+  "seo.meta": seoMeta,
+  "seo.titles-unique": seoTitlesUnique,
   "requirements.covered": requirementsCovered,
   "safety.executable-set": safetyExecutableSet,
   "safety.no-remote-resources": safetyNoRemoteResources,

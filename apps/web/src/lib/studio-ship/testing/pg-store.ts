@@ -107,6 +107,7 @@ export function pgShipStore(app: AppDatabase, session: GuestSession): StudioStor
     releaseRun: unused("releaseRun"),
     commitVersion: unused("commitVersion"),
     listVersions: unused("listVersions"),
+    moveHead: unused("moveHead"),
     putBlob: unused("putBlob"),
     createAiKey: unused("createAiKey"),
     listAiKeys: unused("listAiKeys"),

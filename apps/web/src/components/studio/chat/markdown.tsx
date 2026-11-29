@@ -20,7 +20,7 @@ const CODE_PADDING_TOP_REM = 0.625;
 const COPIED_MS = 1500;
 const FLOW = "[&>*+*]:mt-3";
 
-const TOKEN_CLASSES: Readonly<Record<TokenKind, string | null>> = {
+export const TOKEN_CLASSES: Readonly<Record<TokenKind, string | null>> = {
   plain: null,
   keyword: "text-syntax-keyword",
   string: "text-syntax-string",

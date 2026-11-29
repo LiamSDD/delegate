@@ -4,11 +4,14 @@ import modelsConfig from "@config/models.json";
 import {
   createStudioAskContext,
   draftStudioPlan,
+  enhanceStudioRequest,
   streamStudioChat,
   type PromptFile,
   type StudioProjectContext,
 } from "@delegate/runtime/server";
 import {
+  EnhanceRequestSchema,
+  EnhanceResponseSchema,
   StudioChatRequestSchema,
   StudioPlanDraftSchema,
   StudioPlanRequestSchema,
@@ -53,6 +56,7 @@ export const ASK_COPY = {
   notJson: "Send the question as JSON.",
   invalid: "This question is empty or too long.",
   invalidPlan: "Describe what to plan in at least three characters.",
+  invalidEnhance: "Write at least three characters to improve.",
   notReady: "Studio is switched on here, but its kit or store is not ready.",
 } as const;
 
@@ -63,7 +67,7 @@ export interface StudioAskSession {
 
 export interface StudioAskDeps {
   limiter: RateLimiter;
-  prompts: () => { studioChat: PromptFile; studioPlan: PromptFile };
+  prompts: () => { studioChat: PromptFile; studioPlan: PromptFile; studioEnhance: PromptFile };
   context: (
     app: AppDatabase,
     session: GuestSession,
@@ -85,7 +89,11 @@ export function studioAskDeps(env: Env = process.env): StudioAskDeps {
     limiter: holder.__delegateStudioAskLimiter,
     prompts: () => {
       prompts ??= loadRepoPrompts();
-      return { studioChat: prompts.studioChat, studioPlan: prompts.studioPlan };
+      return {
+        studioChat: prompts.studioChat,
+        studioPlan: prompts.studioPlan,
+        studioEnhance: prompts.studioEnhance,
+      };
     },
     context: async (app, session, label, signal) => {
       const scope = { userId: session.userId, workspaceId: session.workspaceId };
@@ -365,6 +373,52 @@ export async function handleStudioPlan(
   } finally {
     await session.settle().catch((error: unknown) => {
       console.error("studio plan spend failed", loggableError(error));
+    });
+  }
+}
+
+export async function handleStudioEnhance(
+  request: Request,
+  deps: ApiDeps,
+  ask: StudioAskDeps,
+  env: Env = process.env,
+): Promise<Response> {
+  const opened = await openAsk(request, deps, ask, env);
+  if (opened instanceof Response) return opened;
+  const parsed = EnhanceRequestSchema.safeParse(opened.body);
+  if (!parsed.success)
+    return studioError(400, "invalid_request", ASK_COPY.invalidEnhance, {
+      headers: opened.headers,
+    });
+  const projectId = parsed.data.projectId ?? null;
+  const scope = await projectScope(opened.parts, projectId, undefined);
+  if (scope === null)
+    return studioError(404, "not_found", ASK_COPY.notFound, { headers: opened.headers });
+  const session = await ask.context(
+    opened.app,
+    opened.session,
+    projectId ?? "home",
+    request.signal,
+  );
+  if ("unavailable" in session)
+    return studioError(503, "not_available", session.unavailable, { headers: opened.headers });
+  try {
+    const result = await enhanceStudioRequest({
+      ctx: session.ctx,
+      prompt: ask.prompts().studioEnhance,
+      request: parsed.data.text,
+      project: scope.context,
+      catalogue: scope.catalogue,
+    });
+    if (!result.ok)
+      return studioError(503, "not_available", result.message, { headers: opened.headers });
+    return Response.json(EnhanceResponseSchema.parse({ text: result.text, notes: result.notes }), {
+      status: 200,
+      headers: { "Cache-Control": "no-store", ...opened.headers },
+    });
+  } finally {
+    await session.settle().catch((error: unknown) => {
+      console.error("studio enhance spend failed", loggableError(error));
     });
   }
 }
