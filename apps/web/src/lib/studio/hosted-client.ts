@@ -20,8 +20,15 @@ export const hostedClient = {
     logs = false,
   ): Promise<HostingResult<HostedAppState>> =>
     call(HostedAppStateSchema, logs ? `${base(tier, projectId)}?logs=1` : base(tier, projectId)),
-  host: (tier: HostingTier, projectId: string): Promise<HostingResult<HostedAppState>> =>
-    call(HostedAppStateSchema, base(tier, projectId), { method: "POST" }),
+  host: (
+    tier: HostingTier,
+    projectId: string,
+    versionId?: string,
+  ): Promise<HostingResult<HostedAppState>> =>
+    call(HostedAppStateSchema, base(tier, projectId), {
+      method: "POST",
+      ...(versionId === undefined ? {} : { body: { versionId } }),
+    }),
   unhost: (tier: HostingTier, projectId: string): Promise<HostingResult<HostedAppState>> =>
     call(HostedAppStateSchema, base(tier, projectId), { method: "DELETE" }),
   claim: (tier: HostingTier, projectId: string): Promise<HostingResult<HostedClaim>> =>

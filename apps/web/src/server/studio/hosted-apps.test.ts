@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { runs, withTenant } from "@delegate/db";
 import { hostedClaimSecret, resolveHostedApp } from "@delegate/db/hosted-apps";
 import { transferSignature } from "@delegate/runtime/server";
+import { HostedAppStateSchema } from "@delegate/studio";
 import { embedOutputHash, sha256Hex } from "@delegate/studio/node";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -127,6 +128,8 @@ function hostingFake(options: { taken?: readonly string[] } = {}) {
     const deployment = /^\/v13\/deployments\/([^/]+)$/.exec(path)?.[1];
     if (method === "GET" && deployment !== undefined)
       return reply({ id: deployment, url: "x.vercel.app", readyState: "READY" });
+    if (method === "POST" && /^\/v10\/projects\/[^/]+\/promote\/[^/]+$/.test(path))
+      return Promise.resolve(new Response(null, { status: 201 }));
     if (method === "POST" && /^\/projects\/[^/]+\/transfer-request$/.test(path))
       return reply({ code: "f99cc49a-602e-4786-a748-762dfb205880" });
     return missing();
@@ -241,13 +244,14 @@ function host(
   owner: Guest,
   projectId: string,
   hosting: HostingDeps,
-  init: { method?: string; rest?: string[]; ip?: string } = {},
+  init: { method?: string; rest?: string[]; ip?: string; body?: unknown } = {},
 ) {
   const rest = ["host", ...(init.rest ?? [])];
   return handleProjectHosting(
     request(owner, `/api/studio/hosting/code/${projectId}/${rest.join("/")}`, {
       method: init.method ?? "POST",
       ...(init.ip === undefined ? {} : { ip: init.ip }),
+      ...(init.body === undefined ? {} : { body: init.body }),
     }),
     hosting,
     { tier: "code", id: projectId, rest },
@@ -361,6 +365,59 @@ describe("one-click hosting", () => {
     expect(fake.requests.filter((entry) => entry.url.pathname === "/v13/deployments")).toHaveLength(
       2,
     );
+  });
+
+  it("rolls back to an earlier version and names the version each button deploys", async () => {
+    const owner = await guest();
+    const fake = hostingFake();
+    const hosting = deps(fake.fetchImpl);
+    const { projectId, versionId } = await seed(owner, PAGE, "Rollback shop");
+    expect((await host(owner, projectId, hosting)).status).toBe(201);
+    const next = await commit(
+      owner,
+      projectId,
+      versionId,
+      PAGE.replace("Todos</h1>", "Todos v2</h1>"),
+    );
+    const before = HostedAppStateSchema.parse(
+      await (await host(owner, projectId, hosting, { method: "GET" })).json(),
+    );
+    expect(before.head).toMatchObject({ id: next, number: 1, approved: true });
+    expect(before.app?.versionNumber).toBe(0);
+    expect(before.address).toBe(before.app?.url);
+    expect((await host(owner, projectId, hosting)).status).toBe(201);
+    const rolled = await host(owner, projectId, hosting, { body: { versionId } });
+    expect(rolled.status).toBe(201);
+    const after = HostedAppStateSchema.parse(await rolled.json());
+    expect(after.app).toMatchObject({ versionId, versionNumber: 0, status: "live" });
+    const promoted = fake.requests.filter((entry) => entry.url.pathname.includes("/promote/"));
+    expect(promoted.map((entry) => `${entry.method} ${entry.url.pathname}`)).toEqual([
+      "POST /v10/projects/prj_h1/promote/dpl_1",
+    ]);
+    expect(fake.requests.filter((entry) => entry.url.pathname === "/v13/deployments")).toHaveLength(
+      2,
+    );
+    expect(
+      after.deploys.map((deploy) => `${deploy.trigger}:${String(deploy.versionNumber)}`),
+    ).toEqual(["rollback:0", "manual:1", "host:0"]);
+    await autoDeployAfterRun(
+      app,
+      owner.session,
+      "code",
+      { projectId },
+      {
+        env: ENV,
+        projectEnv: hosting.projectEnv,
+        fetchImpl: fake.fetchImpl,
+        hostedWaits: INSTANT,
+      },
+    );
+    expect((await state(owner, projectId, hosting)).deploys).toHaveLength(3);
+    const stranger = await seed(await guest());
+    expect(
+      (await host(owner, projectId, hosting, { body: { versionId: stranger.versionId } })).status,
+    ).toBe(404);
+    expect((await host(owner, projectId, hosting, { body: { versionId: "v1" } })).status).toBe(400);
   });
 
   it("refuses at the per-address cap before creating a Vercel project", async () => {
