@@ -21,7 +21,7 @@ const WORKSPACE = "00000000-0000-4000-8000-000000000001";
 function pickedModel(): { providerId: string; model: string; host: string; effort: EffortLevel } {
   const catalog = loadProviderCatalog();
   for (const provider of catalog.providers) {
-    if (provider.adapter !== "openai-compatible" || /\{/.test(provider.baseUrl)) continue;
+    if (provider.adapter !== "openai-compatible" || provider.baseUrl.includes("{")) continue;
     for (const model of provider.defaultModels) {
       const setting = modelParameters(provider, model.id).effort;
       const effort = setting?.levels.find((level) => level !== setting.default);
