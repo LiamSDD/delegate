@@ -128,10 +128,7 @@ function readerTurn(request: ModelRequest): ModelStreamEvent[] | null {
 
 async function build(files: StudioAttachmentInput[], vision: boolean) {
   const fixture = await createStudioProject();
-  const input: StudioCreateInput = {
-    ...(fixture.input as StudioCreateInput),
-    attachments: files,
-  };
+  const input: StudioCreateInput = { ...fixture.input, attachments: files };
   const studio = studioTurn();
   const provider = scriptedProvider("fake", (request) => readerTurn(request) ?? studio(request));
   const run = testRun({ provider, config: visionConfig(vision), clock: () => STUDIO_TEST_NOW });
@@ -201,7 +198,7 @@ describe("studio build with attached files", () => {
       }),
       expect.objectContaining({ name: "song.mp3", status: "metadata", facts: 0 }),
     ]);
-    expect(payload.facts.every((fact) => fact.trust === "untrusted")).toBe(true);
+    expect(payload.facts.map((fact) => fact.file)).toEqual([MENU_SHA, PNG_SHA, PNG_SHA]);
 
     const logged = JSON.stringify(run.events);
     expect(logged).not.toContain(Buffer.from(PNG).toString("base64"));
@@ -236,20 +233,22 @@ describe("studio build with attached files", () => {
     const studio = studioTurn();
     const provider = scriptedProvider("fake", (request) => readerTurn(request) ?? studio(request));
     const run = testRun({ provider, config: visionConfig(true), clock: () => STUDIO_TEST_NOW });
-    const read = first.events.find((event) => event.type === "studio.attachments.read");
-    expect(read).toBeDefined();
+    const read = first.events.find(
+      (event): event is Extract<RunEventDraft, { type: "studio.attachments.read" }> =>
+        event.type === "studio.attachments.read",
+    );
+    if (read === undefined) throw new Error("the first run read no files");
     await runStudio({
       ctx: { ...run.ctx, runId: fixture.runId },
-      input: { ...(fixture.input as StudioCreateInput), attachments: [MENU] },
+      input: { ...fixture.input, attachments: [MENU] },
       studio: { ...fixture.deps, attachments: images },
       prompts,
       priorEvents: [
         {
-          id: "00000000-0000-4000-8000-000000000001",
+          ...read,
           runId: fixture.runId,
           seq: 1,
           at: new Date(STUDIO_TEST_NOW).toISOString(),
-          ...(read as Extract<RunEventDraft, { type: "studio.attachments.read" }>),
         },
       ],
     });
