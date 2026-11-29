@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+import {
+  StudioAttachmentsReadPayloadSchema,
+  type StudioAttachmentsReadPayload,
+} from "./attachments";
+
 import { KitVersionSchema, Sha256Schema, SlugSchema, type StudioEventType } from "./ids";
 import { CheckIdSchema } from "./checks";
 import {
@@ -193,6 +198,7 @@ export const STUDIO_EVENT_PAYLOADS = {
   "studio.embed.scanned": StudioEmbedScannedPayloadSchema,
   "studio.embed.activated": StudioEmbedActivatedPayloadSchema,
   "studio.embed.revoked": StudioEmbedRevokedPayloadSchema,
+  "studio.attachments.read": StudioAttachmentsReadPayloadSchema,
 } as const satisfies Record<StudioEventType, z.ZodType>;
 
 export type StudioEventLike =
@@ -213,7 +219,8 @@ export type StudioEventLike =
   | { type: "studio.public.published"; seq: number; payload: StudioPublicPublishedPayload }
   | { type: "studio.embed.scanned"; seq: number; payload: StudioEmbedScannedPayload }
   | { type: "studio.embed.activated"; seq: number; payload: StudioEmbedActivatedPayload }
-  | { type: "studio.embed.revoked"; seq: number; payload: StudioEmbedRevokedPayload };
+  | { type: "studio.embed.revoked"; seq: number; payload: StudioEmbedRevokedPayload }
+  | { type: "studio.attachments.read"; seq: number; payload: StudioAttachmentsReadPayload };
 
 export interface StudioShipState extends StudioShipRequestedPayload {
   seq: number;
@@ -238,6 +245,7 @@ export interface StudioRunState {
   code?: StudioCodeState;
   public?: StudioPublicState;
   embed?: StudioEmbedState;
+  attachments?: StudioAttachmentsReadPayload & { seq: number };
 }
 
 export interface StudioCodeState {
@@ -443,7 +451,20 @@ export function foldStudioEvent(
     }
     case "studio.embed.revoked":
       return { ...state, embed: { ...(state.embed ?? {}), revoked: true } };
+    case "studio.attachments.read":
+      return { ...state, attachments: { ...event.payload, seq: event.seq } };
   }
+}
+
+export function attachmentsRead(
+  events: readonly { type: string; payload: unknown }[],
+): StudioAttachmentsReadPayload | undefined {
+  for (const event of events) {
+    if (event.type !== "studio.attachments.read") continue;
+    const parsed = StudioAttachmentsReadPayloadSchema.safeParse(event.payload);
+    if (parsed.success) return parsed.data;
+  }
+  return undefined;
 }
 
 export function settledUnits(

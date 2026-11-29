@@ -38,6 +38,7 @@ describe("migration journal", () => {
       "0030_custom_agents",
       "0031_oauth",
       "0032_public_reader_login",
+      "0037_studio_attachments",
     ]);
     const whens = entries.map((e) => e.when);
     expect([...whens].sort((a, b) => a - b)).toEqual(whens);

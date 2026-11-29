@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { StudioAttachmentsSchema } from "./attachments";
 import { ArchetypeSchema, SlugSchema, StudioStepIdSchema } from "./ids";
 import { STUDIO_LIMITS } from "./limits";
 import { SpecOpSchema } from "./ops";
@@ -10,6 +11,8 @@ export type BlockTarget = z.infer<typeof BlockTargetSchema>;
 
 export const CHANGE_KIND_ERROR =
   "A change is exactly one of: a request in words, a list of direct edits, or a version to restore";
+
+export const ATTACHMENTS_NEED_REQUEST = "Files can be attached only to a change asked for in words";
 
 export function exactlyOneChange(change: {
   request?: string | undefined;
@@ -28,6 +31,7 @@ export const StudioCreateInputSchema = z.strictObject({
   archetype: ArchetypeSchema.optional(),
   content: ContentPackSchema.optional(),
   datasets: z.array(DatasetSchema).max(STUDIO_LIMITS.datasets).optional(),
+  attachments: StudioAttachmentsSchema.optional(),
 });
 export type StudioCreateInput = z.infer<typeof StudioCreateInputSchema>;
 
@@ -40,8 +44,12 @@ export const ChangeRequestSchema = z
     ops: z.array(SpecOpSchema).min(1).max(STUDIO_LIMITS.directEditOps).optional(),
     restoreVersionId: z.uuid().optional(),
     target: BlockTargetSchema.optional(),
+    attachments: StudioAttachmentsSchema.optional(),
   })
-  .refine(exactlyOneChange, { error: CHANGE_KIND_ERROR });
+  .refine(exactlyOneChange, { error: CHANGE_KIND_ERROR })
+  .refine((change) => change.attachments === undefined || change.request !== undefined, {
+    error: ATTACHMENTS_NEED_REQUEST,
+  });
 export type ChangeRequest = z.infer<typeof ChangeRequestSchema>;
 
 export const StudioBranchInputSchema = z.strictObject({

@@ -81,6 +81,7 @@ const ERASED_DIRECTLY = [
   "model_spend",
   "model_spend_runs",
   "custom_agents",
+  "studio_attachments",
   "oauth_grants",
   "oauth_codes",
   "build_batch_items",
@@ -115,6 +116,7 @@ const studioPublicLinksTable = workspaceOnly("studio_public_links");
 const studioPublicReportsTable = workspaceOnly("studio_public_reports");
 const studioSandboxCpuTable = workspaceOnly("studio_sandbox_cpu");
 const studioEmbedSnapshotsTable = workspaceOnly("studio_embed_snapshots");
+const studioAttachmentsTable = workspaceOnly("studio_attachments");
 
 const receiptSchema = z.object({
   receipt: z.number().int().positive(),
@@ -161,6 +163,7 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["model_spend", modelSpend, modelSpend.workspaceId],
   ["model_spend_runs", modelSpendRuns, modelSpendRuns.workspaceId],
   ["custom_agents", customAgents, customAgents.workspaceId],
+  ["studio_attachments", studioAttachmentsTable, studioAttachmentsTable.workspaceId],
   ["oauth_grants", oauthGrants, oauthGrants.workspaceId],
   ["oauth_codes", oauthCodes, oauthCodes.workspaceId],
   ["a2a_push_configs", a2aPushConfigs, a2aPushConfigs.workspaceId],
@@ -556,6 +559,7 @@ describe("delete_workspace_data", () => {
       customAgents: 1,
       oauthGrants: 1,
       oauthCodes: 1,
+      studioAttachments: 0,
       buildBatchItems: 1,
       buildSources: 1,
       auditEntries: 1,
