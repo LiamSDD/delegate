@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 
 import { EVERY_RESPONSE } from "../../next.config";
 import { handleContent, handleReport, handleShell, type SiteDeps } from "./handlers";
-import { type PublicPage, type PublicReader } from "./reader";
+import { type LinkAccess, type PublicPage, type PublicReader } from "./reader";
 import { robotsResponse, SHELL_CSP, SHELL_TITLE } from "./site";
 
 const ORIGIN = "https://guest-pages.example";
@@ -39,16 +39,24 @@ function pageFor(spec: ProjectSpec = sampleSpec()): PublicPage {
 
 interface Recorder extends PublicReader {
   reports: { slug: string; reporter: string; reason: string }[];
+  accesses: { slug: string; count: boolean }[];
 }
 
 function reader(
   page: PublicPage | null,
   outcome = { recorded: true, suspended: false, limited: false },
+  access: LinkAccess = { visible: true, counted: false },
 ): Recorder {
   const reports: Recorder["reports"] = [];
+  const accesses: Recorder["accesses"] = [];
   return {
     reports,
+    accesses,
     resolve: (slug) => Promise.resolve(slug === SLUG ? page : null),
+    access(slug, count) {
+      accesses.push({ slug, count });
+      return Promise.resolve(access);
+    },
     report(input) {
       reports.push(input);
       return Promise.resolve(outcome);
@@ -98,6 +106,40 @@ describe("the public origin", () => {
     expect(html).toContain('name="robots" content="noindex');
     expect(html).not.toMatch(/<script/i);
     expect(html).toContain("Deleted in 72 h 0 min");
+  });
+
+  it("counts a view on the shell only, and stops CDN caching while views are counted", async () => {
+    const counting = reader(pageFor(), undefined, { visible: true, counted: true });
+    const shell = await handleShell(get(`/p/${SLUG}`), SLUG, deps(counting));
+    expect(shell.status).toBe(200);
+    expect(shell.headers.get("cache-control")).toBe("no-store");
+    await handleContent(
+      get(`/api/studio/content/${SLUG}/`, { "sec-fetch-dest": "iframe" }),
+      SLUG,
+      undefined,
+      deps(counting),
+    );
+    expect(counting.accesses).toEqual([
+      { slug: SLUG, count: true },
+      { slug: SLUG, count: false },
+    ]);
+  });
+
+  it("answers 404 for a link its owner paused, on the shell and the framed content", async () => {
+    const paused = reader(pageFor(), undefined, { visible: false, counted: false });
+    const shell = await handleShell(get(`/p/${SLUG}`), SLUG, deps(paused));
+    expect(shell.status).toBe(404);
+    expect(shell.headers.get("cache-control")).toBe("no-store");
+    expectPublicHeaders(shell);
+    expect(await shell.text()).toContain("This page is not available");
+    const content = await handleContent(
+      get(`/api/studio/content/${SLUG}/`, { "sec-fetch-dest": "iframe" }),
+      SLUG,
+      undefined,
+      deps(paused),
+    );
+    expect(content.status).toBe(404);
+    expect(content.headers.get("cache-control")).toBe("no-store");
   });
 
   it("answers 404 with noindex for an unknown, expired or taken-down slug and a guessed one", async () => {

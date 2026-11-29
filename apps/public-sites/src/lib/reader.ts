@@ -33,8 +33,16 @@ export interface ReportOutcome {
   limited: boolean;
 }
 
+export interface LinkAccess {
+  visible: boolean;
+  counted: boolean;
+}
+
+export const OPEN_ACCESS: LinkAccess = { visible: true, counted: false };
+
 export interface PublicReader {
   resolve(slug: string): Promise<PublicPage | null>;
+  access(slug: string, count: boolean): Promise<LinkAccess>;
   report(input: {
     slug: string;
     reporter: string;
@@ -66,6 +74,8 @@ const ReportRowSchema = z.object({
 });
 
 const PrivilegeRowSchema = z.object({ wide: z.boolean() });
+
+const AccessRowSchema = z.object({ visible: z.boolean(), counted: z.boolean() });
 
 const EmbedRowSchema = z.object({
   embed_id: z.uuid(),
@@ -157,6 +167,12 @@ export function createSqlReader(query: Query): PublicReader {
       await narrow();
       const rows = await query("select * from resolve_public_link($1)", [slug]);
       return rows.length === 0 ? null : parseResolvedRow(rows[0]);
+    },
+    async access(slug, count) {
+      await narrow();
+      const rows = await query("select * from studio_link_access($1, $2)", [slug, count]);
+      const parsed = AccessRowSchema.safeParse(rows[0]);
+      return parsed.success ? parsed.data : OPEN_ACCESS;
     },
     async report(input) {
       await narrow();

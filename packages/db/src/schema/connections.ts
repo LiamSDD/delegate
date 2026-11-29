@@ -166,6 +166,7 @@ export const workspaceSettings = pgTable(
     autoApprovePlans: boolean("auto_approve_plans").notNull().default(false),
     preapprovedTools: jsonb("preapproved_tools").$type<StoredPreapproval[]>().notNull().default([]),
     runsPausedAt: timestamp("runs_paused_at", { withTimezone: true }),
+    instructions: text("instructions").notNull().default(""),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -173,6 +174,7 @@ export const workspaceSettings = pgTable(
       "workspace_settings_preapproved_is_array",
       sql`jsonb_typeof(${t.preapprovedTools}) = 'array'`,
     ),
+    check("workspace_settings_instructions_length", sql`char_length(${t.instructions}) <= 4000`),
     ...tenantPolicies("workspace_settings", t.workspaceId, {
       select: readers,
       insert: admins,

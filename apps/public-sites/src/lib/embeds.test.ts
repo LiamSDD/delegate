@@ -57,6 +57,7 @@ function reader(embeds: ResolvedEmbed[] = [ACTIVE], files: BuildFile[] = FILES):
   return {
     reads,
     resolve: () => Promise.resolve(null),
+    access: () => Promise.resolve({ visible: true, counted: false }),
     report: () => Promise.resolve({ recorded: false, suspended: false, limited: false }),
     resolveEmbed: (id) => Promise.resolve(embeds.find((embed) => embed.embedId === id) ?? null),
     readEmbedFile(id, path) {

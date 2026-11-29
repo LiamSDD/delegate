@@ -176,6 +176,13 @@
       "when": 1795696844165,
       "tag": "0032_public_reader_login",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795696844172,
+      "tag": "0039_studio_settings",
+      "breakpoints": true
     }
   ]
 }

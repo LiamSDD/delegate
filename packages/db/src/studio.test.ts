@@ -328,6 +328,8 @@ describe("studio tables mirror the contracts", () => {
       "studio_denied_identities",
       "studio_embed_snapshots",
       "studio_embeds",
+      "studio_page_views",
+      "studio_project_settings",
       "studio_projects",
       "studio_public_links",
       "studio_public_reports",
@@ -336,6 +338,7 @@ describe("studio tables mirror the contracts", () => {
       "studio_sandbox_cpu",
       "studio_totals",
       "studio_usage",
+      "studio_version_bookmarks",
       "studio_versions",
     ]);
     for (const row of rows)
