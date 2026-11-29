@@ -303,7 +303,17 @@ export function ShipPanel({
         <Alert message={exportState.message} />
       </Section>
 
-      {sharing ? (
+      {sharing && publicLinks && project.publications.length > 0 ? (
+        <Section
+          id={`${ids}-earlier`}
+          title="Earlier share links"
+          description="Links made before public links existed. They stay live until they expire or you take them down."
+        >
+          <LiveLinks projectId={projectId} publications={project.publications} origin={origin} />
+        </Section>
+      ) : null}
+
+      {sharing && !publicLinks ? (
         <Section id={`${ids}-share`} title="Share link" description={SHIP_PANEL_COPY.shareIntro}>
           {!connected ? (
             <GithubNotice text={STUDIO_COPY.shareNeedsGithub} />

@@ -107,6 +107,28 @@ export function UserMessage({
   );
 }
 
+export function SystemLine({
+  children,
+  time,
+  timeTitle,
+}: {
+  children: ReactNode;
+  time?: string | null;
+  timeTitle?: string;
+}) {
+  return (
+    <p className="flex min-w-0 items-center gap-2 text-xs text-text-muted">
+      <span aria-hidden="true" className="h-px w-4 shrink-0 bg-border" />
+      <span className="min-w-0 text-pretty">{children}</span>
+      {time === undefined || time === null ? null : (
+        <span title={timeTitle} className="shrink-0 text-text-subtle tabular">
+          {time}
+        </span>
+      )}
+    </p>
+  );
+}
+
 export function AssistantMessage({
   children,
   actions,

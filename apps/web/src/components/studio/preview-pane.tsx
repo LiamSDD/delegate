@@ -187,6 +187,8 @@ export function PreviewPane({
   notices,
   draftBar,
   reloadKey = 0,
+  footer,
+  badge,
 }: {
   bundle: PreviewBundle | null;
   path: string;
@@ -203,6 +205,8 @@ export function PreviewPane({
   notices: ReactNode;
   draftBar: ReactNode;
   reloadKey?: number;
+  footer?: ReactNode;
+  badge?: ReactNode;
 }) {
   const source: FrameSource | null = bundle === null ? null : { mode: "preview", bundle };
   return (
@@ -219,8 +223,14 @@ export function PreviewPane({
           selectable={selectMode}
           {...(highlight === null ? {} : { highlight })}
           onMessage={onMessage}
+          errorBanner={footer === undefined}
           className="min-h-0 flex-1 rounded-none border-0"
         />
+        {badge === undefined ? null : (
+          <div className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2 animate-pop-in">
+            {badge}
+          </div>
+        )}
         <div
           role="group"
           aria-label="Preview tools"
@@ -258,6 +268,7 @@ export function PreviewPane({
           </ToolButton>
         </div>
       </div>
+      {footer}
     </div>
   );
 }

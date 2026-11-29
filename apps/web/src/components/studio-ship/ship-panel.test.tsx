@@ -44,7 +44,43 @@ describe("Ship tab", () => {
       );
       expect(html).toContain(">Public link<");
       expect(html).not.toMatch(/\bguests?\b|\bdemo\b/i);
+      expect(html).not.toContain(">Share link<");
+      expect(html).not.toContain(STUDIO_COPY.shareNeedsGithub);
+      expect(html).not.toContain("Earlier share links");
     }
+  });
+
+  it("keeps earlier GitHub share links manageable once public links are on", () => {
+    const html = renderToString(
+      <ShipPanel
+        project={project("octocat", [
+          {
+            id: "33333333-3333-4333-8333-000000000002",
+            projectId: PROJECT,
+            versionId: VERSION,
+            slug: SLUG,
+            status: "live",
+            specHash: "a".repeat(64),
+            outputHash: "b".repeat(64),
+            kitVersion: "1.0.0",
+            runId: "66666666-6666-4666-8666-000000000002",
+            publishedByGithubLogin: "octocat",
+            reports: 0,
+            createdAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+            suspendedReason: null,
+          },
+        ])}
+        version={version}
+        sharing
+        pullRequests={false}
+        publicLinks
+      />,
+    );
+    expect(html).toContain("Earlier share links");
+    expect(html).toContain(`/s/${SLUG}`);
+    expect(html).toContain("Revoke");
+    expect(html).not.toContain("Review and share");
   });
 
   it("offers download and StackBlitz to everyone, and says a share link on this site needs GitHub", () => {

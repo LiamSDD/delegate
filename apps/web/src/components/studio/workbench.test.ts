@@ -12,17 +12,24 @@ import type { LiveBuild } from "@/lib/studio/live-build";
 import {
   FAKE_CATALOGUE,
   FIXTURE_NOW,
+  FIXTURE_RUN_CREATE,
   FIXTURE_V0,
   FIXTURE_V1,
   projectFixture,
 } from "@/lib/studio/testing/fixtures";
-import { changeGate, threadEntries, versionAllowance } from "@/lib/studio/workbench-model";
+import {
+  changeGate,
+  headMoves,
+  honestStates,
+  threadEntries,
+  versionAllowance,
+} from "@/lib/studio/workbench-model";
 
 import { CsvPreviewCard } from "./csv-preview";
 import { DraftBar, EditPanel } from "./edit-panel";
-import { ChecksTab, FilesTab, TraceTab } from "./inspect-tabs";
+import { ChecksTab, TraceTab } from "./inspect-tabs";
 import { LiveBuildView } from "./live-build-panel";
-import { ChangeComposer, ThreadPanel } from "./thread-panel";
+import { ChangeComposer, lastUserText, ThreadPanel } from "./thread-panel";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));
 
@@ -51,15 +58,87 @@ describe("workbench screens render from the API's data only", () => {
     expect(markup).toContain("gate fails");
   });
 
-  it("Files: the manifest with sizes and hashes, diffed against the parent version", () => {
-    const markup = text(html(createElement(FilesTab, { version: v1, parent: v0 })));
-    expect(markup).toContain("index.html");
-    expect(markup).toContain(v1?.manifest.files[0]?.sha256.slice(0, 12) ?? "missing");
-    expect(markup).toContain("compared with v0");
-    expect(markup).toMatch(/>changed</);
-    expect(text(html(createElement(FilesTab, { version: v0, parent: "none" })))).toContain(
-      "first version",
+  it("Thread: shows the person's own request, never the version label, and Edit resends it", () => {
+    const brief = "A site for my dog-walking business in Leeds, warm and friendly";
+    const edited: string[] = [];
+    const withRequests: ProjectView = {
+      ...view,
+      requests: [{ runId: FIXTURE_RUN_CREATE, kind: "create", text: brief }],
+    };
+    const entries = threadEntries(withRequests);
+    const markup = text(
+      html(
+        createElement(ThreadPanel, {
+          entries,
+          selectedId: FIXTURE_V1,
+          now: FIXTURE_NOW,
+          onSelect: () => undefined,
+          onCompare: () => undefined,
+          onRestore: () => undefined,
+          restoring: null,
+          canRestore: true,
+          live: null,
+          children: null,
+          onEditMessage: (value: string) => {
+            edited.push(value);
+          },
+        }),
+      ),
     );
+    expect(markup).toContain(brief);
+    expect(markup.split(brief)).toHaveLength(2);
+    expect(markup).not.toContain("First build from your description");
+    expect(lastUserText(entries, [])).toBe(brief);
+    expect(lastUserText(entries, [], "Make it blue")).toBe("Make it blue");
+  });
+
+  it("Thread: a restore is a neutral line with the source version's badge, never 'Built without a model'", () => {
+    const restoreRun = "77777777-7777-4777-8777-777777777777";
+    const v1Version = view.versions.find((version) => version.id === FIXTURE_V1);
+    const v0Version = view.versions.find((version) => version.id === FIXTURE_V0);
+    if (v1Version === undefined || v0Version === undefined) throw new Error("fixture versions");
+    const restored = {
+      ...v0Version,
+      id: "88888888-8888-4888-8888-888888888888",
+      number: 2,
+      parentVersionId: FIXTURE_V1,
+      runId: restoreRun,
+      label: "Restored v0",
+      mode: "fallback" as const,
+      status: "checked" as const,
+      createdAt: new Date(FIXTURE_NOW).toISOString(),
+    };
+    const target: ProjectView = {
+      ...view,
+      head: restored,
+      versions: [...view.versions, restored],
+      requests: [{ runId: restoreRun, kind: "restore", fromVersionId: FIXTURE_V0 }],
+    };
+    const entries = threadEntries(target);
+    const markup = text(
+      html(
+        createElement(ThreadPanel, {
+          entries,
+          selectedId: restored.id,
+          now: FIXTURE_NOW,
+          onSelect: () => undefined,
+          onCompare: () => undefined,
+          onRestore: () => undefined,
+          restoring: null,
+          canRestore: true,
+          live: null,
+          children: null,
+          onEditMessage: () => undefined,
+        }),
+      ),
+    );
+    expect(markup).toContain("Restored v0 as v2");
+    expect(markup).toContain("Restored from v0");
+    expect(markup).not.toContain(STUDIO_COPY.fallback.badge);
+    expect(honestStates(target, null, FIXTURE_NOW).map((state) => state.body)).not.toContain(
+      STUDIO_COPY.fallback.body,
+    );
+    expect(headMoves(target)).toMatchObject({ undo: { id: FIXTURE_V1 }, redo: null });
   });
 
   it("Trace: links to the run page and the trace", () => {
@@ -150,6 +229,7 @@ describe("workbench screens render from the API's data only", () => {
           kind: "fill",
           source: "default",
           target: "home/proof",
+          label: "Testimonials on Home",
           failures: 3,
           servedBy: null,
         },
@@ -164,7 +244,9 @@ describe("workbench screens render from the API's data only", () => {
     expect(markup).toContain(STUDIO_COPY.continuing);
     expect(markup).toMatch(/5<\/span> of 9 blocks/);
     expect(markup).toContain("3 by a model · 2 by code");
-    expect(markup).toContain("home/proof · 3 retries");
+    expect(markup).toContain("Testimonials on Home");
+    expect(markup).toContain(" · 3 retries");
+    expect(markup).not.toContain("home/proof");
     expect(markup).toContain("2 model fallbacks so far");
   });
 
@@ -185,7 +267,10 @@ describe("workbench screens render from the API's data only", () => {
     );
     expect(panel).toContain("Headline");
     expect(panel).toContain("Button label");
-    expect(panel).not.toContain("Button target");
+    expect(panel).toContain("Button target");
+    expect(panel).toContain("A page of this site, an https:// address, mailto: or tel:.");
+    expect(panel).toContain("Layout");
+    expect(panel).toContain("Icon 1");
     expect(panel).toContain("Paper (light)");
     draft = draftReducer(draft, {
       type: "set_text",

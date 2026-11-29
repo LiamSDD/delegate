@@ -70,6 +70,7 @@ export function LiveBuildPanel({
   onCommitted,
   onSettled,
   onFocusBlock,
+  onProgress,
 }: {
   runId: string;
   base: ProjectSpec | null;
@@ -80,6 +81,7 @@ export function LiveBuildPanel({
     result: { runId: string; summary: string | null; committed: boolean },
   ) => void;
   onFocusBlock?: (target: BlockTarget) => void;
+  onProgress?: (settled: number) => void;
 }) {
   const { events, stream } = useRunStream(runId);
   const [frozen, setFrozen] = useState<ProjectSpec | null>(base);
@@ -87,6 +89,14 @@ export function LiveBuildPanel({
   const build = useMemo(() => liveBuild(events, frozen), [events, frozen]);
   const committed = useRef<string | null>(null);
   const settled = useRef(false);
+  const progress = useRef(onProgress);
+  useEffect(() => {
+    progress.current = onProgress;
+  });
+  const landed = build.units.settled;
+  useEffect(() => {
+    progress.current?.(landed);
+  }, [landed]);
 
   useEffect(() => {
     const versionId = build.version?.versionId ?? null;
@@ -273,12 +283,16 @@ function FillDetail({
             const target = parseTarget(unit.target);
             const label = (
               <>
-                <span className="min-w-0 flex-1 truncate font-mono text-2xs text-text-muted">
-                  {unit.target ?? "project"}
-                  {unit.failures > 0 ? ` · ${String(unit.failures)} retries` : ""}
+                <span className="min-w-0 flex-1 truncate text-xs text-text-muted">
+                  {unit.label}
+                  {unit.failures > 0 ? (
+                    <span className="text-text-subtle">
+                      {` · ${String(unit.failures)} ${unit.failures === 1 ? "retry" : "retries"}`}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="shrink-0 text-2xs text-text-subtle">
-                  {unit.kind} by {SOURCE_LABEL[unit.source]}
+                  by {SOURCE_LABEL[unit.source]}
                 </span>
               </>
             );
