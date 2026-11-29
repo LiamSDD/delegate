@@ -46,6 +46,7 @@ import {
 import { authenticateBearer, hasBearer } from "../api-tokens";
 import type { AppDatabase } from "../db";
 import { executeRun } from "../execute-run";
+import { type AgentRunOrigin, agentRunSettled, agentRunStarted } from "../flows/agent-events";
 import { createDbLease } from "../leases";
 import { siteOrigin } from "../origin";
 import { createRunRecord, type RunContext } from "../runs";
@@ -303,6 +304,7 @@ async function scheduleRun(
   run: ScheduledRun,
   deps: ApiDeps,
   onCreated?: (ctx: RunContext) => Promise<void>,
+  onSettled?: (ctx: RunContext) => Promise<void>,
 ): Promise<string> {
   const runner = deps.runner();
   const { runId } = await createRunRecord(app, session, {
@@ -335,6 +337,7 @@ async function scheduleRun(
       customAgent: customAgentDeps(app, session, deps),
       ...(connections === undefined ? {} : { connections }),
       ...(runner.execution === "live" ? { lease: createDbLease(app, ctx) } : {}),
+      ...(onSettled === undefined ? {} : { onSettled: () => onSettled(ctx) }),
     }),
   );
   return runId;
@@ -350,6 +353,7 @@ export async function startAgentRun(
   options: {
     quota: "session" | "trigger";
     onCreated?: (ctx: RunContext) => Promise<void>;
+    origin?: AgentRunOrigin;
   } = { quota: "session" },
 ): Promise<StartRunResult> {
   if ((await readRunsPaused(app, session)) !== null)
@@ -360,13 +364,16 @@ export async function startAgentRun(
       : limitsOf(deps).triggers.take(session.workspaceId);
   if (!quota.ok) return busy(headers, quota.retryAfterMs);
   const input = agentRunInput(agent, request);
+  const origin = options.origin ?? "chat";
   const runId = await scheduleRun(
     app,
     session,
     { missionId: AGENT_MISSION_ID, input, autoApprovePlan: false },
     deps,
     options.onCreated,
+    (ctx) => agentRunSettled(app, session, { agentId: agent.id, runId: ctx.runId, origin }, deps),
   );
+  agentRunStarted(app, session, { agentId: agent.id, runId, message: input.message, origin }, deps);
   return { ok: true, runId };
 }
 
@@ -377,10 +384,11 @@ export async function runAgent(
   body: unknown,
   deps: ApiDeps,
   headers: Record<string, string> = {},
+  origin: AgentRunOrigin = "chat",
 ): Promise<StartRunResult> {
   const request = parsed(RunAgentRequestSchema, body, "message");
   const agent = await readAgent(app, session, ref);
-  return startAgentRun(app, session, agent, request, deps, headers);
+  return startAgentRun(app, session, agent, request, deps, headers, { quota: "session", origin });
 }
 
 function siteToIndex(spec: AgentSpec): string | null {
@@ -709,6 +717,7 @@ export function handleRunAgent(request: Request, ref: string, deps: AgentsDeps):
       await body(request, AGENT_RUN_BODY_MAX_BYTES),
       deps.api,
       headers,
+      hasBearer(request) ? "api" : "chat",
     );
     if (!started.ok) return started.response;
     return json(

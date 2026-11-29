@@ -77,9 +77,7 @@ export async function handleAgentHook(
       body.data,
       deps.api,
       {},
-      {
-        quota: "trigger",
-      },
+      { quota: "trigger", origin: "webhook" },
     );
     if (!started.ok) return started.response;
     return Response.json(
