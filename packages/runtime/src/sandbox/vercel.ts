@@ -44,7 +44,14 @@ export const NETWORK_POLICIES: Record<NetworkPhase, NetworkPolicy> = {
   setup: { allow: [...SOURCE_HOSTS, ...REGISTRY_HOSTS], subnets: { deny: PRIVATE_SUBNETS } },
   work: { allow: [...REGISTRY_HOSTS], subnets: { deny: PRIVATE_SUBNETS } },
   offline: "deny-all",
+  serve: "deny-all",
 };
+
+export function servePolicy(allowHosts: readonly string[]): NetworkPolicy {
+  return allowHosts.length === 0
+    ? NETWORK_POLICIES.serve
+    : { allow: [...allowHosts], subnets: { deny: PRIVATE_SUBNETS } };
+}
 
 const COMMAND_ENV = {
   CI: "1",
@@ -165,8 +172,10 @@ class VercelSandbox implements Sandbox {
     await this.handle.writeFiles([{ path: absolutePath, content }]);
   }
 
-  async setNetwork(phase: NetworkPhase): Promise<void> {
-    await this.handle.update({ networkPolicy: NETWORK_POLICIES[phase] });
+  async setNetwork(phase: NetworkPhase, allowHosts: readonly string[] = []): Promise<void> {
+    await this.handle.update({
+      networkPolicy: phase === "serve" ? servePolicy(allowHosts) : NETWORK_POLICIES[phase],
+    });
   }
 
   async extend(ms: number): Promise<void> {
