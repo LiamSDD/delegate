@@ -1158,7 +1158,7 @@ function ColumnForm({
         onSubmit(draft);
       }}
     >
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor={`${id}-name`} className={labelClass}>
             Name

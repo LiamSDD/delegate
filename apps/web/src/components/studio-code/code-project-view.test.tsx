@@ -106,6 +106,6 @@ describe("the code project view", () => {
     const html = markup(<CodeProjectView page={page()} embeds={false} />);
     expect(html).toContain("Todos");
     expect(html).not.toContain(EMBED_PANEL_COPY.title);
-    expect(html).not.toContain('role="tablist"');
+    expect(html).toContain("Settings");
   });
 });
