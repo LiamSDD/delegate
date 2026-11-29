@@ -110,6 +110,9 @@ describe("live build progress from the event log", () => {
     expect(checked.checks?.summary.failed).toBe(2);
     expect(checked.units).toMatchObject({ settled: 3, model: 2, code: 1, failures: 2 });
     expect(checked.recent[0]?.target).toBe("home/services");
+    expect(checked.recent[0]?.label).toMatch(/ on Home$/);
+    expect(checked.recent[0]?.label).not.toContain("home/services");
+    expect(checked.recent.at(-1)?.label).toBe("Pages and blocks");
   });
 
   it("shows a committed version, a yielded run and a failed run as they are", () => {

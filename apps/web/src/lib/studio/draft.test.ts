@@ -158,4 +158,67 @@ describe("direct-edit draft", () => {
     const request = draftRequest(draft);
     expect(CreateChangeRequestSchema.safeParse(request).success).toBe(true);
   });
+
+  it("sets a form's recipient, a layout and the page's menu entry, and saves them as typed operations", () => {
+    const draft = run(start(), [
+      {
+        type: "set_slot",
+        pageId: "home",
+        blockId: "contact",
+        slot: "recipient",
+        value: "mailto:walks@example.com",
+      },
+      { type: "set_variant", pageId: "home", blockId: "services", variant: "columns" },
+      { type: "set_page", pageId: "home", showInNav: false },
+    ]);
+    const ops = draftOps(draft);
+    expect(ops).toEqual(
+      expect.arrayContaining([
+        {
+          op: "set_slots",
+          pageId: "home",
+          blockId: "contact",
+          slots: { recipient: "mailto:walks@example.com" },
+          source: "user",
+        },
+        { op: "set_variant", pageId: "home", blockId: "services", variant: "columns" },
+        { op: "update_page", pageId: "home", showInNav: false },
+      ]),
+    );
+    expect(CreateChangeRequestSchema.safeParse(draftRequest(draft)).success).toBe(true);
+    expect(rebuilt(draft)).toBe(canonicalJson(draft.working));
+    expect(ops.map((op) => describeOp(op, draft.base))).toEqual(
+      expect.arrayContaining([
+        "Set where the contact form sends messages on Home",
+        "Changed the layout of services to columns on Home",
+        "Hid Home from the menu",
+      ]),
+    );
+  });
+
+  it("refuses a value of another type than the slot holds", () => {
+    const draft = run(start(), [
+      { type: "set_slot", pageId: "home", blockId: "hero", slot: "headline", value: 3 },
+    ]);
+    expect(isDirty(draft)).toBe(false);
+  });
+
+  it("undoes and redoes edits inside the draft, and a new edit clears what can be redone", () => {
+    const first = run(start(), [
+      { type: "set_text", pageId: "home", blockId: "hero", slot: "headline", value: "One" },
+      { type: "set_text", pageId: "home", blockId: "hero", slot: "headline", value: "Two" },
+    ]);
+    const undone = run(first, [{ type: "undo" }]);
+    expect(undone.working.pages[0]?.blocks[0]?.slots.headline).toBe("One");
+    expect(undone.future).toHaveLength(1);
+    const redone = run(undone, [{ type: "redo" }]);
+    expect(redone.working.pages[0]?.blocks[0]?.slots.headline).toBe("Two");
+    const branched = run(undone, [
+      { type: "set_text", pageId: "home", blockId: "hero", slot: "headline", value: "Three" },
+    ]);
+    expect(branched.future).toEqual([]);
+    const back = run(branched, [{ type: "undo" }, { type: "undo" }, { type: "undo" }]);
+    expect(isDirty(back)).toBe(false);
+    expect(run(back, [{ type: "undo" }])).toBe(back);
+  });
 });

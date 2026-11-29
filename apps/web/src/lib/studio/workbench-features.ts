@@ -16,5 +16,6 @@ export function workbenchFeatures(env: Env = process.env): Required<WorkbenchFea
     appUsers: isStudioEnabled(env, "appUsers"),
     appStorage: isStudioEnabled(env, "appStorage"),
     hostedApps: isStudioEnabled(env, "hosting") && isStudioEnabled(env, "hostedApps"),
+    codeTier: isStudioEnabled(env, "codeTier"),
   };
 }

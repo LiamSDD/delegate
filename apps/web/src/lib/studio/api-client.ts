@@ -1,5 +1,10 @@
 import {
   AttachmentUploadedSchema,
+  BrowserProbeReportSchema,
+  DraftPreviewSchema,
+  EnhanceResponseSchema,
+  MoveHeadRequestSchema,
+  VersionFilesSchema,
   BranchProjectRequestSchema,
   ChangeStartedSchema,
   CreateChangeRequestSchema,
@@ -13,6 +18,11 @@ import {
   StudioVersionArtifactSchema,
   VersionViewSchema,
   type AttachmentUploaded,
+  type BrowserProbe,
+  type BrowserProbeReport,
+  type DraftPreview,
+  type EnhanceResponse,
+  type VersionFiles,
   type ChangeStarted,
   type CreateChangeRequest,
   type CreateProjectRequest,
@@ -149,6 +159,18 @@ export interface StudioClient {
   uploadDataset(projectId: string, csv: CsvUpload): Promise<StudioResult<DatasetUploaded>>;
   uploadAttachment(file: File): Promise<StudioResult<AttachmentUploaded>>;
   runUsage(runId: string): Promise<StudioResult<RunUsage>>;
+  reportProbe(
+    projectId: string,
+    versionId: string,
+    probe: BrowserProbe,
+  ): Promise<StudioResult<BrowserProbeReport>>;
+  moveHead(
+    projectId: string,
+    move: { versionId: string; expectedHeadId: string },
+  ): Promise<StudioResult<ProjectView>>;
+  draft(projectId: string, runId: string): Promise<StudioResult<DraftPreview>>;
+  versionFiles(projectId: string, versionId: string): Promise<StudioResult<VersionFiles>>;
+  enhance(text: string, projectId?: string): Promise<StudioResult<EnhanceResponse>>;
 }
 
 export function createStudioClient(
@@ -209,6 +231,27 @@ export function createStudioClient(
         expect: [201],
       });
     },
+    reportProbe: (projectId, versionId, probe) =>
+      call(fetcher, STUDIO_API.probe(projectId, versionId), BrowserProbeReportSchema, {
+        ...post(probe),
+        expect: [200],
+      }),
+    moveHead: (projectId, move) =>
+      call(fetcher, STUDIO_API.head(projectId), ProjectViewSchema, {
+        ...post(MoveHeadRequestSchema.parse(move)),
+        expect: [200],
+      }),
+    draft: (projectId, runId) =>
+      call(fetcher, STUDIO_API.draft(projectId, runId), DraftPreviewSchema, { expect: [200] }),
+    versionFiles: (projectId, versionId) =>
+      call(fetcher, STUDIO_API.files(projectId, versionId), VersionFilesSchema, {
+        expect: [200],
+      }),
+    enhance: (text, projectId) =>
+      call(fetcher, STUDIO_API.enhance, EnhanceResponseSchema, {
+        ...post({ text, ...(projectId === undefined ? {} : { projectId }) }),
+        expect: [200],
+      }),
     runUsage: async (runId) => {
       const result = await call(fetcher, `/api/runs/${runId}?view=1`, RunViewUsageSchema, {
         expect: [200],
