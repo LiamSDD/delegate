@@ -15,6 +15,7 @@ export type CommandId =
   | "agent-reset"
   | "agent-copy-embed"
   | "go-studio"
+  | "go-projects"
   | "new-project";
 
 export interface CommandDefinition {
@@ -35,8 +36,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
     id: "new-project",
     group: "Actions",
     label: "New project",
-    keywords: ["studio", "build", "site", "website", "app"],
-    href: "/studio",
+    keywords: ["studio", "build", "site", "website", "app", "home"],
+    href: "/",
     feature: "studio",
   },
   {
@@ -73,10 +74,18 @@ export const COMMANDS: readonly CommandDefinition[] = [
     scope: ASSISTANT_PAGE,
   },
   {
+    id: "go-projects",
+    group: "Navigate",
+    label: "Go to Projects",
+    keywords: ["projects", "sites", "apps", "builds"],
+    href: "/projects",
+    feature: "studio",
+  },
+  {
     id: "go-studio",
     group: "Navigate",
     label: "Go to Studio",
-    keywords: ["projects", "sites", "apps", "build"],
+    keywords: ["goal", "audit", "x-ray", "mission"],
     href: "/studio",
     feature: "studio",
   },

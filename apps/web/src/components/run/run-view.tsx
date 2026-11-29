@@ -93,7 +93,7 @@ function Skeleton({
         eyebrow={
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-text-muted">{missionLabel(missionId)}</span>
-            <span aria-hidden="true" className="skeleton h-5 w-20 rounded-full" />
+            <span aria-hidden="true" className="skeleton h-5 w-20" />
             {simulated ? <span className="badge badge-warning">Simulated</span> : null}
           </span>
         }
@@ -119,8 +119,8 @@ function Skeleton({
           <div className={cn("card col-span-full flex flex-col gap-2", METRIC_CARD)}>
             <span className="skeleton h-3.5 w-14" />
             <span className="flex gap-1.5">
-              <span className="skeleton h-5.5 w-40 rounded-full" />
-              <span className="skeleton h-5.5 w-32 rounded-full" />
+              <span className="skeleton h-5.5 w-40" />
+              <span className="skeleton h-5.5 w-32" />
             </span>
           </div>
         </div>
@@ -440,7 +440,7 @@ export function RunView({
               aria-labelledby="tab-plan"
               data-print="hide"
               className={cn(
-                "min-w-0",
+                "min-w-0 animate-fade-in",
                 pendingPlan === null && tab === "plan" ? "block" : "hidden",
                 pendingPlan === null && "@2xl:block",
               )}
@@ -459,7 +459,7 @@ export function RunView({
               aria-labelledby="tab-activity"
               data-print="hide"
               className={cn(
-                "min-w-0",
+                "min-w-0 animate-fade-in",
                 tab === "activity" ? "block" : "hidden",
                 pendingPlan === null && "@2xl:block",
               )}
@@ -478,7 +478,7 @@ export function RunView({
               data-print="full"
               className={cn(
                 tab === "brief" ? "block" : "hidden",
-                "min-w-0 flex-col gap-6 @2xl:col-span-2 @2xl:flex",
+                "min-w-0 animate-fade-in flex-col gap-6 @2xl:col-span-2 @2xl:flex",
                 pendingPlan === null &&
                   "@5xl:col-span-1 @5xl:col-start-2 @5xl:row-span-2 @5xl:row-start-1",
                 tab === "brief" && "flex",

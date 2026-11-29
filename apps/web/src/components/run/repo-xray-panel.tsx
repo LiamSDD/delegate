@@ -1,7 +1,7 @@
 "use client";
 
 import type { Citation, RepoXray, RunEvent } from "@delegate/runtime";
-import { Check, Copy, FileWarning } from "lucide-react";
+import { ArrowRight, Check, Copy, FileWarning } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import {
@@ -113,7 +113,7 @@ function ModuleMap({ diagram }: { diagram: RepoXrayDiagram }) {
                         key={target.module}
                         className="flex items-center gap-1 font-mono text-2xs text-text-muted"
                       >
-                        <span aria-hidden="true">→</span>
+                        <ArrowRight className="size-3 shrink-0" aria-hidden="true" />
                         <span className="sr-only">imports</span>
                         <span className="truncate" title={target.module}>
                           {target.module}
@@ -237,7 +237,7 @@ function Improvements({ xray, ship }: { xray: RepoXray; ship: ShipContext }) {
         <li key={improvement.id} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex min-w-0 items-start gap-2.5">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-2xs font-medium text-ink-fg tabular">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-ink text-2xs font-medium text-ink-fg tabular">
                 {improvement.rank}
               </span>
               <h4 className="title-card pt-0.5">{improvement.title}</h4>
@@ -293,7 +293,7 @@ function Improvements({ xray, ship }: { xray: RepoXray; ship: ShipContext }) {
 function Deliverable({ xray, ship }: { xray: RepoXray; ship: ShipContext }) {
   const responsibilities = xray.modules.filter((module) => module.responsibility !== null);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="stagger flex flex-col gap-4">
       <Overview xray={xray} />
       <Section title="Architecture">
         {xray.architecture.summary.length === 0 ? (

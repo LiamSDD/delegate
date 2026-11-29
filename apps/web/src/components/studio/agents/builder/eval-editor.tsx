@@ -2,7 +2,7 @@
 
 import { AGENT_SPEC_LIMITS, type AgentEvalCase } from "@delegate/runtime";
 
-import { FieldError, ghostButton, inputClass, quietButton, textareaClass } from "./fields";
+import { FieldError, inputClass, quietButton, textareaClass } from "./fields";
 
 function phrases(text: string): string[] {
   return text
@@ -37,12 +37,23 @@ export function EvalEditor({
           return (
             <div
               key={key}
-              className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface-2/40 p-4"
+              className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-border bg-surface-2/40 p-4"
             >
               <div className="flex flex-col gap-1.5">
-                <label htmlFor={`${key}-input`} className="field-label">
-                  {`Check ${String(index + 1)}: message`}
-                </label>
+                <div className="flex min-w-0 items-center justify-between gap-3">
+                  <label htmlFor={`${key}-input`} className="field-label">
+                    {`Check ${String(index + 1)}: message`}
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs -my-1"
+                    onClick={() => {
+                      onChange(evals.filter((_, other) => other !== index));
+                    }}
+                  >
+                    Remove check
+                  </button>
+                </div>
                 <textarea
                   id={`${key}-input`}
                   className={textareaClass}
@@ -85,15 +96,6 @@ export function EvalEditor({
                   />
                 </div>
               </div>
-              <button
-                type="button"
-                className={`${ghostButton} -ml-2 self-start`}
-                onClick={() => {
-                  onChange(evals.filter((_, other) => other !== index));
-                }}
-              >
-                Remove check
-              </button>
             </div>
           );
         })

@@ -276,7 +276,7 @@ function UserList({
       ) : (
         <ul
           aria-label="App users"
-          className="card flex min-w-0 flex-col divide-y divide-border overflow-hidden"
+          className="card stagger flex min-w-0 flex-col divide-y divide-border overflow-hidden"
         >
           {shown.map((user) => (
             <li

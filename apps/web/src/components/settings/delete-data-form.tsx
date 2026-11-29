@@ -70,7 +70,7 @@ export function DeleteDataForm({ phrase, disabled }: { phrase: string; disabled:
     const removed = Object.entries(receipt).filter(([, count]) => count > 0);
     return (
       <SettingsBody divided>
-        <div role="status" className="flex min-w-0 flex-col items-start gap-3">
+        <div role="status" className="flex min-w-0 animate-fade-in flex-col items-start gap-3">
           <p className="title-card">
             Your data is deleted and this browser is signed out of the workspace.
           </p>
@@ -125,7 +125,7 @@ export function DeleteDataForm({ phrase, disabled }: { phrase: string; disabled:
           />
         </div>
         {error === null ? null : (
-          <p role="alert" className={callout.danger}>
+          <p role="alert" className={`animate-fade-in ${callout.danger}`}>
             {error}
           </p>
         )}

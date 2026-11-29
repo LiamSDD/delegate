@@ -22,7 +22,7 @@ export default async function NewStudioAgentPage() {
           </Link>
         }
         title="Build an agent"
-        description="Start from a template or from scratch. Once it is saved you can add files and pages to its knowledge, try it in the test chat and put it on a site."
+        description="Pick a template or start blank. Once saved, you can add files and pages to its knowledge, try it in the test chat and put it on a site."
       />
       <NewAgentBuilder connectors={connectors} triggersEnabled={isAgentTriggersOn()} />
     </PageShell>

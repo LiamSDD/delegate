@@ -53,7 +53,7 @@ export function LinkInterstitial({ link, mode, onClose }: LinkInterstitialProps)
       aria-describedby="studio-link-body"
       onClose={onClose}
       onCancel={onClose}
-      className="dialog m-auto w-[min(32rem,calc(100vw-2rem))] p-0 text-text backdrop:bg-overlay"
+      className="dialog m-auto w-[min(32rem,calc(100vw-2rem))] p-0 text-text backdrop:bg-overlay open:animate-pop-in"
     >
       {link === null || copy === null ? null : (
         <div className="flex flex-col gap-3 p-5 sm:p-6">

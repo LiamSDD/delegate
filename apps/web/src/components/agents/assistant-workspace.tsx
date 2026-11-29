@@ -222,6 +222,7 @@ export function AssistantWorkspace({
     settings: null,
   });
   const passRate = evals?.passRate ?? assistant.passRate ?? null;
+  const [copied, copy] = useCopy();
 
   useEffect(() => {
     const onCommand = (event: Event) => {
@@ -257,18 +258,65 @@ export function AssistantWorkspace({
         }
         title={assistant.name}
         description={assistant.goal}
+        actions={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setPanel("embed");
+                copy(embedSnippet(origin, assistant.id));
+              }}
+            >
+              {copied ? (
+                <Check className="text-success" aria-hidden="true" />
+              ) : (
+                <Copy aria-hidden="true" />
+              )}
+              {copied ? "Copied" : "Copy embed"}
+            </button>
+            <a
+              href={`/embed/${assistant.id}`}
+              target="_blank"
+              rel="noopener"
+              className="btn btn-ghost"
+            >
+              Preview
+              <ArrowUpRight aria-hidden="true" />
+            </a>
+          </>
+        }
         meta={
           <>
             <span
-              className={`badge ${
-                passRate === null ? "" : passRate >= 0.85 ? "badge-success" : "badge-warning"
-              }`}
+              className={
+                assistant.status === "ready" ? "badge badge-success" : "badge badge-warning"
+              }
             >
-              evals {passRateLabel(passRate)}
+              {assistant.status === "ready" ? "Ready" : "Draft"}
             </span>
-            {assistant.status === "ready" ? null : (
-              <span className="badge badge-warning">draft</span>
-            )}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <a
+                href={assistant.url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="inline-flex min-w-0 items-center gap-0.5 transition-colors hover:text-text"
+              >
+                <span className="break-all">{hostOf(assistant.url)}</span>
+                <ArrowUpRight className="size-3 shrink-0" aria-hidden="true" />
+              </a>
+              <span aria-hidden="true">·</span>
+              <span>
+                Built from run{" "}
+                <Link
+                  href={`/runs/${runId}`}
+                  className="font-mono text-text-muted underline decoration-border-strong underline-offset-4 transition-colors hover:text-text"
+                >
+                  {runId.slice(0, 8)}
+                </Link>
+                {runFinished ? "" : " · still running"}
+              </span>
+            </span>
           </>
         }
       />
@@ -277,29 +325,11 @@ export function AssistantWorkspace({
           <Stat key={item.label} label={item.label} value={item.value} />
         ))}
         <Stat
-          label="company"
-          value={
-            <a
-              href={assistant.url}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className="flex min-w-0 items-center gap-1 transition-colors hover:text-accent"
-            >
-              <span className="truncate">{hostOf(assistant.url)}</span>
-              <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
-            </a>
-          }
-        />
-        <Stat
-          label={`built from run${runFinished ? "" : " · still running"}`}
-          value={
-            <Link
-              href={`/runs/${runId}`}
-              className="font-mono underline decoration-border-strong underline-offset-4 transition-colors hover:text-accent"
-            >
-              {runId.slice(0, 8)}
-            </Link>
-          }
+          label="eval pass rate"
+          value={passRateLabel(passRate)}
+          {...(evals === null
+            ? {}
+            : { hint: `${String(evals.passed)} of ${String(evals.total)} cases` })}
         />
       </div>
 
@@ -319,7 +349,7 @@ export function AssistantWorkspace({
           </section>
 
           <aside className="flex min-w-0 flex-col gap-4">
-            <div role="tablist" aria-label="Assistant details" className="tablist self-start">
+            <div role="tablist" aria-label="Assistant details" className="tablist w-fit min-w-0">
               {PANELS.map((item, index) => (
                 <button
                   key={item.id}
@@ -354,7 +384,7 @@ export function AssistantWorkspace({
                 role="tabpanel"
                 aria-labelledby={`agent-tab-${item.id}`}
                 hidden={panel !== item.id}
-                className="min-w-0"
+                className="min-w-0 motion-safe:animate-fade-in"
               >
                 {item.id === "embed" ? <EmbedPanel assistant={assistant} origin={origin} /> : null}
                 {item.id === "evals" ? <EvalResults evals={evals} running={!runFinished} /> : null}

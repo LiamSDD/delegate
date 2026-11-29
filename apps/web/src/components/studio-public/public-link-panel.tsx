@@ -272,7 +272,7 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
         <div className="skeleton h-3.5 w-2/3" />
         <div className="flex gap-2">
           {[0, 1, 2].map((step) => (
-            <div key={step} className="skeleton h-5 w-20 rounded-full" />
+            <div key={step} className="skeleton h-5 w-20" />
           ))}
         </div>
         <div className="skeleton h-8 w-36 rounded-md" />
@@ -326,7 +326,7 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
       {phase.kind === "error" ? (
         <p
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
+          className="animate-fade-in rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
         >
           {phase.message}
         </p>
@@ -354,7 +354,10 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
       ) : null}
 
       {run?.state === "scanning" || run?.state === "publishing" ? (
-        <p aria-live="polite" className="flex items-start gap-2 text-sm text-text-muted">
+        <p
+          aria-live="polite"
+          className="flex animate-fade-in items-start gap-2 text-sm text-text-muted"
+        >
           <span
             aria-hidden="true"
             className="mt-2 size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
@@ -366,7 +369,7 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
       ) : null}
 
       {run?.state === "awaiting_approval" && run.approval !== null ? (
-        <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft p-3">
+        <div className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft p-3">
           <p className="text-sm font-medium text-text">
             The safety scan found nothing. Approve these exact pages?
           </p>
@@ -414,7 +417,7 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
       ) : null}
 
       {run?.state === "blocked" || run?.state === "private" || run?.state === "failed" ? (
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 animate-fade-in flex-col gap-3">
           <p role="status" className="text-sm break-words text-text">
             {run.error?.message}
           </p>
@@ -434,7 +437,7 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
       ) : null}
 
       {run?.state === "published" && run.link !== null ? (
-        <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-success/30 bg-success-soft p-3">
+        <div className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-success/30 bg-success-soft p-3">
           <p className="text-sm font-medium text-success">
             Live. {expiryLabel(run.link.expiresAt, now)}.
           </p>

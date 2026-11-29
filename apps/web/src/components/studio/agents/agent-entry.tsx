@@ -1,6 +1,7 @@
 "use client";
 
 import { AgentListSchema } from "@delegate/sdk/contract";
+import { Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -19,6 +20,7 @@ export interface AgentRow {
   description: string;
   version: number;
   shared: boolean;
+  model?: string;
   updatedAt?: string;
 }
 
@@ -34,11 +36,13 @@ function initials(name: string): string {
   return letters === "" ? "A" : letters.toUpperCase();
 }
 
-function AgentInitials({ name }: { name: string }) {
+export function AgentAvatar({ name, size = "md" }: { name: string; size?: "sm" | "md" }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-medium text-text-muted ring-1 ring-border"
+      className={`flex shrink-0 items-center justify-center rounded-lg bg-surface-2 font-medium text-text ring-1 ring-border ring-inset ${
+        size === "sm" ? "size-8 text-xs" : "size-10 text-sm"
+      }`}
     >
       {initials(name)}
     </span>
@@ -47,35 +51,48 @@ function AgentInitials({ name }: { name: string }) {
 
 export function AgentRows({ agents }: { agents: readonly AgentRow[] }) {
   return (
-    <ul className="auto-grid [--auto-grid-min:16rem]">
+    <ul className="auto-grid [--auto-grid-min:17rem]">
       {agents.map((agent) => (
         <li key={agent.id} className="min-w-0">
           <Link
             href={agentPath(agent.id)}
-            className="card card-interactive flex h-full min-w-0 flex-col gap-3 p-4"
+            className="card card-interactive flex h-full min-w-0 flex-col gap-3 p-4 -outline-offset-2 focus-visible:rounded-lg"
           >
             <span className="flex min-w-0 items-start gap-3">
-              <AgentInitials name={agent.name} />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <AgentAvatar name={agent.name} />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
                 <span className="title-card truncate">{agent.name}</span>
                 <code className="truncate text-xs text-text-subtle">{agent.slug}</code>
               </span>
-            </span>
-            {agent.description === "" ? null : (
-              <span className="line-clamp-2 text-sm text-pretty break-words text-text-muted">
-                {agent.description}
+              <span className={agent.shared ? "badge badge-success" : "badge"}>
+                {agent.shared ? "Public" : "Private"}
               </span>
-            )}
-            <span className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5 pt-1">
-              {agent.shared ? <span className="badge badge-success">Public</span> : null}
-              <span className="badge">{`v${String(agent.version)}`}</span>
+            </span>
+            <span
+              className={`line-clamp-2 min-h-[2lh] text-sm text-pretty break-words ${
+                agent.description === "" ? "text-text-subtle" : "text-text-muted"
+              }`}
+            >
+              {agent.description === "" ? "No description yet." : agent.description}
+            </span>
+            <span className="mt-auto flex min-w-0 items-center gap-1.5 border-t border-border pt-3 text-xs text-text-subtle tabular">
+              <span className="shrink-0">{`v${String(agent.version)}`}</span>
+              {agent.model === undefined ? null : (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="min-w-0 truncate">{agent.model}</span>
+                </>
+              )}
               {agent.updatedAt === undefined ? null : (
-                <span className="ml-auto text-xs text-text-subtle tabular">
-                  Updated{" "}
-                  <time dateTime={agent.updatedAt}>
-                    {updatedFormat.format(new Date(agent.updatedAt))}
-                  </time>
-                </span>
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="shrink-0">
+                    Updated{" "}
+                    <time dateTime={agent.updatedAt}>
+                      {updatedFormat.format(new Date(agent.updatedAt))}
+                    </time>
+                  </span>
+                </>
               )}
             </span>
           </Link>
@@ -87,18 +104,21 @@ export function AgentRows({ agents }: { agents: readonly AgentRow[] }) {
 
 function AgentCardsLoading() {
   return (
-    <ul aria-hidden="true" className="auto-grid [--auto-grid-min:16rem]">
+    <ul aria-hidden="true" className="auto-grid [--auto-grid-min:17rem]">
       {[0, 1, 2].map((card) => (
         <li key={card} className="card flex flex-col gap-3 p-4">
           <span className="flex items-start gap-3">
-            <span className="skeleton size-9 shrink-0 rounded-full" />
-            <span className="flex flex-1 flex-col gap-1.5">
+            <span className="skeleton size-10 shrink-0 rounded-lg" />
+            <span className="flex flex-1 flex-col gap-1.5 pt-0.5">
               <span className="skeleton h-4 w-32 max-w-full" />
               <span className="skeleton h-3 w-20 max-w-full" />
             </span>
           </span>
-          <span className="skeleton h-3 w-full" />
-          <span className="skeleton h-5 w-10" />
+          <span className="flex flex-col gap-1.5">
+            <span className="skeleton h-3.5 w-full" />
+            <span className="skeleton h-3.5 w-2/3" />
+          </span>
+          <span className="skeleton mt-1 h-3 w-40 max-w-full" />
         </li>
       ))}
     </ul>
@@ -126,6 +146,7 @@ export function StudioAgentsSection() {
             description: agent.description,
             version: agent.version,
             shared: agent.spec.share?.public === true,
+            model: agent.spec.model?.kind === "own" ? agent.spec.model.model : "Free models",
             updatedAt: agent.updatedAt,
           })),
         } as const;
@@ -162,10 +183,10 @@ export function StudioAgentsSection() {
       ) : loaded.agents.length === 0 ? (
         <EmptyState
           title="No agents yet"
-          description="An agent answers on your site, in an app or over the API with its own identity, knowledge and memory."
+          description="An agent answers from your knowledge on your site, in chat and over the API."
           action={
             <Link href="/studio/agents/new" className="btn btn-secondary btn-sm">
-              Build one
+              New agent
             </Link>
           }
         />
@@ -190,7 +211,7 @@ export function ImportAgent() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: keyof typeof toneClass; text: string } | null>(null);
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className="relative flex">
       <input
         ref={input}
         id="agent-import-file"
@@ -236,12 +257,17 @@ export function ImportAgent() {
         type="button"
         className="btn btn-secondary"
         disabled={busy}
+        title="Import an .agent.json file exported from a workspace"
         onClick={() => input.current?.click()}
       >
-        {busy ? "Importing…" : "Import an agent file"}
+        <Upload aria-hidden="true" />
+        {busy ? "Importing…" : "Import"}
       </button>
       {notice === null ? null : (
-        <p className={`${noticeClass} ${toneClass[notice.tone]}`} role="status">
+        <p
+          className={`${noticeClass} ${toneClass[notice.tone]} absolute top-full left-0 z-20 mt-2 w-72 md:right-0 md:left-auto max-w-[calc(100vw-2rem)] animate-pop-in shadow-md`}
+          role="status"
+        >
           {notice.text}
         </p>
       )}

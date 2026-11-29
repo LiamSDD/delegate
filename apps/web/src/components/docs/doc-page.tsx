@@ -89,7 +89,7 @@ export function DocPage({ doc, registry }: { doc: LoadedDoc; registry: DocsRegis
                   aria-hidden="true"
                 />
               </summary>
-              <ul className="border-t border-border px-4 py-2.5">
+              <ul className="animate-fade-in border-t border-border px-4 py-2.5">
                 {toc.map((heading) => (
                   <li key={heading.id}>
                     <a
@@ -133,7 +133,7 @@ export function DocPage({ doc, registry }: { doc: LoadedDoc; registry: DocsRegis
         {hasToc ? (
           <aside
             data-print="hide"
-            className="sticky top-[var(--docs-top)] hidden max-h-[calc(100dvh-var(--docs-top))] self-start overflow-y-auto overscroll-contain pt-1 pb-8 @3xl/doc:block"
+            className="sticky top-[var(--docs-top)] hidden max-h-[calc(100dvh-var(--docs-top)-var(--shell-gap)-2px)] self-start overflow-y-auto overscroll-contain pt-1 pb-8 @3xl/doc:block"
           >
             <DocsToc headings={toc} />
           </aside>

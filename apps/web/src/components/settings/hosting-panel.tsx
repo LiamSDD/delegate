@@ -29,7 +29,7 @@ export function HostingPanel({
         )
       }
     >
-      <SettingsBody>
+      <SettingsBody key={connection === null ? "connect" : "connected"} className="animate-fade-in">
         {!available && connection === null ? (
           <p className="max-w-2xl text-sm text-text-muted text-pretty">{unavailableMessage}</p>
         ) : connection === null ? (

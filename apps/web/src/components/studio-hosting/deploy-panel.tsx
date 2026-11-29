@@ -127,7 +127,7 @@ export function Problem({ message }: { message: string | null }) {
   return (
     <p
       role="alert"
-      className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
+      className="animate-fade-in rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
     >
       {message}
     </p>
@@ -151,7 +151,7 @@ export function PanelSkeleton({ label }: { label: string }) {
         <div key={block} className="card flex flex-col gap-3 p-4">
           <div className="flex items-center justify-between gap-3">
             <div className="skeleton h-4 w-28" />
-            <div className="skeleton h-5 w-14 rounded-full" />
+            <div className="skeleton h-5 w-14" />
           </div>
           <div className="skeleton h-3.5 w-4/5" />
           <div className="skeleton h-8 w-36 rounded-md" />
@@ -239,7 +239,7 @@ function PreviewSection({ tier, projectId }: { tier: HostingTier; projectId: str
     >
       <p className="field-hint text-pretty">{HOSTING_COPY.previewLimits}</p>
       {previewUrl !== null && status === "running" ? (
-        <div className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-border px-3 py-2.5">
+        <div className="flex min-w-0 animate-fade-in flex-col gap-1.5 rounded-lg border border-border px-3 py-2.5">
           <a
             href={previewUrl}
             target="_blank"
@@ -332,7 +332,7 @@ function DeployLogs({
   useEffect(load, [load]);
   usePoll(kind === "build" && isActiveDeploy(current), load);
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="flex min-w-0 animate-fade-in flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label={DEPLOY_PANEL_COPY.logs} className="segmented">
           {(["build", "runtime"] as const).map((entry) => (
@@ -556,7 +556,7 @@ export function DomainsSection({
       {list === null ? null : list.domains.length === 0 ? (
         <EmptyState title={DEPLOY_PANEL_COPY.noDomains} className="py-6" />
       ) : (
-        <ul className="flex min-w-0 flex-col divide-y divide-border rounded-lg border border-border">
+        <ul className="stagger flex min-w-0 flex-col divide-y divide-border rounded-lg border border-border">
           {list.domains.map((domain) => (
             <DomainRow
               key={domain.name}
@@ -621,7 +621,7 @@ function HistorySection({
       ) : (
         <ul
           aria-label={DEPLOY_PANEL_COPY.history}
-          className="flex min-w-0 flex-col divide-y divide-border overflow-hidden rounded-lg border border-border"
+          className="stagger flex min-w-0 flex-col divide-y divide-border overflow-hidden rounded-lg border border-border"
         >
           {deploys.map((deploy) => (
             <li
@@ -715,7 +715,7 @@ function AdvancedHosting({ open, children }: { open: boolean; children: React.Re
         />
         {DEPLOY_PANEL_COPY.advanced}
       </summary>
-      <div className="mt-3 flex min-w-0 flex-col gap-4">{children}</div>
+      <div className="mt-3 flex min-w-0 animate-fade-in flex-col gap-4">{children}</div>
     </details>
   );
 }
@@ -784,7 +784,7 @@ export function DeployPanel({
   const head = state.head;
   const linked = state.target !== null && state.target.providerProjectId !== null;
   return (
-    <div className="@container flex min-w-0 flex-col gap-4">
+    <div className="@container stagger flex min-w-0 flex-col gap-4">
       {hostedApps ? <HostPanel tier={tier} projectId={projectId} /> : null}
       {state.previewKind === "sandbox" ? (
         <PreviewSection tier={tier} projectId={projectId} />

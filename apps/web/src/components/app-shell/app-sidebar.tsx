@@ -15,6 +15,7 @@ import { SIDEBAR_STORAGE_KEY } from "@/lib/sidebar";
 import { cn } from "@/lib/utils";
 
 import { isActive, primaryLinks, secondaryLinks, type ShellLink } from "./nav-model";
+import { SidebarRecents } from "./sidebar-recents";
 
 interface ShellNavProps {
   items: readonly NavItem[];
@@ -150,6 +151,9 @@ function ShellNav({
             <NavLink key={link.href} link={link} pathname={pathname} onNavigate={onNavigate} />
           ))}
         </ul>
+        {items.some((item) => item.href === "/studio") ? (
+          <SidebarRecents pathname={pathname} onNavigate={onNavigate} />
+        ) : null}
         <ul className="mt-auto flex flex-col gap-0.5 pt-6">
           {secondaryLinks(statusPage).map((link) => (
             <NavLink key={link.href} link={link} pathname={pathname} onNavigate={onNavigate} />

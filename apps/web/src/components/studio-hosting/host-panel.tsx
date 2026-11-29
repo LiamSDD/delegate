@@ -138,7 +138,7 @@ export function HostButton({ tier, projectId }: { tier: HostingTier; projectId: 
         {busy || isHostedBusy(state) ? HOST_PANEL_COPY.hosting : HOST_PANEL_COPY.host}
       </button>
       {error === null ? null : (
-        <span role="alert" className="max-w-xs text-xs break-words text-danger">
+        <span role="alert" className="max-w-xs animate-fade-in text-xs break-words text-danger">
           {error}
         </span>
       )}
@@ -149,7 +149,7 @@ export function HostButton({ tier, projectId }: { tier: HostingTier; projectId: 
 function DeployRows({ deploys }: { deploys: readonly HostedDeploy[] }) {
   if (deploys.length === 0) return null;
   return (
-    <ul className="flex min-w-0 flex-col divide-y divide-border rounded-lg border border-border">
+    <ul className="stagger flex min-w-0 flex-col divide-y divide-border rounded-lg border border-border">
       {deploys.slice(0, 8).map((deploy) => (
         <li key={deploy.id} className="flex min-w-0 flex-col gap-1 px-3 py-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -209,7 +209,7 @@ function ClaimSection({
           {busy ? HOST_PANEL_COPY.claiming : HOST_PANEL_COPY.claim}
         </button>
       ) : (
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 animate-fade-in flex-col gap-1.5">
           <a
             href={claim.claimUrl}
             target="_blank"
@@ -246,7 +246,7 @@ function UnhostButton({ onConfirm, busy }: { onConfirm: () => void; busy: boolea
       </button>
     );
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3">
+    <div className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3">
       <p className="text-sm text-text text-pretty">{HOSTED_APP_COPY.unhostConfirm}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={onConfirm}>
@@ -430,7 +430,7 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
                 />
                 {HOST_PANEL_COPY.buildLog}
               </summary>
-              <div className="mt-2">
+              <div className="mt-2 animate-fade-in">
                 <LogView lines={state.logs} label={HOST_PANEL_COPY.buildLog} />
               </div>
             </details>
@@ -481,7 +481,7 @@ export function HostedAppNotes({
   const notes = state === null ? [] : hostedAppNotes(state).slice(0, 5).reverse();
   if (notes.length === 0) return null;
   return (
-    <ul aria-label="Hosted app redeploys" className="flex min-w-0 flex-col gap-1.5">
+    <ul aria-label="Hosted app redeploys" className="stagger flex min-w-0 flex-col gap-1.5">
       {notes.map((note) => (
         <li
           key={note.id}

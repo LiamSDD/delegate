@@ -19,7 +19,7 @@ export function GitHubAppSetup({ status }: { status: GitHubAppStatus }) {
     <section aria-labelledby="github-app" className="flex max-w-2xl min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 id="github-app" className="title-section">
-          Available now · Ship-a-PR authorisation
+          Ship-a-PR: GitHub App setup
         </h2>
         <p className="text-sm text-text-muted text-pretty">
           Ship-a-PR opens pull requests only through a GitHub App that you create and install on the
@@ -48,7 +48,7 @@ export function GitHubAppSetup({ status }: { status: GitHubAppStatus }) {
           <Status ok={status.sandbox !== "invalid"}>{`Sandbox: ${status.sandbox}`}</Status>
         </li>
       </ul>
-      <ol className="card flex min-w-0 flex-col divide-y divide-border text-sm text-text-muted">
+      <ol className="card stagger flex min-w-0 flex-col divide-y divide-border text-sm text-text-muted">
         <li className="px-4 py-3">
           1. Create a GitHub App (Settings → Developer settings → GitHub Apps → New): permissions
           Contents read &amp; write, Pull requests read &amp; write, Metadata read; webhook off.

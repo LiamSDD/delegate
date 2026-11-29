@@ -53,7 +53,7 @@ export function TryBox({
 
   return (
     <form
-      className="flex min-w-0 flex-col gap-2"
+      className="flex min-w-0 animate-fade-in flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         void run();

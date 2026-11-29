@@ -128,7 +128,7 @@ export function CodeProjectView({
                 {CODE_PROJECT_COPY.followBuild}
               </Link>
             )}
-            <Link href="/studio" className="btn btn-ghost btn-sm">
+            <Link href="/projects" className="btn btn-ghost btn-sm">
               {CODE_PROJECT_COPY.allProjects}
             </Link>
           </>

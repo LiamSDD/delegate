@@ -197,7 +197,7 @@ export function AttachmentChips({
   if (items.length === 0) return null;
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <ul aria-label="Attached files" className="flex min-w-0 flex-wrap gap-1.5">
+      <ul aria-label="Attached files" className="stagger flex min-w-0 flex-wrap gap-1.5">
         {items.map((item) => {
           const status = attachmentStatus(item);
           return (
@@ -277,7 +277,7 @@ export function FilesUsedList({ files }: { files: readonly FileUsed[] }) {
   return (
     <div className="flex flex-col gap-2 border-t border-border pt-2.5">
       <p className="eyebrow">Files used</p>
-      <ul className="flex flex-col gap-2">
+      <ul className="stagger flex flex-col gap-2">
         {files.map((file) => {
           const status = fileUsedStatus(file);
           return (

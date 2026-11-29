@@ -275,7 +275,7 @@ export function MissionControlLoading() {
       <div className={COLUMNS}>
         <div className="flex min-w-0 flex-col gap-8">
           <ControlSection id={approvals.id} label={approvals.label} title={approvals.title}>
-            <SkeletonCard rows={2} className="rounded-xl shadow-sm" />
+            <SkeletonCard rows={2} />
           </ControlSection>
           <ControlSection id={runs.id} label={runs.label} title={runs.title}>
             <SkeletonCard rows={2} />

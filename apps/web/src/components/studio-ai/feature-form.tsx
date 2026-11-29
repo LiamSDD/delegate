@@ -39,7 +39,7 @@ export function FeatureForm({
 
   return (
     <form
-      className="@container card-muted flex min-w-0 flex-col gap-4 p-3 @sm:p-4"
+      className="@container card-muted flex min-w-0 animate-fade-in flex-col gap-4 p-3 @sm:p-4"
       aria-label="Declare an AI feature"
       onSubmit={(event) => {
         event.preventDefault();
@@ -96,7 +96,7 @@ export function FeatureForm({
       </label>
 
       {draft.kind === "summarise" ? (
-        <label className="flex flex-col gap-1.5">
+        <label className="flex animate-fade-in flex-col gap-1.5">
           <span className="field-label">Length</span>
           <select
             className={fieldClass}
@@ -115,7 +115,7 @@ export function FeatureForm({
       ) : null}
 
       {draft.kind === "classify" ? (
-        <label className="flex flex-col gap-1.5">
+        <label className="flex animate-fade-in flex-col gap-1.5">
           <span className="field-label">Labels, separated by commas (2 to 8)</span>
           <input
             className={fieldClass}
@@ -129,7 +129,7 @@ export function FeatureForm({
       ) : null}
 
       {draft.kind === "draft" ? (
-        <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
+        <div className="grid animate-fade-in grid-cols-1 gap-3 @md:grid-cols-2">
           <label className="flex min-w-0 flex-col gap-1.5">
             <span className="field-label">Purpose</span>
             <select
@@ -166,7 +166,7 @@ export function FeatureForm({
       ) : null}
 
       {draft.kind === "extract" ? (
-        <label className="flex flex-col gap-1.5">
+        <label className="flex animate-fade-in flex-col gap-1.5">
           <span className="field-label">Fields to copy out, separated by commas (1 to 8)</span>
           <input
             className={fieldClass}
@@ -202,7 +202,7 @@ export function FeatureForm({
       </p>
 
       {issues.length === 0 ? null : (
-        <ul role="alert" className="flex flex-col gap-0.5 text-xs text-danger">
+        <ul role="alert" className="flex animate-fade-in flex-col gap-0.5 text-xs text-danger">
           {issues.map((issue) => (
             <li key={issue}>{issue}</li>
           ))}

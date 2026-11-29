@@ -47,7 +47,7 @@ export function CreatedKey({ created, onDone }: { created: AiKeyCreated; onDone:
   const file = created.config === null ? null : `${JSON.stringify(created.config, null, 2)}\n`;
   return (
     <div
-      className="flex min-w-0 flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft p-3"
+      className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft p-3"
       role="status"
     >
       <p className="text-sm font-medium text-text">Copy this key now. It is shown once.</p>
@@ -184,7 +184,7 @@ export function KeysSection({
         />
       )}
       {keys.length === 0 ? null : (
-        <ul className="card flex min-w-0 flex-col divide-y divide-border">
+        <ul className="card stagger flex min-w-0 flex-col divide-y divide-border">
           {keys.map((key) => {
             const status = keyStatus(key, now);
             return (
@@ -223,7 +223,7 @@ export function KeysSection({
       )}
       {creating ? (
         <form
-          className="card-muted flex min-w-0 flex-col gap-3 p-3"
+          className="card-muted flex min-w-0 animate-fade-in flex-col gap-3 p-3"
           aria-label="Create a publishable key"
           onSubmit={(event) => {
             event.preventDefault();
@@ -291,7 +291,7 @@ export function KeysSection({
       {error === null ? null : (
         <p
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+          className="animate-fade-in rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
         >
           {error}
         </p>

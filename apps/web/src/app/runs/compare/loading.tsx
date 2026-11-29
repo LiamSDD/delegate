@@ -16,13 +16,13 @@ export default function CompareLoading() {
             {["A", "B"].map((side) => (
               <div key={side} className="card flex flex-col gap-3 p-4">
                 <span className="flex items-center gap-2">
-                  <span className="skeleton size-6 rounded-full" />
+                  <span className="skeleton size-6 rounded-md" />
                   <span className="skeleton h-3.5 w-12" />
                 </span>
                 <span className="skeleton h-4 w-3/4" />
                 <span className="flex gap-1.5">
-                  <span className="skeleton h-5.5 w-24 rounded-full" />
-                  <span className="skeleton h-5.5 w-20 rounded-full" />
+                  <span className="skeleton h-5.5 w-24" />
+                  <span className="skeleton h-5.5 w-20" />
                 </span>
               </div>
             ))}
@@ -49,7 +49,7 @@ export default function CompareLoading() {
         <span className="skeleton h-6 w-40" />
         <span className="flex gap-2">
           {[0, 1, 2, 3].map((chip) => (
-            <span key={chip} className="skeleton h-5.5 w-20 rounded-full" />
+            <span key={chip} className="skeleton h-5.5 w-20" />
           ))}
         </span>
         <span className="skeleton h-40 rounded-lg" />

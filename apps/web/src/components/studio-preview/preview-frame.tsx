@@ -103,7 +103,7 @@ function FrameEmpty({ className }: { className?: string | undefined }) {
       <StageMessage
         eyebrow="Preview"
         title="No preview yet"
-        body="The first version is not built yet. It appears here as soon as code has assembled it from your description, before any model has written a word."
+        body="The first version is not built yet; it appears here as soon as Studio assembles it from your description."
       />
     </Stage>
   );
@@ -335,7 +335,7 @@ function LiveFrame({
               <StageMessage
                 eyebrow="Preview · slow"
                 title="This is taking longer than usual"
-                body="The page has not finished loading. Studio may be busy, or the link may have expired."
+                body="The page has not finished loading. Studio may be busy or the link may have expired; try loading it again."
               >
                 <button
                   type="button"

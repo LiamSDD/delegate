@@ -38,7 +38,7 @@ export function AutoDeployNotes({
   const notes = state === null ? [] : autoDeployNotes(state.deploys).slice(0, 5).reverse();
   if (notes.length === 0) return null;
   return (
-    <ul aria-label="Automatic deploys" className="flex min-w-0 flex-col gap-1.5">
+    <ul aria-label="Automatic deploys" className="stagger flex min-w-0 flex-col gap-1.5">
       {notes.map((note) => (
         <li
           key={note.id}

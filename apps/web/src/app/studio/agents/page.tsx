@@ -23,11 +23,11 @@ export default async function StudioAgentsPage() {
           </Link>
         }
         title="Build an agent. Put it anywhere."
-        description="One identity, one work field, your knowledge and memory. The same agent answers in the test chat, on any site with one script tag, through a share link and over the API."
+        description="One identity, your knowledge and memory. The same agent answers in the test chat, on any site with one script tag, through a share link and over the API."
         actions={
           <>
             <Link href="/studio/agents/new" className="btn btn-primary">
-              Build an agent
+              New agent
             </Link>
             <ImportAgent />
           </>
@@ -47,10 +47,10 @@ export default async function StudioAgentsPage() {
         {agents.length === 0 ? (
           <EmptyState
             title="No agents yet"
-            description="Start from a template or from scratch, or import an agent file exported from another workspace."
+            description="Start from a template, or import an .agent.json file from another workspace."
             action={
               <Link href="/studio/agents/new" className="btn btn-secondary btn-sm">
-                Build an agent
+                Start from a template
               </Link>
             }
           />
@@ -63,6 +63,7 @@ export default async function StudioAgentsPage() {
               description: agent.spec.description,
               version: agent.version,
               shared: agent.spec.share?.public === true,
+              model: agent.spec.model?.kind === "own" ? agent.spec.model.model : "Free models",
               updatedAt: agent.updatedAt.toISOString(),
             }))}
           />

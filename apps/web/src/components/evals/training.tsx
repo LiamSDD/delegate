@@ -212,52 +212,72 @@ function Chain({
   );
 }
 
+function LineageChains({ entry }: { entry: MissionLineage }) {
+  if (entry.prompts.length + entry.playbooks.length === 0)
+    return (
+      <span className="text-text-subtle">
+        {entry.steps === 0 ? "not trained yet" : "no candidate has beaten the shipped versions"}
+      </span>
+    );
+  return (
+    <ul className="flex flex-col gap-1">
+      {entry.prompts.map((chain) => (
+        <Chain key={chain.name} label={chain.name} steps={chain.steps} />
+      ))}
+      {entry.playbooks.map((chain) => (
+        <Chain key={chain.key} label={`house playbook ${chain.key}`} steps={chain.steps} />
+      ))}
+    </ul>
+  );
+}
+
+function stepsLine(entry: MissionLineage): string {
+  return entry.steps === 0 ? "none" : `${entry.promoted} of ${entry.steps} promoted`;
+}
+
 function Lineage({ lineage }: { lineage: readonly MissionLineage[] }) {
   return (
-    <div className="table-wrap">
-      <table className={`${rowHeaderTable} min-w-[36rem]`}>
-        <caption className="sr-only">Promoted prompt and playbook versions per mission</caption>
-        <thead>
-          <tr>
-            <th scope="col">Mission</th>
-            <th scope="col">Steps</th>
-            <th scope="col">Lineage of promoted versions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lineage.map((entry) => (
-            <tr key={entry.mission}>
-              <th scope="row">{entry.title}</th>
-              <td className="text-text-muted tabular">
-                {entry.steps === 0 ? "none" : `${entry.promoted} of ${entry.steps} promoted`}
-              </td>
-              <td className="text-text-muted">
-                {entry.prompts.length + entry.playbooks.length === 0 ? (
-                  <span className="text-text-subtle">
-                    {entry.steps === 0
-                      ? "not trained yet"
-                      : "no candidate has beaten the shipped versions"}
-                  </span>
-                ) : (
-                  <ul className="flex flex-col gap-1">
-                    {entry.prompts.map((chain) => (
-                      <Chain key={chain.name} label={chain.name} steps={chain.steps} />
-                    ))}
-                    {entry.playbooks.map((chain) => (
-                      <Chain
-                        key={chain.key}
-                        label={`house playbook ${chain.key}`}
-                        steps={chain.steps}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </td>
+    <>
+      <div className="table-wrap hidden @2xl:block">
+        <table className={`${rowHeaderTable} min-w-[36rem]`}>
+          <caption className="sr-only">Promoted prompt and playbook versions per mission</caption>
+          <thead>
+            <tr>
+              <th scope="col">Mission</th>
+              <th scope="col">Steps</th>
+              <th scope="col">Lineage of promoted versions</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {lineage.map((entry) => (
+              <tr key={entry.mission}>
+                <th scope="row">{entry.title}</th>
+                <td className="text-text-muted tabular">{stepsLine(entry)}</td>
+                <td className="text-text-muted">
+                  <LineageChains entry={entry} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul
+        aria-label="Promoted prompt and playbook versions per mission"
+        className="card divide-y divide-border @2xl:hidden"
+      >
+        {lineage.map((entry) => (
+          <li key={entry.mission} className="flex min-w-0 flex-col gap-1.5 px-4 py-3 text-sm">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+              <span className="font-medium text-text">{entry.title}</span>
+              <span className="text-xs text-text-subtle tabular">{stepsLine(entry)}</span>
+            </p>
+            <div className="text-xs text-text-muted">
+              <LineageChains entry={entry} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -270,20 +290,21 @@ export function Training({
 }) {
   if (rows.length === 0)
     return (
-      <Empty title="No training round recorded">
-        <p>
-          <Code>pnpm train --mission all --rounds 1 --budget-minutes 60</Code> measures a baseline
-          for each mission, asks the planner role for one prompt revision and one playbook revision,
-          evaluates each on the same cases and keeps it only on a supported win with no regression.
-          Every step writes a record to <Code>packages/evals/results/training/</Code>; none is
-          committed yet. <Code>pnpm train --dry-run</Code> shows the plan without running anything.
-        </p>
+      <Empty
+        title="No training round recorded"
+        commands={[
+          "pnpm train --mission all --rounds 1 --budget-minutes 60",
+          "pnpm train --dry-run",
+        ]}
+      >
+        Every step writes a record to <Code>packages/evals/results/training/</Code> and none is
+        committed yet; the <Code>--dry-run</Code> form shows the plan without running anything.
       </Empty>
     );
   return (
     <div className="@container flex min-w-0 flex-col gap-4">
       <Lineage lineage={lineage} />
-      <ol className="grid grid-cols-1 gap-3 @4xl:grid-cols-2">
+      <ol className="stagger grid grid-cols-1 gap-3 @4xl:grid-cols-2">
         {rows.map((row) => (
           <Step key={row.id} row={row} />
         ))}

@@ -3,8 +3,10 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import HomePage from "@/app/page";
+import ProjectsPage from "@/app/projects/page";
 import StudioProjectPage from "@/app/studio/[projectId]/page";
-import StudioPage from "@/app/studio/page";
+import { GoalHome } from "@/components/goal-home";
 import { MissionInput } from "@/components/mission-input";
 import { nextActionsFor, studioBuildAction } from "@/components/run/next-actions";
 import { isStudioEnabled, STUDIO } from "@/flags";
@@ -105,10 +107,10 @@ describe("the shipped flags", () => {
     ).toEqual(["studio-build-from-run"]);
   });
 
-  it("renders the Studio home on /studio", () => {
+  it("renders the Studio builder as the home page", () => {
     vi.stubEnv("DELEGATE_STUDIO", "");
     vi.stubEnv("DELEGATE_FAKE_RUNNER", "1");
-    expect(renderToString(StudioPage())).toContain("Describe it. Get a working site.");
+    expect(renderToString(HomePage())).toContain("Turn ideas into production work.");
   });
 });
 
@@ -122,11 +124,12 @@ describe("with Studio off (kill switch)", () => {
     expect(isStudioEnabled({ NODE_ENV: "production" }, "enabled", FLAGS_OFF)).toBe(false);
   });
 
-  it("renders the not-available page on /studio and on a workbench link", async () => {
+  it("falls back to the goal page at home and renders the not-available page on /projects and on a workbench link", async () => {
     vi.stubEnv("DELEGATE_STUDIO", "0");
-    const list = renderToString(StudioPage());
+    expect(HomePage().type).toBe(GoalHome);
+    const list = renderToString(ProjectsPage());
     expect(list).toContain(STUDIO_COPY.notAvailable.title);
-    expect(list).not.toContain("Describe it. Get a working site.");
+    expect(list).not.toContain("Turn ideas into production work.");
     const workbench = renderToString(
       await StudioProjectPage({
         params: Promise.resolve({ projectId: PROJECT }),
@@ -222,8 +225,8 @@ describe("with Studio on", () => {
   it("renders the Studio home and the workbench shell when the parts are ready", async () => {
     vi.stubEnv("DELEGATE_STUDIO", "1");
     vi.stubEnv("DELEGATE_FAKE_RUNNER", "1");
-    const list = renderToString(StudioPage());
-    expect(list).toContain("Describe it. Get a working site.");
+    const list = renderToString(HomePage());
+    expect(list).toContain("Turn ideas into production work.");
     expect(list).toContain("Use a CSV");
     const workbench = renderToString(
       await StudioProjectPage({

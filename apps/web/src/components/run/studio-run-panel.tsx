@@ -67,13 +67,13 @@ export function StudioRunPanel({ events, state, running }: MissionPanelProps) {
         <PanelPlaceholder
           waiting={running}
           waitingText="Waiting for the first build unit."
-          emptyText="This run recorded no Studio work. Nothing is shown rather than a sample."
+          emptyText="This run recorded no Studio work."
         >
           <span className="skeleton h-4 w-2/3" />
           <span className="skeleton h-4 w-1/2" />
         </PanelPlaceholder>
       ) : (
-        <dl className="card grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2.5 p-4 text-sm">
+        <dl className="card grid animate-fade-in grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2.5 p-4 text-sm">
           <dt className="text-text-muted">Units settled</dt>
           <dd className="tabular">
             {summary.units.settled} ({summary.units.model} by a model, {summary.units.default} by

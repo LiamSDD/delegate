@@ -32,6 +32,12 @@ interface Turn {
   failure: string | null;
 }
 
+function initials(name: string): string {
+  const [first = "", second = ""] = name.trim().split(/\s+/);
+  const letters = second === "" ? first.slice(0, 2) : `${first.charAt(0)}${second.charAt(0)}`;
+  return letters === "" ? "A" : letters.toUpperCase();
+}
+
 function visitorId(agentId: string): string | undefined {
   const key = `delegate-visitor-${agentId}`;
   try {
@@ -155,8 +161,13 @@ export function AgentEmbedChat({
 
   return (
     <div className="flex h-full flex-col bg-surface text-text" style={accentStyle}>
-      <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />
+      <header className="flex items-center gap-3 border-b border-border px-4 py-3">
+        <span
+          aria-hidden="true"
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-xs font-medium text-accent-fg"
+        >
+          {initials(name)}
+        </span>
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="title-card truncate">{name}</h1>
           {description === "" ? null : (
@@ -176,18 +187,23 @@ export function AgentEmbedChat({
           </button>
         ) : null}
       </header>
-      <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
+      <div
+        className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-4"
+        aria-live="polite"
+      >
         {turns.length === 0 ? (
-          <p className="text-sm text-text-muted">Ask {name} a question.</p>
+          <p className="m-auto max-w-xs text-center text-sm text-pretty text-text-muted">
+            Ask {name} a question.
+          </p>
         ) : (
           <ol className="flex flex-col gap-5">
             {turns.map((turn, index) => (
-              <li key={String(index)} className="flex min-w-0 flex-col gap-2.5">
+              <li key={String(index)} className="flex min-w-0 animate-fade-in flex-col gap-2.5">
                 <p className="max-w-[85%] self-end rounded-xl bg-accent px-3.5 py-2 text-sm break-words whitespace-pre-wrap text-accent-fg">
                   {turn.message}
                 </p>
                 {turn.reply === null ? null : (
-                  <div className="flex min-w-0 flex-col gap-2">
+                  <div className="flex min-w-0 animate-fade-in flex-col gap-2">
                     <p className="text-sm leading-6 break-words whitespace-pre-wrap text-text">
                       {turn.reply.text}
                     </p>
@@ -232,7 +248,9 @@ export function AgentEmbedChat({
                       aria-hidden="true"
                       className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
                     />
-                    {turn.status ?? "Sending…"}
+                    <span key={turn.status ?? ""} className="animate-fade-in">
+                      {turn.status ?? "Sending…"}
+                    </span>
                   </p>
                 ) : null}
                 {turn.failure === null ? null : (
@@ -250,7 +268,7 @@ export function AgentEmbedChat({
         <div ref={end} />
       </div>
       <form
-        className="panel m-3 mt-0 flex items-end gap-2 p-1.5 transition-colors focus-within:border-accent"
+        className="m-3 mt-0 flex items-end gap-2 rounded-xl border border-border bg-surface p-1.5 shadow-xs transition-[border-color,box-shadow] focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15"
         onSubmit={(event) => {
           event.preventDefault();
           void send();

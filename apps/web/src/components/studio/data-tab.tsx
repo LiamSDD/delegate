@@ -64,11 +64,11 @@ export function DataTab({
         {datasets.length === 0 && pending.length === 0 ? (
           <EmptyState
             className={panelEmpty}
-            title="No dataset is bound."
-            description="Charts and tables read from one you upload here."
+            title="No dataset in this version yet."
+            description="Upload a CSV below; charts and tables in the project read their rows from it."
           />
         ) : (
-          <ul className="grid min-w-0 gap-2 @2xl:grid-cols-2">
+          <ul className="stagger grid min-w-0 gap-2 @2xl:grid-cols-2">
             {[
               ...datasets.map((d) => ({ dataset: d, unsaved: false })),
               ...pending.map((d) => ({ dataset: d, unsaved: true })),

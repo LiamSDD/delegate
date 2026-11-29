@@ -12,7 +12,7 @@ export function AdrIndex({ adrs }: { adrs: readonly DocEntry[] }) {
   return (
     <ol
       aria-label={`${adrs.length} architecture decision records`}
-      className="card mt-6 divide-y divide-border overflow-hidden"
+      className="card stagger mt-6 divide-y divide-border overflow-hidden"
     >
       {adrs.map((entry) => {
         const meta = [entry.adr?.status, entry.adr?.date].filter(

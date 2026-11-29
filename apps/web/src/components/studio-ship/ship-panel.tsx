@@ -86,7 +86,7 @@ function Alert({ message }: { message: string | null }) {
   return (
     <p
       role="alert"
-      className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
+      className="animate-fade-in rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
     >
       {message}
     </p>
@@ -257,7 +257,7 @@ export function ShipPanel({
   };
 
   return (
-    <div className="@container flex min-w-0 flex-col gap-4">
+    <div className="@container stagger flex min-w-0 flex-col gap-4">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <p className="title-card">Ship version {String(version.version.number)}</p>
         <p className="text-xs text-text-subtle">

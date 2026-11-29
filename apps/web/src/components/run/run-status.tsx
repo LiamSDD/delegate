@@ -45,7 +45,7 @@ export function Banner({
   return (
     <div
       className={cn(
-        "@container rounded-lg border",
+        "@container animate-fade-in rounded-lg border",
         tone === "neutral" && "border-border bg-surface shadow-xs",
         tone === "accent" && "border-accent/30 bg-accent-soft",
         tone === "success" && "border-success/30 bg-success-soft",

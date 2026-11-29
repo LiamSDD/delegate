@@ -175,14 +175,27 @@ export function IntegrationsGrid({
           {visible.length === 0 ? (
             <EmptyState
               title={<span className="break-words">No tool matches “{query.trim()}”.</span>}
-              description="Most agent builders take an MCP server or an OpenAPI document; both are listed above when the search is empty."
+              description="Most agent builders also accept the MCP server or the OpenAPI document, both listed once the search is cleared."
+              action={
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setQuery("");
+                  }}
+                >
+                  Clear the search
+                </button>
+              }
             />
           ) : null}
         </div>
         <div className="hidden min-w-0 @4xl:block">
           <div className="sticky top-[calc(var(--shell-top)+1rem)]">
             {current === undefined ? null : (
-              <IntegrationSheet integration={current} ctx={ctx} enabled={enabled} />
+              <div key={current.id} className="animate-fade-in">
+                <IntegrationSheet integration={current} ctx={ctx} enabled={enabled} />
+              </div>
             )}
           </div>
         </div>

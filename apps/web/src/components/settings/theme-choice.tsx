@@ -38,7 +38,7 @@ export function ThemeChoice() {
             <label
               key={choice.value}
               data-state={selected ? "active" : undefined}
-              className="tab cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
+              className="tab relative cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
             >
               <input
                 type="radio"

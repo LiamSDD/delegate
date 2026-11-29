@@ -52,7 +52,7 @@ async function reload(): Promise<ConnectionsOverview> {
 
 function ErrorLine({ message }: { message: string | null }) {
   return message === null ? null : (
-    <p role="alert" className={callout.danger}>
+    <p role="alert" className={`animate-fade-in ${callout.danger}`}>
       {message}
     </p>
   );
@@ -100,7 +100,7 @@ function Snippets({ snippets }: { snippets: ClientSnippet[] }) {
           </button>
         ))}
       </div>
-      <div role="tabpanel" className="flex min-w-0 flex-col gap-2">
+      <div key={current.id} role="tabpanel" className="flex min-w-0 animate-fade-in flex-col gap-2">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="min-w-0 text-sm break-words text-text-muted">{current.where}</p>
           <CopyButton text={current.code} />
@@ -335,7 +335,7 @@ export function ConnectionsPanel({
           <Snippets snippets={clientSnippets(origin, freshToken ?? undefined)} />
         </SettingsBody>
         {overview.tokens.length === 0 ? null : (
-          <ul className={settingsList} aria-label="API tokens">
+          <ul className={`stagger ${settingsList}`} aria-label="API tokens">
             {overview.tokens.map((token) => (
               <TokenRow
                 key={token.id}
@@ -367,7 +367,7 @@ export function ConnectionsPanel({
             </div>
             <ErrorLine message={errorFor("tokens")} />
             {freshToken === null ? null : (
-              <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft p-4">
+              <div className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft p-4">
                 <p className="text-sm font-medium text-text">
                   Copy this token now. Delegate does not store it and cannot show it again.
                 </p>
@@ -445,7 +445,7 @@ export function ConnectionsPanel({
                 </select>
               </label>
               {connectorForm.authType === "none" ? null : (
-                <div className="flex min-w-0 flex-col gap-4 @md:col-span-2 @lg:flex-row">
+                <div className="flex min-w-0 animate-fade-in flex-col gap-4 @md:col-span-2 @lg:flex-row">
                   {connectorForm.authType === "header" ? (
                     <label className={`${fieldStack} @lg:w-44 @lg:shrink-0`}>
                       <span className="field-label">Header</span>
@@ -494,10 +494,12 @@ export function ConnectionsPanel({
       >
         {overview.connectors.length === 0 ? (
           <SettingsBody>
-            <SettingsEmpty>No MCP servers connected yet.</SettingsEmpty>
+            <SettingsEmpty>
+              No MCP server is connected yet: add one above to list its tools.
+            </SettingsEmpty>
           </SettingsBody>
         ) : (
-          <ul className={settingsList} aria-label="Connected MCP servers">
+          <ul className={`stagger ${settingsList}`} aria-label="Connected MCP servers">
             {overview.connectors.map((connector) => (
               <ConnectorCard
                 key={connector.id}
@@ -542,7 +544,7 @@ export function ConnectionsPanel({
           </SettingsBody>
         )}
         {overview.github.installations.length === 0 ? null : (
-          <ul className={settingsList} aria-label="GitHub installations">
+          <ul className={`stagger ${settingsList}`} aria-label="GitHub installations">
             {overview.github.installations.map((installation) => (
               <li
                 key={installation.id}

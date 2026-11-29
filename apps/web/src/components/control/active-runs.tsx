@@ -189,7 +189,7 @@ export function ActiveRunsList({
     );
   return (
     <div className="flex flex-col gap-3">
-      <ol className="flex flex-col gap-3">
+      <ol className="stagger flex flex-col gap-3">
         {active.runs.map((run) => (
           <Parent key={run.id} run={run} renderedAt={renderedAt} staleAfterMs={staleAfterMs} />
         ))}

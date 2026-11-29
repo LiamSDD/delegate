@@ -137,14 +137,17 @@ export function CredentialForm({
   const notes = (
     <>
       {error === null ? null : (
-        <p role="alert" className={`rounded-lg border px-3 py-2 text-sm ${toneClass.error}`}>
+        <p
+          role="alert"
+          className={`animate-fade-in rounded-lg border px-3 py-2 text-sm ${toneClass.error}`}
+        >
           {error}
         </p>
       )}
       {message === null ? null : (
         <p
           role="status"
-          className={`rounded-lg border px-3 py-2 text-sm ${toneClass[message.tone]}`}
+          className={`animate-fade-in rounded-lg border px-3 py-2 text-sm ${toneClass[message.tone]}`}
         >
           {message.text}
         </p>
@@ -168,7 +171,7 @@ export function CredentialForm({
         className="contents"
         aria-busy={busy ? "true" : undefined}
       >
-        <SettingsBody>
+        <SettingsBody className="animate-fade-in">
           <div className={fieldGrid}>
             {fields}
             {nameField}

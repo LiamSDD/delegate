@@ -1082,8 +1082,11 @@ export function NodePanel({
   const issues = nodeIssues(node);
   const references = upstreamIds(graph, node.id);
   return (
-    <aside aria-label="Node settings" className="card flex min-w-0 flex-col gap-4 self-start p-4">
-      <div className="flex flex-col gap-2 border-b border-border pb-4">
+    <aside
+      aria-label="Node settings"
+      className="card flex min-h-0 min-w-0 animate-fade-in flex-col @5xl:h-full @5xl:overflow-hidden"
+    >
+      <div className="flex shrink-0 flex-col gap-3 border-b border-border p-4">
         <p className="flex min-w-0 items-center justify-between gap-2 text-xs text-text-subtle">
           <span className="truncate">
             {node.kind === "trigger"
@@ -1112,78 +1115,84 @@ export function NodePanel({
           ) : null}
         </div>
       </div>
-      {node.kind === "trigger" ? (
-        <TriggerEditor
-          trigger={node.trigger}
-          agents={agents}
-          tasks={tasks}
-          capabilities={capabilities}
-          onChange={(trigger) => {
-            onChange({ ...node, trigger });
-          }}
-        />
-      ) : (
-        <>
-          <StepEditor
-            nodeId={node.id}
-            config={node.step}
+      <div className="relative flex min-w-0 flex-col gap-4 p-4 @5xl:min-h-0 @5xl:flex-1 @5xl:overflow-y-auto @5xl:overscroll-contain">
+        {issues.length === 0 ? null : (
+          <ul
+            className={`flex flex-col gap-1 rounded-lg border px-3 py-2 text-xs break-words ${toneClass.error}`}
+            role="alert"
+          >
+            {issues.map((issue) => (
+              <li key={issue}>{issue}</li>
+            ))}
+          </ul>
+        )}
+        {node.kind === "trigger" ? (
+          <TriggerEditor
+            trigger={node.trigger}
             agents={agents}
             tasks={tasks}
             capabilities={capabilities}
-            hints={hints[node.id]}
-            secrets={secrets[node.id]}
-            onChange={(step) => {
-              onChange({ ...node, step });
-            }}
-            onSecrets={(next) => {
-              onSecrets(node.id, next);
+            onChange={(trigger) => {
+              onChange({ ...node, trigger });
             }}
           />
-          <Field
-            label="Retries when it fails"
-            htmlFor="node-retries"
-            hint="Waits 2 s, 4 s, then 8 s between tries. Connect the red handle to handle a final failure; otherwise the run stops."
-          >
-            <Select
-              id="node-retries"
-              value={String(node.retries)}
-              options={[
-                ["0", "No retries"],
-                ["1", "1 retry"],
-                ["2", "2 retries"],
-                ["3", "3 retries"],
-              ]}
-              onChange={(value) => {
-                onChange({
-                  ...node,
-                  retries: Math.max(0, Math.min(FLOW_LIMITS.retries, Number(value))),
-                });
+        ) : (
+          <>
+            <StepEditor
+              nodeId={node.id}
+              config={node.step}
+              agents={agents}
+              tasks={tasks}
+              capabilities={capabilities}
+              hints={hints[node.id]}
+              secrets={secrets[node.id]}
+              onChange={(step) => {
+                onChange({ ...node, step });
+              }}
+              onSecrets={(next) => {
+                onSecrets(node.id, next);
               }}
             />
-          </Field>
-          {references.length === 0 ? null : (
-            <p className="text-xs leading-6 text-pretty text-text-subtle">
-              Data from earlier steps:{" "}
-              {references.map((id) => (
-                <code
-                  key={id}
-                  className="mr-1 rounded-xs bg-surface-2 px-1 py-0.5 text-2xs break-all text-text-muted"
-                >{`{{steps.${id}.output}}`}</code>
-              ))}
-            </p>
-          )}
-        </>
-      )}
-      {issues.length === 0 ? null : (
-        <ul
-          className={`flex flex-col gap-1 rounded-lg border px-3 py-2 text-xs break-words ${toneClass.error}`}
-          role="alert"
-        >
-          {issues.map((issue) => (
-            <li key={issue}>{issue}</li>
-          ))}
-        </ul>
-      )}
+            <div className="border-t border-border pt-4">
+              <Field
+                label="Retries when it fails"
+                htmlFor="node-retries"
+                hint="Waits 2 s, 4 s, then 8 s between tries. Connect the red handle to handle a final failure; otherwise the run stops."
+              >
+                <Select
+                  id="node-retries"
+                  value={String(node.retries)}
+                  options={[
+                    ["0", "No retries"],
+                    ["1", "1 retry"],
+                    ["2", "2 retries"],
+                    ["3", "3 retries"],
+                  ]}
+                  onChange={(value) => {
+                    onChange({
+                      ...node,
+                      retries: Math.max(0, Math.min(FLOW_LIMITS.retries, Number(value))),
+                    });
+                  }}
+                />
+              </Field>
+            </div>
+            {references.length === 0 ? null : (
+              <div className="flex flex-col gap-1.5">
+                <span className="field-label">Data from earlier steps</span>
+                <p className="flex flex-wrap gap-1">
+                  {references.map((id) => (
+                    <code
+                      key={id}
+                      className="rounded-xs bg-surface-2 px-1 py-0.5 text-2xs break-all text-text-muted"
+                    >{`{{steps.${id}.output}}`}</code>
+                  ))}
+                </p>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </aside>
   );
 }

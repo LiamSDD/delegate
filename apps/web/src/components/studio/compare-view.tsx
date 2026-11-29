@@ -140,7 +140,10 @@ export function CompareView({
   const changed = diff?.blocks.filter((block) => block.kind !== "unchanged") ?? [];
 
   return (
-    <section aria-labelledby="compare-heading" className="@container flex h-full min-h-0 flex-col">
+    <section
+      aria-labelledby="compare-heading"
+      className="@container flex h-full min-h-0 animate-fade-in flex-col"
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2">
         <h2 id="compare-heading" className="title-card mr-auto @2xl:mr-0">
           Compare versions
@@ -157,7 +160,7 @@ export function CompareView({
           <VersionPicker label="To" versions={versions} value={to} onChange={setTo} />
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-3 @md:p-4">
+      <div className="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-3 @md:p-4">
         <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
           {[
             { view: a, version: versionA },
@@ -189,7 +192,7 @@ export function CompareView({
               <div className="card flex flex-col divide-y divide-border" aria-hidden="true">
                 {[0, 1, 2].map((row) => (
                   <span key={row} className="flex items-center gap-2 px-3 py-2.5">
-                    <span className="skeleton h-5 w-14 rounded-full" />
+                    <span className="skeleton h-5 w-14" />
                     <span className="skeleton h-3 w-40 max-w-full" />
                   </span>
                 ))}
@@ -199,7 +202,7 @@ export function CompareView({
                 The two versions have the same blocks.
               </p>
             ) : (
-              <ul className="card flex flex-col divide-y divide-border">
+              <ul className="card stagger flex flex-col divide-y divide-border">
                 {diff.theme.map((entry) => (
                   <li
                     key={entry.key}
@@ -253,7 +256,7 @@ export function CompareView({
                 {checksLabel(versionB?.checks ?? null)?.text ?? "not run"}
               </p>
               {deltas.length === 0 ? null : (
-                <ul className="card flex flex-col divide-y divide-border">
+                <ul className="card stagger flex flex-col divide-y divide-border">
                   {deltas.map((delta) => (
                     <li
                       key={delta.id}

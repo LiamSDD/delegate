@@ -47,7 +47,7 @@ async function send(path: string, method: string, body?: unknown): Promise<unkno
 
 function ErrorLine({ message }: { message: string | null }) {
   return message === null ? null : (
-    <p role="alert" className={callout.danger}>
+    <p role="alert" className={`animate-fade-in ${callout.danger}`}>
       {message}
     </p>
   );
@@ -84,7 +84,7 @@ function SecretCallout({ fresh, onDismiss }: { fresh: FreshSecret; onDismiss: ()
   return (
     <div
       role="status"
-      className="flex min-w-0 flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft p-4"
+      className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft p-4"
     >
       <p className="text-sm font-medium break-words text-text">
         {fresh.rotated
@@ -172,7 +172,7 @@ function EndpointRow({
       </ul>
       {confirming === null ? null : (
         <div
-          className={`flex min-w-0 flex-col gap-3 rounded-lg border p-3 @lg:flex-row @lg:items-center ${
+          className={`flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border p-3 @lg:flex-row @lg:items-center ${
             confirming === "delete"
               ? "border-danger/30 bg-danger-soft/50"
               : "border-border bg-surface-2"
@@ -409,7 +409,7 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
         />
       )}
       {notice === null ? null : (
-        <p role="status" className={`break-words ${callout.neutral}`}>
+        <p role="status" className={`animate-fade-in break-words ${callout.neutral}`}>
           {notice}
         </p>
       )}
@@ -425,10 +425,10 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
       >
         {overview.endpoints.length === 0 ? (
           <SettingsBody>
-            <SettingsEmpty>No endpoints yet.</SettingsEmpty>
+            <SettingsEmpty>No endpoint is registered for this workspace yet.</SettingsEmpty>
           </SettingsBody>
         ) : (
-          <ul className={settingsList} aria-label="Registered endpoints">
+          <ul className={`stagger ${settingsList}`} aria-label="Registered endpoints">
             {overview.endpoints.map((endpoint) => (
               <EndpointRow
                 key={endpoint.id}
@@ -502,10 +502,12 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
         )}
         {overview.deliveries.length === 0 ? (
           <SettingsBody>
-            <SettingsEmpty>Nothing delivered yet. Add an endpoint and send a test.</SettingsEmpty>
+            <SettingsEmpty>
+              Nothing delivered yet: add an endpoint above and send it a test.
+            </SettingsEmpty>
           </SettingsBody>
         ) : (
-          <ul className={settingsList} aria-label="Deliveries">
+          <ul className={`stagger ${settingsList}`} aria-label="Deliveries">
             {overview.deliveries.map((delivery) => (
               <DeliveryRow
                 key={delivery.id}

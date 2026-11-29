@@ -137,7 +137,7 @@ export function ChecksTab({
         <h3 id="checks-static" className="eyebrow">
           Checked by Delegate on the exact files
         </h3>
-        <ul className="card flex flex-col divide-y divide-border overflow-hidden">
+        <ul className="card stagger flex flex-col divide-y divide-border overflow-hidden">
           {view.staticResults.map((result, index) => (
             <ResultRow
               key={`${result.id}-${String(index)}`}
@@ -160,7 +160,7 @@ export function ChecksTab({
               : "Your browser has not reported yet."}
           </p>
         ) : (
-          <ul className="card flex flex-col divide-y divide-border overflow-hidden">
+          <ul className="card stagger flex flex-col divide-y divide-border overflow-hidden">
             {view.browserResults.map((result, index) => (
               <ResultRow
                 key={`${result.id}-${String(index)}`}
@@ -299,10 +299,10 @@ export function TraceTab({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <p className="text-sm text-text-muted text-pretty">
-        Every build and change is an ordinary run: its event log is the source of truth, with the
-        trace, replay and compare.
+        Every build and every change is recorded as a run. Its run page replays the event log; its
+        trace shows each model and tool call with timings.
       </p>
-      <ul className="flex flex-col gap-3">
+      <ul className="stagger flex flex-col gap-3">
         {runs.map((run) => (
           <li key={`${run.id}-${run.label}`} className="card flex min-w-0 flex-col gap-2 p-3.5">
             <span className="flex min-w-0 flex-col gap-0.5">

@@ -169,10 +169,10 @@ export function PreviewPane({
       </div>
       {draftBar}
       {notices}
-      <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-surface-2 p-2 @md:p-3">
+      <div className="relative flex min-h-0 flex-1 justify-center overflow-auto bg-surface-2 p-2 @md:p-3">
         <div
           className={cn(
-            "flex h-full min-h-96 w-full flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm transition-[max-width] duration-250 motion-reduce:transition-none",
+            "flex h-full min-h-96 w-full flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm",
             width === "phone"
               ? "max-w-[390px]"
               : width === "tablet"

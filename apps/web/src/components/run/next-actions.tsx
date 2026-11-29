@@ -85,7 +85,7 @@ export function NextActions({ runId, actions }: { runId: string; actions: readon
   if (runnable.length === 0 && builds.length === 0 && studioBuild === undefined) return null;
 
   return (
-    <div data-print="hide" className="card flex flex-col gap-3 p-4">
+    <div data-print="hide" className="card flex animate-fade-in flex-col gap-3 p-4">
       <p className={cardTitle}>Next actions</p>
       <div className="flex flex-wrap items-center gap-2">
         {runnable.map((action, index) => {

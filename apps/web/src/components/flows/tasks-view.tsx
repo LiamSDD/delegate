@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, Play, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -61,7 +62,7 @@ const STATUS_LABEL: Record<TaskRunView["status"], string> = {
   failed: "Failed",
 };
 
-export function StatusPill({ status }: { status: TaskRunView["status"] }) {
+export function StatusBadge({ status }: { status: TaskRunView["status"] }) {
   return (
     <span className={`badge ${STATUS_TONE[status]}`}>
       {status === "running" || status === "pending" ? (
@@ -281,12 +282,14 @@ function TaskForm({
   agentId,
   initial,
   taskId,
+  bare = false,
   onSaved,
   onCancel,
 }: {
   agentId: string;
   initial: TaskSpec;
   taskId?: string;
+  bare?: boolean;
   onSaved: () => void;
   onCancel: () => void;
 }) {
@@ -318,12 +321,20 @@ function TaskForm({
   };
   return (
     <form
-      className="card flex min-w-0 flex-col gap-6 p-5"
+      className={`flex min-w-0 animate-fade-in flex-col gap-6 ${bare ? "" : "card p-5"}`}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
+      {bare ? null : (
+        <div className="flex flex-col gap-1">
+          <h3 className="title-section">New task</h3>
+          <p className="text-sm text-pretty text-text-muted">
+            Describe the work, what it takes in and what it should hand back.
+          </p>
+        </div>
+      )}
       <label className="flex flex-col gap-1.5" htmlFor="task-title">
         <span className="field-label">Title</span>
         <input
@@ -435,9 +446,9 @@ function TaskForm({
 function RunRow({ run }: { run: TaskRunView }) {
   return (
     <li className="flex min-w-0 flex-col gap-2 px-3 py-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted">
-        <StatusPill status={run.status} />
-        <span className="tabular">{formatTime(run.startedAt ?? run.createdAt)}</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
+        <StatusBadge status={run.status} />
+        <span className="text-text tabular">{formatTime(run.startedAt ?? run.createdAt)}</span>
         <span>
           {run.origin === "manual"
             ? "Run by hand"
@@ -448,7 +459,7 @@ function RunRow({ run }: { run: TaskRunView }) {
         <span className="tabular">{formatDuration(run.durationMs)}</span>
         {run.model === null ? null : <span className="break-all">{run.model}</span>}
         {run.runUrl === null ? null : (
-          <a className="link font-medium" href={run.runUrl}>
+          <a className="link ml-auto font-medium" href={run.runUrl}>
             Open run
           </a>
         )}
@@ -468,7 +479,7 @@ function RunRow({ run }: { run: TaskRunView }) {
   );
 }
 
-function TaskCard({
+function TaskRow({
   agentId,
   task,
   onChanged,
@@ -484,34 +495,53 @@ function TaskCard({
   const latest = task.runs[0];
   if (editing)
     return (
-      <TaskForm
-        agentId={agentId}
-        initial={task.spec}
-        taskId={task.id}
-        onSaved={() => {
-          setEditing(false);
-          onChanged();
-        }}
-        onCancel={() => {
-          setEditing(false);
-        }}
-      />
+      <li className="min-w-0 bg-surface-2/40 px-4 py-4">
+        <TaskForm
+          agentId={agentId}
+          initial={task.spec}
+          taskId={task.id}
+          bare
+          onSaved={() => {
+            setEditing(false);
+            onChanged();
+          }}
+          onCancel={() => {
+            setEditing(false);
+          }}
+        />
+      </li>
     );
   return (
-    <article className="card flex min-w-0 flex-col gap-3 p-4">
-      <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-start @2xl:justify-between">
-        <div className="flex min-w-0 flex-col gap-1">
+    <li className="flex min-w-0 flex-col gap-3 px-4 py-3.5">
+      <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:gap-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h3 className="title-card min-w-0 break-words">{task.spec.title}</h3>
             {latest === undefined ? (
               <span className="badge">Not run yet</span>
             ) : (
-              <StatusPill status={latest.status} />
+              <StatusBadge status={latest.status} />
             )}
           </div>
-          <p className="text-xs text-text-subtle tabular">
-            {task.spec.schedule === null ? "One-off" : describeSchedule(task.spec.schedule)}
-            {task.nextRunAt === null ? "" : ` · next ${formatTime(task.nextRunAt)}`}
+          <p className="line-clamp-1 text-sm break-words text-text-muted">
+            {task.spec.instructions}
+          </p>
+          <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-text-subtle tabular">
+            <span>
+              {task.spec.schedule === null ? "One-off" : describeSchedule(task.spec.schedule)}
+            </span>
+            {task.nextRunAt === null ? null : (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Next {formatTime(task.nextRunAt)}</span>
+              </>
+            )}
+            {latest === undefined ? null : (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Last run {formatTime(latest.startedAt ?? latest.createdAt)}</span>
+              </>
+            )}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -535,6 +565,7 @@ function TaskCard({
                 });
             }}
           >
+            <Play aria-hidden="true" />
             Run now
           </button>
           <button
@@ -569,9 +600,6 @@ function TaskCard({
           </button>
         </div>
       </div>
-      <p className="line-clamp-2 max-w-2xl text-sm text-pretty break-words text-text-muted">
-        {task.spec.instructions}
-      </p>
       {problem === null ? null : <FieldError id={`task-${task.id}-problem`} message={problem} />}
       {task.runs.length === 0 ? null : (
         <div className="flex flex-col gap-2">
@@ -584,9 +612,13 @@ function TaskCard({
             }}
           >
             {open ? "Hide results" : `Results (${String(task.runs.length)})`}
+            <ChevronDown
+              aria-hidden="true"
+              className={`transition-transform ${open ? "rotate-180" : ""}`}
+            />
           </button>
           {open ? (
-            <ul className="flex min-w-0 flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface-2/40">
+            <ul className="flex min-w-0 animate-fade-in flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface-2/40">
               {task.runs.map((run) => (
                 <RunRow key={run.id} run={run} />
               ))}
@@ -594,7 +626,7 @@ function TaskCard({
           ) : null}
         </div>
       )}
-    </article>
+    </li>
   );
 }
 
@@ -625,25 +657,27 @@ export function TasksView({ agentId, agentName }: { agentId: string; agentName: 
       clearInterval(timer);
     };
   }, [active, refresh]);
+  const addButton = (className: string) => (
+    <button
+      type="button"
+      className={className}
+      onClick={() => {
+        setAdding(true);
+      }}
+    >
+      <Plus aria-hidden="true" />
+      New task
+    </button>
+  );
   return (
     <div className="@container min-w-0">
       <Section
         id="tasks-title"
         title="Tasks"
-        description={`Work you hand to ${agentName}. Each run is a full agent run you can open, with its output, model and duration kept here.`}
-        actions={
-          adding ? undefined : (
-            <button
-              type="button"
-              className={primaryButton}
-              onClick={() => {
-                setAdding(true);
-              }}
-            >
-              New task
-            </button>
-          )
-        }
+        description={`Work you hand to ${agentName}, run on demand or on a schedule. Each run is a full agent run you can open, with its output, model and duration kept here.`}
+        {...(adding || tasks === null || tasks.length === 0
+          ? {}
+          : { actions: addButton(primaryButton) })}
       >
         {adding ? (
           <TaskForm
@@ -664,26 +698,34 @@ export function TasksView({ agentId, agentName }: { agentId: string; agentName: 
           </p>
         )}
         {tasks === null && problem === null ? (
-          <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
+          <div
+            className="card flex flex-col divide-y divide-border"
+            aria-live="polite"
+            aria-busy="true"
+          >
             <span className="sr-only">Loading tasks…</span>
             {[0, 1].map((row) => (
-              <div key={row} aria-hidden="true" className="card flex flex-col gap-2 p-4">
+              <div key={row} aria-hidden="true" className="flex flex-col gap-2 px-4 py-3.5">
                 <span className="skeleton h-4 w-48 max-w-full" />
+                <span className="skeleton h-3.5 w-full max-w-md" />
                 <span className="skeleton h-3 w-32" />
-                <span className="skeleton h-3 w-full max-w-xl" />
               </div>
             ))}
           </div>
         ) : null}
         {tasks?.length === 0 && !adding ? (
-          <EmptyState title="No tasks yet" description="Add one to give this agent real work." />
+          <EmptyState
+            title="No tasks yet"
+            description="A task is one piece of work this agent runs when you press Run now or on a schedule."
+            action={addButton("btn btn-secondary btn-sm")}
+          />
         ) : null}
         {tasks === null || tasks.length === 0 ? null : (
-          <div className="flex flex-col gap-3">
+          <ul className="card stagger flex min-w-0 flex-col divide-y divide-border">
             {tasks.map((task) => (
-              <TaskCard key={task.id} agentId={agentId} task={task} onChanged={refresh} />
+              <TaskRow key={task.id} agentId={agentId} task={task} onChanged={refresh} />
             ))}
-          </div>
+          </ul>
         )}
       </Section>
     </div>

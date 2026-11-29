@@ -53,7 +53,7 @@ export function BuildBatchPanel({ runId, events }: MissionPanelProps) {
           {BUILD_BATCH_PANEL_COPY.source}
         </Link>
       </div>
-      <ol className="@container card flex flex-col divide-y divide-border">
+      <ol className="@container card stagger flex flex-col divide-y divide-border">
         {view.input.items.map((entry, index) => {
           const item = folded.get(entry.key);
           const label = itemLabel(entry.source);
@@ -64,7 +64,7 @@ export function BuildBatchPanel({ runId, events }: MissionPanelProps) {
               className="flex flex-col gap-2 px-4 py-3 @xl:flex-row @xl:items-center @xl:gap-3"
             >
               <span className="flex min-w-0 flex-1 items-center gap-3">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border-strong text-2xs font-medium text-text-muted tabular">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border-strong text-2xs font-medium text-text-muted tabular">
                   {String(item?.position ?? index + 1).padStart(2, "0")}
                 </span>
                 <span className="title-card min-w-0 break-words">{label}</span>

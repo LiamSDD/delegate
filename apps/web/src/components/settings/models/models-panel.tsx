@@ -147,7 +147,11 @@ export function ModelsPanel({
             note === null ? null : (
               <p
                 role="status"
-                className={note.tone === "ok" ? "text-sm text-success" : "text-sm text-danger"}
+                className={
+                  note.tone === "ok"
+                    ? "animate-fade-in text-sm text-success"
+                    : "animate-fade-in text-sm text-danger"
+                }
               >
                 {note.text}
               </p>

@@ -40,7 +40,7 @@ export function StudioUnavailable({ reason }: { reason: StudioUnavailableReason 
       <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.body} />
       {reason === "share-off" ? null : (
         <Section id="studio-will-do" title="What Studio will do">
-          <ol className="card flex flex-col divide-y divide-border">
+          <ol className="card stagger flex flex-col divide-y divide-border">
             {STUDIO_WILL_DO.map((item, index) => (
               <li key={item} className="flex items-start gap-3 px-4 py-3.5 text-sm">
                 <span className="badge size-5.5 shrink-0 justify-center px-0 tabular">

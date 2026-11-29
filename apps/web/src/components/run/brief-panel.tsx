@@ -85,7 +85,7 @@ export function CitationMarker({ target }: { target: CitationTarget }) {
           if (event.key === "Escape") setOpen(false);
         }}
         className={cn(
-          "ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1.5 text-2xs leading-none font-medium tabular transition-colors",
+          "ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-sm px-1.5 text-2xs leading-none font-medium tabular transition-colors",
           target.source === null
             ? "bg-danger-soft text-danger"
             : "bg-accent-soft text-accent hover:bg-accent hover:text-accent-fg",
@@ -251,13 +251,13 @@ export function SourceList({
       {sources.length === 0 ? (
         <p className="text-sm text-text-subtle">{empty}</p>
       ) : (
-        <ol className="grid grid-cols-1 gap-2 @2xl:grid-cols-2">
+        <ol className="stagger grid grid-cols-1 gap-2 @2xl:grid-cols-2">
           {sources.map((source) => (
             <li
               key={source.sourceId}
               className="flex min-w-0 gap-2.5 rounded-md border border-border bg-surface px-3 py-2"
             >
-              <span className="mt-0.5 flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-accent-soft px-1.5 text-2xs leading-none font-medium text-accent tabular">
+              <span className="mt-0.5 flex h-4 min-w-4 shrink-0 items-center justify-center rounded-sm bg-accent-soft px-1.5 text-2xs leading-none font-medium text-accent tabular">
                 {source.number ?? "–"}
               </span>
               <span className="flex min-w-0 flex-col gap-0.5">
@@ -357,7 +357,7 @@ export function BriefPanel({
               </Chip>
             ) : null}
           </header>
-          <div className={docBody}>
+          <div className={cn(docBody, "stagger")}>
             {orderedSections(brief).map(({ key, title, section }) => (
               <section
                 key={key}
@@ -377,7 +377,7 @@ export function BriefPanel({
                     <p className="text-sm text-text-subtle">Not covered in this run.</p>
                   )
                 ) : section.status === "ok" ? (
-                  <ul className={docList}>
+                  <ul className={cn(docList, "animate-fade-in")}>
                     {sectionRows(section).map((row, position) => (
                       <li key={`${key}-${String(position)}`}>
                         {row.label === null ? null : (
@@ -389,7 +389,7 @@ export function BriefPanel({
                     ))}
                   </ul>
                 ) : (
-                  <div className="card-muted flex flex-col items-start gap-1.5 px-3 py-2.5">
+                  <div className="card-muted flex animate-fade-in flex-col items-start gap-1.5 px-3 py-2.5">
                     <Chip>Insufficient evidence</Chip>
                     <p className="text-sm text-text-muted">{section.note}</p>
                   </div>

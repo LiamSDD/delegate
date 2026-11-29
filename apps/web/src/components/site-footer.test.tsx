@@ -7,13 +7,8 @@ import { WEBHOOK_USER_AGENT } from "@/server/webhooks/dispatch";
 
 import { RoadmapRail } from "./roadmap-rail";
 import { FOOTER_LINKS, SiteFooter } from "./site-footer";
-import { TrustStrip } from "./trust-strip";
 
 const registry = docsRegistry();
-
-function docsHrefs(html: string): string[] {
-  return [...html.matchAll(/href="(\/docs[^"]*)"/g)].map((match) => match[1] ?? "");
-}
 
 function isDocsPage(href: string): boolean {
   const [path = ""] = href.split("#");
@@ -36,14 +31,6 @@ describe("links to the private repository are gone", () => {
       ["Security", "/docs/trust/security"],
     ]);
     expect(FOOTER_LINKS.every((link) => isDocsPage(link.href))).toBe(true);
-  });
-
-  it("the trust strip links each claim to a docs page that exists", () => {
-    const html = renderToStaticMarkup(<TrustStrip />);
-    expect(html).not.toContain("github.com");
-    const hrefs = docsHrefs(html);
-    expect(hrefs).toHaveLength(4);
-    expect(hrefs.filter((href) => !isDocsPage(href))).toEqual([]);
   });
 
   it("the roadmap rail no longer links to SPEC.md on GitHub", () => {

@@ -164,7 +164,7 @@ function AnswerBody({ message }: { message: AssistantMessage }) {
       {message.status === "streaming" ? (
         <span
           aria-hidden="true"
-          className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 bg-accent motion-safe:animate-pulse"
+          className="ml-0.5 inline-block h-4 w-0.5 translate-y-0.5 rounded-full bg-text-muted motion-safe:animate-pulse"
         />
       ) : null}
     </p>
@@ -174,10 +174,13 @@ function AnswerBody({ message }: { message: AssistantMessage }) {
 function Answer({ message }: { message: AssistantMessage }) {
   const waiting = message.status === "streaming" && message.text === "" && message.refusal === null;
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 animate-fade-in flex-col gap-3">
       {waiting ? (
         <p className="flex items-center gap-2 text-xs text-text-subtle">
-          <span className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse" />
+          <span
+            aria-hidden="true"
+            className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
+          />
           Searching the site’s pages…
         </p>
       ) : null}
@@ -202,7 +205,7 @@ function Answer({ message }: { message: AssistantMessage }) {
       )}
       {message.text === "" ? null : <AnswerBody message={message} />}
       {message.citations.length === 0 || message.status !== "done" ? null : (
-        <ol className="flex min-w-0 flex-wrap gap-1.5">
+        <ol className="flex min-w-0 animate-fade-in flex-wrap gap-1.5">
           {message.citations.map((citation) => (
             <li key={citation.index} className="min-w-0 max-w-full">
               <a
@@ -302,7 +305,7 @@ export function AssistantChat({
         aria-busy={streaming}
         aria-label={`Conversation with ${assistantName}`}
         className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-y-auto",
+          "relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain",
           compact ? "px-3 pt-3 pb-2" : "px-4 pt-5 pb-3 @lg:px-6",
         )}
       >
@@ -319,10 +322,13 @@ export function AssistantChat({
                 compact ? "py-2" : "my-auto items-center py-8 text-center",
               )}
             >
-              <p className="max-w-md text-sm text-pretty text-text-muted">
-                Answers come only from the company’s own pages, with numbered sources. If the answer
-                is not there, the assistant says so.
-              </p>
+              <div className={cn("flex flex-col gap-1", compact ? "" : "items-center")}>
+                {compact ? null : <p className="title-card">Ask {assistantName}</p>}
+                <p className="max-w-md text-sm text-pretty text-text-muted">
+                  Answers come only from the company’s own pages, with numbered sources. If the
+                  answer is not there, the assistant says so.
+                </p>
+              </div>
               <ul
                 className={cn("flex flex-wrap gap-1.5", compact ? "" : "justify-center")}
                 aria-label="Starter questions"
@@ -345,8 +351,8 @@ export function AssistantChat({
           ) : (
             messages.map((message) =>
               message.role === "user" ? (
-                <div key={message.id} className="flex justify-end">
-                  <p className="card-muted max-w-[85%] rounded-xl px-4 py-2.5 text-sm leading-6 break-words whitespace-pre-wrap text-text">
+                <div key={message.id} className="flex animate-fade-in justify-end">
+                  <p className="max-w-[85%] rounded-xl bg-surface-2 px-4 py-2.5 text-sm leading-6 break-words whitespace-pre-wrap text-text">
                     {message.text}
                   </p>
                 </div>
@@ -361,7 +367,7 @@ export function AssistantChat({
       <div className={cn(compact ? "px-3 pb-3" : "px-3 pb-3 @lg:px-6 @lg:pb-5")}>
         <form
           onSubmit={submit}
-          className="panel mx-auto flex w-full max-w-3xl flex-col transition-colors focus-within:border-accent"
+          className="mx-auto flex w-full max-w-3xl flex-col rounded-xl border border-border bg-surface shadow-xs transition-[border-color,box-shadow] focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15"
         >
           <label htmlFor={inputId} className="sr-only">
             Ask {assistantName}

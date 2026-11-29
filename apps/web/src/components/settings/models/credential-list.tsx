@@ -64,7 +64,7 @@ export function CredentialList({
   }
 
   return (
-    <ul className={settingsList}>
+    <ul className={`stagger ${settingsList}`}>
       {credentials.map((credential) => {
         const note = notes[credential.id];
         return (
@@ -112,7 +112,7 @@ export function CredentialList({
             {note === undefined ? null : (
               <p
                 role="status"
-                className={`rounded-lg border px-3 py-2 text-xs ${toneClass[note.tone]}`}
+                className={`animate-fade-in rounded-lg border px-3 py-2 text-xs ${toneClass[note.tone]}`}
               >
                 {note.text}
               </p>

@@ -135,7 +135,7 @@ export function StudioTabPanel({
       aria-labelledby={tabId(group, id)}
       hidden={!active}
       tabIndex={0}
-      className={cn("focus-visible:outline-none", className)}
+      className={cn("animate-fade-in focus-visible:outline-none", className)}
     >
       {active ? children : null}
     </div>

@@ -30,7 +30,7 @@ export default async function NewRunPage({ searchParams }: PageProps<"/runs/new"
         <PageHeader eyebrow="New run" title="Nothing to run yet" />
         <EmptyState
           title="Start from the home page"
-          description="With a company URL, a GitHub repo or a goal."
+          description="Paste a company URL, a GitHub repository or a goal into the box there."
           action={
             <Link href="/?focus=mission" className="btn btn-primary">
               New run

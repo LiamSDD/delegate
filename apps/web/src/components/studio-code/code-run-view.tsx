@@ -109,7 +109,7 @@ export function CodeRunPanel({
             <span
               aria-hidden="true"
               className={cn(
-                "flex size-5 shrink-0 items-center justify-center rounded-full text-2xs font-medium tabular",
+                "flex size-5 shrink-0 items-center justify-center rounded-sm text-2xs font-medium tabular",
                 STEP_DOT[view.steps[id]],
                 view.steps[id] === "running" && "motion-safe:animate-pulse",
               )}
@@ -138,7 +138,7 @@ export function CodeRunPanel({
       </ol>
 
       {view.jobs.length === 0 ? null : (
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="stagger flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="title-card">Sandbox</h3>
             <p className="text-xs text-text-muted tabular">
@@ -231,7 +231,7 @@ export function CodeRunPanel({
       )}
 
       {view.version === null ? null : (
-        <div className="card flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 text-sm">
+        <div className="card flex min-w-0 animate-fade-in flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 text-sm">
           <span className="font-medium text-text tabular">Version {view.version.number}</span>
           <span className={cn("badge", STATUS_BADGE[view.version.status])}>
             {view.version.status}
@@ -250,7 +250,7 @@ export function CodeRunPanel({
       ))}
 
       {offersKit(view) ? (
-        <div role="status" className="card-muted flex min-w-0 flex-col gap-3 p-4">
+        <div role="status" className="card-muted flex min-w-0 animate-fade-in flex-col gap-3 p-4">
           <p className="text-sm break-words text-text">
             {view.failure?.message ?? STUDIO_CODE_COPY.fallbackToKit}
           </p>

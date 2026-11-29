@@ -200,7 +200,7 @@ export function AiPanel({ project, version, enabled, onHighlight, onChangeStarte
   };
 
   return (
-    <div className="@container flex min-w-0 flex-col gap-6">
+    <div className="@container stagger flex min-w-0 flex-col gap-6">
       <p className="text-xs text-text-muted text-pretty">{AI_PANEL_COPY.intro}</p>
       {project.activeRun === null ? null : (
         <Notice tone="neutral" title="Busy">
@@ -279,11 +279,11 @@ export function AiPanel({ project, version, enabled, onHighlight, onChangeStarte
       >
         {spec.aiFeatures.length === 0 && !adding ? (
           <p className="text-xs text-text-muted text-pretty">
-            No features yet. A feature is one fixed job, such as sorting enquiries or summarising
-            reviews, with settings you choose; visitors can only send it text.
+            No AI features yet. Add one to summarise, sort, draft from or extract details from the
+            text a visitor sends.
           </p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="stagger flex flex-col gap-2">
             {spec.aiFeatures.map((feature) => (
               <FeatureRow
                 key={feature.id}

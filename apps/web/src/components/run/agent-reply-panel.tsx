@@ -10,6 +10,8 @@ import { FileWarning } from "lucide-react";
 import { useMemo } from "react";
 import { z } from "zod";
 
+import { cn } from "@/lib/utils";
+
 import { docBody, docCard } from "./brief-panel";
 import type { MissionPanelProps } from "./panels/types";
 import { Chip, Eyebrow, PanelHeading, PanelPlaceholder } from "./primitives";
@@ -84,7 +86,7 @@ export function AgentReplyPanel({ events, running }: MissionPanelProps) {
           </PanelPlaceholder>
         )
       ) : (
-        <article className={docCard}>
+        <article className={cn(docCard, "animate-fade-in")}>
           <div className={docBody}>
             <p className="max-w-prose text-sm leading-6 break-words whitespace-pre-wrap text-text @xl:text-base @xl:leading-7">
               {reply.text}

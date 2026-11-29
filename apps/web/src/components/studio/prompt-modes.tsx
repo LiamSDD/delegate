@@ -301,7 +301,7 @@ export function useStudioChat(projectId: string | null) {
 export function ChatTurns({ entries }: { entries: readonly ChatEntry[] }) {
   if (entries.length === 0) return null;
   return (
-    <ol className="flex flex-col gap-5" aria-label="Chat about this project">
+    <ol className="stagger flex flex-col gap-5" aria-label="Chat about this project">
       {entries.map((entry) => (
         <li key={entry.id} className="flex flex-col gap-3">
           <p className="card-muted ml-8 max-w-full self-end rounded-br-sm px-3.5 py-2 text-sm break-words text-text text-pretty">
@@ -428,7 +428,7 @@ export function PlanCard({
       <StudioNotice
         role="alert"
         tone="warning"
-        title="No plan this time"
+        title="The plan could not be written"
         action={
           <>
             <button
@@ -460,7 +460,10 @@ export function PlanCard({
     });
   };
   return (
-    <section aria-label="Plan" className="@container card flex min-w-0 flex-col gap-4 p-4">
+    <section
+      aria-label="Plan"
+      className="@container card flex min-w-0 animate-fade-in flex-col gap-4 p-4"
+    >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={badgeClass("accent")}>Plan</span>
         <span className="text-xs text-text-subtle">Nothing is built until you approve it</span>
@@ -469,7 +472,7 @@ export function PlanCard({
         </span>
       </div>
       {editing ? (
-        <div className="flex flex-col gap-3">
+        <div key="editing" className="flex animate-fade-in flex-col gap-3">
           <label className="flex flex-col gap-1.5">
             <span className="field-label">Title</span>
             <input
@@ -574,7 +577,7 @@ export function PlanCard({
           </label>
         </div>
       ) : (
-        <div className="flex min-w-0 flex-col gap-4 text-sm">
+        <div key="summary" className="flex min-w-0 animate-fade-in flex-col gap-4 text-sm">
           <div className="flex flex-col gap-1">
             <h3 className="title-card text-base break-words">{plan.title}</h3>
             <p className="break-words text-text-muted text-pretty">{plan.summary}</p>

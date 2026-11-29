@@ -169,7 +169,7 @@ function OpportunityCard({
         className="flex w-full flex-col gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-2/60 @xl:flex-row @xl:items-center @xl:gap-4"
       >
         <div className="flex min-w-0 flex-1 items-start gap-3">
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-2xs font-medium text-ink-fg tabular">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-ink text-2xs font-medium text-ink-fg tabular">
             {entry.rank}
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
@@ -209,7 +209,10 @@ function OpportunityCard({
 
       <div
         id={bodyId}
-        className={cn("border-t border-border", open ? "block" : "hidden print:block")}
+        className={cn(
+          "border-t border-border",
+          open ? "block animate-fade-in" : "hidden print:block",
+        )}
       >
         <div className="grid grid-cols-1 gap-px bg-border @2xl:grid-cols-2">
           <div className="flex flex-col gap-1 bg-surface px-4 py-3.5">

@@ -205,7 +205,7 @@ export function EvalResults({
           <p className="w-full text-xs text-pretty text-text-muted">{evals.note}</p>
         )}
       </div>
-      <ul className="card flex flex-col divide-y divide-border overflow-hidden">
+      <ul className="card stagger flex flex-col divide-y divide-border overflow-hidden">
         {rows.map((row) => {
           const expanded = open === row.id;
           return (
@@ -238,7 +238,7 @@ export function EvalResults({
                 </span>
               </button>
               {expanded ? (
-                <div className="flex flex-col gap-3 border-t border-border bg-bg px-4 py-3 pl-11">
+                <div className="flex animate-fade-in flex-col gap-3 border-t border-border bg-bg px-4 py-3 pl-11">
                   {row.answer === null ? null : (
                     <div className="flex flex-col gap-1">
                       <Eyebrow>Answer</Eyebrow>
@@ -305,7 +305,7 @@ export function GapsList({ gaps, running }: { gaps: GapsReport | null; running: 
           No gaps found in the evaluated topics.
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="stagger flex flex-col gap-2">
           {sorted.map((gap) => {
             const severity = gapSeverity(gap.kind);
             return (

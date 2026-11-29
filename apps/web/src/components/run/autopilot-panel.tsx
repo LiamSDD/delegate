@@ -50,7 +50,7 @@ function NodeCard({ node, index }: { node: GraphNode; index: number }) {
       <div className="flex items-center justify-between gap-2">
         <span
           className={cn(
-            "flex size-6 shrink-0 items-center justify-center rounded-full text-2xs font-medium tabular",
+            "flex size-6 shrink-0 items-center justify-center rounded-md text-2xs font-medium tabular",
             node.runId === null
               ? "border border-border-strong text-text-subtle"
               : "bg-ink text-ink-fg",
@@ -143,7 +143,7 @@ export function AutopilotReportPanel({ report }: { report: AutopilotReport }) {
   return (
     <section
       aria-labelledby="autopilot-report"
-      className="@container panel flex flex-col gap-6 p-4 @xl:p-6"
+      className="@container panel flex animate-fade-in flex-col gap-6 p-4 @xl:p-6"
     >
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -160,7 +160,7 @@ export function AutopilotReportPanel({ report }: { report: AutopilotReport }) {
 
       <div className="flex flex-col gap-2">
         <Eyebrow>What was done</Eyebrow>
-        <ol className="flex flex-col divide-y divide-border rounded-lg border border-border">
+        <ol className="stagger flex flex-col divide-y divide-border rounded-lg border border-border">
           {report.steps.map((step) => (
             <li key={step.nodeId} className="flex flex-col gap-1 px-3 py-3">
               <div className="flex flex-wrap items-center gap-2">

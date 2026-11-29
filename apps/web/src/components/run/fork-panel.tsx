@@ -96,7 +96,7 @@ export function ForkPanel({
           <div className="flex flex-col gap-5 px-4 py-4 @xl:px-5">
             <fieldset className="flex flex-col gap-2">
               <legend className="field-label mb-2">Step</legend>
-              <div className="grid grid-cols-1 gap-2 @2xl:grid-cols-2">
+              <div className="stagger grid grid-cols-1 gap-2 @2xl:grid-cols-2">
                 {steps.map((step, index) => (
                   <label
                     key={step.id}

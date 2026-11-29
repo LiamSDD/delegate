@@ -2,7 +2,7 @@
 
 import { policyLabel } from "@delegate/policy/display";
 import type { RunEvent, TestRunSummary } from "@delegate/runtime";
-import { Download, GitPullRequest, Hand } from "lucide-react";
+import { ArrowRight, Download, GitPullRequest, Hand } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { z } from "zod";
 
@@ -87,9 +87,7 @@ function TestComparison({ view }: { view: ShipView }) {
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <Chip tone={testTone(row.before)}>{testLabel(row.before)}</Chip>
-              <span aria-hidden="true" className="text-text-subtle">
-                →
-              </span>
+              <ArrowRight className="size-3 shrink-0 text-text-subtle" aria-hidden="true" />
               <Chip tone={testTone(row.after)}>{testLabel(row.after)}</Chip>
             </div>
           </div>
@@ -127,11 +125,11 @@ function DiffFileView({ file }: { file: PatchFile }) {
       </button>
       {open ? (
         file.binary ? (
-          <p className="px-3 py-2 text-xs text-text-muted">
+          <p className="animate-fade-in px-3 py-2 text-xs text-text-muted">
             Binary file; download the patch to inspect it.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="animate-fade-in overflow-x-auto">
             <table className="w-full border-collapse font-mono text-2xs leading-5">
               <tbody>
                 {file.hunks.flatMap((hunk, hunkIndex) => [
@@ -200,7 +198,7 @@ function DiffViewer({ view }: { view: ShipView }) {
           {view.diff.summary}
         </p>
       )}
-      <div className="flex flex-col gap-2">
+      <div className="stagger flex flex-col gap-2">
         {files.map((file) => (
           <DiffFileView key={file.path} file={file} />
         ))}
@@ -236,7 +234,7 @@ function CommandRow({ command }: { command: ShipCommandView }) {
         </span>
       </button>
       {open && command.output !== "" ? (
-        <pre className="max-h-64 overflow-auto border-t border-border bg-surface-2 px-3 py-2 font-mono text-2xs leading-5 whitespace-pre-wrap text-text-muted">
+        <pre className="max-h-64 animate-fade-in overflow-auto border-t border-border bg-surface-2 px-3 py-2 font-mono text-2xs leading-5 whitespace-pre-wrap text-text-muted">
           {command.truncated ? "… (earlier output truncated)\n" : ""}
           {command.output}
         </pre>
@@ -342,7 +340,7 @@ function ShipApprovalCard({ runId, view }: { runId: string; view: ShipView }) {
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
           <span>Tests</span>
           <Chip tone={testTone(approval.baseline)}>{testLabel(approval.baseline)}</Chip>
-          <span aria-hidden="true">→</span>
+          <ArrowRight className="size-3 shrink-0 text-text-subtle" aria-hidden="true" />
           <Chip tone={testTone(approval.after)}>{testLabel(approval.after)}</Chip>
         </div>
         {rejecting && submission !== "sent" ? (
@@ -441,7 +439,7 @@ function ShipResultCard({ view }: { view: ShipView }) {
   if (result === null) return null;
   if (result.status === "opened" && view.pullRequest !== null)
     return (
-      <section className="card flex flex-col gap-2 border-success/30 p-4">
+      <section className="card flex animate-fade-in flex-col gap-2 border-success/30 p-4">
         <Chip tone="success" className="w-fit">
           Shipped
         </Chip>
@@ -463,7 +461,7 @@ function ShipResultCard({ view }: { view: ShipView }) {
   if (result.status === "patch_ready" && result.patch !== undefined) {
     const patch = result.patch;
     return (
-      <section className="card flex flex-col gap-3 p-4">
+      <section className="card flex animate-fade-in flex-col gap-3 p-4">
         <Chip tone="success" className="w-fit">
           Patch ready
         </Chip>
@@ -505,7 +503,7 @@ function ShipResultCard({ view }: { view: ShipView }) {
     );
   }
   return (
-    <section className="card flex flex-col gap-2 p-4">
+    <section className="card flex animate-fade-in flex-col gap-2 p-4">
       <Chip className="w-fit">Not shipped</Chip>
       <p className="text-sm text-text-muted">{policyLabel(result.reason)}</p>
     </section>

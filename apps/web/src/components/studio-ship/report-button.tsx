@@ -63,7 +63,7 @@ export function ReportButton(target: ReportTarget) {
 
   if (phase.kind === "sent")
     return (
-      <p role="status" className="max-w-sm text-sm text-text-muted">
+      <p role="status" className="max-w-sm animate-fade-in text-sm text-text-muted">
         {phase.message}
       </p>
     );
@@ -71,7 +71,7 @@ export function ReportButton(target: ReportTarget) {
   return (
     <form
       aria-labelledby={`${id}-title`}
-      className="card flex w-full min-w-0 flex-col gap-4 p-4 sm:w-80"
+      className="card flex w-full min-w-0 animate-pop-in flex-col gap-4 p-4 sm:w-80"
       onSubmit={(event) => {
         event.preventDefault();
         void send();
@@ -116,7 +116,7 @@ export function ReportButton(target: ReportTarget) {
       {phase.kind === "error" ? (
         <p
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
+          className="animate-fade-in rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
         >
           {phase.message}
         </p>

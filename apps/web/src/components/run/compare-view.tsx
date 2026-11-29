@@ -104,7 +104,7 @@ function RunHeading({ side, run }: { side: "A" | "B"; run: RunMetrics }) {
   return (
     <div className="card flex min-w-0 flex-col gap-2.5 p-4">
       <span className="flex items-center gap-2">
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-2xs font-medium text-ink-fg">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-ink text-2xs font-medium text-ink-fg">
           {side}
         </span>
         <span className="eyebrow">Run {side}</span>
@@ -234,7 +234,7 @@ function ClaimDiff({ changes }: { changes: ClaimChange[] | null }) {
   const summary = summariseClaimDiff(changes);
   const sections = [...new Set(changes.map((change) => change.section))];
   return (
-    <div className="flex flex-col gap-4">
+    <div className="stagger flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
         <Chip tone="success">+{summary.added} added</Chip>
         <Chip tone="danger">−{summary.removed} removed</Chip>
@@ -331,7 +331,7 @@ export function CompareView({
           </p>
         )}
         <div className="@container">
-          <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
+          <div className="stagger grid grid-cols-1 gap-4 @xl:grid-cols-2">
             <RunHeading side="A" run={a} />
             <RunHeading side="B" run={b} />
           </div>

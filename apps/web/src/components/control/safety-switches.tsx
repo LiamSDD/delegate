@@ -25,7 +25,7 @@ function ErrorLine({ message }: { message: string | null }) {
   return message === null ? null : (
     <p
       role="alert"
-      className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+      className="animate-fade-in rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
     >
       {message}
     </p>
@@ -193,7 +193,7 @@ function StopAll({ activeRuns }: { activeRuns: number }) {
         <div
           role="group"
           aria-label="Confirm stopping all active runs"
-          className="flex flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3"
+          className="flex animate-fade-in flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3"
         >
           <p className="text-sm text-text">
             Stop {plural(activeRuns, "active run")} now? Approvals waiting on them are dropped.
@@ -223,7 +223,7 @@ function StopAll({ activeRuns }: { activeRuns: number }) {
         </div>
       ) : null}
       {stopped === null ? null : (
-        <p role="status" className="text-sm text-text-muted">
+        <p role="status" className="animate-fade-in text-sm text-text-muted">
           Stopped {plural(stopped, "run")}. It is recorded in the workspace audit trail and listed
           below.
         </p>

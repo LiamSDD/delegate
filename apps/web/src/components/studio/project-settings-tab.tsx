@@ -162,7 +162,7 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
     setDeleting(true);
     void settingsClient.deleteProject(projectId).then((result) => {
       if (result.ok) {
-        router.push("/studio");
+        router.push("/projects");
         return;
       }
       setDeleting(false);
@@ -188,7 +188,7 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
 
   return (
     <form
-      className="@container flex min-w-0 flex-col gap-4"
+      className="@container stagger flex min-w-0 flex-col gap-4"
       aria-label="Project settings"
       onSubmit={(event) => {
         event.preventDefault();
@@ -404,7 +404,7 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
                 )}
               </div>
               {confirmUnpublish ? (
-                <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3 @lg:max-w-xs">
+                <div className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3 @lg:max-w-xs">
                   <span className="text-sm text-text text-pretty">
                     Revoke every share link, public page and embed of this project?
                   </span>
@@ -523,7 +523,7 @@ function ViewsChart({ views }: { views: PageViews }) {
   const focused = hover === null ? null : days[hover];
   return (
     <figure
-      className="card-muted flex min-w-0 flex-col gap-2 p-3"
+      className="card-muted flex min-w-0 animate-fade-in flex-col gap-2 p-3"
       aria-label="Visits per day, last 30 days"
     >
       <figcaption className="flex items-baseline justify-between gap-2 text-xs text-text-muted">

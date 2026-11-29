@@ -134,7 +134,7 @@ export function RoleStatusList({ summary }: { summary: HealthSummary }) {
       ) : (
         <EmptyState
           title="No checks yet"
-          description="The first check runs with the daily job or shortly after a mission finishes. Results appear here once it has run."
+          description="The first check runs with the daily job or shortly after a mission finishes."
         />
       )}
       {summary.totalOutage ? (
@@ -146,7 +146,7 @@ export function RoleStatusList({ summary }: { summary: HealthSummary }) {
         </p>
       ) : null}
       {checked ? (
-        <ul className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
+        <ul className="stagger grid grid-cols-1 gap-4 @2xl:grid-cols-3">
           {summary.roles.map((status) => (
             <RoleRow key={status.role} status={status} />
           ))}

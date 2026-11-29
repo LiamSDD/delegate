@@ -86,7 +86,7 @@ function LaneCard({
         </span>
       </button>
       {open ? (
-        <div id={bodyId} className="border-t border-border bg-surface-2/30">
+        <div id={bodyId} className="animate-fade-in border-t border-border bg-surface-2/30">
           {lane.items.length === 0 ? (
             <p className="flex items-center gap-2 px-3 py-2.5 text-xs text-text-muted">
               {running ? <LiveDot className="text-accent" /> : null}
@@ -158,7 +158,7 @@ export function AgentLanes({
           <span className="skeleton h-12 rounded-lg" />
         </PanelPlaceholder>
       ) : (
-        <ol className="flex flex-col gap-2">
+        <ol className="stagger flex flex-col gap-2">
           {lanes.map((lane) => (
             <LaneCard
               key={lane.id}

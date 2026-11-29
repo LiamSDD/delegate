@@ -24,8 +24,13 @@ export function EmbedChat({
 }) {
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
+      <header className="flex items-center gap-3 border-b border-border px-4 py-3">
+        <span
+          aria-hidden="true"
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-xs font-medium text-text ring-1 ring-border ring-inset"
+        >
+          {name.trim().slice(0, 2).toUpperCase() || "A"}
+        </span>
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="title-card truncate">{name}</h1>
           <p className="truncate text-2xs text-text-subtle">Answers from {hostOf(host)} · cited</p>

@@ -117,7 +117,7 @@ export function AutopilotView({
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-text-muted">Autopilot</span>
             {state === null ? (
-              <span aria-hidden="true" className="skeleton h-5 w-16 rounded-full" />
+              <span aria-hidden="true" className="skeleton h-5 w-16" />
             ) : (
               <Chip
                 tone={

@@ -256,7 +256,7 @@ export function EditPanel({
           {page.blocks.length === 0 ? (
             <p className="text-xs text-text-muted">This page has no blocks left.</p>
           ) : null}
-          <ol className="flex flex-col gap-3">
+          <ol className="stagger flex flex-col gap-3">
             {page.blocks.map((block, index) => {
               const definition =
                 catalogue === null ? undefined : blockDefinition(catalogue, block.type);
@@ -412,7 +412,7 @@ export function DraftBar({
     <div
       role="region"
       aria-label="Unsaved changes"
-      className="flex flex-col gap-2 border-b border-warning/30 bg-warning-soft px-3 py-2"
+      className="flex animate-fade-in flex-col gap-2 border-b border-warning/30 bg-warning-soft px-3 py-2"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="text-sm font-medium text-text">Unsaved changes</span>
@@ -446,7 +446,7 @@ export function DraftBar({
           <summary className="cursor-pointer font-medium select-none hover:text-text">
             What will be saved
           </summary>
-          <ul className="mt-1 flex flex-col gap-1 pl-4">
+          <ul className="mt-1 flex animate-fade-in flex-col gap-1 pl-4">
             {ops.map((op, index) => (
               <li key={index} className="list-disc">
                 {describeOp(op, draft.base)}

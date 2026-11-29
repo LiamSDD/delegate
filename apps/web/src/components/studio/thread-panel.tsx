@@ -91,7 +91,7 @@ export function ThreadPanel({
     <div className="@container flex h-full min-h-0 flex-col">
       <div
         ref={scrollRef}
-        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 pt-4 pb-6 @sm:px-4"
+        className="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 pt-4 pb-6 @sm:px-4"
       >
         <h2 className="sr-only">Requests and versions</h2>
         {onBookmark === undefined || marked.size === 0 ? null : (
@@ -111,7 +111,7 @@ export function ThreadPanel({
             </button>
           </div>
         )}
-        <ol className="flex flex-col gap-7">
+        <ol className="stagger flex flex-col gap-7">
           {shown.map((entry) => (
             <li key={entry.version.id}>
               <VersionCard
@@ -273,7 +273,7 @@ function VersionCard({
         <FilesUsedList files={files} />
         {naming === null || onBookmark === undefined ? null : (
           <form
-            className="flex min-w-0 items-center gap-1.5"
+            className="flex min-w-0 animate-fade-in items-center gap-1.5"
             onSubmit={(event) => {
               event.preventDefault();
               const name = naming.trim();
@@ -420,7 +420,7 @@ export function ChangeComposer({
           </span>
         </div>
         {scope === null ? null : (
-          <span className="inline-flex h-7 max-w-full items-center gap-1.5 self-start rounded-full bg-accent-soft pr-1 pl-2.5 text-xs text-accent">
+          <span className="inline-flex h-7 max-w-full animate-fade-in items-center gap-1.5 self-start rounded-md bg-accent-soft pr-1 pl-2.5 text-xs text-accent">
             <span className="truncate">
               Scoped to <span className="font-mono">{scope.blockId}</span> on {scope.pageTitle}
             </span>
@@ -428,7 +428,7 @@ export function ChangeComposer({
               type="button"
               onClick={onClearScope}
               aria-label="Remove the block scope"
-              className="inline-flex size-5 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-accent/10"
+              className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-accent/10"
             >
               <X className="size-3.5" aria-hidden="true" />
             </button>

@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -102,8 +103,10 @@ function EvolutionRow({ log }: { log: EvolutionLog }) {
     <li className="@container flex min-w-0 flex-col gap-2 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className={promoted ? "badge badge-success" : "badge"}>{log.decision.status}</span>
-        <code className="text-xs break-all text-text">
-          {parent} → {child}
+        <code className="flex min-w-0 flex-wrap items-center gap-1 text-xs break-all text-text">
+          <span>{parent}</span>
+          <ArrowRight className="size-3 shrink-0 text-text-subtle" role="img" aria-label="to" />
+          <span>{child}</span>
         </code>
         <span className="text-xs text-text-subtle">
           {log.kind} ·{" "}
@@ -148,14 +151,14 @@ export default async function PlaybooksPage() {
           </span>
         }
         title="What the agents learned"
-        description="After every run, code turns the event log into a few typed lessons: which plan shapes finished, which sources ended up cited, what the critic removed, which steps failed or were slow. Scores are Beta posterior means of run success with 95% intervals. The planner sees at most six entries per run, and the run log records which."
+        description="After every run, code turns the event log into a few typed lessons: which plans finished, which sources were cited, what the critic removed and which steps failed or were slow. Scores are Beta posterior means of run success with 95% intervals. The planner reads at most six entries per run, and the run log records which."
       />
 
       <Section id="playbooks-heading" title="Current playbooks">
         {playbooks.length === 0 ? (
           <EmptyState
             title="No playbooks yet"
-            description="Finish a run in this workspace and its lessons appear here; the next run of the same mission starts with them. Nothing is shown until a run has actually finished."
+            description="Lessons appear here after a run in this workspace finishes; the next run of the same mission starts with them."
             action={
               <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
                 Start a mission
@@ -163,7 +166,7 @@ export default async function PlaybooksPage() {
             }
           />
         ) : (
-          <ul className="flex min-w-0 flex-col gap-3">
+          <ul className="stagger flex min-w-0 flex-col gap-3">
             {playbooks.map((playbook) => (
               <PlaybookSection key={`${playbook.scope}-${playbook.key}`} playbook={playbook} />
             ))}
@@ -191,7 +194,7 @@ export default async function PlaybooksPage() {
             description="Every prompt is still its hand-written version."
           />
         ) : (
-          <ol className="card flex min-w-0 flex-col divide-y divide-border overflow-hidden">
+          <ol className="card stagger flex min-w-0 flex-col divide-y divide-border overflow-hidden">
             {evolution.logs.map((log) => (
               <EvolutionRow key={log.id} log={log} />
             ))}

@@ -32,14 +32,14 @@ export function PublicForm({
   const [problems, setProblems] = useState<string[]>([]);
   if (state === "sent")
     return (
-      <div className="card flex flex-col gap-3 p-6" aria-live="polite">
+      <div className="card flex animate-fade-in flex-col gap-3 p-6 sm:p-8" aria-live="polite">
         <h1 className="title-page">{title}</h1>
         <p className="lead">Thanks, your answers were sent.</p>
       </div>
     );
   return (
     <form
-      className="card flex flex-col gap-6 p-6"
+      className="card flex flex-col gap-6 p-6 sm:p-8"
       onSubmit={(event) => {
         event.preventDefault();
         setState("sending");
@@ -77,6 +77,9 @@ export function PublicForm({
           <label key={field.name} htmlFor={`form-${field.name}`} className="flex flex-col gap-1.5">
             <span className="field-label">
               {field.label}
+              {field.required ? null : (
+                <span className="ml-1.5 font-normal text-text-subtle">Optional</span>
+              )}
               {field.required ? <span className="sr-only">(required)</span> : null}
             </span>
             {field.type === "textarea" ? (

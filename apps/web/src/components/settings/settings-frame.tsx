@@ -31,7 +31,7 @@ export const SETTINGS_PAGES = [
   {
     href: "/settings/webhooks",
     label: "Webhooks",
-    summary: "Outgoing webhooks for this workspace.",
+    summary: "A signed POST to your HTTPS endpoint when a run finishes or needs your approval.",
   },
   {
     href: "/settings/policies",

@@ -80,7 +80,7 @@ async function serveStudio(
 }
 
 async function requireStudio(page: Page): Promise<void> {
-  await page.goto("/studio");
+  await page.goto("/");
   const off = await page.getByText(STUDIO_COPY.notAvailable.title).isVisible();
   const building = await page.getByText("this screen is not built yet").isVisible();
   test.skip(
@@ -185,7 +185,7 @@ test.describe("Studio", () => {
     await expect(page.getByText("Project limit reached")).toBeVisible();
     await page.unrouteAll();
     await serveStudio(page, { list: "storage" });
-    await page.goto("/studio");
+    await page.goto("/");
     await expect(page.getByText(STUDIO_COPY.storageFull).first()).toBeVisible();
     await page.unrouteAll();
     await serveStudio(page, { project: "missing" });

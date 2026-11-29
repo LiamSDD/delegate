@@ -12,7 +12,7 @@ import { Chip, PanelHeading, PanelPlaceholder, panelMeta, type Tone } from "./pr
 
 function StepMarker({ status, number }: { status: StepView["status"]; number: number }) {
   const base =
-    "relative flex size-6 shrink-0 items-center justify-center rounded-full text-2xs font-medium tabular";
+    "relative flex size-6 shrink-0 items-center justify-center rounded-md text-2xs font-medium tabular";
   if (status === "done") {
     return <span className={cn(base, "bg-ink text-ink-fg")}>{number}</span>;
   }
@@ -28,7 +28,7 @@ function StepMarker({ status, number }: { status: StepView["status"]; number: nu
       <span className={cn(base, "bg-surface text-accent ring-2 ring-accent")}>
         <span
           aria-hidden="true"
-          className="absolute inset-0 rounded-full bg-accent/25 motion-safe:animate-ping"
+          className="absolute inset-0 rounded-md bg-accent/25 motion-safe:animate-ping"
         />
         <span className="relative">{number}</span>
       </span>
@@ -237,7 +237,7 @@ export function PlanPanel({
         >
           {["w-11/12", "w-3/4", "w-5/6"].map((width) => (
             <div key={width} className="flex items-center gap-3">
-              <span className="skeleton size-6 shrink-0 rounded-full" />
+              <span className="skeleton size-6 shrink-0 rounded-md" />
               <span className={cn("skeleton h-4", width)} />
             </div>
           ))}
@@ -255,7 +255,7 @@ export function PlanPanel({
               Viewing an earlier version. Live status shows on v{latest?.version}.
             </p>
           ) : null}
-          <ol className="card flex flex-col p-4">
+          <ol className="card stagger flex flex-col p-4">
             {rows.map(({ step, diff }, position) => (
               <PlanRow
                 key={`${diff?.change ?? "row"}-${step.id}`}

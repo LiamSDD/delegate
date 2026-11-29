@@ -157,7 +157,7 @@ export function PolicySets({
           always denies a capability the mission was never granted.
         </p>
       </SettingsBody>
-      <ol className={settingsList}>
+      <ol className={`stagger ${settingsList}`}>
         {applied.map((entry) => (
           <li
             key={entry.policy.id}

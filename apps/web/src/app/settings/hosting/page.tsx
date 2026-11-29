@@ -22,7 +22,7 @@ export default async function HostingPage() {
   return (
     <SettingsFrame
       current="/settings/hosting"
-      title="Hosting"
+      title="Put projects live on your own Vercel account"
       summary={
         <>
           <p>

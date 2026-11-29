@@ -92,7 +92,7 @@ export default async function RunsPage() {
         <div className="@container">
           <ul
             aria-label="Recent runs, newest first"
-            className="card divide-y divide-border overflow-hidden @2xl:hidden"
+            className="card stagger divide-y divide-border overflow-hidden @2xl:hidden"
           >
             {runs.map((run) => {
               const status = STATUS[run.status];

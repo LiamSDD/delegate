@@ -118,7 +118,7 @@ export function IntegrationsPanel({ projectId }: { projectId: string }) {
               <div className="skeleton h-3 w-full" />
               <div className="skeleton h-3 w-2/3" />
               <div className="mt-1 flex items-center justify-between">
-                <div className="skeleton h-5 w-20 rounded-full" />
+                <div className="skeleton h-5 w-20" />
                 <div className="skeleton h-7 w-16 rounded-sm" />
               </div>
             </div>
@@ -310,7 +310,7 @@ function IntegrationRow({
       <div
         id={`${id}-body`}
         hidden={!open}
-        className="@container flex min-w-0 flex-col gap-4 border-t border-border p-4"
+        className="@container flex min-w-0 animate-fade-in flex-col gap-4 border-t border-border p-4"
       >
         {open ? (
           <>
@@ -736,11 +736,13 @@ function VariablesSection({
       </div>
       <div className="card flex min-w-0 flex-col">
         {secrets.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-text-subtle">No variables yet.</p>
+          <p className="px-4 py-3 text-sm text-text-subtle">
+            No variables yet. Add a name and a value below.
+          </p>
         ) : (
           <ul
             aria-label="Project variables"
-            className="flex min-w-0 flex-col divide-y divide-border"
+            className="stagger flex min-w-0 flex-col divide-y divide-border"
           >
             {secrets.map((secret) => (
               <li

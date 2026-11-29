@@ -59,7 +59,7 @@ function PlanDetails({ item }: { item: PlanInboxItem }) {
       <ol className="card-muted flex flex-col divide-y divide-border">
         {item.steps.map((step, index) => (
           <li key={step.id} className="flex min-w-0 gap-3 px-3 py-2.5">
-            <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-2xs text-text-muted tabular">
+            <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-sm border border-border bg-surface text-2xs text-text-muted tabular">
               {index + 1}
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -202,7 +202,7 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
     <li
       data-approval={item.kind}
       aria-labelledby={headingId}
-      className="panel @container flex min-w-0 flex-col overflow-hidden"
+      className="card @container flex min-w-0 flex-col overflow-hidden"
     >
       <div className="flex min-w-0 flex-col gap-4 p-4 @lg:p-5">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -236,7 +236,7 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
         {errors === null ? null : (
           <ul
             role="alert"
-            className="flex flex-col gap-1 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+            className="flex animate-fade-in flex-col gap-1 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
           >
             {errors.map((line) => (
               <li key={line} className="break-words">
@@ -247,7 +247,7 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
         )}
 
         {rejecting && reject.via === "request" && submission !== "sent" ? (
-          <div className="flex flex-col gap-1.5">
+          <div className="flex animate-fade-in flex-col gap-1.5">
             <label htmlFor={`${headingId}-reason`} className="field-label">
               Reason{" "}
               <span className="font-normal text-text-muted">
@@ -270,7 +270,7 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
 
       <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border bg-surface-2/50 px-4 py-3 @lg:px-5">
         {submission === "sent" ? (
-          <p role="status" className="min-w-0 text-sm text-text-muted">
+          <p role="status" className="min-w-0 animate-fade-in text-sm text-text-muted">
             {sent === "approved" ? "Approved." : "Rejected."} The run picks the decision up within a
             few seconds.
           </p>
@@ -371,7 +371,7 @@ export function ApprovalsInbox({
     );
   return (
     <div className="flex flex-col gap-3">
-      <ol className="flex flex-col gap-3">
+      <ol className="stagger flex flex-col gap-3">
         {items.map((item) => (
           <Item key={item.approvalRowId} item={item} now={now} />
         ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ListTree, RefreshCw, Square } from "lucide-react";
+import { ListTree, RefreshCw, RotateCcw, Square } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -124,8 +124,9 @@ function ModelChip({ entry }: { entry: ModelMixEntry }) {
       </span>
       {entry.calls > 0 ? <span className="text-text-subtle">×{entry.calls}</span> : null}
       {entry.viaFallback ? (
-        <span title="Served after a fallback" className="text-warning">
-          ↺<span className="sr-only">, served after a fallback</span>
+        <span title="Served after a fallback" className="inline-flex text-warning">
+          <RotateCcw className="size-3" aria-hidden="true" />
+          <span className="sr-only">, served after a fallback</span>
         </span>
       ) : null}
       {entry.fellBackFrom && entry.calls === 0 ? (
@@ -212,7 +213,7 @@ export function RunTopBar({
         }
       />
       <section aria-label="Run metrics" className="@container">
-        <div className={METRIC_GRID}>
+        <div className={cn(METRIC_GRID, "stagger")}>
           <Stat
             label="Elapsed"
             value={

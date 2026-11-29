@@ -147,12 +147,12 @@ export function DocsFrame({
         <div className="@4xl/docs:grid @4xl/docs:grid-cols-[14rem_minmax(0,1fr)] @4xl/docs:gap-10 @6xl/docs:gap-14">
           <aside
             data-print="hide"
-            className="sticky top-[var(--docs-top)] -ml-1 hidden h-[calc(100dvh-var(--docs-top))] flex-col gap-6 overflow-y-auto overscroll-contain pt-8 pr-2 pb-8 pl-1 @4xl/docs:flex"
+            className="sticky top-[var(--docs-top)] -ml-1 hidden max-h-[calc(100dvh-var(--docs-top)-var(--shell-gap)-2px)] flex-col self-start gap-6 overflow-y-auto overscroll-contain pt-8 pr-2 pb-8 pl-1 @4xl/docs:flex"
           >
             <DocsSearchButton />
             <DocsNav sections={sections} />
           </aside>
-          <div className="min-w-0 pt-8 pb-16 @4xl/docs:pt-10">{children}</div>
+          <div className="min-w-0 pt-8 pb-10 @4xl/docs:pt-10">{children}</div>
         </div>
       </div>
     </DocsSearchProvider>

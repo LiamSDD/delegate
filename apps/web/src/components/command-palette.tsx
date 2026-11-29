@@ -66,6 +66,7 @@ const ICONS: Record<CommandId, typeof Plus> = {
   "go-settings": ArrowRight,
   "open-docs": BookOpen,
   "go-studio": ArrowRight,
+  "go-projects": ArrowRight,
   "new-project": Plus,
 };
 

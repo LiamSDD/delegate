@@ -87,9 +87,9 @@ export function ToolPicker({
       ref.kind === "connector" && !usable.some((connector) => connector.id === ref.connectorId),
   );
   return (
-    <div className="flex flex-col gap-6">
-      <fieldset className="flex flex-col gap-3">
-        <legend className="title-card mb-3">Web</legend>
+    <div className="flex flex-col gap-5">
+      <fieldset className="flex flex-col gap-3 border-t border-border pt-5">
+        <legend className="title-card float-left w-full">Web</legend>
         <Check
           id="tool-web-fetch"
           label="Read public web pages"
@@ -105,8 +105,8 @@ export function ToolPicker({
         />
       </fieldset>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="title-card mb-3">Missions it may start</legend>
+      <fieldset className="flex flex-col gap-3 border-t border-border pt-5">
+        <legend className="title-card float-left w-full">Missions it may start</legend>
         <div className="grid grid-cols-1 gap-x-6 gap-y-3 @xl:grid-cols-2">
           {AGENT_START_MISSIONS.map((missionId) => (
             <Check
@@ -126,8 +126,8 @@ export function ToolPicker({
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="title-card mb-3">Connector tools</legend>
+      <fieldset className="flex flex-col gap-3 border-t border-border pt-5">
+        <legend className="title-card float-left w-full">Connector tools</legend>
         {usable.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border-strong bg-surface-2/60 p-4">
             <div className="flex flex-col gap-1">

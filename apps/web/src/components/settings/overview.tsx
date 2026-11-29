@@ -48,7 +48,7 @@ function linked(workspace: WorkspaceOverview): number {
 function WorkspaceStats({ workspace }: { workspace: WorkspaceOverview }) {
   const keeps = workspace.demo && workspace.retentionDays !== null;
   return (
-    <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+    <div className="stagger grid grid-cols-2 gap-3 @2xl:grid-cols-4">
       <Stat
         label="Kind"
         value={workspace.tier === "connected" ? "Connected" : "This browser"}
@@ -145,7 +145,7 @@ export function SettingsOverview({
       </SettingsSection>
 
       <Section id="sections" title="Settings pages" className="pt-2">
-        <ul className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+        <ul className="stagger grid grid-cols-1 gap-3 @xl:grid-cols-2">
           {visibleSettingsPages()
             .filter((page) => page.href !== "/settings")
             .map((page) => (

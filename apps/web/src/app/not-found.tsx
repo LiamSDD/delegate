@@ -10,11 +10,8 @@ export default function NotFound() {
           404
         </span>
         <div className="flex flex-col items-center gap-3">
-          <h1 className="title-page">This route is not part of Delegate</h1>
-          <p className="lead max-w-md">
-            The link may be mistyped, or it points at a screen from a later milestone that does not
-            exist yet.
-          </p>
+          <h1 className="title-page">There is no page at this address</h1>
+          <p className="lead max-w-md">The link may be mistyped, or the page has moved.</p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
           <Link href="/" className="btn btn-primary">

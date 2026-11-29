@@ -102,7 +102,13 @@ function MainView({ id, load, catalog, notice, testing, actions }: ModelMenuProp
       {choice.kind === "model" && choice.mixed ? (
         <Note>Your roles use different models. Picking one here sets it for all of them.</Note>
       ) : null}
-      <div id={`${id}-menu`} role="menu" aria-label="Model" aria-busy={load.status === "loading"}>
+      <div
+        id={`${id}-menu`}
+        role="menu"
+        aria-label="Model"
+        aria-busy={load.status === "loading"}
+        className="animate-fade-in"
+      >
         {load.status === "error" ? (
           <>
             <MenuItem onSelect={actions.retry}>Try again</MenuItem>
@@ -214,7 +220,12 @@ function EffortView({ id, load, catalog, actions }: ModelMenuProps) {
       {choice.kind === "model" && choice.effortParameter?.unverified === true ? (
         <Note>Not yet confirmed for {name}; the provider may refuse a level.</Note>
       ) : null}
-      <div id={`${id}-menu`} role="menu" aria-label={`Effort for ${name}`}>
+      <div
+        id={`${id}-menu`}
+        role="menu"
+        aria-label={`Effort for ${name}`}
+        className="animate-fade-in"
+      >
         <BackItem label="Effort" onBack={actions.back} />
         <Separator />
         {options.map((option) => (
@@ -238,7 +249,7 @@ function MoreView({ id, load, catalog, actions }: ModelMenuProps) {
   const overview = overviewOf(load);
   const choice = currentChoice(overview, catalog);
   return (
-    <div id={`${id}-menu`} role="menu" aria-label="More models">
+    <div id={`${id}-menu`} role="menu" aria-label="More models" className="animate-fade-in">
       <BackItem label="More models" onBack={actions.back} />
       <Separator />
       {moreModelGroups(catalog).map(({ provider, models }) => {
@@ -337,7 +348,12 @@ function ModelIdView({
     actions.chooseCatalogue(chosen, trimmed);
   };
   return (
-    <div id={`${id}-dialog`} role="dialog" aria-labelledby={titleId} className="p-2">
+    <div
+      id={`${id}-dialog`}
+      role="dialog"
+      aria-labelledby={titleId}
+      className="animate-fade-in p-2"
+    >
       <DialogHeader
         titleId={titleId}
         title={fixed === null ? "Any model id" : `Any ${fixed.name} model id`}
@@ -403,7 +419,12 @@ function AddKeyView({
   const titleId = useId();
   const provider = catalogProvider(catalog, providerId);
   return (
-    <div id={`${id}-dialog`} role="dialog" aria-labelledby={titleId} className="p-2">
+    <div
+      id={`${id}-dialog`}
+      role="dialog"
+      aria-labelledby={titleId}
+      className="animate-fade-in p-2"
+    >
       <DialogHeader
         titleId={titleId}
         title={`Add your ${provider.name} key`}

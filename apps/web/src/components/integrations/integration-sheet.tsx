@@ -74,7 +74,7 @@ export function IntegrationSheet({
   return (
     <article
       aria-label={`Set up ${integration.name}`}
-      className="@container dialog flex min-w-0 flex-col overflow-hidden"
+      className="@container card flex min-w-0 flex-col overflow-hidden"
     >
       <header className="flex min-w-0 flex-col gap-1 border-b border-border px-4 py-4 @sm:px-5">
         <p className="eyebrow">{METHOD_LABELS[integration.method]}</p>
@@ -98,7 +98,7 @@ export function IntegrationSheet({
             <li key={step} className="flex min-w-0 gap-3 text-sm text-text-muted">
               <span
                 aria-hidden="true"
-                className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-2 text-2xs font-medium text-text tabular shadow-[inset_0_0_0_1px_var(--border)]"
+                className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-2xs font-medium text-text tabular shadow-[inset_0_0_0_1px_var(--border)]"
               >
                 {index + 1}
               </span>

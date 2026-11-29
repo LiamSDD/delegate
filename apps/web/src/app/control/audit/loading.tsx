@@ -31,7 +31,7 @@ export default function AuditLoading() {
                 className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1.4fr)_minmax(0,2fr)_minmax(0,1.2fr)] items-center gap-6 border-b border-border px-3.5 py-3.5 last:border-b-0"
               >
                 <span className="skeleton h-3.5 w-28" />
-                <span className="skeleton h-5 w-16 rounded-full" />
+                <span className="skeleton h-5 w-16" />
                 <span className="skeleton h-3.5 w-3/4" />
                 <span className="skeleton h-3.5 w-5/6" />
                 <span className="skeleton h-3.5 w-2/3" />
@@ -42,7 +42,7 @@ export default function AuditLoading() {
             {[0, 1, 2, 3].map((row) => (
               <li key={row} className="card flex flex-col gap-2.5 p-4">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="skeleton h-5 w-20 rounded-full" />
+                  <span className="skeleton h-5 w-20" />
                   <span className="skeleton h-3.5 w-28" />
                 </div>
                 <span className="skeleton h-3.5 w-2/3" />

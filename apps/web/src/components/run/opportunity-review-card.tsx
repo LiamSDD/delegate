@@ -134,7 +134,7 @@ export function BuildReview({
           {state.error}
         </p>
       )}
-      <ol className="flex flex-col divide-y divide-border rounded-lg border border-border">
+      <ol className="stagger flex flex-col divide-y divide-border rounded-lg border border-border">
         {items.map((item, index) => {
           const approved = state.approved[item.key] === true;
           return (
@@ -144,7 +144,7 @@ export function BuildReview({
               className="flex flex-col gap-2 px-3 py-3 @xl:flex-row @xl:items-center @xl:gap-3"
             >
               <div className="flex min-w-0 flex-1 items-start gap-3">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border-strong text-2xs font-medium text-text-muted tabular">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border-strong text-2xs font-medium text-text-muted tabular">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <div className="flex min-w-0 flex-col gap-1">

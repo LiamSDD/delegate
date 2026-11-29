@@ -320,7 +320,7 @@ export function PolicySimulator({ options }: { options: SimulatorOptions }) {
         </form>
       </SettingsSection>
       {errors === null ? null : (
-        <ul role="alert" className={`flex flex-col gap-1 ${callout.danger}`}>
+        <ul role="alert" className={`flex animate-fade-in flex-col gap-1 ${callout.danger}`}>
           {errors.map((line) => (
             <li key={line} className="break-words">
               {line}

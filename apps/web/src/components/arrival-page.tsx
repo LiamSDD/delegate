@@ -39,12 +39,12 @@ export function ArrivalPage({
             <h2 id="will-show" className="title-section">
               What this page will show
             </h2>
-            <ol className="card divide-y divide-border">
+            <ol className="card stagger divide-y divide-border">
               {willShow.map((item, index) => (
                 <li key={item} className="flex items-start gap-3 px-4 py-3 text-sm">
                   <span
                     aria-hidden="true"
-                    className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-2 text-2xs font-medium text-text-muted tabular"
+                    className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-2xs font-medium text-text-muted tabular"
                   >
                     {index + 1}
                   </span>

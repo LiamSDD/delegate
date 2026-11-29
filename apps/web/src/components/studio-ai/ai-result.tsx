@@ -23,7 +23,7 @@ function Citations({
   onHighlight?: (ref: BlockRef) => void;
 }) {
   return (
-    <ol className="flex flex-col gap-2" aria-label="Sources on this site">
+    <ol className="stagger flex flex-col gap-2" aria-label="Sources on this site">
       {citations.map((citation, index) => (
         <li
           key={`${citation.pageId}/${citation.blockId}/${String(index)}`}
@@ -164,7 +164,10 @@ export function AiResult({
     }
   }
   return (
-    <div className="flex min-w-0 flex-col gap-2 border-t border-border pt-3" aria-live="polite">
+    <div
+      className="flex min-w-0 animate-fade-in flex-col gap-2 border-t border-border pt-3"
+      aria-live="polite"
+    >
       {result.output.kind === "answer" ? (
         <Answer output={result.output} {...(onHighlight === undefined ? {} : { onHighlight })} />
       ) : (

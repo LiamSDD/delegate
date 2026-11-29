@@ -41,7 +41,7 @@ export function StopRunButton({ runId, name }: { runId: string; name: string }) 
         {state === "stopping" ? "Stopping…" : state === "stopped" ? "Stopped" : "Stop"}
       </button>
       {error === null ? null : (
-        <span role="alert" className="text-xs text-danger">
+        <span role="alert" className="animate-fade-in text-xs text-danger">
           {error}
         </span>
       )}

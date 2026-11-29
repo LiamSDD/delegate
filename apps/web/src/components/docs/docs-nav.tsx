@@ -90,7 +90,7 @@ function NavGroup({
       <ul
         id={listId}
         hidden={!open}
-        className="mt-1 ml-3.5 flex flex-col gap-0.5 border-l border-border pl-2"
+        className="mt-1 ml-3.5 flex animate-fade-in flex-col gap-0.5 border-l border-border pl-2"
       >
         {children.map((child) => (
           <li key={child.route}>

@@ -66,7 +66,6 @@ export function MissionInput({
   const autopilotHintId = useId();
   const goal = detected?.kind === "goal";
   const awaitingRepo = detected === null && awaitsRepo(value);
-  const repoLike = detected?.kind === "repo" || awaitingRepo;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -299,7 +298,7 @@ export function MissionInput({
           <div
             role="radiogroup"
             aria-label="Mission for a company URL"
-            hidden={repoLike || detected?.kind === "build"}
+            hidden={detected?.kind !== "company"}
             className="segmented"
           >
             {(
@@ -322,7 +321,7 @@ export function MissionInput({
               </button>
             ))}
           </div>
-          {mission === "automation-audit" && !repoLike && detected?.kind !== "build" ? (
+          {mission === "automation-audit" && detected?.kind === "company" ? (
             <div className="flex min-w-0 items-center gap-2">
               <label htmlFor={departmentId} className="shrink-0 text-xs text-text-muted">
                 Department
@@ -380,22 +379,26 @@ export function MissionInput({
           </label>
         </div>
       </div>
-      <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
-        <span className="eyebrow mr-1">Try</span>
-        {examples.map((example) => (
-          <button
-            key={example.value}
-            type="button"
-            onClick={() => {
-              setValue(example.value);
-              inputRef.current?.focus();
-            }}
-            className="chip max-w-full"
-          >
-            <span className="truncate">{example.label}</span>
-          </button>
-        ))}
-      </div>
+      {examples.length === 0 ? null : (
+        <div className="flex max-w-full flex-wrap items-center justify-center gap-x-1 gap-y-1 text-xs text-text-subtle">
+          <span className="mr-1">Try</span>
+          {examples.map((example, index) => (
+            <span key={example.value} className="flex min-w-0 items-center gap-1">
+              {index === 0 ? null : <span aria-hidden="true">·</span>}
+              <button
+                type="button"
+                onClick={() => {
+                  setValue(example.value);
+                  inputRef.current?.focus();
+                }}
+                className="min-w-0 truncate rounded-sm px-1 py-0.5 text-text-muted underline-offset-4 transition-colors hover:text-text hover:underline"
+              >
+                {example.label}
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

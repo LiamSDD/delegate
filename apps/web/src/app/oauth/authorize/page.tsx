@@ -58,8 +58,8 @@ function ConsentDetails({ view, redirectUri, params }: ConsentDetailsProps) {
           </div>
         </dl>
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="text-xs text-text-subtle">It may</p>
-          <ul className="flex min-w-0 flex-col gap-2">
+          <p className="text-xs text-text-subtle">If you allow it, the app can</p>
+          <ul className="stagger flex min-w-0 flex-col gap-2">
             {view.scopes.map((line) => (
               <li key={line} className="flex min-w-0 items-start gap-2.5 text-sm text-text">
                 <Check className="mt-0.5 size-4 shrink-0 text-text-muted" aria-hidden="true" />

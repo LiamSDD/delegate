@@ -9,7 +9,6 @@ import { AppSidebar, MobileBar } from "@/components/app-shell/app-sidebar";
 import { CommandPaletteProvider } from "@/components/command-palette";
 import { fontVariables } from "@/fonts";
 import { MotionProvider } from "@/components/motion-provider";
-import { SiteFooter } from "@/components/site-footer";
 import { EMBED_REQUEST_HEADER } from "@/lib/security-headers";
 import { navItems } from "@/lib/nav";
 import { sidebarInitScript } from "@/lib/sidebar";
@@ -80,7 +79,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                   className="flex min-w-0 flex-1 flex-col bg-bg outline-none lg:my-(--shell-gap) lg:mr-(--shell-gap) lg:min-h-[calc(100dvh-2*var(--shell-gap))] lg:rounded-xl lg:border lg:border-border lg:shadow-sm"
                 >
                   <div className="flex min-w-0 flex-1 flex-col">{children}</div>
-                  <SiteFooter />
                 </main>
               </div>
             </div>

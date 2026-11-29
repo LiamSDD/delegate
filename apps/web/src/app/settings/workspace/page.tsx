@@ -30,8 +30,8 @@ export default async function WorkspacePage() {
   return (
     <SettingsFrame
       current="/settings/workspace"
-      title="Workspace"
-      summary="Its name, the instructions every project follows, the skills your prompts can call with /, and your data."
+      title="Workspace name, instructions and skills"
+      summary="Set the name and the instructions every project follows, add skills your prompts can call with /, or delete this workspace's data."
     >
       <WorkspaceSettings
         initial={view}

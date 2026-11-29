@@ -223,7 +223,9 @@ export function WorkspaceSettings({
                 <span
                   role={saved.tone === "error" ? "alert" : "status"}
                   className={
-                    saved.tone === "error" ? "text-sm text-danger" : "text-sm text-text-muted"
+                    saved.tone === "error"
+                      ? "animate-fade-in text-sm text-danger"
+                      : "animate-fade-in text-sm text-text-muted"
                   }
                 >
                   {saved.text}
@@ -261,11 +263,13 @@ export function WorkspaceSettings({
         {view.skills.length === 0 ? (
           form === null ? (
             <SettingsBody>
-              <SettingsEmpty>No skills yet.</SettingsEmpty>
+              <SettingsEmpty>
+                No skills yet: write one with New skill or import one below.
+              </SettingsEmpty>
             </SettingsBody>
           ) : null
         ) : (
-          <ul className={settingsList} aria-label="Skills">
+          <ul className={`stagger ${settingsList}`} aria-label="Skills">
             {view.skills.map((skill) => (
               <li key={skill.id} className="flex min-w-0 flex-col gap-1 px-4 py-3 @lg:px-5">
                 <div className="flex min-w-0 items-start gap-2">
@@ -358,7 +362,7 @@ export function WorkspaceSettings({
                 </div>
               </div>
               {skillError === null ? null : (
-                <p role="alert" className={callout.danger}>
+                <p role="alert" className={`animate-fade-in ${callout.danger}`}>
                   {skillError}
                 </p>
               )}
@@ -372,7 +376,7 @@ export function WorkspaceSettings({
               if (!skillBusy) saveSkill();
             }}
           >
-            <SettingsBody divided={view.skills.length > 0}>
+            <SettingsBody divided={view.skills.length > 0} className="animate-fade-in">
               <p className="title-card">{form.id === null ? "New skill" : `Edit /${form.name}`}</p>
               {form.note === null ? null : (
                 <p className={`break-words ${callout.warning}`}>{form.note}</p>
@@ -427,7 +431,7 @@ export function WorkspaceSettings({
                 </label>
               </div>
               {skillError === null ? null : (
-                <p role="alert" className={callout.danger}>
+                <p role="alert" className={`animate-fade-in ${callout.danger}`}>
                   {skillError}
                 </p>
               )}
@@ -458,9 +462,9 @@ export function WorkspaceSettings({
       <SettingsSection
         id="workspace-connections"
         title="Connections"
-        lede="Where this workspace connects to other tools."
+        lede="API tokens, your own MCP servers and GitHub repositories are managed on the Connections page."
       >
-        <ul className={`${settingsList} overflow-hidden rounded-b-lg`}>
+        <ul className={`stagger ${settingsList} overflow-hidden rounded-b-lg`}>
           {(
             [
               [

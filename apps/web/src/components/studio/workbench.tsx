@@ -431,7 +431,7 @@ export function Workbench({
                   Try again
                 </button>
               ) : null}
-              <Link href="/studio" className="btn btn-ghost btn-sm">
+              <Link href="/projects" className="btn btn-ghost btn-sm">
                 All projects
               </Link>
             </>
@@ -549,7 +549,7 @@ export function Workbench({
       <header className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 sm:px-4 lg:min-h-14">
         <div className="flex min-w-0 flex-1 basis-56 items-center gap-2">
           <Link
-            href="/studio"
+            href="/projects"
             className="btn btn-ghost btn-sm btn-icon"
             aria-label="All Studio projects"
           >
@@ -634,7 +634,7 @@ export function Workbench({
       </div>
 
       {actionNotice === null ? null : (
-        <div className="shrink-0 border-b border-border px-3 py-2 sm:px-4">
+        <div className="shrink-0 animate-fade-in border-b border-border px-3 py-2 sm:px-4">
           <StudioNotice
             role="alert"
             compact
@@ -664,7 +664,7 @@ export function Workbench({
         <section
           aria-label={editing ? "Direct edits" : "Thread"}
           className={cn(
-            "min-h-0 min-w-0 flex-col bg-bg lg:col-start-1 lg:row-start-1 lg:border-r lg:border-border",
+            "min-h-0 min-w-0 animate-fade-in flex-col bg-bg lg:col-start-1 lg:row-start-1 lg:border-r lg:border-border",
             area === "thread" ? "flex" : "hidden",
             side === "thread" ? "lg:flex" : "lg:hidden",
             "xl:flex",
@@ -682,7 +682,7 @@ export function Workbench({
           </div>
           <div className="flex min-h-0 flex-1 flex-col">
             {editing && headView !== null ? (
-              <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="relative min-h-0 flex-1 overflow-y-auto">
                 <div className="sticky top-0 z-10 bg-bg lg:hidden">{draftBar}</div>
                 <EditPanel
                   draft={draft}
@@ -780,7 +780,7 @@ export function Workbench({
         <section
           aria-label="Preview"
           className={cn(
-            "min-h-0 min-w-0 flex-col bg-bg lg:col-start-2 lg:row-start-1",
+            "min-h-0 min-w-0 animate-fade-in flex-col bg-bg lg:col-start-2 lg:row-start-1",
             area === "preview" ? "flex" : "hidden",
             "lg:flex",
           )}
@@ -836,7 +836,7 @@ export function Workbench({
         <section
           aria-label="Inspect"
           className={cn(
-            "min-h-0 min-w-0 flex-col bg-bg lg:col-start-1 lg:row-start-1 lg:border-r lg:border-border xl:col-start-3 xl:border-r-0 xl:border-l",
+            "min-h-0 min-w-0 animate-fade-in flex-col bg-bg lg:col-start-1 lg:row-start-1 lg:border-r lg:border-border xl:col-start-3 xl:border-r-0 xl:border-l",
             area === "panel" ? "flex" : "hidden",
             side === "panel" ? "lg:flex" : "lg:hidden",
             "xl:flex",
@@ -852,7 +852,7 @@ export function Workbench({
               onChange={setRightTab}
             />
           </div>
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
+          <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
             {rightTabs.map(({ id: tab }) => (
               <StudioTabPanel key={tab} group="studio-inspect" id={tab} active={rightTab === tab}>
                 {tab === "checks" ? (

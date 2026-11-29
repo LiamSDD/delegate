@@ -17,6 +17,24 @@ import {
   Position,
   ReactFlow,
 } from "@xyflow/react";
+import {
+  Bell,
+  Bot,
+  Braces,
+  Clock3,
+  Database,
+  FileText,
+  GitBranch,
+  Globe,
+  ListChecks,
+  type LucideIcon,
+  MessageSquare,
+  Play,
+  Repeat,
+  Send,
+  Timer,
+  Webhook,
+} from "lucide-react";
 import { useMemo } from "react";
 
 import {
@@ -26,7 +44,9 @@ import {
   type FlowGraph,
   type FlowNode,
   portsFor,
+  type StepConfig,
   STEP_LABELS,
+  type TriggerConfig,
   TRIGGER_LABELS,
 } from "@/lib/flows/graph";
 
@@ -39,6 +59,28 @@ const PORT_LABEL: Record<EdgePort, string> = {
   error: "on error",
 };
 
+const TRIGGER_ICON: Record<TriggerConfig["kind"], LucideIcon> = {
+  manual: Play,
+  schedule: Clock3,
+  webhook: Webhook,
+  form: FileText,
+  message: MessageSquare,
+  event: Bell,
+  data: Database,
+};
+
+const STEP_ICON: Record<StepConfig["kind"], LucideIcon> = {
+  agent: Bot,
+  task: ListChecks,
+  http: Globe,
+  notify: Send,
+  condition: GitBranch,
+  loop: Repeat,
+  transform: Braces,
+  wait: Timer,
+  data: Database,
+};
+
 function kindLabel(node: FlowNode): string {
   return node.kind === "trigger" ? TRIGGER_LABELS[node.trigger.kind] : STEP_LABELS[node.step.kind];
 }
@@ -47,13 +89,15 @@ function FlowNodeCard({ data, selected }: NodeProps<CanvasNode>) {
   const node = data.flow;
   const ports = portsFor(node).filter((port) => port !== "error");
   const hasError = portsFor(node).includes("error");
+  const Icon =
+    node.kind === "trigger" ? TRIGGER_ICON[node.trigger.kind] : STEP_ICON[node.step.kind];
   return (
     <div
-      className={`relative flex w-52 flex-col gap-0.5 rounded-lg border bg-surface px-3 py-2 text-left shadow-xs transition-[border-color,box-shadow] ${
+      className={`relative flex w-56 flex-col gap-1 rounded-lg border bg-surface px-3 py-2.5 text-left shadow-xs transition-[border-color,box-shadow] ${
         selected
           ? "border-ink ring-1 ring-ink"
           : data.problem
-            ? "border-danger ring-1 ring-danger/30"
+            ? "border-danger"
             : "border-border hover:border-border-strong hover:shadow-sm"
       }`}
     >
@@ -64,13 +108,16 @@ function FlowNodeCard({ data, selected }: NodeProps<CanvasNode>) {
           className="!size-3 !border-2 !border-surface !bg-text-muted"
         />
       ) : null}
-      <p className="flex min-w-0 items-center gap-1.5 text-2xs text-text-subtle">
-        <span
-          aria-hidden="true"
-          className={`size-1.5 shrink-0 rounded-full ${
-            node.kind === "trigger" ? "bg-accent" : data.problem ? "bg-danger" : "bg-text-subtle"
-          }`}
-        />
+      <p
+        className={`flex min-w-0 items-center gap-1.5 text-2xs ${
+          data.problem
+            ? "text-danger"
+            : node.kind === "trigger"
+              ? "text-accent"
+              : "text-text-subtle"
+        }`}
+      >
+        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
         <span className="truncate">
           {node.kind === "trigger" ? "Trigger" : "Step"} · {kindLabel(node)}
         </span>
@@ -217,7 +264,7 @@ export function WorkflowCanvas({
   };
 
   return (
-    <div className="h-[26rem] min-w-0 overflow-hidden rounded-lg border border-border bg-surface-2/40 @3xl:h-[34rem] @5xl:h-[40rem]">
+    <div className="absolute inset-0 bg-surface-2/40">
       <ReactFlow<CanvasNode>
         nodes={nodes}
         edges={edges}
@@ -242,7 +289,7 @@ export function WorkflowCanvas({
         />
         <Controls
           showInteractive={false}
-          className="!overflow-hidden !rounded-md !border !border-border !bg-surface !text-text !shadow-xs"
+          className="!overflow-hidden !rounded-md !border !border-border !bg-surface !text-text !shadow-xs [&_button]:border-b [&_button]:border-border [&_button]:bg-surface [&_button]:text-text-muted [&_button]:transition-colors [&_button:hover]:bg-surface-2 [&_button:hover]:text-text [&_button:last-child]:border-b-0"
         />
       </ReactFlow>
     </div>

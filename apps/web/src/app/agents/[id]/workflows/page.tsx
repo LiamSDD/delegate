@@ -1,10 +1,11 @@
+import { listWorkflowRuns } from "@delegate/db/agent-flows";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { AgentFlowsHeader } from "@/components/flows/agent-flows-nav";
 import { WorkflowViewSchema } from "@/components/flows/client";
-import { WorkflowsView } from "@/components/flows/workflows-view";
+import { type LastRuns, WorkflowsView } from "@/components/flows/workflows-view";
 import { PageShell } from "@/components/ui/page";
 import { requestOrigin } from "@/lib/agents/embed";
 import { workflowResource } from "@/server/flows/api";
@@ -25,10 +26,28 @@ export default async function AgentWorkflowsPage({ params }: { params: Promise<{
   const workflows = (await listWorkflows(guest.app, guest.session, { agentId: agent.id })).map(
     (workflow) => WorkflowViewSchema.parse(workflowResource(workflow, origin)),
   );
+  const lastRuns: LastRuns = Object.fromEntries(
+    await Promise.all(
+      workflows.map(async (workflow) => {
+        const [latest] = await listWorkflowRuns(guest.app.db, guest.session, workflow.id, 1);
+        return [
+          workflow.id,
+          latest === undefined
+            ? null
+            : { status: latest.status, at: (latest.startedAt ?? latest.createdAt).toISOString() },
+        ] as const;
+      }),
+    ),
+  );
   return (
     <PageShell>
       <AgentFlowsHeader agentId={agent.id} agentName={agent.spec.name} current="workflows" />
-      <WorkflowsView agentId={agent.id} agentName={agent.spec.name} workflows={workflows} />
+      <WorkflowsView
+        agentId={agent.id}
+        agentName={agent.spec.name}
+        workflows={workflows}
+        lastRuns={lastRuns}
+      />
     </PageShell>
   );
 }

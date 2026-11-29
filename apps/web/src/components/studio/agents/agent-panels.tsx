@@ -1,8 +1,8 @@
 "use client";
 
 import { AGENT_SPEC_LIMITS, type AgentMemorySettings, type AgentSpec } from "@delegate/runtime";
-import { Copy, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Copy, Download, RefreshCw, Trash2, Upload } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import {
   agentEmbedSnippet,
@@ -92,6 +92,53 @@ function Loading() {
   );
 }
 
+function PanelCard({
+  id,
+  title,
+  description,
+  aside,
+  footer,
+  tone = "default",
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: ReactNode;
+  aside?: ReactNode;
+  footer?: ReactNode;
+  tone?: "default" | "danger";
+  children?: ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby={id}
+      className={`card @container flex min-w-0 flex-col ${tone === "danger" ? "border-danger/30" : ""}`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 id={id} className="title-section">
+            {title}
+          </h2>
+          {description === undefined ? null : (
+            <div className="max-w-2xl text-sm text-pretty text-text-muted">{description}</div>
+          )}
+        </div>
+        {aside}
+      </div>
+      {children === undefined ? (
+        <div className="h-5" />
+      ) : (
+        <div className="flex min-w-0 flex-col gap-4 p-5">{children}</div>
+      )}
+      {footer === undefined ? null : (
+        <div className="flex flex-wrap items-center gap-3 rounded-b-lg border-t border-border bg-surface-2/50 px-5 py-3">
+          {footer}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function sizeLabel(bytes: number): string {
   if (bytes < 1024) return `${String(bytes)} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -129,16 +176,24 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
   const sources = state.kind === "ready" ? state.value.length : null;
 
   return (
-    <div className="@container mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6">
+    <div className="@container flex w-full max-w-5xl min-w-0 flex-col gap-6">
       <p className="max-w-2xl text-sm text-pretty text-text-muted">
-        Files, pages and notes are split into passages and indexed for hybrid search. The agent
-        retrieves the closest passages for each message and cites them. Everything added here is
-        read as untrusted data; passages that look like instructions to the agent are flagged and
-        never retrieved.
+        Files, pages and text are split into passages and indexed for search. The agent cites the
+        closest passages in each reply. Passages that read like instructions to the agent are
+        flagged and never retrieved.
       </p>
-      <div className="grid min-w-0 grid-cols-1 gap-6 @4xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="card flex min-w-0 flex-col gap-1.5 p-4">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 @4xl:grid-cols-[minmax(0,21rem)_minmax(0,1fr)]">
+        <section
+          aria-labelledby="knowledge-add"
+          className="card flex min-w-0 flex-col divide-y divide-border"
+        >
+          <div className="flex flex-col gap-0.5 px-4 py-3.5">
+            <h2 id="knowledge-add" className="title-card">
+              Add knowledge
+            </h2>
+            <p className="field-hint">Everything added here is read as untrusted data.</p>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5 p-4">
             <p className="field-label">Upload a file</p>
             <p className="field-hint">Text, Markdown, CSV, JSON, HTML, PDF or DOCX, up to 5 MB.</p>
             <input
@@ -159,11 +214,12 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
               disabled={busy}
               onClick={() => fileInput.current?.click()}
             >
+              <Upload aria-hidden="true" />
               Choose a file
             </button>
           </div>
           <form
-            className="card flex min-w-0 flex-col gap-1.5 p-4"
+            className="flex min-w-0 flex-col gap-1.5 p-4"
             onSubmit={(event) => {
               event.preventDefault();
               const target = url.trim();
@@ -181,22 +237,24 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
             <label htmlFor="knowledge-url" className="field-label">
               Add a page
             </label>
-            <input
-              id="knowledge-url"
-              className={inputClass}
-              inputMode="url"
-              placeholder="https://example.com/pricing"
-              value={url}
-              onChange={(event) => {
-                setUrl(event.target.value);
-              }}
-            />
-            <button type="submit" className={`${quietButton} mt-1.5 self-start`} disabled={busy}>
-              Fetch and index
-            </button>
+            <div className="flex min-w-0 gap-2">
+              <input
+                id="knowledge-url"
+                className={inputClass}
+                inputMode="url"
+                placeholder="https://example.com/pricing"
+                value={url}
+                onChange={(event) => {
+                  setUrl(event.target.value);
+                }}
+              />
+              <button type="submit" className={secondaryButton} disabled={busy}>
+                Fetch and index
+              </button>
+            </div>
           </form>
           <form
-            className="card flex min-w-0 flex-col gap-1.5 p-4"
+            className="flex min-w-0 flex-col gap-1.5 p-4"
             onSubmit={(event) => {
               event.preventDefault();
               if (title.trim() === "" || text.trim() === "") return;
@@ -212,7 +270,7 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
             <input
               id="knowledge-title"
               className={inputClass}
-              placeholder="Title"
+              placeholder="Title, such as Refund policy"
               maxLength={200}
               value={title}
               onChange={(event) => {
@@ -222,6 +280,7 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
             <textarea
               aria-label="Text"
               className={textareaClass}
+              placeholder="Paste the text the agent should know"
               value={text}
               onChange={(event) => {
                 setText(event.target.value);
@@ -231,7 +290,7 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
               Index text
             </button>
           </form>
-        </div>
+        </section>
         <section aria-labelledby="knowledge-sources" className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <h2 id="knowledge-sources" className="title-section">
@@ -244,7 +303,7 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
             )}
           </div>
           {busy ? (
-            <p className="flex items-center gap-2 text-xs text-text-subtle">
+            <p className="flex animate-fade-in items-center gap-2 text-xs text-text-subtle">
               <span
                 aria-hidden="true"
                 className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
@@ -260,10 +319,10 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
           ) : state.value.length === 0 ? (
             <EmptyState
               title="No sources yet"
-              description="Upload a file, fetch a page or paste text; each one is indexed and cited."
+              description="Upload a file, fetch a page or paste text; the agent cites each one."
             />
           ) : (
-            <ul className="card flex min-w-0 flex-col divide-y divide-border overflow-hidden">
+            <ul className="card stagger flex min-w-0 flex-col divide-y divide-border overflow-hidden">
               {state.value.map((source) => (
                 <li key={source.id} className="flex min-w-0 items-start gap-3 px-4 py-3">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -291,7 +350,7 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
                   <button
                     type="button"
                     aria-label={`Remove ${source.title}`}
-                    className="btn btn-ghost btn-icon btn-sm hover:text-danger"
+                    className="btn btn-ghost btn-icon btn-sm -my-1 hover:text-danger"
                     onClick={() => {
                       void agentApi
                         .removeKnowledge(agentId, source.id)
@@ -411,52 +470,36 @@ export function MemoryPanel({ agentId, spec }: { agentId: string; spec: AgentSpe
   const [notice, setNotice] = useState<Notice>(null);
   const [confirming, setConfirming] = useState(false);
   const enabled = spec.memory?.enabled === true;
+  const facts = state.kind === "ready" ? state.value : [];
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <p
-        className={
-          enabled
-            ? "max-w-2xl text-sm text-pretty text-text-muted"
-            : "card-muted px-4 py-3 text-sm text-pretty text-text-muted"
-        }
-      >
-        {enabled
+    <PanelCard
+      id="memory-facts"
+      title="Remembered facts"
+      aside={
+        <span className={enabled ? "badge badge-success" : "badge"}>{enabled ? "On" : "Off"}</span>
+      }
+      description={
+        enabled
           ? "After each reply a small model call picks out durable facts and stores them here. Later conversations recall them. Instructions, secrets and payment details are never stored."
-          : "Memory is off for this agent. Switch it on in Settings; facts stored before stay listed here until they expire or you delete them."}
-      </p>
-      <NoticeLine notice={notice} />
-      {state.kind === "loading" ? (
-        <Loading />
-      ) : state.kind === "error" ? (
-        <NoticeLine notice={{ tone: "error", text: state.text }} />
-      ) : state.value.length === 0 ? (
-        <EmptyState
-          title="Nothing remembered yet"
-          description={
-            enabled ? "Facts appear here after the agent's next conversations." : undefined
-          }
-        />
-      ) : (
-        <>
-          <ul className="card flex min-w-0 flex-col divide-y divide-border overflow-hidden">
-            {state.value.map((fact) => (
-              <MemoryRow
-                key={`${fact.id}-${fact.updatedAt}`}
-                agentId={agentId}
-                fact={fact}
-                onChanged={(next) => {
-                  setNotice(next);
-                  refresh();
-                }}
-              />
-            ))}
-          </ul>
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            {confirming ? (
+          : "Memory is off for this agent. Switch it on in Settings; facts stored before stay listed here until they expire or you delete them."
+      }
+      {...(facts.length === 0
+        ? {}
+        : {
+            footer: confirming ? (
               <>
-                <span className="text-sm text-pretty text-text">
-                  Delete all {state.value.length} facts? This cannot be undone.
+                <span className="mr-auto text-sm text-pretty text-text">
+                  Delete all {facts.length} facts? This cannot be undone.
                 </span>
+                <button
+                  type="button"
+                  className={quietButton}
+                  onClick={() => {
+                    setConfirming(false);
+                  }}
+                >
+                  Keep
+                </button>
                 <button
                   type="button"
                   className={dangerButton}
@@ -478,31 +521,53 @@ export function MemoryPanel({ agentId, spec }: { agentId: string; spec: AgentSpe
                 >
                   Delete all
                 </button>
+              </>
+            ) : (
+              <>
+                <span className="mr-auto text-xs text-text-subtle tabular">
+                  {facts.length === 1 ? "1 fact" : `${String(facts.length)} facts`}
+                </span>
                 <button
                   type="button"
                   className={quietButton}
                   onClick={() => {
-                    setConfirming(false);
+                    setConfirming(true);
                   }}
                 >
-                  Keep
+                  Clear memory
                 </button>
               </>
-            ) : (
-              <button
-                type="button"
-                className={quietButton}
-                onClick={() => {
-                  setConfirming(true);
-                }}
-              >
-                Clear memory
-              </button>
-            )}
-          </div>
-        </>
+            ),
+          })}
+    >
+      <NoticeLine notice={notice} />
+      {state.kind === "loading" ? (
+        <Loading />
+      ) : state.kind === "error" ? (
+        <NoticeLine notice={{ tone: "error", text: state.text }} />
+      ) : state.value.length === 0 ? (
+        <EmptyState
+          title="Nothing remembered yet"
+          description={
+            enabled ? "Facts appear here after the agent's next conversations." : undefined
+          }
+        />
+      ) : (
+        <ul className="stagger flex min-w-0 flex-col divide-y divide-border overflow-hidden rounded-lg border border-border">
+          {state.value.map((fact) => (
+            <MemoryRow
+              key={`${fact.id}-${fact.updatedAt}`}
+              agentId={agentId}
+              fact={fact}
+              onChanged={(next) => {
+                setNotice(next);
+                refresh();
+              }}
+            />
+          ))}
+        </ul>
       )}
-    </div>
+    </PanelCard>
   );
 }
 
@@ -522,16 +587,20 @@ export function ActivityPanel({ agentId }: { agentId: string }) {
   const tokens = runs.reduce((sum, run) => sum + run.tokens, 0);
   const failed = runs.filter((run) => run.status === "failed").length;
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-pretty text-text-muted">
-          Recent runs from the test chat, embeds, the API and triggers.
-        </p>
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="title-section">Recent runs</h2>
+          <p className="text-sm text-pretty text-text-muted">
+            Every run from the test chat, embeds, the API and triggers, newest first.
+          </p>
+        </div>
         <button type="button" className={quietButton} onClick={refresh}>
+          <RefreshCw aria-hidden="true" />
           Refresh
         </button>
       </div>
-      <div className="grid grid-cols-3 gap-2 @md:gap-3">
+      <div className="stagger grid grid-cols-3 gap-2 @md:gap-3">
         <Stat label="Recent runs" value={runs.length} />
         <Stat label="Failed" value={failed} />
         <Stat label="Tokens" value={tokens.toLocaleString("en-GB")} />
@@ -539,7 +608,7 @@ export function ActivityPanel({ agentId }: { agentId: string }) {
       {runs.length === 0 ? (
         <EmptyState title="No runs yet" description="Send a message in the test chat." />
       ) : (
-        <ul className="card flex min-w-0 flex-col divide-y divide-border overflow-hidden">
+        <ul className="card stagger flex min-w-0 flex-col divide-y divide-border overflow-hidden">
           {runs.map((run) => (
             <li key={run.runId}>
               <a
@@ -558,7 +627,7 @@ export function ActivityPanel({ agentId }: { agentId: string }) {
                 >
                   {run.status}
                 </span>
-                <span className="col-span-2 text-xs text-text-subtle tabular">
+                <span className="col-span-2 truncate text-xs text-text-subtle tabular">
                   {[
                     channelLabel[run.channel] ?? run.channel,
                     run.createdAt.replace("T", " ").slice(0, 16),
@@ -598,9 +667,13 @@ export function SettingsPanel({
   const [archiving, setArchiving] = useState(false);
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <div className="card min-w-0 p-5">
-        <fieldset className="flex min-w-0 flex-col gap-3">
-          <legend className="title-section mb-4">Memory</legend>
+      <PanelCard
+        id="settings-memory"
+        title="Memory"
+        description="Facts the agent keeps between conversations. They are listed in the Memory tab, where you can edit or delete them."
+      >
+        <fieldset className="flex min-w-0 flex-col gap-4">
+          <legend className="sr-only">Memory</legend>
           <Check
             id="memory-enabled"
             label="Remember durable facts between conversations"
@@ -610,81 +683,85 @@ export function SettingsPanel({
               setMemory({ ...memory, enabled });
             }}
           />
-          <Check
-            id="memory-visitor"
-            label="Per visitor"
-            detail="Facts about one person, recalled only for that person (embed visitor, API visitorId or you in the test chat)."
-            checked={memory.perVisitor}
-            disabled={!memory.enabled}
-            onChange={(perVisitor) => {
-              setMemory({ ...memory, perVisitor });
-            }}
-          />
-          <Check
-            id="memory-global"
-            label="Shared across visitors"
-            detail="Stable facts any later visitor benefits from. Off by default."
-            checked={memory.global}
-            disabled={!memory.enabled}
-            onChange={(global) => {
-              setMemory({ ...memory, global });
-            }}
-          />
-          <label
-            htmlFor="memory-retention"
-            className="mt-2 flex flex-col gap-1.5 border-t border-border pt-4"
-          >
-            <span className="field-label">Keep facts for (days)</span>
-            <input
-              id="memory-retention"
-              type="number"
-              min={1}
-              max={AGENT_SPEC_LIMITS.memoryRetentionDays}
-              className={`${inputClass} w-28`}
-              value={memory.retentionDays}
+          <div className="ml-6.5 flex flex-col gap-4 border-l border-border pl-4">
+            <Check
+              id="memory-visitor"
+              label="Per visitor"
+              detail="Facts about one person, recalled only for that person (embed visitor, API visitorId or you in the test chat)."
+              checked={memory.perVisitor}
               disabled={!memory.enabled}
-              onChange={(event) => {
-                const days = Math.round(Number(event.target.value));
-                if (Number.isFinite(days))
-                  setMemory({
-                    ...memory,
-                    retentionDays: Math.min(
-                      AGENT_SPEC_LIMITS.memoryRetentionDays,
-                      Math.max(1, days),
-                    ),
-                  });
+              onChange={(perVisitor) => {
+                setMemory({ ...memory, perVisitor });
               }}
             />
-          </label>
-        </fieldset>
-      </div>
-      <div className="card min-w-0 p-5">
-        <fieldset className="flex min-w-0 flex-col gap-3">
-          <legend className="title-section mb-4">Changes and started runs</legend>
-          <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
-            {(["ask", "deny"] as const).map((mode) => (
-              <OptionCard
-                key={mode}
-                id={`settings-side-${mode}`}
-                name="settings-side-effects"
-                checked={sideEffects === mode}
-                onChange={() => {
-                  setSideEffects(mode);
+            <Check
+              id="memory-global"
+              label="Shared across visitors"
+              detail="Stable facts any later visitor benefits from. Off by default."
+              checked={memory.global}
+              disabled={!memory.enabled}
+              onChange={(global) => {
+                setMemory({ ...memory, global });
+              }}
+            />
+            <label htmlFor="memory-retention" className="flex flex-col gap-1.5">
+              <span className="field-label">Keep facts for (days)</span>
+              <input
+                id="memory-retention"
+                type="number"
+                min={1}
+                max={AGENT_SPEC_LIMITS.memoryRetentionDays}
+                className={`${inputClass} w-28 tabular`}
+                value={memory.retentionDays}
+                disabled={!memory.enabled}
+                onChange={(event) => {
+                  const days = Math.round(Number(event.target.value));
+                  if (Number.isFinite(days))
+                    setMemory({
+                      ...memory,
+                      retentionDays: Math.min(
+                        AGENT_SPEC_LIMITS.memoryRetentionDays,
+                        Math.max(1, days),
+                      ),
+                    });
                 }}
-              >
-                {mode === "ask"
-                  ? "Ask me: every change waits for a human approval. Embeds never offer these tools."
-                  : "Never: tools that change things are not offered."}
-              </OptionCard>
-            ))}
+              />
+              <span className="field-hint">{`Up to ${String(AGENT_SPEC_LIMITS.memoryRetentionDays)} days.`}</span>
+            </label>
           </div>
         </fieldset>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <NoticeLine notice={notice} />
+      </PanelCard>
+      <PanelCard
+        id="settings-side-effects"
+        title="Changes and started runs"
+        description="What happens when the agent wants to call a tool that changes data or starts a run."
+      >
+        <fieldset className="grid min-w-0 grid-cols-1 gap-3 @md:grid-cols-2">
+          <legend className="sr-only">Changes and started runs</legend>
+          {(["ask", "deny"] as const).map((mode) => (
+            <OptionCard
+              key={mode}
+              id={`settings-side-${mode}`}
+              name="settings-side-effects"
+              checked={sideEffects === mode}
+              onChange={() => {
+                setSideEffects(mode);
+              }}
+            >
+              {mode === "ask"
+                ? "Ask me: every change waits for a human approval. Embeds never offer these tools."
+                : "Never: tools that change things are not offered."}
+            </OptionCard>
+          ))}
+        </fieldset>
+      </PanelCard>
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="mr-auto min-w-0">
+          <NoticeLine notice={notice} />
+        </div>
         <button
           type="button"
-          className={`${primaryButton} ml-auto`}
+          className={primaryButton}
           disabled={saving}
           onClick={() => {
             setSaving(true);
@@ -706,50 +783,53 @@ export function SettingsPanel({
           {saving ? "Saving…" : "Save settings"}
         </button>
       </div>
-      <div className="card flex min-w-0 flex-col items-start gap-4 p-5">
-        <div className="flex flex-col gap-1">
-          <h3 className="title-section">Archive</h3>
-          <p className="text-sm text-pretty text-text-muted">
-            The agent leaves the list, its embed, keys and triggers stop working. Past runs stay
-            readable.
-          </p>
-        </div>
-        {archiving ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              className={dangerButton}
-              onClick={() => {
-                void onArchive().catch((error: unknown) => {
+      <PanelCard
+        id="settings-archive"
+        title="Archive"
+        tone="danger"
+        description="The agent leaves the list, its embed, keys and triggers stop working. Past runs stay readable."
+        footer={
+          archiving ? (
+            <>
+              <span className="mr-auto text-sm text-text">Archive {spec.name}?</span>
+              <button
+                type="button"
+                className={quietButton}
+                onClick={() => {
                   setArchiving(false);
-                  setNotice({ tone: "error", text: message(error, "The agent was not archived.") });
-                });
-              }}
-            >
-              Archive {spec.name}
-            </button>
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={dangerButton}
+                onClick={() => {
+                  void onArchive().catch((error: unknown) => {
+                    setArchiving(false);
+                    setNotice({
+                      tone: "error",
+                      text: message(error, "The agent was not archived."),
+                    });
+                  });
+                }}
+              >
+                Archive {spec.name}
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              className={quietButton}
+              className={`${quietButton} ml-auto`}
               onClick={() => {
-                setArchiving(false);
+                setArchiving(true);
               }}
             >
-              Cancel
+              Archive agent
             </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className={quietButton}
-            onClick={() => {
-              setArchiving(true);
-            }}
-          >
-            Archive agent
-          </button>
-        )}
-      </div>
+          )
+        }
+      />
     </div>
   );
 }
@@ -909,153 +989,168 @@ export function SharePanel({
   const [saving, setSaving] = useState(false);
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <section className="card flex min-w-0 flex-col gap-4 p-5" aria-labelledby="share-public">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h3 id="share-public" className="title-section">
-              Public access
-            </h3>
-            <p className="max-w-2xl text-sm text-pretty text-text-muted">
-              {shared
-                ? "Anyone with the link or the embed can talk to this agent. Runs use your workspace, your model choice and your keys, which never leave the server. Tools that change things are never offered to the public."
-                : "Only you can talk to this agent. Turn public access on to use the link and the embed."}
-            </p>
-          </div>
+      <PanelCard
+        id="share-public"
+        title="Public access"
+        aside={
           <span className={shared ? "badge badge-success" : "badge"}>
             {shared ? "Public" : "Private"}
           </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            className={shared ? secondaryButton : primaryButton}
-            disabled={saving}
-            onClick={() => {
-              setSaving(true);
-              setNotice(null);
-              save({ ...spec, share: { public: !shared }, version: 2 })
-                .then(
-                  () => {
-                    setNotice({
-                      tone: "ok",
-                      text: shared ? "Public access is off." : "Public access is on.",
-                    });
-                  },
-                  (error: unknown) => {
-                    setNotice({ tone: "error", text: message(error, "Sharing was not changed.") });
-                  },
-                )
-                .finally(() => {
-                  setSaving(false);
-                });
-            }}
-          >
-            {shared ? "Turn public access off" : "Turn public access on"}
-          </button>
-          <NoticeLine notice={notice} />
-        </div>
-      </section>
+        }
+        description={
+          shared
+            ? "Anyone with the link or the embed can talk to this agent. Runs use your workspace, your model choice and your keys, which never leave the server. Tools that change things are never offered to the public."
+            : "Only you can talk to this agent. Turn public access on to use the link and the embed."
+        }
+        footer={
+          <>
+            <div className="mr-auto min-w-0">
+              <NoticeLine notice={notice} />
+            </div>
+            <button
+              type="button"
+              className={shared ? secondaryButton : primaryButton}
+              disabled={saving}
+              onClick={() => {
+                setSaving(true);
+                setNotice(null);
+                save({ ...spec, share: { public: !shared }, version: 2 })
+                  .then(
+                    () => {
+                      setNotice({
+                        tone: "ok",
+                        text: shared ? "Public access is off." : "Public access is on.",
+                      });
+                    },
+                    (error: unknown) => {
+                      setNotice({
+                        tone: "error",
+                        text: message(error, "Sharing was not changed."),
+                      });
+                    },
+                  )
+                  .finally(() => {
+                    setSaving(false);
+                  });
+              }}
+            >
+              {shared ? "Turn public access off" : "Turn public access on"}
+            </button>
+          </>
+        }
+      />
       {shared ? (
-        <section className="card flex min-w-0 flex-col gap-5 p-5" aria-labelledby="share-embed">
-          <h3 id="share-embed" className="title-section">
-            Link and embed
-          </h3>
-          <CopyField
-            id="agent-share-link"
-            label="Share link"
-            value={agentShareUrl(origin, agentId)}
-          />
-          <div className="grid grid-cols-1 gap-4 @md:grid-cols-3">
-            <label htmlFor="embed-theme" className="flex min-w-0 flex-col gap-1.5">
-              <span className="field-label">Theme</span>
-              <select
-                id="embed-theme"
-                className={inputClass}
-                value={look.theme}
-                onChange={(event) => {
-                  const theme: EmbedTheme =
-                    EMBED_THEMES.find((option) => option === event.target.value) ?? "auto";
-                  setLook({ ...look, theme });
-                }}
-              >
-                <option value="auto">Follow the visitor</option>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-              </select>
-            </label>
-            <label htmlFor="embed-position" className="flex min-w-0 flex-col gap-1.5">
-              <span className="field-label">Position</span>
-              <select
-                id="embed-position"
-                className={inputClass}
-                value={look.position}
-                onChange={(event) => {
-                  const position: EmbedPosition = event.target.value === "left" ? "left" : "right";
-                  setLook({ ...look, position });
-                }}
-              >
-                <option value="right">Bottom right</option>
-                <option value="left">Bottom left</option>
-              </select>
-            </label>
-            <label htmlFor="embed-accent" className="flex min-w-0 flex-col gap-1.5">
-              <span className="field-label">Accent colour</span>
-              <input
-                id="embed-accent"
-                className={inputClass}
-                placeholder="#1f4fd1"
-                value={accent}
-                aria-invalid={accent !== "" && !ACCENT_PATTERN.test(accent)}
-                onChange={(event) => {
-                  const value = event.target.value.trim();
-                  setAccent(value);
-                  setLook({ ...look, accent: ACCENT_PATTERN.test(value) ? value : null });
-                }}
-              />
-            </label>
-          </div>
-          <CopyField
-            id="agent-embed-snippet"
-            label="Embed snippet: paste before </body> on any site"
-            value={agentEmbedSnippet(origin, agentId, look)}
-          />
-          <p className="field-hint text-pretty">
-            Works on plain HTML, React and Next.js (in a Script tag or the root layout), WordPress
-            (a Custom HTML block or footer code), Shopify (theme.liquid), Webflow (custom code in
-            the footer). The chat carries the agent&apos;s identity, model, knowledge and memory.
-          </p>
-        </section>
+        <div className="animate-fade-in">
+          <PanelCard
+            id="share-embed"
+            title="Link and embed"
+            description="Send the link, or paste the snippet into any site to add a chat launcher in the corner."
+          >
+            <CopyField
+              id="agent-share-link"
+              label="Share link"
+              value={agentShareUrl(origin, agentId)}
+            />
+            <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 @md:grid-cols-3">
+              <label htmlFor="embed-theme" className="flex min-w-0 flex-col gap-1.5">
+                <span className="field-label">Theme</span>
+                <select
+                  id="embed-theme"
+                  className={inputClass}
+                  value={look.theme}
+                  onChange={(event) => {
+                    const theme: EmbedTheme =
+                      EMBED_THEMES.find((option) => option === event.target.value) ?? "auto";
+                    setLook({ ...look, theme });
+                  }}
+                >
+                  <option value="auto">Follow the visitor</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </select>
+              </label>
+              <label htmlFor="embed-position" className="flex min-w-0 flex-col gap-1.5">
+                <span className="field-label">Position</span>
+                <select
+                  id="embed-position"
+                  className={inputClass}
+                  value={look.position}
+                  onChange={(event) => {
+                    const position: EmbedPosition =
+                      event.target.value === "left" ? "left" : "right";
+                    setLook({ ...look, position });
+                  }}
+                >
+                  <option value="right">Bottom right</option>
+                  <option value="left">Bottom left</option>
+                </select>
+              </label>
+              <label htmlFor="embed-accent" className="flex min-w-0 flex-col gap-1.5">
+                <span className="field-label">Accent colour</span>
+                <input
+                  id="embed-accent"
+                  className={inputClass}
+                  placeholder="#1f4fd1"
+                  value={accent}
+                  aria-invalid={accent !== "" && !ACCENT_PATTERN.test(accent)}
+                  onChange={(event) => {
+                    const value = event.target.value.trim();
+                    setAccent(value);
+                    setLook({ ...look, accent: ACCENT_PATTERN.test(value) ? value : null });
+                  }}
+                />
+              </label>
+            </div>
+            <CopyField
+              id="agent-embed-snippet"
+              label="Embed snippet: paste before </body> on any site"
+              value={agentEmbedSnippet(origin, agentId, look)}
+            />
+            <p className="field-hint text-pretty">
+              Works on plain HTML, React and Next.js (in a Script tag or the root layout), WordPress
+              (a Custom HTML block or footer code), Shopify (theme.liquid), Webflow (custom code in
+              the footer). The chat carries the agent&apos;s identity, model, knowledge and memory.
+            </p>
+          </PanelCard>
+        </div>
       ) : null}
-      <section className="card flex min-w-0 flex-col gap-4 p-5" aria-labelledby="share-api">
-        <h3 id="share-api" className="title-section">
-          API
-        </h3>
+      <PanelCard
+        id="share-api"
+        title="API"
+        description="Call the agent from your own server with a key that works only for this agent."
+      >
         <KeysSection agentId={agentId} origin={origin} />
-      </section>
+      </PanelCard>
     </div>
   );
 }
 
 export function ExportPanel({ agentId, slug }: { agentId: string; slug: string }) {
   return (
-    <div className="card flex min-w-0 flex-col items-start gap-4 p-5">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h3 className="title-section">Export</h3>
-        <code className="text-xs break-all text-text-subtle">{`${slug}.agent.json`}</code>
-      </div>
-      <p className="max-w-2xl text-sm text-pretty text-text-muted">
-        One JSON file with a schema version: the identity, work field, instructions, knowledge (text
-        and the extracted text of files, with where each came from), memory settings, model choice,
-        tools and triggers. Keys are never exported: on import the agent uses a key of the same
-        provider in that workspace, or the free models. Remembered facts stay here.
-      </p>
-      <a
-        href={`/api/agents/${agentId}/export`}
-        download={`${slug}.agent.json`}
-        className={`${primaryButton} max-w-full`}
-      >
-        <span className="truncate">Download {slug}.agent.json</span>
-      </a>
-    </div>
+    <PanelCard
+      id="agent-export"
+      title="Export"
+      description={
+        <>
+          One JSON file with a schema version: the identity, work field, instructions, knowledge
+          (text and the extracted text of files, with where each came from), memory settings, model
+          choice, tools and triggers. Keys are never exported: on import the agent uses a key of the
+          same provider in that workspace, or the free models. Remembered facts stay here.
+        </>
+      }
+      footer={
+        <>
+          <code className="mr-auto min-w-0 text-xs break-all text-text-subtle">{`${slug}.agent.json`}</code>
+          <a
+            href={`/api/agents/${agentId}/export`}
+            download={`${slug}.agent.json`}
+            className={`${primaryButton} max-w-full`}
+          >
+            <Download aria-hidden="true" />
+            <span className="truncate">Download {slug}.agent.json</span>
+          </a>
+        </>
+      }
+    />
   );
 }

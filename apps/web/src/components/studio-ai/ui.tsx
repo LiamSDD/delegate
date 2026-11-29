@@ -52,7 +52,7 @@ export function Notice({
     <div
       role={tone === "danger" || tone === "warning" ? "status" : undefined}
       className={cn(
-        "flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2.5 text-sm break-words",
+        "flex min-w-0 animate-fade-in flex-col gap-1 rounded-lg border px-3 py-2.5 text-sm break-words",
         tone === "neutral" && "border-border bg-surface-2 text-text-muted",
         tone === "warning" && "border-warning/30 bg-warning-soft text-text",
         tone === "danger" && "border-danger/30 bg-danger-soft text-text",

@@ -39,7 +39,7 @@ export function RolePicker({
       <SettingsBody>
         <p className="field-hint">{MODELS_COPY.anyModel}</p>
       </SettingsBody>
-      <div className={settingsList}>
+      <div className={`stagger ${settingsList}`}>
         {MODEL_ROLES.map((role) => {
           const choice = roles[role][0];
           const credential = credentials.find((row) => row.id === choice?.credentialId);

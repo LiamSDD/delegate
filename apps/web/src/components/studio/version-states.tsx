@@ -60,7 +60,11 @@ export function VersionStates({
           />
         </span>
       </button>
-      <ul id={panelId} hidden={shown.length === 0} className="flex flex-col gap-2 px-3 pb-3">
+      <ul
+        id={panelId}
+        hidden={shown.length === 0}
+        className="stagger flex flex-col gap-2 px-3 pb-3"
+      >
         {shown.map((state) => (
           <li key={state.key}>
             <StudioNotice compact tone={state.tone} title={state.title}>

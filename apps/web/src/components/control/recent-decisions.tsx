@@ -35,7 +35,7 @@ export function RecentDecisions({ decisions }: { decisions: AuditListing }) {
     );
   return (
     <div className="flex flex-col gap-3">
-      <ol className="card flex min-w-0 flex-col divide-y divide-border">
+      <ol className="card stagger flex min-w-0 flex-col divide-y divide-border">
         {decisions.entries.map((entry) => {
           const decision = DECISION[entry.decision];
           return (

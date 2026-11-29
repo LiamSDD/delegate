@@ -101,7 +101,7 @@ export function AutomationPanel({ initial }: { initial: AutomationState }) {
               on Connections will be listed here.
             </SettingsEmpty>
           ) : (
-            <ul className={innerList}>
+            <ul className={`stagger ${innerList}`}>
               {automation.preapprovedTools.map((tool) => (
                 <li
                   key={tool}
@@ -146,7 +146,7 @@ export function AutomationPanel({ initial }: { initial: AutomationState }) {
 
       {error === null ? null : (
         <SettingsBody divided>
-          <p role="alert" className={callout.danger}>
+          <p role="alert" className={`animate-fade-in ${callout.danger}`}>
             {error}
           </p>
         </SettingsBody>

@@ -156,15 +156,15 @@ export function LiveBuildView({
             aria-label={`${String(blocks.model)} blocks by a model, ${String(blocks.code)} by code, ${String(blocks.total - blocks.settled)} still to write`}
           >
             <span
-              className="bg-accent transition-[width] duration-250 motion-reduce:transition-none"
+              className="bg-accent"
               style={{ width: `${String((blocks.model / blocks.total) * 100)}%` }}
             />
             <span
-              className="bg-warning/70 transition-[width] duration-250 motion-reduce:transition-none"
+              className="bg-warning/70"
               style={{ width: `${String((blocks.code / blocks.total) * 100)}%` }}
             />
             <span
-              className="bg-text-muted/60 transition-[width] duration-250 motion-reduce:transition-none"
+              className="bg-text-muted/60"
               style={{ width: `${String((blocks.user / blocks.total) * 100)}%` }}
             />
           </div>

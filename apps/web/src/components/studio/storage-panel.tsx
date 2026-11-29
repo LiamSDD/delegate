@@ -174,7 +174,7 @@ export function StoragePanel({ projectId }: { projectId: string }) {
         {overview.buckets.length === 0 ? (
           <EmptyState title={STORAGE_COPY.noBuckets} className={panelEmpty} />
         ) : (
-          <ul className="grid min-w-0 gap-2 @md:grid-cols-2">
+          <ul className="stagger grid min-w-0 gap-2 @md:grid-cols-2">
             {overview.buckets.map((bucket) => {
               const active = bucket.id === current?.id;
               return (
@@ -407,7 +407,7 @@ function BucketDetail({
   };
 
   return (
-    <section aria-labelledby={`${id}-title`} className="card flex min-w-0 flex-col">
+    <section aria-labelledby={`${id}-title`} className="card flex min-w-0 animate-fade-in flex-col">
       <header className="flex min-w-0 flex-col gap-3 p-3 @sm:p-4">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
@@ -677,7 +677,7 @@ function FilesSection({
       ) : state.files.length === 0 ? (
         <EmptyState title={STORAGE_COPY.noFiles} className={panelEmpty} />
       ) : (
-        <ul aria-label={`Files in ${bucketName}`} className={listCard}>
+        <ul aria-label={`Files in ${bucketName}`} className={cn(listCard, "stagger")}>
           {state.files.map((file) => {
             const link = bucket.publicRead ? publicFileUrl(publicBase, bucketName, file.id) : null;
             return (

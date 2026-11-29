@@ -92,7 +92,7 @@ function SpanDrawer({ span, onClose }: { span: TraceSpan; onClose: () => void })
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <div className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         <dl className="card-muted divide-y divide-border px-3 text-sm">
           <Detail label="Status" value={span.status} />
           <Detail label="Start" value={`+${formatDuration(span.startMs)}`} />
@@ -162,7 +162,9 @@ function SpanDrawer({ span, onClose }: { span: TraceSpan; onClose: () => void })
         <button type="button" disabled className="btn btn-secondary btn-sm">
           Fork from here
         </button>
-        <span className="text-xs text-text-subtle">Arrives in M4</span>
+        <span className="text-xs text-text-subtle">
+          Not available per span yet. Fork from a step on the run page.
+        </span>
       </div>
     </aside>
   );
@@ -257,7 +259,7 @@ export function TraceView({
       />
 
       <div className="@container">
-        <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @4xl:grid-cols-5">
+        <div className="stagger grid grid-cols-2 gap-3 @2xl:grid-cols-3 @4xl:grid-cols-5">
           {stats.map(([label, value, hint]) => (
             <Stat key={label} label={label} value={value} hint={hint} />
           ))}
@@ -314,7 +316,7 @@ export function TraceView({
               )
             ) : (
               <div className="card overflow-hidden">
-                <div className="overflow-x-auto">
+                <div className="relative overflow-x-auto">
                   <div className="min-w-[34rem]">
                     <div
                       className={cn(

@@ -18,7 +18,7 @@ export interface SharedShellProps {
 export function SharedShell({ bundle, author, expiresAt }: SharedShellProps) {
   const now = useNow(true, 60_000);
   return (
-    <div className="flex min-h-[calc(100dvh-var(--shell-top)-2*var(--shell-gap))] flex-col">
+    <div className="flex min-w-0 flex-1 flex-col">
       <aside
         aria-label="About this shared page"
         data-testid="shared-bar"
@@ -55,7 +55,7 @@ export function SharedShell({ bundle, author, expiresAt }: SharedShellProps) {
           path="/"
           width="desktop"
           selectable={false}
-          className="min-h-[70dvh] flex-1 rounded-none border-x-0 sm:rounded-lg sm:border-x"
+          className="flex-1 rounded-none border-x-0 sm:rounded-lg sm:border-x"
         />
       </div>
     </div>

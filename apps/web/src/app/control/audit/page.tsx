@@ -45,7 +45,7 @@ function FilterLink({
       className="tab"
     >
       {decision === undefined ? "All" : DECISION[decision].label}
-      <span className="rounded-full bg-surface-3 px-1.5 text-2xs text-text-muted tabular">
+      <span className="rounded-sm bg-surface-3 px-1.5 text-2xs text-text-muted tabular">
         {count}
       </span>
     </Link>
@@ -156,7 +156,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/control/au
       {listing === null || total === 0 ? (
         <EmptyState
           title="No policy decisions yet"
-          description="Decisions appear here as soon as a run in this workspace calls a tool. Start a run from the home page, then come back."
+          description="Each tool call a run makes in this workspace is checked by policy and its decision is listed here."
           action={
             <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
               Start a run

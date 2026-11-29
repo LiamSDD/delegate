@@ -49,7 +49,7 @@ export const EMBED_PANEL_COPY = {
   update: "Update to this version",
   updatePrefix: "Update:",
   tooMany: `At most ${String(EMBED_LIMITS.maxOrigins)} sites`,
-  none: "No embeds yet.",
+  none: "No embeds yet. List the sites above, then create one.",
   unavailable: "Embeds are not available here.",
 } as const;
 
@@ -304,7 +304,7 @@ export function EmbedRow({ view, busy, updateTo, onRevoke, onDecide, onUpdate }:
       {approval === null ? null : (
         <div
           id={anchor}
-          className="flex min-w-0 flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft p-3"
+          className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft p-3"
         >
           <p className="text-sm text-text tabular">
             {String(approval.files)} files, {bytesLabel(approval.bytes)}, output{" "}
@@ -608,7 +608,7 @@ export function EmbedPanel({
         <EmptyState title={EMBED_PANEL_COPY.none} className="py-6" />
       ) : null}
       {embeds.length === 0 ? null : (
-        <ul className="flex min-w-0 flex-col gap-2" aria-label="Embeds of this project">
+        <ul className="stagger flex min-w-0 flex-col gap-2" aria-label="Embeds of this project">
           {embeds.map((view) => (
             <EmbedRow
               key={view.embed.id}

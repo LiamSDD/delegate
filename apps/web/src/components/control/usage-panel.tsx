@@ -110,7 +110,7 @@ export function UsagePanel({ usage }: { usage: WorkspaceUsage }) {
   const mostFallbacks = Math.max(1, ...fallbacks.byReason.map((row) => row.count));
   return (
     <div className="@container flex min-w-0 flex-col gap-3">
-      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+      <div className="stagger grid grid-cols-1 gap-3 @xl:grid-cols-2">
         <Tile label="Runs started" window="Last 60 minutes, and today (UTC)">
           <Figure value={formatCount(quota.lastHour)} unit="runs started in the last 60 minutes" />
           <Note>

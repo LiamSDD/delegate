@@ -216,7 +216,7 @@ export function CodeTierEntry({
           {modelError === null ? null : (
             <p
               role="alert"
-              className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
+              className="animate-fade-in rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
             >
               {modelError}
             </p>
@@ -224,7 +224,7 @@ export function CodeTierEntry({
         </form>
       </div>
       {refusal === null ? null : (
-        <div role="alert" className="card-muted flex min-w-0 flex-col gap-3 p-4">
+        <div role="alert" className="card-muted flex min-w-0 animate-fade-in flex-col gap-3 p-4">
           <p className="text-sm break-words text-text">{refusal.message}</p>
           {refusal.kit && pickKit !== undefined ? (
             <button type="button" onClick={pickKit} className="btn btn-secondary btn-sm self-start">

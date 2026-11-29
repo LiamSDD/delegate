@@ -28,7 +28,7 @@ export function AgentFlowsHeader({
         title={agentName}
       />
       <div className="flex min-w-0">
-        <nav aria-label="Agent sections" className="tablist">
+        <nav aria-label="Agent sections" className="tablist w-fit">
           {TABS.map(([tab, label]) => (
             <Link
               key={tab}

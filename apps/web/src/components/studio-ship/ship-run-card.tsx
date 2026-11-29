@@ -64,7 +64,7 @@ export function StepTrack({
           <span
             aria-hidden="true"
             className={cn(
-              "flex size-5 shrink-0 items-center justify-center rounded-full text-2xs font-medium tabular",
+              "flex size-5 shrink-0 items-center justify-center rounded-sm text-2xs font-medium tabular",
               step.state === "done" && "bg-ink text-ink-fg",
               step.state === "current" &&
                 "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_var(--accent)]",
@@ -192,7 +192,7 @@ function ApprovalCard({
   if (request === null) return null;
   const share = request.target === "share";
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft p-3">
+    <div className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft p-3">
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-sm font-medium break-words text-text">{request.title}</p>
         <p className="text-sm text-text-muted text-pretty">{view.consent}</p>
@@ -333,7 +333,7 @@ export function ShipRunCard({
         />
       ) : null}
       {view.state === "published" && publication !== undefined ? (
-        <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-success/30 bg-success-soft p-3">
+        <div className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-success/30 bg-success-soft p-3">
           <p className="text-sm font-medium text-text">
             Unlisted link, {linkExpiry(publication.expiresAt, now).toLowerCase()}
           </p>
@@ -363,7 +363,7 @@ export function ShipRunCard({
         </div>
       ) : null}
       {view.state === "pull_request_opened" && pull !== undefined ? (
-        <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-success/30 bg-success-soft p-3">
+        <div className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-success/30 bg-success-soft p-3">
           <div className="flex min-w-0 flex-col gap-1">
             <p className="text-sm font-medium break-words text-text">
               Pull request #{String(pull.number)} on {pull.repo}
@@ -384,7 +384,7 @@ export function ShipRunCard({
         </div>
       ) : null}
       {view.state === "blocked" ? (
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 animate-fade-in flex-col gap-2">
           <p className="flex items-start gap-2 text-sm text-text">
             <CircleSlash className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
             <span className="min-w-0 break-words">
@@ -402,7 +402,7 @@ export function ShipRunCard({
       {view.state === "failed" ? (
         <p
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
+          className="animate-fade-in rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
         >
           {view.error?.message ?? "The ship run failed. Nothing was shipped."}
         </p>

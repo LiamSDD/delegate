@@ -20,7 +20,7 @@ export function SummaryStrip({ view, events }: { view: ReadyView; events: readon
     models: view.modelMix.map((entry) => entry.model),
   });
   return (
-    <section aria-label="What Delegate did" className="@container card-muted">
+    <section aria-label="What Delegate did" className="@container card-muted animate-fade-in">
       <div className="flex flex-col gap-2 px-4 py-3 @2xl:flex-row @2xl:items-center @2xl:gap-6">
         <p className="title-card shrink-0">What Delegate did</p>
         <dl className="flex flex-wrap gap-x-6 gap-y-2">

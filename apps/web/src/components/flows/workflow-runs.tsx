@@ -1,10 +1,11 @@
 "use client";
 
+import { ChevronDown, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { noticeClass, quietButton, toneClass } from "@/components/studio/agents/builder/fields";
 import { EmptyState } from "@/components/ui/page";
-import type { FlowGraph } from "@/lib/flows/graph";
+import { type FlowGraph, TRIGGER_LABELS } from "@/lib/flows/graph";
 
 import {
   listWorkflowRuns,
@@ -34,7 +35,7 @@ const RUN_LABEL: Record<WorkflowRunView["status"], string> = {
   cancelled: "Cancelled",
 };
 
-function RunPill({ status }: { status: WorkflowRunView["status"] }) {
+function RunBadge({ status }: { status: WorkflowRunView["status"] }) {
   return (
     <span className={`badge ${RUN_TONE[status]}`}>
       {status === "running" || status === "queued" ? (
@@ -43,6 +44,11 @@ function RunPill({ status }: { status: WorkflowRunView["status"] }) {
       {RUN_LABEL[status]}
     </span>
   );
+}
+
+function triggerName(kind: string): string {
+  const labels: Readonly<Record<string, string>> = TRIGGER_LABELS;
+  return Object.hasOwn(labels, kind) ? (labels[kind] ?? kind) : `from ${kind}`;
 }
 
 interface StepAttempt {
@@ -169,11 +175,11 @@ function RunDetail({
       {steps.length === 0 ? (
         <p className="text-sm text-text-subtle">No steps have run yet.</p>
       ) : null}
-      <ol className="flex flex-col gap-3">
+      <ol className="stagger flex flex-col gap-3">
         {steps.map((step, index) => (
           <li
             key={`${step.nodeId}-${String(index)}`}
-            className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface-2/40 p-3"
+            className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface p-3"
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
               <span className="title-card">{labels.get(step.nodeId) ?? step.nodeId}</span>
@@ -257,38 +263,42 @@ export function WorkflowRuns({
   }, [active, refresh]);
   return (
     <section aria-labelledby="runs-title" className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 id="runs-title" className="title-section">
             Run log
           </h2>
-          {runs === null || runs.length === 0 ? null : (
-            <p className="text-xs text-text-subtle tabular">
-              {runs.length === 1 ? "1 run" : `${String(runs.length)} runs`}
-              {active ? " · refreshing while a run is active" : ""}
-            </p>
-          )}
+          <p className="text-xs text-text-subtle tabular">
+            {runs === null || runs.length === 0
+              ? "Every run of the saved workflow, newest first."
+              : `${runs.length === 1 ? "1 run" : `${String(runs.length)} runs`}${active ? " · refreshing while a run is active" : ""}`}
+          </p>
         </div>
         <button type="button" className={quietButton} onClick={refresh}>
+          <RefreshCw aria-hidden="true" />
           Refresh
         </button>
       </div>
       {problem === null ? null : <p className={`${noticeClass} ${toneClass.error}`}>{problem}</p>}
       {runs === null && problem === null ? (
-        <div aria-busy="true" className="flex flex-col gap-2">
+        <div aria-busy="true" className="card flex flex-col divide-y divide-border">
           <span className="sr-only">Loading runs…</span>
-          <span aria-hidden="true" className="skeleton h-12 w-full" />
-          <span aria-hidden="true" className="skeleton h-12 w-full" />
+          {[0, 1].map((row) => (
+            <span key={row} aria-hidden="true" className="flex items-center gap-3 px-4 py-3.5">
+              <span className="skeleton h-5 w-20" />
+              <span className="skeleton h-3.5 w-40 max-w-full" />
+            </span>
+          ))}
         </div>
       ) : null}
       {runs?.length === 0 ? (
         <EmptyState
           title="No runs yet"
-          description="Each step's input, output, duration and error will show here."
+          description="Press Run, or wait for the trigger. Each step's input, output, duration and error show here."
         />
       ) : null}
       {runs === null || runs.length === 0 ? null : (
-        <ul className="card flex min-w-0 flex-col divide-y divide-border overflow-hidden">
+        <ul className="card stagger flex min-w-0 flex-col divide-y divide-border overflow-hidden">
           {runs.map((run) => (
             <li key={run.id} className="flex min-w-0 flex-col">
               <button
@@ -299,25 +309,29 @@ export function WorkflowRuns({
                   setOpen(open === run.id ? null : run.id);
                 }}
               >
-                <RunPill status={run.status} />
-                <span className="tabular">
+                <RunBadge status={run.status} />
+                <span className="text-sm text-text tabular">
                   {new Date(run.createdAt).toLocaleString(undefined, {
                     dateStyle: "medium",
                     timeStyle: "medium",
                   })}
                 </span>
-                <span>from {run.triggerKind}</span>
+                <span>{triggerName(run.triggerKind)}</span>
                 {run.finishedAt === null || run.startedAt === null ? null : (
                   <span className="tabular">
                     {String(Math.max(0, Date.parse(run.finishedAt) - Date.parse(run.startedAt)))} ms
                   </span>
                 )}
-                <span className="ml-auto font-medium text-text">
+                <span className="ml-auto flex items-center gap-1 font-medium text-text">
                   {open === run.id ? "Hide steps" : "Show steps"}
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`size-3.5 transition-transform ${open === run.id ? "rotate-180" : ""}`}
+                  />
                 </span>
               </button>
               {open === run.id ? (
-                <div className="border-t border-border bg-bg px-4 py-4">
+                <div className="animate-fade-in border-t border-border bg-surface-2/40 px-4 py-4">
                   <RunDetail workflowId={workflowId} run={run} graph={graph} />
                 </div>
               ) : null}

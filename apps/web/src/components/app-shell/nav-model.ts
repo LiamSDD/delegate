@@ -4,10 +4,12 @@ import {
   BookOpen,
   ChartNoAxesColumn,
   House,
+  LayoutGrid,
   ListChecks,
   type LucideIcon,
   Settings,
   ShieldCheck,
+  Target,
   Users,
   Workflow,
 } from "lucide-react";
@@ -19,10 +21,14 @@ export interface ShellLink {
   label: string;
   icon: LucideIcon;
   exact?: boolean;
+  match?: (pathname: string) => boolean;
 }
 
+const PROJECT_PAGE = /^\/studio\/(?!agents(?:\/|$))[^/]+/;
+const STUDIO_AGENT_PAGE = /^\/studio\/agents(?:\/|$)/;
+
 const ICONS: Record<string, LucideIcon> = {
-  "/studio": AppWindow,
+  "/studio": Target,
   "/runs": ListChecks,
   "/agents": Users,
   "/control": ShieldCheck,
@@ -33,8 +39,26 @@ const ICONS: Record<string, LucideIcon> = {
 export function primaryLinks(items: readonly NavItem[]): ShellLink[] {
   const main = items.filter((item) => item.href !== "/docs");
   const links: ShellLink[] = [{ href: "/", label: "Home", icon: House, exact: true }];
+  if (items.some((item) => item.href === "/studio"))
+    links.push({
+      href: "/projects",
+      label: "Projects",
+      icon: LayoutGrid,
+      match: (pathname) => pathname === "/projects" || PROJECT_PAGE.test(pathname),
+    });
   for (const item of main) {
-    links.push({ href: item.href, label: item.label, icon: ICONS[item.href] ?? AppWindow });
+    const link: ShellLink = {
+      href: item.href,
+      label: item.label,
+      icon: ICONS[item.href] ?? AppWindow,
+    };
+    if (item.href === "/studio") link.exact = true;
+    if (item.href === "/agents")
+      link.match = (pathname) =>
+        pathname === "/agents" ||
+        pathname.startsWith("/agents/") ||
+        STUDIO_AGENT_PAGE.test(pathname);
+    links.push(link);
     if (item.href === "/agents")
       links.push({ href: "/workflows", label: "Workflows", icon: Workflow });
   }
@@ -49,6 +73,7 @@ export function secondaryLinks(statusPage: boolean): ShellLink[] {
 }
 
 export function isActive(pathname: string, link: ShellLink): boolean {
+  if (link.match !== undefined) return link.match(pathname);
   if (link.exact === true) return pathname === link.href;
   return pathname === link.href || pathname.startsWith(`${link.href}/`);
 }

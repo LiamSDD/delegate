@@ -290,8 +290,7 @@ export function ApiReferenceView({
           The REST reference is not available on this deployment.
         </p>
         <p className="text-text-muted">
-          {state.detail} This page renders that document and nothing else, so there is no reference
-          to show. The web app and the MCP endpoint do not depend on it:{" "}
+          {state.detail} The web app and the MCP endpoint work without it:{" "}
           <Link href="/docs/guides/mcp-clients" className={LINK_CLASS}>
             connect an MCP client
           </Link>{" "}

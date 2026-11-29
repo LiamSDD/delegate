@@ -214,7 +214,7 @@ export function GoalBriefPanel({
             )}
           </header>
 
-          <div className={docBody}>
+          <div className={cn(docBody, "stagger")}>
             {brief.context === undefined || brief.context.length === 0 ? null : (
               <aside
                 aria-label="Context"
@@ -268,13 +268,13 @@ export function GoalBriefPanel({
               {brief.actions.length === 0 ? (
                 <p className="text-sm text-text-subtle">No cited action could be proposed.</p>
               ) : (
-                <ol className="flex flex-col gap-2">
+                <ol className="stagger flex flex-col gap-2">
                   {brief.actions.map((action) => (
                     <li
                       key={action.rank}
                       className="flex gap-3 rounded-lg border border-border bg-surface px-3 py-3 @xl:px-4"
                     >
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-2xs font-medium text-ink-fg tabular">
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-ink text-2xs font-medium text-ink-fg tabular">
                         {action.rank}
                       </span>
                       <div className="flex min-w-0 flex-col gap-1.5">

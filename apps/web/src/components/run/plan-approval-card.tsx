@@ -158,7 +158,7 @@ export function PlanApprovalCard({
                 <div className="flex items-center gap-2.5 @2xl:pt-1">
                   <span
                     className={cn(
-                      "flex size-6 shrink-0 items-center justify-center rounded-full text-2xs font-medium tabular",
+                      "flex size-6 shrink-0 items-center justify-center rounded-md text-2xs font-medium tabular",
                       enabled
                         ? "bg-ink text-ink-fg"
                         : "border border-border-strong text-text-subtle",
@@ -307,7 +307,7 @@ export function PlanApprovalCard({
         ) : null}
 
         {rejecting ? (
-          <div className="flex max-w-xl flex-col gap-1.5">
+          <div className="flex max-w-xl animate-fade-in flex-col gap-1.5">
             <label htmlFor={`${headingId}-reason`} className="field-label">
               Reason (optional, recorded in the audit log)
             </label>

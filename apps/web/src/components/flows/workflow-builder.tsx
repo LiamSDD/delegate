@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Play, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import {
@@ -268,38 +268,56 @@ export function WorkflowBuilder({
 
   return (
     <div className="@container flex min-w-0 flex-col gap-6">
-      <div className="card flex min-w-0 flex-col gap-3 p-3 @3xl:flex-row @3xl:items-end">
-        <label htmlFor="workflow-name" className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="field-label">Name</span>
-          <input
-            id="workflow-name"
-            className={inputClass}
-            value={name}
-            maxLength={FLOW_LIMITS.nameChars}
-            onChange={(event) => {
-              setName(event.target.value);
-            }}
-          />
-        </label>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border bg-surface px-3 text-sm whitespace-nowrap text-text shadow-xs transition-colors hover:border-border-strong has-checked:border-success/40 has-checked:bg-success-soft">
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="card flex min-w-0 flex-col gap-3 p-2.5 @3xl:flex-row @3xl:items-center">
+          <label htmlFor="workflow-name" className="relative flex min-w-0 flex-1 items-center">
+            <span className="sr-only">Name</span>
             <input
-              type="checkbox"
-              className="size-4 shrink-0 accent-success"
-              checked={enabled}
+              id="workflow-name"
+              className={`${inputClass} border-transparent bg-transparent font-medium shadow-none hover:border-border`}
+              value={name}
+              maxLength={FLOW_LIMITS.nameChars}
               onChange={(event) => {
-                setEnabled(event.target.checked);
+                setName(event.target.value);
               }}
             />
-            On (triggers start runs)
           </label>
-          <span className="flex flex-wrap items-center gap-2 @3xl:ml-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span
+              className="flex items-center gap-1.5 px-1 text-xs whitespace-nowrap text-text-subtle"
+              aria-live="polite"
+            >
+              <span
+                aria-hidden="true"
+                className={`dot ${dirty ? "text-warning" : "text-success"}`}
+              />
+              {saving ? "Saving…" : dirty ? "Unsaved changes" : `Saved · v${String(saved.version)}`}
+            </span>
+            <label className="relative flex h-9 cursor-pointer items-center gap-2.5 rounded-md border border-border bg-surface px-3 text-sm whitespace-nowrap text-text shadow-xs transition-colors hover:border-border-strong">
+              <input
+                type="checkbox"
+                className="peer sr-only"
+                checked={enabled}
+                onChange={(event) => {
+                  setEnabled(event.target.checked);
+                }}
+              />
+              <span
+                aria-hidden="true"
+                className="relative h-4.5 w-8 shrink-0 rounded-full bg-surface-3 ring-1 ring-border-strong ring-inset transition-colors peer-checked:bg-success peer-checked:ring-success peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus after:absolute after:top-0.5 after:left-0.5 after:size-3.5 after:rounded-full after:bg-surface after:shadow-xs after:transition-transform peer-checked:after:translate-x-3.5"
+              />
+              <span>
+                On<span className="sr-only"> (triggers start runs)</span>
+              </span>
+            </label>
+            <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-border @3xl:block" />
             <button
               type="button"
               className={secondaryButton}
               disabled={dirty}
               onClick={() => void run()}
             >
+              <Play aria-hidden="true" />
               {dirty ? "Save before running" : "Run"}
             </button>
             <button
@@ -310,56 +328,64 @@ export function WorkflowBuilder({
             >
               {saving ? "Saving…" : dirty ? "Save" : "Saved"}
             </button>
-          </span>
+          </div>
         </div>
-      </div>
 
-      {issues.length === 0 ? null : (
-        <ul className={`${noticeClass} flex flex-col gap-1 ${toneClass.error}`} role="alert">
-          {issues.map((issue) => (
-            <li key={issue}>{issue}</li>
-          ))}
-        </ul>
-      )}
-      {notice === null ? null : (
-        <p className="text-sm text-text-muted" aria-live="polite">
-          {notice}
-        </p>
-      )}
-
-      <div className="flex min-w-0 flex-col gap-2">
-        <span className="field-hint">Add a step after the selected one</span>
-        <div className="flex flex-wrap gap-1.5">
-          {PALETTE.map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              className="chip"
-              onClick={() => {
-                addStep(kind);
-              }}
-            >
-              <Plus className="size-3.5 shrink-0 text-text-subtle" aria-hidden="true" />
-              {STEP_LABELS[kind]}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <WorkflowCanvas
-          graph={graph}
-          selectedId={selectedId}
-          problemIds={problemIds}
-          onSelect={setSelectedId}
-          onChange={setGraph}
-        />
-        {selected === null ? (
-          <p className="rounded-lg border border-dashed border-border-strong bg-surface-2/60 p-4 text-sm text-pretty text-text-muted">
-            Select a node to edit it. Drag from a node's right handle to another node to connect
-            them; the red handle underneath is the on-error path. Select a connection and press
-            Delete to remove it.
+        {issues.length === 0 ? null : (
+          <ul
+            className={`${noticeClass} flex animate-fade-in flex-col gap-1 ${toneClass.error}`}
+            role="alert"
+          >
+            {issues.map((issue) => (
+              <li key={issue}>{issue}</li>
+            ))}
+          </ul>
+        )}
+        {notice === null ? null : (
+          <p className="animate-fade-in text-sm text-text-muted" aria-live="polite">
+            {notice}
           </p>
+        )}
+      </div>
+
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 @5xl:h-[min(72dvh,46rem)] @5xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="card flex h-[min(64dvh,30rem)] min-h-0 min-w-0 flex-col overflow-hidden @3xl:h-[min(70dvh,40rem)] @5xl:h-full">
+          <div className="flex min-w-0 items-center gap-2 overflow-x-auto border-b border-border px-3 py-2 [scrollbar-width:none]">
+            <span className="shrink-0 pr-1 text-xs text-text-subtle">Add step</span>
+            {PALETTE.map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                className="chip shrink-0"
+                title="Adds the step after the selected one"
+                onClick={() => {
+                  addStep(kind);
+                }}
+              >
+                <Plus className="size-3.5 shrink-0 text-text-subtle" aria-hidden="true" />
+                {STEP_LABELS[kind]}
+              </button>
+            ))}
+          </div>
+          <div className="relative min-h-0 flex-1">
+            <WorkflowCanvas
+              graph={graph}
+              selectedId={selectedId}
+              problemIds={problemIds}
+              onSelect={setSelectedId}
+              onChange={setGraph}
+            />
+          </div>
+        </div>
+        {selected === null ? (
+          <div className="card-muted flex min-h-0 flex-col gap-3 p-4 text-sm text-pretty text-text-muted @5xl:h-full">
+            <p className="title-card">Select a node to edit it</p>
+            <ul className="flex list-disc flex-col gap-1.5 pl-4 marker:text-text-subtle">
+              <li>Drag from a node&apos;s right handle to another node to connect them.</li>
+              <li>The red handle underneath is the on-error path.</li>
+              <li>Select a connection and press Delete to remove it.</li>
+            </ul>
+          </div>
         ) : (
           <NodePanel
             key={selected.id}

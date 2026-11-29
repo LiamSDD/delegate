@@ -490,7 +490,7 @@ export function ConfirmAction({
     <div
       role="group"
       aria-label={prompt}
-      className="flex max-w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-danger/30 bg-danger-soft px-3 py-2"
+      className="flex max-w-full min-w-0 animate-fade-in flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-danger/30 bg-danger-soft px-3 py-2"
     >
       <span className="min-w-0 text-xs text-text text-pretty">{prompt}</span>
       <span className="flex shrink-0 items-center gap-1">
@@ -811,7 +811,7 @@ export function DatabasePanel({ projectId }: { projectId: string }) {
         {overview.tables.length === 0 ? (
           <EmptyState title={DATABASE_COPY.noTables} className={panelEmpty} />
         ) : (
-          <ul className="grid min-w-0 gap-2 @md:grid-cols-2">
+          <ul className="stagger grid min-w-0 gap-2 @md:grid-cols-2">
             {overview.tables.map((table) => {
               const active = table.id === current?.id;
               return (
@@ -970,7 +970,7 @@ function TableDetail({
   };
 
   return (
-    <section aria-labelledby={`${id}-title`} className="card flex min-w-0 flex-col">
+    <section aria-labelledby={`${id}-title`} className="card flex min-w-0 animate-fade-in flex-col">
       <header className="flex min-w-0 flex-col gap-3 p-3 @sm:p-4">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
@@ -1161,7 +1161,7 @@ function ColumnsEditor({
       {table.columns.length === 0 ? (
         <EmptyState title={DATABASE_COPY.noColumns} className={panelEmpty} />
       ) : (
-        <ul className={listBox}>
+        <ul className={cn(listBox, "stagger")}>
           {table.columns.map((column) => (
             <li key={column.name} className="flex min-w-0 flex-col gap-2 px-3 py-2.5">
               {editing?.mode === "edit" && editing.name === column.name ? (
@@ -1226,7 +1226,7 @@ function ColumnsEditor({
         </ul>
       )}
       {editing?.mode === "add" ? (
-        <div className="card-muted p-3">
+        <div className="card-muted animate-fade-in p-3">
           <ColumnForm
             initial={columnDraft()}
             tableNames={tableNames}
@@ -2398,16 +2398,16 @@ function DataApiSection({
         </div>
       </div>
       {overview.keys.length === 0 ? (
-        <EmptyState title="No keys yet." className={panelEmpty} />
+        <EmptyState title="No keys yet. Name one below to create it." className={panelEmpty} />
       ) : (
-        <ul aria-label="Data API keys" className={cn(listBox, "card")}>
+        <ul aria-label="Data API keys" className={cn(listBox, "card stagger")}>
           {overview.keys.map((key) => (
             <KeyRow key={key.id} dataKey={key} now={now} busy={busy} onRevoke={revoke} />
           ))}
         </ul>
       )}
       {created === null ? null : (
-        <div className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-warning/30 bg-warning-soft p-3 @sm:p-4">
+        <div className="flex min-w-0 animate-fade-in flex-col gap-2.5 rounded-lg border border-warning/30 bg-warning-soft p-3 @sm:p-4">
           <p role="status" className="flex items-center gap-2 text-sm font-medium text-text">
             <KeyRound className="size-4 shrink-0 text-warning" aria-hidden="true" />
             Copy {created.key.name} now

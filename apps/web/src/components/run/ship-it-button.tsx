@@ -21,7 +21,7 @@ export function ShipItButton({
   ship,
   primary = false,
   disabled = false,
-  disabledLabel = "Arrives next",
+  disabledLabel = "Not available on this deployment",
   className,
 }: ShipItButtonProps) {
   const router = useRouter();

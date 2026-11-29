@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { ModelPicker } from "@/components/model-picker/model-picker";
-import { EmptyState, PageShell } from "@/components/ui/page";
+import { EmptyState } from "@/components/ui/page";
 import { isByokEnabled } from "@/flags";
 import { createStudioClient } from "@/lib/studio/api-client";
 import { ATTACHMENT_UI_COPY } from "@/lib/studio/attachments";
@@ -33,7 +33,6 @@ import {
   useFileDrop,
 } from "./attachments";
 import { CsvButton, CsvPreviewCard, useCsvPick } from "./csv-preview";
-import { BuildAgentLink, StudioAgentsSection } from "./agents/agent-entry";
 import { badgeClass, StudioNotice } from "./notice";
 import {
   ChatTurns,
@@ -49,21 +48,15 @@ import {
 } from "./prompt-modes";
 
 export const STUDIO_EXAMPLES: readonly string[] = [
-  "A landing page for a dog-walking business in Leeds with booking requests",
-  "A reading tracker: title, author, status and a rating for each book",
-  "A dashboard of monthly sales from a CSV",
+  "A client portal where customers check order status",
+  "A sales dashboard built from a CSV export",
+  "A booking page with a request form for a clinic",
 ];
 
 type Loaded =
   { kind: "loading" } | { kind: "error"; notice: Notice } | { kind: "ready"; list: ProjectList };
 
-export function StudioHome({
-  models = isByokEnabled({}),
-  agents = false,
-}: {
-  models?: boolean;
-  agents?: boolean;
-}) {
+export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean }) {
   const client = useMemo(() => createStudioClient(), []);
   const router = useRouter();
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
@@ -78,7 +71,6 @@ export function StudioHome({
   const labelId = useId();
   const hintId = useId();
   const rulesId = useId();
-  const now = useNow(true, 30_000);
   const [mode, setMode] = useState<StudioPromptMode>("build");
   const chat = useStudioChat(null);
   const plan = useStudioPlan(null);
@@ -101,11 +93,6 @@ export function StudioHome({
   useEffect(() => {
     void fetchList();
   }, [fetchList]);
-
-  const load = () => {
-    setLoaded({ kind: "loading" });
-    void fetchList();
-  };
 
   const state = loaded.kind === "ready" ? listState(loaded.list) : null;
   const blocked = state?.create.kind === "at_limit" || state?.create.kind === "storage_full";
@@ -159,16 +146,14 @@ export function StudioHome({
   };
 
   return (
-    <div className="flex min-w-0 flex-col">
-      <div className="hero-backdrop page pt-[clamp(2.5rem,1rem+6vw,6.5rem)] pb-[clamp(1rem,0.5rem+2vw,2rem)]">
-        <div className="@container mx-auto flex w-full max-w-3xl flex-col gap-[clamp(1.5rem,1rem+2vw,2.5rem)]">
-          <header className="flex flex-col items-center gap-4 text-center">
-            <p className="eyebrow">Studio</p>
-            <h1 className="title-hero max-w-[16ch]">Describe it. Get a working site.</h1>
-            <p className="lead max-w-2xl">
-              The first version is assembled by code from your own words in seconds. Then a model
-              writes it block by block, free unless you pick your own, and every version is checked
-              on the exact files it serves.
+    <div className="flex min-w-0 flex-1 flex-col">
+      <div className="page flex flex-1 flex-col justify-center py-[clamp(2rem,1rem+4vw,4rem)]">
+        <div className="@container mx-auto flex w-full max-w-3xl flex-col gap-[clamp(1.75rem,1.25rem+2vw,2.75rem)]">
+          <header className="stagger flex flex-col items-center gap-4 text-center">
+            <h1 className="title-hero max-w-[14ch]">Turn ideas into production work.</h1>
+            <p className="lead max-w-xl">
+              Describe the product, tool or page you need. Delegate plans it, writes the code,
+              checks every version against what it ships, and gets it ready to host.
             </p>
           </header>
 
@@ -216,7 +201,7 @@ export function StudioHome({
                           ? "Ask how Studio works, what it can build, how to do something…"
                           : mode === "plan"
                             ? "Describe it, and get a plan to review before anything is built"
-                            : "A site or a browser-only app, in your own words. Type / for a skill"
+                            : "Describe what to build: who it is for and what it should do. Type / for a skill"
                       }
                       aria-describedby={hintId}
                       disabled={blocked && mode === "build"}
@@ -335,42 +320,59 @@ export function StudioHome({
               ) : null}
             </div>
 
-            <div className="flex flex-col items-center gap-4">
-              <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
-                <span className="text-xs text-text-subtle">Try</span>
-                {STUDIO_EXAMPLES.map((example) => (
+            <div className="flex max-w-full flex-wrap items-center justify-center gap-x-1 gap-y-1 text-xs text-text-subtle">
+              <span className="mr-1">Try</span>
+              {STUDIO_EXAMPLES.map((example, index) => (
+                <span key={example} className="flex min-w-0 items-center gap-1">
+                  {index === 0 ? null : <span aria-hidden="true">·</span>}
                   <button
-                    key={example}
                     type="button"
                     disabled={blocked}
                     onClick={() => {
                       setBrief(example);
                       inputRef.current?.focus();
                     }}
-                    className="chip max-w-full disabled:cursor-not-allowed disabled:opacity-60"
+                    className="min-w-0 truncate rounded-sm px-1 py-0.5 text-text-muted underline-offset-4 transition-colors hover:text-text hover:underline disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    <span className="min-w-0 truncate">{example}</span>
+                    {example}
                   </button>
-                ))}
-              </div>
-              <p className="max-w-xl text-center text-xs text-text-subtle text-pretty">
-                {STUDIO_COPY.outOfScope}
-              </p>
-              {agents ? (
-                <div className="flex justify-center">
-                  <BuildAgentLink />
-                </div>
-              ) : null}
+                </span>
+              ))}
             </div>
           </section>
         </div>
       </div>
-
-      <PageShell className="pt-[clamp(1.5rem,1rem+2vw,2.5rem)]">
-        <ProjectListSection loaded={loaded} now={now} onRetry={load} />
-        {agents ? <StudioAgentsSection /> : null}
-      </PageShell>
     </div>
+  );
+}
+
+export function ProjectsBrowser() {
+  const client = useMemo(() => createStudioClient(), []);
+  const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
+  const now = useNow(true, 30_000);
+  const fetchList = useCallback(
+    () =>
+      client.listProjects().then((result) => {
+        setLoaded(
+          result.ok
+            ? { kind: "ready", list: result.data }
+            : { kind: "error", notice: errorNotice(result.error, "list") },
+        );
+      }),
+    [client],
+  );
+  useEffect(() => {
+    void fetchList();
+  }, [fetchList]);
+  return (
+    <ProjectListSection
+      loaded={loaded}
+      now={now}
+      onRetry={() => {
+        setLoaded({ kind: "loading" });
+        void fetchList();
+      }}
+    />
   );
 }
 
@@ -390,7 +392,7 @@ function ProjectListSection({
       className="flex min-w-0 flex-col gap-4"
     >
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-        <h2 id="studio-projects" className="title-section">
+        <h2 id="studio-projects" className="sr-only">
           Your projects
         </h2>
         {loaded.kind === "ready" ? (
@@ -430,11 +432,11 @@ function ProjectListSection({
       ) : loaded.list.projects.length === 0 ? (
         <EmptyState
           title="No projects yet."
-          description="Describe one above: the first version appears in seconds, before any model is called."
+          description="Describe one on the home page: the first version appears in seconds."
           action={
-            <a href="#studio-brief" className="btn btn-secondary btn-sm">
+            <Link href="/" className="btn btn-primary btn-sm">
               Describe a project
-            </a>
+            </Link>
           }
         />
       ) : (
