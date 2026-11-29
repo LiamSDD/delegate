@@ -266,7 +266,7 @@ interface Blocked {
   status: 422;
   code: "scan_blocked";
   message: string;
-  findings: unknown[];
+  findings: readonly { path: string; evidence: string }[];
 }
 
 function refusal(status: number, code: Refusal["code"], message: string): Refusal {
@@ -360,7 +360,7 @@ async function deployVersion(
   let record = existing;
   try {
     const project =
-      record?.vercelProjectId != null
+      record !== null && record.vercelProjectId !== null
         ? { id: record.vercelProjectId, name: record.app.name }
         : await provisionHostedProject(client, {
             projectName: source.name,
@@ -477,7 +477,12 @@ async function refreshActive(
       (deploy.status === "building" || deploy.status === "uploading") &&
       deploy.deploymentId !== null,
   );
-  if (client === null || active?.deploymentId == null || record.app.status === "suspended")
+  if (
+    client === null ||
+    active === undefined ||
+    active.deploymentId === null ||
+    record.app.status === "suspended"
+  )
     return { record, deploys };
   const outcome = await refreshHostedDeploy(client, record.app.name, active.deploymentId).catch(
     () => null,
@@ -557,7 +562,8 @@ async function hostedState(
     if (
       withLogs &&
       client !== null &&
-      latest?.deploymentId != null &&
+      latest !== undefined &&
+      latest.deploymentId !== null &&
       record.app.status !== "claimed"
     )
       logs = buildLogLines(await client.deploymentEvents(latest.deploymentId).catch(() => [])).map(
@@ -576,11 +582,12 @@ async function hostedState(
 
 function failure(studio: StudioSession, outcome: Refusal | Blocked): Response {
   if (outcome.code === "scan_blocked")
-    return json(
-      studio.headers,
-      { error: { code: "scan_blocked", message: outcome.message }, findings: outcome.findings },
-      422,
-    );
+    return studioError(422, "scan_blocked", outcome.message, {
+      headers: studio.headers,
+      issues: outcome.findings
+        .slice(0, 20)
+        .map((finding) => `${finding.path}: ${finding.evidence}`),
+    });
   return studioError(outcome.status, outcome.code, outcome.message, { headers: studio.headers });
 }
 
@@ -812,7 +819,7 @@ export async function autoRedeployHosted(
     return null;
   const studio: StudioSession = { app, session, via: "cookie", headers: {} };
   const source = await loadSource(studio, tier, projectId);
-  if (source?.headVersionId == null || !source.eligible) return null;
+  if (source?.eligible !== true || source.headVersionId === null) return null;
   if (source.headVersionId === record.app.versionId) return null;
   const version = await loadVersion(studio, source, source.headVersionId);
   if (version?.approved !== true) return null;

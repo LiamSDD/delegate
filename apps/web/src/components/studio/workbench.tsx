@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { actionButton, Chip, useNow } from "../run/primitives";
 import { AiPanel } from "../studio-ai/ai-panel";
 import { DeployPanel } from "../studio-hosting/deploy-panel";
+import { HostButton, HostedAppNotes } from "../studio-hosting/host-panel";
 import { AutoDeployNotes } from "../studio-hosting/thread-notes";
 import { ShipPanel } from "../studio-ship/ship-panel";
 import { CompareView } from "./compare-view";
@@ -55,6 +56,7 @@ export interface WorkbenchFeatures {
   embeds?: boolean;
   publicLinks?: boolean;
   hosting?: boolean;
+  hostedApps?: boolean;
 }
 
 type RightTab = "checks" | "ai" | "ship" | "deploy" | "files" | "data" | "trace" | "settings";
@@ -524,6 +526,9 @@ export function Workbench({
           </p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {features.hostedApps === true && head !== null ? (
+            <HostButton tier="kit" projectId={projectId} />
+          ) : null}
           {expiry === null ? null : (
             <button
               type="button"
@@ -634,6 +639,13 @@ export function Workbench({
                   {failure}
                   {features.hosting === true ? (
                     <AutoDeployNotes
+                      tier="kit"
+                      projectId={projectId}
+                      refreshKey={head?.id ?? null}
+                    />
+                  ) : null}
+                  {features.hostedApps === true ? (
+                    <HostedAppNotes
                       tier="kit"
                       projectId={projectId}
                       refreshKey={head?.id ?? null}
@@ -769,16 +781,25 @@ export function Workbench({
                 ) : tab === "ai" ? (
                   <AiPanel project={view} version={selectedView} enabled={features.ai} />
                 ) : tab === "ship" ? (
-                  <ShipPanel
-                    project={view}
-                    version={selectedView}
-                    sharing={features.sharing}
-                    pullRequests={features.pullRequests}
-                    embeds={features.embeds === true}
-                    publicLinks={features.publicLinks === true}
-                  />
+                  <div className="flex flex-col gap-4">
+                    {features.hostedApps === true ? (
+                      <HostButton tier="kit" projectId={projectId} />
+                    ) : null}
+                    <ShipPanel
+                      project={view}
+                      version={selectedView}
+                      sharing={features.sharing}
+                      pullRequests={features.pullRequests}
+                      embeds={features.embeds === true}
+                      publicLinks={features.publicLinks === true}
+                    />
+                  </div>
                 ) : tab === "deploy" ? (
-                  <DeployPanel tier="kit" projectId={projectId} />
+                  <DeployPanel
+                    tier="kit"
+                    projectId={projectId}
+                    hostedApps={features.hostedApps === true}
+                  />
                 ) : tab === "files" ? (
                   <FilesTab version={selectedView} parent={parentEntry} />
                 ) : tab === "data" ? (

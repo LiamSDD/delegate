@@ -22,7 +22,7 @@ export type HostingResult<T> = { ok: true; data: T } | { ok: false; code: string
 
 const FALLBACK = "Something went wrong. Try again.";
 
-async function call<T extends z.ZodType>(
+export async function call<T extends z.ZodType>(
   schema: T,
   path: string,
   init: { method?: string; body?: unknown } = {},

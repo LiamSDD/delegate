@@ -8,6 +8,7 @@ import type { CodeHead, CodeProjectPage } from "@/server/studio/code-project-pag
 import { actionButton } from "../run/primitives";
 import { EMBED_PANEL_COPY, EmbedPanel } from "../studio/embed-panel";
 import { DeployPanel } from "../studio-hosting/deploy-panel";
+import { HostButton, HostedAppNotes } from "../studio-hosting/host-panel";
 import { AutoDeployNotes } from "../studio-hosting/thread-notes";
 import { ProjectSettingsPanel } from "../studio/project-settings-tab";
 
@@ -41,10 +42,12 @@ export function CodeProjectView({
   page,
   embeds,
   hosting = false,
+  hostedApps = false,
 }: {
   page: CodeProjectPage;
   embeds: boolean;
   hosting?: boolean;
+  hostedApps?: boolean;
 }) {
   const { project, head, embed } = page;
   return (
@@ -55,7 +58,10 @@ export function CodeProjectView({
         </p>
         <h1 className="font-serif text-display-sm tracking-display text-balance">{project.name}</h1>
         <p className="text-md text-text-muted">{headLine(head)}</p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {hosting && hostedApps && head !== null ? (
+            <HostButton tier="code" projectId={project.id} />
+          ) : null}
           {project.activeRunId === null ? null : (
             <Link href={`/runs/${project.activeRunId}`} className={actionButton}>
               {CODE_PROJECT_COPY.followBuild}
@@ -73,7 +79,10 @@ export function CodeProjectView({
             {CODE_PROJECT_COPY.deploy}
           </h2>
           <AutoDeployNotes tier="code" projectId={project.id} refreshKey={head?.id ?? null} />
-          <DeployPanel tier="code" projectId={project.id} />
+          {hostedApps ? (
+            <HostedAppNotes tier="code" projectId={project.id} refreshKey={head?.id ?? null} />
+          ) : null}
+          <DeployPanel tier="code" projectId={project.id} hostedApps={hostedApps} />
         </section>
       ) : null}
       {embeds ? (

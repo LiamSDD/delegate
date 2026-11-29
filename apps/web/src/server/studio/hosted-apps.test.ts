@@ -81,7 +81,9 @@ function hostingFake(options: { taken?: readonly string[] } = {}) {
     }
     if (method === "POST" && path === "/v11/projects") {
       projects += 1;
-      const { name } = z.object({ name: z.string() }).parse(JSON.parse(String(init?.body)));
+      const { name } = z
+        .object({ name: z.string() })
+        .parse(JSON.parse(typeof init?.body === "string" ? init.body : "{}"));
       const id = `prj_h${String(projects)}`;
       live.set(id, name);
       return reply({ id, name });
@@ -91,7 +93,9 @@ function hostingFake(options: { taken?: readonly string[] } = {}) {
       return Promise.resolve(new Response(null, { status: 204 }));
     }
     if (method === "POST" && /^\/v10\/projects\/[^/]+\/domains$/.test(path)) {
-      const { name } = z.object({ name: z.string() }).parse(JSON.parse(String(init?.body)));
+      const { name } = z
+        .object({ name: z.string() })
+        .parse(JSON.parse(typeof init?.body === "string" ? init.body : "{}"));
       return reply({ name, apexName: "vercel.app", verified: true });
     }
     const domains = /^\/v9\/projects\/([^/]+)\/domains$/.exec(path)?.[1];
@@ -105,7 +109,7 @@ function hostingFake(options: { taken?: readonly string[] } = {}) {
           },
         ],
       });
-    if (method === "DELETE" && /\/domains\//.test(path))
+    if (method === "DELETE" && path.includes("/domains/"))
       return Promise.resolve(new Response(null, { status: 204 }));
     if (method === "POST" && /^\/v10\/projects\/[^/]+\/env$/.test(path)) return reply({});
     if (method === "POST" && path === "/v2/files") return reply({});
@@ -410,7 +414,7 @@ describe("one-click hosting", () => {
       offline: true,
     });
     const removed = fake.requests.filter(
-      (entry) => entry.method === "DELETE" && /\/domains\//.test(entry.url.pathname),
+      (entry) => entry.method === "DELETE" && entry.url.pathname.includes("/domains/"),
     );
     expect(removed.map((entry) => entry.url.pathname)).toEqual([
       expect.stringContaining("/domains/dlg-reported-app.vercel.app"),

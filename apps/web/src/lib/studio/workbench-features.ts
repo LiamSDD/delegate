@@ -11,5 +11,6 @@ export function workbenchFeatures(env: Env = process.env): Required<WorkbenchFea
     embeds: isStudioEnabled(env, "embeds"),
     publicLinks: isStudioEnabled(env, "publicLinks"),
     hosting: isStudioEnabled(env, "hosting"),
+    hostedApps: isStudioEnabled(env, "hosting") && isStudioEnabled(env, "hostedApps"),
   };
 }
