@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronRight, Copy, Download, FileWarning, Printer, RotateCcw } from "lucide-react";
+import { Check, ChevronRight, Copy, Download, FileWarning, Printer } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 
 import type { AutomationAudit, RoiInputKey, RoiOverrides } from "@/lib/m2-contract";
@@ -26,7 +26,16 @@ import { cn } from "@/lib/utils";
 import { CitationMarker, download } from "./brief-panel";
 import { BuildItButton } from "./build-it-button";
 import { OpportunityReviewCard } from "./opportunity-review-card";
-import { actionButton, Chip, Eyebrow, type Tone } from "./primitives";
+import {
+  actionButton,
+  Chip,
+  emptyCard,
+  errorCard,
+  Eyebrow,
+  panelMeta,
+  panelTitle,
+  type Tone,
+} from "./primitives";
 
 export const AUDIT_BUILD_COPY = {
   assistant: "Make an assistant",
@@ -97,7 +106,7 @@ function Slider({
         </label>
         <span
           className={cn(
-            "font-mono text-xs tabular",
+            "text-xs font-medium tabular",
             value === modelValue ? "text-text" : "text-accent",
           )}
         >
@@ -152,22 +161,20 @@ function OpportunityCard({
   const { opportunity, estimate } = entry;
   const bodyId = useId();
   return (
-    <li className="audit-card overflow-hidden rounded-xl border border-border bg-surface shadow-sm break-inside-avoid">
+    <li className="audit-card card overflow-hidden break-inside-avoid">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className="flex w-full flex-col gap-3 px-4 py-3.5 text-left hover:bg-surface-2/50 sm:flex-row sm:items-center"
+        className="flex w-full flex-col gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2/60 sm:flex-row sm:items-center"
       >
         <div className="flex min-w-0 flex-1 items-start gap-3">
-          <span className="mt-0.5 font-mono text-2xs text-text-subtle tabular">
+          <span className="w-5 shrink-0 text-xs leading-6 text-text-subtle tabular">
             {String(entry.rank).padStart(2, "0")}
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
-            <h4 className="text-md leading-6 font-medium text-pretty text-text">
-              {opportunity.title}
-            </h4>
+            <h4 className="text-base font-medium text-pretty text-text">{opportunity.title}</h4>
             <div className="flex flex-wrap items-center gap-1.5">
               <Chip>{opportunity.department}</Chip>
               <Chip tone={DIFFICULTY_TONE[opportunity.difficulty] ?? "neutral"}>
@@ -177,19 +184,19 @@ function OpportunityCard({
             </div>
           </div>
         </div>
-        <div className="flex items-end gap-5 pl-7 sm:pl-0">
+        <div className="flex items-end gap-6 pl-8 sm:pl-0">
           <div className="flex flex-col items-end">
-            <span className="font-mono text-xl leading-7 font-medium text-text tabular">
+            <span className="text-lg font-medium text-text tabular">
               {formatEur(estimate.eurPerMonth)}
             </span>
-            <span className="font-mono text-2xs text-text-subtle">per month · est.</span>
+            <span className="text-xs text-text-subtle">per month · est.</span>
           </div>
           <div className="flex flex-col items-end">
-            <span className="font-mono text-xl leading-7 text-text-muted tabular">
+            <span className="text-lg text-text-muted tabular">
               {formatHours(estimate.hoursPerMonth)}
               <span className="text-sm">h</span>
             </span>
-            <span className="font-mono text-2xs text-text-subtle">hours / month</span>
+            <span className="text-xs text-text-subtle">hours / month</span>
           </div>
           <ChevronRight
             aria-hidden="true"
@@ -211,21 +218,16 @@ function OpportunityCard({
             <p className="text-sm leading-6 text-text">{opportunity.workflow}</p>
           </div>
           <div className="flex flex-col gap-1 bg-surface px-4 py-3">
-            <Eyebrow className="text-accent">With automation</Eyebrow>
+            <Eyebrow>With automation</Eyebrow>
             <p className="text-sm leading-6 text-text">{opportunity.automation}</p>
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 border-t border-border bg-bg/40 px-4 py-4">
+        <div className="flex flex-col gap-4 border-t border-border bg-surface-2/40 px-4 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Eyebrow>ROI model · estimate</Eyebrow>
             {entry.edited ? (
-              <button
-                type="button"
-                onClick={onReset}
-                className="inline-flex items-center gap-1 font-mono text-2xs text-text-muted hover:text-text print:hidden"
-              >
-                <RotateCcw className="size-3" aria-hidden="true" />
+              <button type="button" onClick={onReset} className="btn btn-ghost btn-xs print:hidden">
                 Reset to model&apos;s values
               </button>
             ) : null}
@@ -248,12 +250,12 @@ function OpportunityCard({
               />
             ))}
           </div>
-          <p className="rounded-md border border-border bg-surface px-3 py-2 font-mono text-xs leading-5 break-words text-text">
+          <p className="rounded-md border border-border bg-surface px-3 py-2 text-xs leading-5 break-words text-text tabular">
             {formulaWithValues(opportunity, overrides)}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 border-t border-border px-4 py-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 border-t border-border px-4 py-4 md:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Eyebrow>Evidence</Eyebrow>
             {opportunity.evidence.length === 0 ? (
@@ -452,14 +454,12 @@ export function AuditPanel({
 
   return (
     <section aria-labelledby="audit-heading" className="audit-report flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <h2 id="audit-heading">
-            <Eyebrow>Audit</Eyebrow>
+          <h2 id="audit-heading" className={panelTitle}>
+            Audit
           </h2>
-          {artifact === null ? null : (
-            <span className="font-mono text-2xs text-text-subtle">v{artifact.version}</span>
-          )}
+          {artifact === null ? null : <span className={panelMeta}>v{artifact.version}</span>}
         </div>
         {audit === null ? null : (
           <AuditExports
@@ -472,26 +472,22 @@ export function AuditPanel({
       </div>
 
       {artifact === null || artifact.content === null ? (
-        <div className="flex flex-col gap-3 rounded-lg border border-dashed border-border px-4 py-6 text-sm text-text-muted">
-          {running
-            ? "Ranked opportunities appear here with their ROI model as the editor writes them."
-            : "This run produced no audit."}
+        <div className={emptyCard}>
+          <p>
+            {running
+              ? "Ranked opportunities appear here with their ROI model as the editor writes them."
+              : "This run produced no audit."}
+          </p>
           {running ? (
             <div aria-hidden="true" className="flex flex-col gap-2">
               {[0, 1, 2].map((row) => (
-                <span
-                  key={row}
-                  className="h-14 rounded-lg bg-surface-2 motion-safe:animate-pulse"
-                />
+                <span key={row} className="skeleton h-14 rounded-lg" />
               ))}
             </div>
           ) : null}
         </div>
       ) : parsed?.ok === false ? (
-        <div
-          role="alert"
-          className="flex flex-col gap-2 rounded-lg border border-danger/40 bg-danger-soft/40 p-4"
-        >
+        <div role="alert" className={errorCard}>
           <p className="flex items-center gap-2 text-sm font-medium text-danger">
             <FileWarning className="size-4" aria-hidden="true" />
             Unexpected artifact shape
@@ -500,18 +496,18 @@ export function AuditPanel({
             Version {artifact.contentVersion ?? artifact.version} of “{artifact.title}” does not
             match the audit schema, so it is not rendered. Nothing was guessed.
           </p>
-          <ul className="font-mono text-2xs text-text-muted">
+          <ul className="font-mono text-2xs break-words text-text-muted">
             {parsed.issues.map((issue) => (
               <li key={issue}>{issue}</li>
             ))}
           </ul>
         </div>
       ) : audit === null || total === null || model === null ? null : (
-        <article className="flex flex-col gap-5">
+        <article className="flex flex-col gap-4">
           {unverified ? (
             <div
               role="note"
-              className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-soft/50 px-3 py-2.5 text-sm"
+              className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm"
             >
               <FileWarning className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
               <p className="text-text">
@@ -523,29 +519,33 @@ export function AuditPanel({
               </p>
             </div>
           ) : null}
-          <header className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-sm md:p-5">
-            <div className="flex flex-col gap-1">
-              <h3 className="font-serif text-xl tracking-display text-text">{heading}</h3>
-              <p className="text-sm leading-6 text-pretty text-text-muted">{audit.summary}</p>
+          <header className="card flex flex-col gap-4 p-4 sm:p-6">
+            <div className="flex flex-col gap-2">
+              <h3 className="font-serif text-xl tracking-heading text-balance text-text">
+                {heading}
+              </h3>
+              <p className="max-w-prose text-sm leading-6 text-pretty text-text-muted">
+                {audit.summary}
+              </p>
             </div>
-            <div className="flex flex-wrap items-end gap-x-8 gap-y-3 border-t border-border pt-4">
-              <div className="flex flex-col">
+            <div className="flex flex-wrap items-end gap-x-8 gap-y-4 border-t border-border pt-4">
+              <div className="flex flex-col gap-1">
                 <Eyebrow>Portfolio · per month</Eyebrow>
-                <span className="font-mono text-display-sm leading-10 font-medium text-text tabular">
+                <span className="text-display-sm font-medium text-text tabular">
                   {formatEur(total.eurPerMonth)}
                 </span>
               </div>
-              <div className="flex flex-col">
+              <div className="flex flex-col gap-1">
                 <Eyebrow>Hours saved · per month</Eyebrow>
-                <span className="font-mono text-display-sm leading-10 text-text-muted tabular">
+                <span className="text-display-sm text-text-muted tabular">
                   {formatHours(total.hoursPerMonth)}
                 </span>
               </div>
-              <div className="flex flex-col gap-1 pb-1">
+              <div className="flex flex-col gap-1 pb-1.5">
                 <Chip tone="warning" className="w-fit">
                   estimate
                 </Chip>
-                <span className="font-mono text-2xs text-text-subtle">
+                <span className="text-xs text-text-subtle tabular">
                   {audit.opportunities.length} opportunities
                   {adjusted ? ` · model said ${formatEur(model.eurPerMonth)}` : ""}
                 </span>
@@ -556,14 +556,13 @@ export function AuditPanel({
                   onClick={() => {
                     setOverrides({});
                   }}
-                  className="ml-auto inline-flex items-center gap-1 pb-1 font-mono text-2xs text-text-muted hover:text-text print:hidden"
+                  className="btn btn-ghost btn-xs mb-1 ml-auto print:hidden"
                 >
-                  <RotateCcw className="size-3" aria-hidden="true" />
                   Reset all to model&apos;s values
                 </button>
               ) : null}
             </div>
-            <p className="font-mono text-2xs leading-4 text-text-subtle">
+            <p className="text-xs text-text-subtle">
               Formula: {audit.formula}. Estimates, not measured savings; adjust the sliders to match
               what you know.
             </p>
@@ -580,7 +579,7 @@ export function AuditPanel({
             />
           ) : null}
 
-          <ol className="flex flex-col gap-2.5">
+          <ol className="flex flex-col gap-3">
             {ranked.map((entry) => (
               <OpportunityCard
                 key={entry.opportunity.id}
@@ -611,30 +610,29 @@ export function AuditPanel({
             ))}
           </ol>
 
-          <section
-            aria-labelledby="audit-sources"
-            className="flex flex-col gap-2 border-t border-border pt-4"
-          >
+          <section aria-labelledby="audit-sources" className="card flex flex-col gap-3 p-4">
             <h4 id="audit-sources" className="text-sm font-medium text-text">
               Sources{" "}
-              <span className="font-mono text-2xs text-text-subtle">{audit.sources.length}</span>
+              <span className="text-xs font-normal text-text-subtle tabular">
+                {audit.sources.length}
+              </span>
             </h4>
             <ol className="flex flex-col gap-2">
               {audit.sources.map((source) => (
                 <li key={source.sourceId} className="flex gap-2 text-sm">
-                  <span className="w-5 shrink-0 font-mono text-2xs leading-5 text-text-subtle tabular">
+                  <span className="w-5 shrink-0 text-xs leading-5 text-text-subtle tabular">
                     {citations.get(source.sourceId)?.number ?? "–"}
                   </span>
-                  <span className="flex min-w-0 flex-col">
+                  <span className="flex min-w-0 flex-col gap-0.5">
                     <a
                       href={source.url}
                       target="_blank"
                       rel="noopener noreferrer nofollow"
-                      className="truncate text-text underline decoration-border-strong underline-offset-4 hover:text-accent hover:decoration-accent"
+                      className="link truncate"
                     >
                       {source.title || source.url}
                     </a>
-                    <span className="font-mono text-2xs text-text-subtle">
+                    <span className="text-xs text-text-subtle">
                       {source.kind} · fetched {new Date(source.fetchedAt).toLocaleString()}
                     </span>
                   </span>

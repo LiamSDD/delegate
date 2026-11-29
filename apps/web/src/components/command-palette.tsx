@@ -194,7 +194,7 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="fixed inset-x-0 top-[12vh] bottom-auto m-0 h-fit mx-auto w-[min(36rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-xl border border-border bg-surface p-0 text-text shadow-lg backdrop:bg-overlay"
+      className="dialog fixed inset-x-0 top-[12vh] bottom-auto m-0 mx-auto h-fit w-[min(36rem,calc(100vw-2rem))] max-w-none overflow-hidden p-0 text-text backdrop:bg-overlay open:animate-pop-in"
     >
       <h2 id={titleId} className="sr-only">
         Command palette
@@ -220,14 +220,19 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
           placeholder="Type a command"
           autoComplete="off"
           spellCheck={false}
-          className="h-full flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-subtle focus-visible:outline-none"
+          className="h-full min-w-0 flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-subtle focus-visible:outline-none"
         />
         <Kbd>esc</Kbd>
       </div>
-      <ul id={listId} role="listbox" aria-label="Commands" className="max-h-80 overflow-y-auto p-2">
+      <ul
+        id={listId}
+        role="listbox"
+        aria-label="Commands"
+        className="max-h-80 overflow-y-auto p-1.5"
+      >
         {results.length === 0 ? (
-          <li role="presentation" className="px-3 py-6 text-center text-sm text-text-muted">
-            No commands match <span className="font-mono text-text">{query.trim()}</span>
+          <li role="presentation" className="px-3 py-8 text-center text-sm text-text-muted">
+            No commands match <span className="font-medium text-text">{query.trim()}</span>
           </li>
         ) : (
           results.map((command, index) => {
@@ -238,10 +243,7 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
             return (
               <li key={command.id} role="presentation">
                 {showGroup ? (
-                  <div
-                    role="presentation"
-                    className="px-3 pt-2 pb-1 font-mono text-2xs tracking-label text-text-subtle uppercase"
-                  >
+                  <div role="presentation" className="eyebrow px-2 pt-2 pb-1">
                     {command.group}
                   </div>
                 ) : null}
@@ -255,20 +257,21 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
                   onClick={() => {
                     run(command);
                   }}
-                  className={cn(
-                    "flex h-9 cursor-pointer items-center gap-3 rounded-md px-3 text-sm text-text-muted",
-                    selected && "bg-surface-2 text-text",
-                  )}
+                  className={cn("menu-item", selected ? null : "text-text-muted")}
                 >
-                  <Icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                  <span className="flex-1">{command.label}</span>
+                  <Icon
+                    className="size-4 shrink-0 text-text-subtle"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1 truncate">{command.label}</span>
                 </div>
               </li>
             );
           })
         )}
       </ul>
-      <div className="flex h-9 items-center gap-4 border-t border-border bg-surface-2 px-4 text-xs text-text-subtle">
+      <div className="flex h-9 items-center gap-4 border-t border-border px-4 text-xs text-text-subtle">
         <span className="flex items-center gap-1.5">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd>
@@ -292,9 +295,9 @@ export function CommandPaletteButton() {
       onClick={open}
       aria-label="Open command palette"
       aria-keyshortcuts="Meta+K Control+K"
-      className="inline-flex h-8 items-center gap-2 rounded-md border border-border bg-surface pr-1.5 pl-2.5 text-sm text-text-muted shadow-sm transition-colors hover:border-border-strong hover:text-text"
+      className="btn btn-secondary btn-sm w-8 gap-2 px-0 text-text-muted hover:text-text sm:w-auto sm:pr-1.5 sm:pl-3"
     >
-      <Search className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+      <Search strokeWidth={1.5} aria-hidden="true" />
       <span className="hidden sm:inline">Jump to</span>
       <span className="hidden items-center gap-0.5 sm:flex" aria-hidden="true">
         <Kbd>{modifier}</Kbd>

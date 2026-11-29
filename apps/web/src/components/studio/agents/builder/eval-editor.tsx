@@ -2,7 +2,7 @@
 
 import { AGENT_SPEC_LIMITS, type AgentEvalCase } from "@delegate/runtime";
 
-import { FieldError, inputClass, quietButton, textareaClass } from "./fields";
+import { FieldError, ghostButton, inputClass, quietButton, textareaClass } from "./fields";
 
 function phrases(text: string): string[] {
   return text
@@ -25,7 +25,7 @@ export function EvalEditor({
     onChange(evals.map((current, other) => (other === index ? next : current)));
   };
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       {evals.length === 0 ? (
         <p className="text-sm text-text-muted">
           No checks yet. Each check is a message and the phrases its reply must and must not
@@ -35,27 +35,26 @@ export function EvalEditor({
         evals.map((check, index) => {
           const key = `evals.${String(index)}`;
           return (
-            <div
-              key={key}
-              className="flex flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-4"
-            >
-              <label htmlFor={`${key}-input`} className="text-sm text-text">
-                {`Check ${String(index + 1)}: message`}
-              </label>
-              <textarea
-                id={`${key}-input`}
-                className={textareaClass}
-                maxLength={2000}
-                value={check.input}
-                aria-invalid={errors[`${key}.input`] !== undefined}
-                onChange={(event) => {
-                  update(index, { ...check, input: event.target.value });
-                }}
-              />
-              <FieldError id={`${key}-input-error`} message={errors[`${key}.input`]} />
+            <div key={key} className="card flex min-w-0 flex-col gap-3 p-4">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={`${key}-input`} className="field-label">
+                  {`Check ${String(index + 1)}: message`}
+                </label>
+                <textarea
+                  id={`${key}-input`}
+                  className={textareaClass}
+                  maxLength={2000}
+                  value={check.input}
+                  aria-invalid={errors[`${key}.input`] !== undefined}
+                  onChange={(event) => {
+                    update(index, { ...check, input: event.target.value });
+                  }}
+                />
+                <FieldError id={`${key}-input-error`} message={errors[`${key}.input`]} />
+              </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor={`${key}-include`} className="text-sm text-text">
+                  <label htmlFor={`${key}-include`} className="field-label">
                     The reply must mention
                   </label>
                   <input
@@ -69,7 +68,7 @@ export function EvalEditor({
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor={`${key}-exclude`} className="text-sm text-text">
+                  <label htmlFor={`${key}-exclude`} className="field-label">
                     The reply must not mention
                   </label>
                   <input
@@ -85,7 +84,7 @@ export function EvalEditor({
               </div>
               <button
                 type="button"
-                className={`${quietButton} self-start`}
+                className={`${ghostButton} -ml-2 self-start`}
                 onClick={() => {
                   onChange(evals.filter((_, other) => other !== index));
                 }}

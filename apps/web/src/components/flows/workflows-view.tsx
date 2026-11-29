@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { primaryButton, toneClass } from "@/components/studio/agents/builder/fields";
+import { noticeClass, primaryButton, toneClass } from "@/components/studio/agents/builder/fields";
 import {
   TRIGGER_LABELS,
   type TriggerConfig,
@@ -56,30 +56,32 @@ export function WorkflowList({
 }) {
   if (workflows.length === 0) return null;
   return (
-    <ul className="flex flex-col">
+    <ul className="card flex flex-col divide-y divide-border overflow-hidden">
       {workflows.map((workflow) => {
         const trigger = triggerOf(workflow.graph).trigger;
         const steps = workflow.graph.nodes.length - 1;
         return (
-          <li key={workflow.id} className="border-t border-border first:border-t-0">
+          <li key={workflow.id}>
             <Link
               href={`/agents/${workflow.agentId}/workflows/${workflow.id}`}
-              className="flex min-w-0 flex-col gap-1 py-4 hover:bg-surface-2/60 sm:flex-row sm:items-center sm:gap-4 sm:px-2"
+              className="flex min-w-0 flex-col gap-1 px-4 py-3 transition-colors -outline-offset-2 hover:bg-surface-2 sm:flex-row sm:items-center sm:gap-4"
             >
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">
                 {workflow.name}
               </span>
-              {agentNames === undefined ? null : (
-                <span className="text-xs text-text-muted">
-                  {agentNames.get(workflow.agentId) ?? "Agent"}
+              <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                {agentNames === undefined ? null : (
+                  <span className="truncate text-xs text-text-muted">
+                    {agentNames.get(workflow.agentId) ?? "Agent"}
+                  </span>
+                )}
+                <span className="text-xs text-text-muted">{triggerSummary(trigger)}</span>
+                <span className="text-xs text-text-subtle tabular">
+                  {steps} {steps === 1 ? "step" : "steps"}
                 </span>
-              )}
-              <span className="text-xs text-text-muted">{triggerSummary(trigger)}</span>
-              <span className="text-xs text-text-subtle">
-                {steps} {steps === 1 ? "step" : "steps"}
-              </span>
-              <span className={`text-xs ${workflow.enabled ? "text-success" : "text-text-subtle"}`}>
-                {workflow.enabled ? "On" : "Off"}
+                <span className={workflow.enabled ? "badge badge-success" : "badge"}>
+                  {workflow.enabled ? "On" : "Off"}
+                </span>
               </span>
             </Link>
           </li>
@@ -102,10 +104,10 @@ export function WorkflowsView({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   return (
-    <section aria-labelledby="workflows-title" className="flex min-w-0 flex-col gap-6">
+    <section aria-labelledby="workflows-title" className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex max-w-2xl flex-col gap-2">
-          <h2 id="workflows-title" className="text-lg font-medium text-text">
+        <div className="flex max-w-2xl flex-col gap-1">
+          <h2 id="workflows-title" className="font-serif text-xl tracking-heading text-text">
             Workflows
           </h2>
           <p className="text-sm text-pretty text-text-muted">
@@ -136,12 +138,14 @@ export function WorkflowsView({
         </button>
       </div>
       {problem === null ? null : (
-        <p className={`rounded-md border p-3 text-sm ${toneClass.error}`} role="alert">
+        <p className={`${noticeClass} ${toneClass.error}`} role="alert">
           {problem}
         </p>
       )}
       {workflows.length === 0 ? (
-        <p className="text-sm text-text-muted">No workflows yet.</p>
+        <p className="rounded-lg border border-dashed border-border p-4 text-sm text-text-muted">
+          No workflows yet.
+        </p>
       ) : (
         <WorkflowList workflows={workflows} />
       )}

@@ -8,14 +8,13 @@ import {
   type ScalarSlotDefinition,
   type SlotDefinition,
 } from "@delegate/studio";
-import { ArrowDown, ArrowUp, RefreshCw, Save, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, RefreshCw, Trash2 } from "lucide-react";
 import { useId, type Dispatch } from "react";
 
 import { describeOp, draftOps, type DraftAction, type EditDraft } from "@/lib/studio/draft";
 import { WORKBENCH_COPY } from "@/lib/studio/notices";
-import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, Eyebrow, primaryButton } from "../run/primitives";
+import { badgeClass } from "./notice";
 
 const TEXT_KINDS = new Set(["text", "longtext"]);
 
@@ -122,11 +121,9 @@ function Field({
   disabled: boolean;
 }) {
   const id = useId();
-  const shared =
-    "w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm text-text focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-60";
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-2xs text-text-muted">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="field-label">
         {label}
       </label>
       {long ? (
@@ -139,7 +136,7 @@ function Field({
           onChange={(event) => {
             onChange(event.target.value);
           }}
-          className={cn(shared, "resize-y")}
+          className="field field-area min-h-16"
         />
       ) : (
         <input
@@ -150,7 +147,7 @@ function Field({
           onChange={(event) => {
             onChange(event.target.value);
           }}
-          className={shared}
+          className="field"
         />
       )}
     </div>
@@ -183,27 +180,31 @@ export function EditPanel({
   const themeId = useId();
   const accentId = useId();
   return (
-    <div className="flex flex-col gap-4 px-3 py-3">
+    <div className="flex flex-col gap-6 p-3">
       <div className="flex flex-col gap-1">
-        <h2 className="text-sm font-medium">Edit directly</h2>
+        <h2 className="text-sm font-medium text-text">Edit directly</h2>
         <p className="text-xs text-text-muted text-pretty">
           No model is called. Edits collect as unsaved changes and become one version when you save
           or leave editing. {WORKBENCH_COPY.draftPreview}
         </p>
       </div>
-      {disabled ? <p className="text-xs text-warning">{WORKBENCH_COPY.editsDisabledRun}</p> : null}
-      <section aria-labelledby="edit-theme" className="flex flex-col gap-2">
-        <h3 id="edit-theme">
-          <Eyebrow>Theme</Eyebrow>
+      {disabled ? (
+        <p className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning">
+          {WORKBENCH_COPY.editsDisabledRun}
+        </p>
+      ) : null}
+      <section aria-labelledby="edit-theme" className="flex flex-col gap-3">
+        <h3 id="edit-theme" className="eyebrow">
+          Theme
         </h3>
         {themes.length === 0 ? (
           <p className="text-xs text-text-muted">
             The theme list comes from the kit, which this deployment has not loaded.
           </p>
         ) : (
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex flex-col gap-1">
-              <label htmlFor={themeId} className="text-2xs text-text-muted">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor={themeId} className="field-label">
                 Theme
               </label>
               <select
@@ -213,7 +214,7 @@ export function EditPanel({
                 onChange={(event) => {
                   dispatch({ type: "set_theme", theme: { themeId: event.target.value } });
                 }}
-                className="h-8 rounded-md border border-border bg-surface px-2 text-sm"
+                className="field"
               >
                 {themes.map((candidate) => (
                   <option key={candidate.id} value={candidate.id}>
@@ -223,8 +224,8 @@ export function EditPanel({
               </select>
             </div>
             {theme === undefined || theme.accents.length < 2 ? null : (
-              <div className="flex flex-col gap-1">
-                <label htmlFor={accentId} className="text-2xs text-text-muted">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <label htmlFor={accentId} className="field-label">
                   Accent
                 </label>
                 <select
@@ -234,7 +235,7 @@ export function EditPanel({
                   onChange={(event) => {
                     dispatch({ type: "set_theme", theme: { accent: event.target.value } });
                   }}
-                  className="h-8 rounded-md border border-border bg-surface px-2 text-sm"
+                  className="field"
                 >
                   {theme.accents.map((accent) => (
                     <option key={accent} value={accent}>
@@ -248,37 +249,36 @@ export function EditPanel({
         )}
       </section>
       {page === undefined ? null : (
-        <section aria-labelledby="edit-blocks" className="flex flex-col gap-2">
-          <h3 id="edit-blocks">
-            <Eyebrow>Blocks on {page.title}</Eyebrow>
+        <section aria-labelledby="edit-blocks" className="flex flex-col gap-3">
+          <h3 id="edit-blocks" className="eyebrow">
+            Blocks on {page.title}
           </h3>
           {page.blocks.length === 0 ? (
             <p className="text-xs text-text-muted">This page has no blocks left.</p>
           ) : null}
-          <ol className="flex flex-col gap-2">
+          <ol className="flex flex-col gap-3">
             {page.blocks.map((block, index) => {
               const definition =
                 catalogue === null ? undefined : blockDefinition(catalogue, block.type);
               const source = SOURCE_CHIP[block.source];
               return (
-                <li
-                  key={block.id}
-                  className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3 py-2.5"
-                >
+                <li key={block.id} className="card flex flex-col gap-3 p-3">
                   <div className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">
                       {definition?.title ?? block.type}
-                      <span className="ml-1.5 font-mono text-2xs font-normal text-text-subtle">
+                      <span className="ml-2 font-mono text-xs font-normal text-text-subtle">
                         {block.id}
                       </span>
                     </span>
-                    <Chip tone={source.tone}>{source.label}</Chip>
-                    {block.sample === true ? <Chip tone="warning">sample</Chip> : null}
+                    <span className={badgeClass(source.tone)}>{source.label}</span>
+                    {block.sample === true ? (
+                      <span className={badgeClass("warning")}>sample</span>
+                    ) : null}
                   </div>
                   <div className="flex gap-1">
                     <button
                       type="button"
-                      className={cn(actionButton, "h-7 px-2")}
+                      className="btn btn-secondary btn-xs btn-icon"
                       disabled={disabled || index === 0}
                       onClick={() => {
                         dispatch({
@@ -294,7 +294,7 @@ export function EditPanel({
                     </button>
                     <button
                       type="button"
-                      className={cn(actionButton, "h-7 px-2")}
+                      className="btn btn-secondary btn-xs btn-icon"
                       disabled={disabled || index === page.blocks.length - 1}
                       onClick={() => {
                         dispatch({
@@ -310,7 +310,7 @@ export function EditPanel({
                     </button>
                     <button
                       type="button"
-                      className={cn(actionButton, "ml-auto h-7 px-2 text-danger")}
+                      className="btn btn-danger-ghost btn-xs btn-icon ml-auto"
                       disabled={disabled}
                       onClick={() => {
                         dispatch({ type: "remove_block", pageId: page.id, blockId: block.id });
@@ -345,13 +345,13 @@ export function EditPanel({
                     return (
                       <fieldset
                         key={list.slot}
-                        className="flex flex-col gap-2 border-t border-border pt-2"
+                        className="flex flex-col gap-3 border-t border-border pt-3"
                       >
-                        <legend className="text-2xs text-text-muted">{list.label}</legend>
+                        <legend className="eyebrow pr-2">{list.label}</legend>
                         {items.map((item, itemIndex) => (
                           <div
                             key={itemIndex}
-                            className="flex flex-col gap-1.5 border-l-2 border-border pl-2"
+                            className="flex flex-col gap-3 border-l-2 border-border pl-3"
                           >
                             {list.fields
                               .filter((field) => typeof item[field.slot] === "string")
@@ -412,40 +412,39 @@ export function DraftBar({
       aria-label="Unsaved changes"
       className="flex flex-col gap-2 border-b border-warning/30 bg-warning-soft px-3 py-2"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium">Unsaved changes</span>
-        <span className="font-mono text-2xs text-text-muted tabular">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="text-sm font-medium text-text">Unsaved changes</span>
+        <span className="text-xs text-text-muted tabular">
           {ops.length} of {STUDIO_LIMITS.directEditOps} edits in one save
         </span>
         <span className="ml-auto flex gap-2">
           <button
             type="button"
-            className={actionButton}
+            className="btn btn-secondary btn-sm"
             onClick={onDiscard}
             disabled={saving || ops.length === 0}
           >
-            <Undo2 className="size-3.5" aria-hidden="true" />
             Discard
           </button>
           <button
             type="button"
-            className={primaryButton}
+            className="btn btn-primary btn-sm"
             onClick={onSave}
             disabled={saving || ops.length === 0}
           >
             {saving ? (
               <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-            ) : (
-              <Save className="size-3.5" aria-hidden="true" />
-            )}
+            ) : null}
             {saving ? "Saving…" : "Save as a version"}
           </button>
         </span>
       </div>
       {ops.length === 0 ? null : (
         <details className="text-xs text-text-muted">
-          <summary className="cursor-pointer select-none">What will be saved</summary>
-          <ul className="mt-1 flex flex-col gap-0.5 pl-4">
+          <summary className="cursor-pointer font-medium select-none hover:text-text">
+            What will be saved
+          </summary>
+          <ul className="mt-1 flex flex-col gap-1 pl-4">
             {ops.map((op, index) => (
               <li key={index} className="list-disc">
                 {describeOp(op, draft.base)}

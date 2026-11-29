@@ -1,16 +1,13 @@
 "use client";
 
 import type { RunEvent } from "@delegate/runtime";
-import { GitBranch, GitCompare } from "lucide-react";
+import { GitBranch } from "lucide-react";
 import Link from "next/link";
 
 import { FORK_TARGET_MS, forkInfo } from "@/lib/runs/fork";
 
-import { Chip } from "./primitives";
+import { actionButton, Chip } from "./primitives";
 import { Banner } from "./run-status";
-
-const linkButton =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-sm font-medium text-text shadow-sm transition-colors hover:border-border-strong";
 
 function seconds(ms: number): string {
   return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
@@ -27,14 +24,13 @@ export function ForkBanner({ runId, events }: { runId: string; events: readonly 
       title={`Forked from run ${parentShort} at step ${info.stepId}${info.objectiveEdited ? " with an edited objective" : ""}`}
       action={
         <>
-          <Link href={`/runs/${info.parentRunId}`} className={linkButton}>
+          <Link href={`/runs/${info.parentRunId}`} className={actionButton}>
             Parent run
           </Link>
           <Link
             href={`/runs/compare?a=${encodeURIComponent(info.parentRunId)}&b=${encodeURIComponent(runId)}`}
-            className={linkButton}
+            className={actionButton}
           >
-            <GitCompare className="size-3.5" aria-hidden="true" />
             Compare with parent
           </Link>
         </>
@@ -57,7 +53,7 @@ export function ForkBanner({ runId, events }: { runId: string; events: readonly 
             <Chip tone={info.firstNewEventMs < FORK_TARGET_MS ? "success" : "warning"}>
               first new event {seconds(info.firstNewEventMs)}
             </Chip>{" "}
-            <span className="text-2xs text-text-subtle">target under 10 s</span>
+            <span className="text-xs text-text-subtle">target under 10 s</span>
           </span>
         )}
       </span>

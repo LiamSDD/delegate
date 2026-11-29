@@ -6,7 +6,7 @@ import Link from "next/link";
 import { missionLabel } from "@/lib/m2-contract";
 
 import { BUILDER_COPY } from "./draft";
-import { Check } from "./fields";
+import { Check, noticeClass, quietButton, toneClass } from "./fields";
 
 export interface ConnectorToolOption {
   name: string;
@@ -89,9 +89,7 @@ export function ToolPicker({
   return (
     <div className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 font-mono text-2xs tracking-label text-text-subtle uppercase">
-          Web
-        </legend>
+        <legend className="mb-3 text-sm font-medium text-text">Web</legend>
         <Check
           id="tool-web-fetch"
           label="Read public web pages"
@@ -108,9 +106,7 @@ export function ToolPicker({
       </fieldset>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 font-mono text-2xs tracking-label text-text-subtle uppercase">
-          Missions it may start
-        </legend>
+        <legend className="mb-3 text-sm font-medium text-text">Missions it may start</legend>
         {AGENT_START_MISSIONS.map((missionId) => (
           <Check
             key={missionId}
@@ -129,19 +125,16 @@ export function ToolPicker({
       </fieldset>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 font-mono text-2xs tracking-label text-text-subtle uppercase">
-          Connector tools
-        </legend>
+        <legend className="mb-3 text-sm font-medium text-text">Connector tools</legend>
         {usable.length === 0 ? (
-          <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border-strong px-4 py-5">
-            <p className="text-sm font-medium text-text">{BUILDER_COPY.noConnector}</p>
-            <p className="max-w-lg text-sm text-pretty text-text-muted">
-              {BUILDER_COPY.noConnectorDetail}
-            </p>
-            <Link
-              href="/settings/connections"
-              className="text-sm font-medium text-accent hover:underline"
-            >
+          <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border p-4">
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-medium text-text">{BUILDER_COPY.noConnector}</p>
+              <p className="max-w-lg text-sm text-pretty text-text-muted">
+                {BUILDER_COPY.noConnectorDetail}
+              </p>
+            </div>
+            <Link href="/settings/connections" className={quietButton}>
               Open Connections
             </Link>
           </div>
@@ -153,11 +146,8 @@ export function ToolPicker({
               ),
             );
             return (
-              <div
-                key={connector.id}
-                className="flex flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-4"
-              >
-                <p className="font-mono text-xs text-text">{connector.name}</p>
+              <div key={connector.id} className="card flex flex-col gap-3 p-4">
+                <p className="text-sm font-medium break-words text-text">{connector.name}</p>
                 {offeredTools(connector).map((tool) => (
                   <Check
                     key={tool.name}
@@ -177,11 +167,11 @@ export function ToolPicker({
           })
         )}
         {missing.map((ref) => (
-          <p key={ref.connectorId} className="text-sm text-danger" role="alert">
+          <p key={ref.connectorId} className={`${noticeClass} ${toneClass.error}`} role="alert">
             {`Tool source '${ref.name}' no longer exists. Remove it to save.`}{" "}
             <button
               type="button"
-              className="underline"
+              className="font-medium underline underline-offset-2 hover:no-underline"
               onClick={() => {
                 onChange(tools.filter((other) => other !== ref));
               }}

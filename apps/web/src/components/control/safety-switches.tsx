@@ -1,11 +1,7 @@
 "use client";
 
-import { OctagonX, Pause, Play } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
-import { actionButton, Chip } from "@/components/run/primitives";
-import { cn } from "@/lib/utils";
 
 import { plural, utcDateTime } from "./format";
 import { postJson, readError } from "./http";
@@ -23,11 +19,12 @@ const ACTIVITY_LABEL: Record<SwitchEvent["action"], string> = {
   "workspace.runs_stopped": "All active runs stopped",
 };
 
-const dangerButton = cn(actionButton, "border-danger/50 text-danger hover:border-danger");
-
 function ErrorLine({ message }: { message: string | null }) {
   return message === null ? null : (
-    <p role="alert" className="text-sm text-danger">
+    <p
+      role="alert"
+      className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+    >
       {message}
     </p>
   );
@@ -59,10 +56,12 @@ function PauseSwitch({
   };
 
   return (
-    <div data-switch="pause" className="flex min-w-0 flex-col gap-3 px-4 py-4">
+    <div data-switch="pause" className="flex min-w-0 flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-base font-medium text-text">Pause new runs</h3>
-        <Chip tone={paused ? "warning" : "success"}>{paused ? "Paused" : "Accepting runs"}</Chip>
+        <h3 className="text-sm font-medium text-text">Pause new runs</h3>
+        <span className={paused ? "badge badge-warning" : "badge badge-success"}>
+          {paused ? "Paused" : "Accepting runs"}
+        </span>
       </div>
       <p className="max-w-2xl text-sm text-text-muted text-pretty">
         {paused ? (
@@ -83,7 +82,7 @@ function PauseSwitch({
           </>
         )}
       </p>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2">
         <button
           type="button"
           disabled={busy || !hasWorkspace}
@@ -91,17 +90,12 @@ function PauseSwitch({
           onClick={() => {
             void flip();
           }}
-          className={actionButton}
+          className="btn btn-secondary btn-sm"
         >
-          {paused ? (
-            <Play className="size-3.5" aria-hidden="true" />
-          ) : (
-            <Pause className="size-3.5" aria-hidden="true" />
-          )}
           {busy ? "Saving…" : paused ? "Resume new runs" : "Pause new runs"}
         </button>
         {hasWorkspace ? null : (
-          <span className="text-sm text-text-subtle">
+          <span className="text-xs text-text-subtle">
             Available once this browser has a workspace: start a run first.
           </span>
         )}
@@ -136,10 +130,10 @@ function StopAll({ activeRuns }: { activeRuns: number }) {
   };
 
   return (
-    <div data-switch="stop-all" className="flex min-w-0 flex-col gap-3 px-4 py-4">
+    <div data-switch="stop-all" className="flex h-full min-w-0 flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-base font-medium text-text">Stop all active runs</h3>
-        <Chip>{plural(activeRuns, "active run")}</Chip>
+        <h3 className="text-sm font-medium text-text">Stop all active runs</h3>
+        <span className="badge">{plural(activeRuns, "active run")}</span>
       </div>
       <p className="max-w-2xl text-sm text-text-muted text-pretty">
         Cancels every run that has not finished, the same way the Stop button on a run does. It
@@ -150,7 +144,7 @@ function StopAll({ activeRuns }: { activeRuns: number }) {
         <div
           role="group"
           aria-label="Confirm stopping all active runs"
-          className="flex flex-col gap-3 rounded-lg border border-danger/40 bg-danger-soft/40 px-3 py-3"
+          className="mt-auto flex flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3"
         >
           <p className="text-sm text-text">
             Stop {plural(activeRuns, "active run")} now? Approvals waiting on them are dropped.
@@ -162,9 +156,8 @@ function StopAll({ activeRuns }: { activeRuns: number }) {
               onClick={() => {
                 void stop();
               }}
-              className={dangerButton}
+              className="btn btn-danger btn-sm"
             >
-              <OctagonX className="size-3.5" aria-hidden="true" />
               {busy ? "Stopping…" : `Yes, stop ${plural(activeRuns, "run")}`}
             </button>
             <button
@@ -173,14 +166,14 @@ function StopAll({ activeRuns }: { activeRuns: number }) {
               onClick={() => {
                 setConfirming(false);
               }}
-              className={actionButton}
+              className="btn btn-secondary btn-sm"
             >
               Keep them running
             </button>
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2">
           <button
             type="button"
             disabled={activeRuns === 0}
@@ -189,13 +182,12 @@ function StopAll({ activeRuns }: { activeRuns: number }) {
               setError(null);
               setConfirming(true);
             }}
-            className={dangerButton}
+            className="btn btn-danger-ghost btn-sm border-danger/30"
           >
-            <OctagonX className="size-3.5" aria-hidden="true" />
             Stop all active runs…
           </button>
           {activeRuns === 0 ? (
-            <span className="text-sm text-text-subtle">
+            <span className="text-xs text-text-subtle">
               Nothing is running, so nothing to stop.
             </span>
           ) : null}
@@ -225,14 +217,14 @@ export function SafetySwitches({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 rounded-xl border border-border bg-surface shadow-sm md:grid-cols-2">
+      <div className="card grid grid-cols-1 md:grid-cols-2">
         <PauseSwitch pausedAt={pausedAt} hasWorkspace={hasWorkspace} />
         <div className="min-w-0 border-t border-border md:border-t-0 md:border-l">
           <StopAll activeRuns={activeRuns} />
         </div>
       </div>
       {activity.length === 0 ? (
-        <p className="text-sm text-text-subtle">
+        <p className="text-xs text-text-subtle">
           Neither switch has been used in this workspace. Each use is written to the workspace audit
           trail before it takes effect and listed here.
         </p>
@@ -241,7 +233,7 @@ export function SafetySwitches({
           {activity.map((entry) => (
             <li
               key={entry.id}
-              className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 font-mono text-2xs text-text-subtle"
+              className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-text-subtle"
             >
               <time dateTime={entry.at} className="tabular">
                 {utcDateTime.format(new Date(entry.at))} UTC

@@ -48,12 +48,12 @@ function FlowNodeCard({ data, selected }: NodeProps<CanvasNode>) {
   const hasError = portsFor(node).includes("error");
   return (
     <div
-      className={`relative w-52 rounded-lg border bg-surface px-3 py-2.5 text-left shadow-none ${
+      className={`relative flex w-52 flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors ${
         selected
-          ? "border-accent ring-2 ring-accent/30"
+          ? "border-accent bg-accent-soft"
           : data.problem
-            ? "border-danger"
-            : "border-border-strong"
+            ? "border-danger bg-surface"
+            : "border-border-strong bg-surface hover:border-text-subtle"
       }`}
     >
       {node.kind === "step" ? (
@@ -63,11 +63,11 @@ function FlowNodeCard({ data, selected }: NodeProps<CanvasNode>) {
           className="!size-3 !border-2 !border-surface !bg-text-muted"
         />
       ) : null}
-      <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">
+      <p className="truncate text-2xs text-text-subtle">
         {node.kind === "trigger" ? "Trigger" : "Step"} · {kindLabel(node)}
       </p>
       <p className="truncate text-sm font-medium text-text">{node.label}</p>
-      <p className="font-mono text-2xs text-text-subtle">{node.id}</p>
+      <code className="truncate text-2xs text-text-subtle">{node.id}</code>
       {ports.map((port, index) => (
         <Handle
           key={port}
@@ -78,7 +78,7 @@ function FlowNodeCard({ data, selected }: NodeProps<CanvasNode>) {
           className={`!size-3 !border-2 !border-surface ${port === "false" ? "!bg-warning" : port === "true" ? "!bg-success" : "!bg-accent"}`}
         >
           {PORT_LABEL[port] === "" ? null : (
-            <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 font-mono text-2xs text-text-subtle">
+            <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-2xs text-text-subtle">
               {PORT_LABEL[port]}
             </span>
           )}
@@ -117,7 +117,7 @@ function edgeOf(edge: FlowEdge): Edge {
               : "var(--border-strong)",
       strokeWidth: 1.5,
     },
-    labelStyle: { fill: "var(--text-muted)", fontSize: 11 },
+    labelStyle: { fill: "var(--text-muted)", fontSize: 12 },
     labelBgStyle: { fill: "var(--surface)" },
   };
 }

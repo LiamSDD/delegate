@@ -153,7 +153,7 @@ export function useAssistantChat(endpoint: string, maxQuestion: number) {
 function AnswerBody({ message }: { message: AssistantMessage }) {
   const segments = splitAnswer(message.text, message.citations);
   return (
-    <p className="text-sm leading-7 whitespace-pre-wrap text-text">
+    <p className="text-sm leading-6 break-words whitespace-pre-wrap text-text">
       {segments.map((segment, index) =>
         segment.kind === "text" ? (
           <span key={index}>{segment.text}</span>
@@ -174,25 +174,25 @@ function AnswerBody({ message }: { message: AssistantMessage }) {
 function Answer({ message }: { message: AssistantMessage }) {
   const waiting = message.status === "streaming" && message.text === "" && message.refusal === null;
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex max-w-[92%] min-w-0 flex-col gap-2 self-start rounded-lg bg-surface-2 px-3 py-2">
       {waiting ? (
-        <p className="flex items-center gap-2 font-mono text-2xs text-text-subtle">
-          <span className="size-1.5 rounded-full bg-accent motion-safe:animate-pulse" />
+        <p className="flex items-center gap-2 text-xs text-text-subtle">
+          <span className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse" />
           Searching the site’s pages…
         </p>
       ) : null}
       {message.refusal === null ? null : (
-        <div className="flex gap-2.5 rounded-lg border border-warning/40 bg-warning-soft/50 px-3 py-2.5">
+        <div className="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2">
           <CircleSlash className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-          <div className="flex flex-col gap-0.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <p className="text-xs font-medium text-text">{REFUSAL_COPY[message.refusal.reason]}</p>
-            <p className="text-sm leading-6 text-text-muted">{message.refusal.message}</p>
+            <p className="text-sm text-pretty text-text-muted">{message.refusal.message}</p>
             {message.refusal.contactUrl === undefined ? null : (
               <a
                 href={message.refusal.contactUrl}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                className="w-fit text-xs text-accent underline underline-offset-4"
+                className="link w-fit text-xs underline"
               >
                 Contact {hostOf(message.refusal.contactUrl)}
               </a>
@@ -204,13 +204,13 @@ function Answer({ message }: { message: AssistantMessage }) {
       {message.citations.length === 0 || message.status !== "done" ? null : (
         <ol className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border pt-2">
           {message.citations.map((citation) => (
-            <li key={citation.index} className="flex min-w-0 items-center gap-1 text-2xs">
-              <span className="font-mono text-text-subtle tabular">{citation.index}</span>
+            <li key={citation.index} className="flex min-w-0 items-center gap-1 text-xs">
+              <span className="text-text-subtle tabular">{citation.index}</span>
               <a
                 href={citation.url}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                className="max-w-56 truncate text-text-muted underline decoration-border-strong underline-offset-4 hover:text-accent"
+                className="max-w-56 truncate text-text-muted underline decoration-border-strong underline-offset-4 transition-colors hover:text-accent"
               >
                 {citation.title ?? hostOf(citation.url)}
               </a>
@@ -220,12 +220,12 @@ function Answer({ message }: { message: AssistantMessage }) {
       )}
       {message.error === null ? null : (
         <p role="alert" className="flex items-center gap-1.5 text-xs text-danger">
-          <TriangleAlert className="size-3.5" aria-hidden="true" />
+          <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
           {message.error}
         </p>
       )}
       {message.status === "done" && message.servedBy !== undefined ? (
-        <p className="font-mono text-2xs text-text-subtle">
+        <p className="text-2xs break-all text-text-subtle tabular">
           {message.servedBy.model} · {message.servedBy.provider}
           {message.durationMs === undefined ? "" : ` · ${(message.durationMs / 1000).toFixed(1)}s`}
         </p>
@@ -302,13 +302,13 @@ export function AssistantChat({
         aria-busy={streaming}
         aria-label={`Conversation with ${assistantName}`}
         className={cn(
-          "flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto",
+          "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto",
           compact ? "px-3 pt-3" : "px-1",
         )}
       >
         {messages.length === 0 ? (
           <div className="flex flex-col gap-3 py-2">
-            <p className="text-sm text-text-muted">
+            <p className="text-sm text-pretty text-text-muted">
               Answers come only from the company’s own pages, with numbered sources. If the answer
               is not there, the assistant says so.
             </p>
@@ -320,7 +320,7 @@ export function AssistantChat({
                     onClick={() => {
                       void send(question);
                     }}
-                    className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-left text-xs text-text transition-colors hover:border-accent/60 hover:bg-accent-soft/40"
+                    className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-left text-xs text-text transition-colors hover:border-border-strong hover:bg-surface-2"
                   >
                     {question}
                   </button>
@@ -332,7 +332,7 @@ export function AssistantChat({
           messages.map((message) =>
             message.role === "user" ? (
               <div key={message.id} className="flex justify-end">
-                <p className="max-w-[85%] rounded-lg rounded-br-sm bg-surface-2 px-3 py-2 text-sm leading-6 whitespace-pre-wrap text-text">
+                <p className="max-w-[85%] rounded-lg border border-border bg-surface px-3 py-2 text-sm leading-6 break-words whitespace-pre-wrap text-text">
                   {message.text}
                 </p>
               </div>
@@ -346,7 +346,7 @@ export function AssistantChat({
       <form
         onSubmit={submit}
         className={cn(
-          "flex flex-col gap-1.5 rounded-xl border border-border bg-surface shadow-sm focus-within:border-accent/60",
+          "flex flex-col gap-1.5 rounded-xl border border-border bg-surface transition-colors focus-within:border-accent",
           compact ? "mx-3 mb-3" : "",
         )}
       >
@@ -364,10 +364,10 @@ export function AssistantChat({
             setDraft(event.target.value);
           }}
           onKeyDown={onKeyDown}
-          className="resize-none bg-transparent px-3 pt-2.5 text-sm leading-6 text-text outline-none placeholder:text-text-subtle"
+          className="resize-none bg-transparent px-3 pt-3 text-sm leading-6 text-text outline-none placeholder:text-text-subtle"
         />
         <div className="flex items-center justify-between gap-2 px-2 pb-2">
-          <span className="font-mono text-2xs text-text-subtle">
+          <span className="truncate px-1 text-2xs text-text-subtle">
             {compact ? "Enter to send" : "Enter to send · Shift+Enter for a new line"}
           </span>
           <div className="flex items-center gap-1.5">
@@ -380,7 +380,7 @@ export function AssistantChat({
                 }}
                 aria-label="New conversation"
                 title="New conversation"
-                className="inline-flex size-8 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 hover:text-text"
+                className="inline-flex size-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
               >
                 <MessageSquarePlus className="size-4" aria-hidden="true" />
               </button>
@@ -390,7 +390,7 @@ export function AssistantChat({
                 type="button"
                 onClick={stop}
                 aria-label="Stop answering"
-                className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-surface text-text hover:border-border-strong"
+                className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-surface text-text transition-colors hover:border-border-strong"
               >
                 <Square className="size-3.5" aria-hidden="true" />
               </button>
@@ -399,7 +399,7 @@ export function AssistantChat({
                 type="submit"
                 disabled={draft.trim() === ""}
                 aria-label="Send question"
-                className="inline-flex size-8 items-center justify-center rounded-md bg-accent text-accent-fg hover:bg-accent/90 disabled:opacity-40"
+                className="inline-flex size-8 items-center justify-center rounded-md bg-accent text-accent-fg transition-colors hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ArrowUp className="size-4" aria-hidden="true" />
               </button>

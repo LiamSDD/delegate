@@ -16,7 +16,7 @@ export default async function AgentTasksPage({ params }: { params: Promise<{ id:
   const agent = await pageAgent(guest.app, guest.session, id);
   if (agent === null) notFound();
   return (
-    <div className="mx-auto flex max-w-content flex-col gap-8 px-4 pt-16 pb-24 sm:px-6 md:pt-24">
+    <div className="page flex flex-col gap-8 py-8 sm:py-10">
       <AgentFlowsHeader agentId={agent.id} agentName={agent.spec.name} current="tasks" />
       <TasksView agentId={agent.id} agentName={agent.spec.name} />
     </div>

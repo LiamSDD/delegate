@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 
 import { type ChatProgress, runTestChat } from "./client";
 import { BUILDER_COPY } from "./draft";
-import { primaryButton, textareaClass, toneClass } from "./fields";
+import { noticeClass, primaryButton, toneClass } from "./fields";
 
 interface Turn {
   message: string;
@@ -29,7 +29,7 @@ export function TestChat({
 
   if (agentId === null)
     return (
-      <p className="rounded-lg border border-dashed border-border-strong px-4 py-5 text-sm text-text-muted">
+      <p className="rounded-lg border border-dashed border-border p-4 text-sm text-pretty text-text-muted">
         {BUILDER_COPY.saveFirst}
       </p>
     );
@@ -78,33 +78,36 @@ export function TestChat({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       {turns.length === 0 ? (
         <p className="text-sm text-text-muted">
           Send a message to run the saved agent. Each message is a real run with its own event log.
         </p>
       ) : (
-        <ol className="flex flex-col gap-4" aria-live="polite">
+        <ol className="flex flex-col gap-6" aria-live="polite">
           {turns.map((turn, index) => (
-            <li key={String(index)} className="flex flex-col gap-2">
-              <p className="self-end rounded-lg bg-surface-2 px-3 py-2 text-sm break-words text-text">
+            <li key={String(index)} className="flex min-w-0 flex-col gap-2">
+              <p className="max-w-[85%] self-end rounded-lg border border-border bg-surface px-3 py-2 text-sm whitespace-pre-wrap break-words text-text">
                 {turn.message}
               </p>
               {turn.progress.length > 0 && turn.reply === null && turn.failure === null ? (
-                <p className="font-mono text-2xs text-text-subtle">{turn.progress.at(-1)}</p>
+                <p className="flex items-center gap-2 text-xs text-text-subtle">
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
+                  />
+                  {turn.progress.at(-1)}
+                </p>
               ) : null}
               {turn.reply === null ? null : (
-                <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3 py-3">
-                  <p className="text-sm whitespace-pre-wrap break-words text-text">
+                <div className="flex max-w-[92%] min-w-0 flex-col gap-2 self-start rounded-lg bg-surface-2 px-3 py-2">
+                  <p className="text-sm leading-6 whitespace-pre-wrap break-words text-text">
                     {turn.reply.text}
                   </p>
                   {turn.reply.citations.length === 0 ? null : (
-                    <ul className="flex flex-col gap-1">
+                    <ul className="flex flex-col gap-1 border-t border-border pt-2">
                       {turn.reply.citations.map((citation, cited) => (
-                        <li
-                          key={citation.url}
-                          className="font-mono text-2xs break-all text-text-subtle"
-                        >
+                        <li key={citation.url} className="text-xs break-all text-text-subtle">
                           {`[${String(cited + 1)}] ${citation.title || citation.url}`}
                         </li>
                       ))}
@@ -113,15 +116,12 @@ export function TestChat({
                 </div>
               )}
               {turn.failure === null ? null : (
-                <p
-                  className={`rounded-md border px-3 py-2 text-sm ${toneClass.error}`}
-                  role="alert"
-                >
+                <p className={`${noticeClass} ${toneClass.error}`} role="alert">
                   {turn.failure}
                 </p>
               )}
               {turn.runUrl === null ? null : (
-                <a href={turn.runUrl} className="text-xs text-accent hover:underline">
+                <a href={turn.runUrl} className="link self-start text-xs hover:underline">
                   {turn.done ? "Open the run" : "Working… open the run"}
                 </a>
               )}
@@ -130,31 +130,34 @@ export function TestChat({
         </ol>
       )}
       <form
-        className="flex flex-col gap-2"
+        className="flex flex-col rounded-xl border border-border bg-surface transition-colors focus-within:border-accent"
         onSubmit={(event) => {
           event.preventDefault();
           void send();
         }}
       >
-        <label htmlFor="test-chat-message" className="text-sm text-text">
+        <label htmlFor="test-chat-message" className="sr-only">
           Message
         </label>
         <textarea
           id="test-chat-message"
-          className={textareaClass}
+          className="min-h-20 w-full resize-none bg-transparent px-3 pt-3 text-sm leading-6 text-text outline-none placeholder:text-text-subtle"
           maxLength={8000}
+          placeholder="Message the saved agent"
           value={message}
           onChange={(event) => {
             setMessage(event.target.value);
           }}
         />
-        <button
-          type="submit"
-          className={`${primaryButton} self-start`}
-          disabled={busy || message.trim() === ""}
-        >
-          {busy ? "Running…" : "Send"}
-        </button>
+        <div className="flex items-center justify-end gap-2 px-3 pb-3">
+          <button
+            type="submit"
+            className={`${primaryButton} btn-sm`}
+            disabled={busy || message.trim() === ""}
+          >
+            {busy ? "Running…" : "Send"}
+          </button>
+        </div>
       </form>
     </div>
   );

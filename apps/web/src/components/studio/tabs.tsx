@@ -58,7 +58,10 @@ export function StudioTabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={cn("flex items-stretch gap-0.5 overflow-x-auto", className)}
+      className={cn(
+        "flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:thin]",
+        className,
+      )}
     >
       {items.map((item, index) => {
         const selected = item.id === active;
@@ -81,11 +84,8 @@ export function StudioTabs<T extends string>({
               onKeyDown(event, index);
             }}
             className={cn(
-              "relative inline-flex shrink-0 items-center gap-1.5 border-b-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-              size === "sm" ? "h-9 px-2.5 text-xs" : "h-10 px-3 text-sm",
-              selected
-                ? "border-accent text-text"
-                : "border-transparent text-text-muted hover:text-text",
+              "tab shrink-0 focus-visible:-outline-offset-2",
+              size === "sm" ? "h-7 px-2 text-xs" : "",
             )}
           >
             {item.label}

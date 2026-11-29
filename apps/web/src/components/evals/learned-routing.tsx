@@ -1,6 +1,6 @@
 import type { RoutingState } from "@/server/eval-results";
 
-import { Badge, Code, Empty, evalDateFormat, pct } from "./parts";
+import { Badge, Code, Empty, evalDateFormat, pct, rowHeaderTable } from "./parts";
 
 function seconds(ms: number | null): string {
   return ms === null ? "no latency" : `trial p50 ${(ms / 1000).toFixed(1)} s`;
@@ -26,7 +26,7 @@ export function LearnedRoutingTable({ state }: { state: RoutingState }) {
   const learned = routing.entries.filter((entry) => entry.decision === "learned").length;
   return (
     <div className="flex flex-col gap-3">
-      <p className="font-mono text-xs text-text-muted tabular">
+      <p className="text-xs text-text-muted tabular">
         {learned} of {routing.entries.length} mission and role pairs learned ·{" "}
         {routing.source.trials} graded trials from {routing.source.resultFiles.length} result{" "}
         {routing.source.resultFiles.length === 1 ? "file" : "files"} · at least {routing.minTrials}{" "}
@@ -43,56 +43,45 @@ export function LearnedRoutingTable({ state }: { state: RoutingState }) {
           </p>
         </Empty>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
-          <table className="w-full min-w-[56rem] text-left text-sm">
+        <div className="card overflow-x-auto">
+          <table className={`${rowHeaderTable} min-w-[56rem]`}>
             <caption className="sr-only">Learned model order per mission and role</caption>
-            <thead className="border-b border-border">
-              <tr className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-                <th scope="col" className="px-4 py-3 font-normal">
-                  Mission and role
-                </th>
-                <th scope="col" className="px-4 py-3 font-normal">
-                  Decision
-                </th>
-                <th scope="col" className="px-4 py-3 font-normal">
-                  Models: trials, pass rate (95% CI)
-                </th>
-                <th scope="col" className="px-4 py-3 font-normal">
-                  Why
-                </th>
+            <thead>
+              <tr>
+                <th scope="col">Mission and role</th>
+                <th scope="col">Decision</th>
+                <th scope="col">Models: trials, pass rate (95% CI)</th>
+                <th scope="col">Why</th>
               </tr>
             </thead>
             <tbody>
               {routing.entries.map((entry) => (
-                <tr
-                  key={`${entry.mission}:${entry.role}`}
-                  className="border-b border-border align-top last:border-b-0"
-                >
-                  <th scope="row" className="px-4 py-3 font-mono text-xs font-normal text-text">
+                <tr key={`${entry.mission}:${entry.role}`}>
+                  <th scope="row">
                     {entry.mission}
-                    <span className="block text-2xs text-text-subtle">{entry.role}</span>
+                    <span className="block text-xs font-normal text-text-subtle">{entry.role}</span>
                   </th>
-                  <td className="px-4 py-3">
+                  <td>
                     {entry.decision === "learned" ? (
                       <Badge tone="success">Learned order</Badge>
                     ) : (
                       <Badge tone="neutral">Insufficient evidence</Badge>
                     )}
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs text-text-muted">
+                  <td className="text-text-muted">
                     {entry.order.length === 0 ? (
                       <span className="text-text-subtle">no attributed trial</span>
                     ) : (
-                      <ol className="flex flex-col gap-1">
+                      <ol className="flex flex-col gap-2">
                         {entry.order.map((model, index) => (
                           <li key={`${model.provider}/${model.model}`} className="tabular">
                             <span className="text-text-subtle">
                               {entry.decision === "learned" ? `${index + 1}. ` : ""}
                             </span>
-                            <span className="break-all text-text">
+                            <span className="font-mono text-xs break-all text-text">
                               {model.provider}/{model.model}
                             </span>
-                            <span className="block text-text-subtle">
+                            <span className="block text-xs text-text-subtle">
                               n={model.trials} · {pct(model.passRate)} [{pct(model.ci[0])},{" "}
                               {pct(model.ci[1])}] · {seconds(model.p50LatencyMs)}
                             </span>
@@ -101,9 +90,7 @@ export function LearnedRoutingTable({ state }: { state: RoutingState }) {
                       </ol>
                     )}
                   </td>
-                  <td className="max-w-md px-4 py-3 text-sm text-text-muted text-pretty">
-                    {entry.reason}
-                  </td>
+                  <td className="max-w-md text-text-muted text-pretty">{entry.reason}</td>
                 </tr>
               ))}
             </tbody>

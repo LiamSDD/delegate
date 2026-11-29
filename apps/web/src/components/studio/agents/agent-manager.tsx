@@ -63,8 +63,10 @@ export function AgentManager({
   };
 
   return (
-    <div className="flex flex-col gap-8">
-      <StudioTabs group="agent" label="Agent" items={items} active={tab} onChange={choose} />
+    <div className="flex min-w-0 flex-col gap-6">
+      <div className="min-w-0 border-b border-border py-1.5">
+        <StudioTabs group="agent" label="Agent" items={items} active={tab} onChange={choose} />
+      </div>
       <StudioTabPanel group="agent" id="edit" active={tab === "edit"}>
         <AgentBuilder
           key={`${agent.id}-${String(agent.version)}`}

@@ -34,7 +34,7 @@ export function AutoRefresh({
   }, [router, intervalMs]);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-2xs text-text-subtle">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-subtle">
       <p role="status">
         Read at{" "}
         <time dateTime={renderedAt} className="text-text-muted tabular">
@@ -51,10 +51,10 @@ export function AutoRefresh({
             router.refresh();
           });
         }}
-        className="inline-flex h-6 items-center gap-1.5 rounded-sm border border-border px-2 text-text-muted hover:border-border-strong hover:text-text disabled:opacity-60"
+        className="btn btn-secondary btn-xs"
       >
         <RefreshCw
-          className={cn("size-3", refreshing && "motion-safe:animate-spin")}
+          className={cn("size-3.5", refreshing && "motion-safe:animate-spin")}
           aria-hidden="true"
         />
         {refreshing ? "Refreshing" : "Refresh now"}

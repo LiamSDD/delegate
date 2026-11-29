@@ -9,20 +9,15 @@ import { Chip } from "./primitives";
 
 export function PlaybookChip({ applied }: { applied: PlaybookApplied }) {
   return (
-    <details
-      data-print="hide"
-      className="group rounded-lg border border-border bg-surface open:shadow-sm"
-    >
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
-        <Chip tone="accent">{learnedLabel(applied.runs)}</Chip>
+    <details data-print="hide" className="group card overflow-hidden">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-3 text-sm transition-colors hover:bg-surface-2/60 [&::-webkit-details-marker]:hidden">
+        <Chip>{learnedLabel(applied.runs)}</Chip>
         <span className="text-text-muted">
           {applied.entries.length} playbook entr{applied.entries.length === 1 ? "y" : "ies"} given
           to the planner
         </span>
-        <span className="ml-auto font-mono text-2xs text-text-subtle group-open:hidden">Show</span>
-        <span className="ml-auto hidden font-mono text-2xs text-text-subtle group-open:inline">
-          Hide
-        </span>
+        <span className="ml-auto text-xs text-text-subtle group-open:hidden">Show</span>
+        <span className="ml-auto hidden text-xs text-text-subtle group-open:inline">Hide</span>
       </summary>
       <div className="flex flex-col gap-3 border-t border-border px-4 py-3">
         <p className="text-xs text-pretty text-text-muted">
@@ -41,16 +36,13 @@ export function PlaybookChip({ applied }: { applied: PlaybookApplied }) {
                 <span className="font-mono text-2xs text-text-subtle">{entry.id}</span>
               </span>
               <span className="min-w-0 text-sm break-words text-text">{entry.text}</span>
-              <span className="shrink-0 font-mono text-2xs text-text-subtle tabular sm:ml-auto">
+              <span className="shrink-0 text-xs text-text-subtle tabular sm:ml-auto">
                 {entryStat(entry)} · {scopeLabel(entry.scope)}
               </span>
             </li>
           ))}
         </ul>
-        <Link
-          href="/agents/playbooks"
-          className="self-start text-xs font-medium text-accent hover:underline"
-        >
+        <Link href="/agents/playbooks" className="link self-start text-xs font-medium">
           All playbooks and their evolution
         </Link>
       </div>

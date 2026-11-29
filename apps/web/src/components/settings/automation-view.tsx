@@ -28,10 +28,7 @@ export function AutomationView({ automation }: { automation: AutomationState }) 
             Stored with the workspace and applied on the server. Neither default approves shipping a
             change: that always waits for a person who has seen the diff. What is waiting right now
             is in the{" "}
-            <Link
-              href="/control#approvals"
-              className="text-text underline decoration-border-strong underline-offset-4 hover:text-accent"
-            >
+            <Link href="/control#approvals" className="link">
               approvals inbox
             </Link>
             .

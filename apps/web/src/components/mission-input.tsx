@@ -112,7 +112,7 @@ export function MissionInput({
               inputRef.current?.focus();
             });
           }}
-          className="group rounded-xl border border-border-strong bg-surface shadow-md transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft),var(--elevation-md)]"
+          className="group rounded-xl border border-border-strong bg-surface shadow-sm transition-colors focus-within:border-accent"
         >
           <label id={labelId} htmlFor={MISSION_INPUT_ID} className="sr-only">
             Company URL, GitHub repo or goal
@@ -137,11 +137,11 @@ export function MissionInput({
             spellCheck={false}
             enterKeyHint="go"
             aria-describedby={statusId}
-            className="h-16 w-full rounded-t-xl bg-transparent px-5 text-lg text-text outline-none placeholder:text-text-subtle focus-visible:outline-none sm:text-xl"
+            className="h-14 w-full rounded-t-xl bg-transparent px-4 text-base text-text outline-none placeholder:text-text-subtle focus-visible:outline-none sm:text-md"
           />
           <div
             className={cn(
-              "flex items-center gap-3 border-t border-border pr-2 pl-5",
+              "flex items-center gap-3 border-t border-border pr-2 pl-4",
               models ? "min-h-12 flex-wrap gap-y-1 py-2 sm:h-12 sm:flex-nowrap sm:py-0" : "h-12",
             )}
           >
@@ -159,7 +159,7 @@ export function MissionInput({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.14 }}
-                    className="block truncate text-danger"
+                    className="block truncate text-sm text-danger"
                     title={startError}
                   >
                     {startError}
@@ -171,13 +171,13 @@ export function MissionInput({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.14 }}
-                    className="flex min-w-0 items-center gap-2 text-text-subtle"
+                    className="flex min-w-0 items-center gap-2 text-xs text-text-subtle"
                   >
-                    <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-dashed border-border-strong px-2 text-xs font-medium text-text-muted">
-                      <KindGlyph kind="repo" />
+                    <span className="badge shrink-0">
+                      <KindGlyph kind="repo" className="size-3" />
                       Repo X-ray
                     </span>
-                    <span className="truncate font-mono text-xs">
+                    <span className="truncate">
                       <span className="sr-only sm:not-sr-only">keep typing </span>owner/repo
                     </span>
                   </motion.span>
@@ -188,18 +188,18 @@ export function MissionInput({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.14 }}
-                    className="flex items-center gap-2 truncate text-text-subtle"
+                    className="flex min-w-0 items-center gap-1.5 truncate text-xs text-text-subtle"
                   >
                     <span className="hidden sm:inline">Detects</span>
-                    <span className="font-mono text-xs">company URL</span>
+                    <span>company URL</span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono text-xs">github.com/owner/repo</span>
+                    <span>github.com/owner/repo</span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono text-xs">a goal</span>
+                    <span>a goal</span>
                     {studio ? (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono text-xs">a site to build</span>
+                        <span>a site to build</span>
                       </>
                     ) : null}
                   </motion.span>
@@ -213,20 +213,16 @@ export function MissionInput({
                     className="flex min-w-0 items-center gap-2"
                   >
                     <span className="sr-only">Detected mission:</span>
-                    <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2 text-xs font-medium text-text">
+                    <span className="badge shrink-0 text-text">
                       {detected.kind === "build" ? (
-                        <LayoutTemplate
-                          className="size-3.5"
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
+                        <LayoutTemplate className="size-3" strokeWidth={1.75} aria-hidden="true" />
                       ) : (
-                        <KindGlyph kind={detected.kind} />
+                        <KindGlyph kind={detected.kind} className="size-3" />
                       )}
                       {detected.label}
                     </span>
                     {detected.kind === "goal" || detected.kind === "build" ? null : (
-                      <span className="truncate font-mono text-xs text-text-muted">
+                      <span className="truncate font-mono text-2xs text-text-muted">
                         {detected.target}
                       </span>
                     )}
@@ -245,12 +241,7 @@ export function MissionInput({
             <button
               type="submit"
               aria-disabled={detected === null || starting}
-              className={cn(
-                "inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
-                detected === null || starting
-                  ? "cursor-not-allowed bg-surface-2 text-text-subtle"
-                  : "bg-accent text-accent-fg hover:bg-accent/90",
-              )}
+              className="btn btn-primary btn-sm aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed"
             >
               {starting
                 ? "Starting…"
@@ -260,17 +251,17 @@ export function MissionInput({
                       companyMission: mission,
                       autopilot: goal && autopilot,
                     })}
-              <CornerDownLeft className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <CornerDownLeft strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
         </Form>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {offered?.kind === "build" ? (
           <div
             role="radiogroup"
             aria-label="Build in Studio or run as a goal"
-            className="flex rounded-lg border border-border bg-surface-2 p-0.5"
+            className="inline-flex h-8 items-center rounded-md border border-border bg-surface-2 p-0.5"
           >
             {(
               [
@@ -287,7 +278,7 @@ export function MissionInput({
                   setAsGoal(choice);
                 }}
                 className={cn(
-                  "h-7 rounded-md px-2.5 text-xs font-medium transition-colors",
+                  "h-full rounded-sm px-3 text-xs font-medium transition-colors",
                   asGoal === choice
                     ? "bg-surface text-text shadow-sm"
                     : "text-text-muted hover:text-text",
@@ -302,7 +293,7 @@ export function MissionInput({
           role="radiogroup"
           aria-label="Mission for a company URL"
           hidden={repoLike || detected?.kind === "build"}
-          className="flex rounded-lg border border-border bg-surface-2 p-0.5"
+          className="inline-flex h-8 items-center rounded-md border border-border bg-surface-2 p-0.5"
         >
           {(
             [
@@ -319,7 +310,7 @@ export function MissionInput({
                 setMission(id);
               }}
               className={cn(
-                "h-7 rounded-md px-2.5 text-xs font-medium transition-colors",
+                "h-full rounded-sm px-3 text-xs font-medium transition-colors",
                 mission === id
                   ? "bg-surface text-text shadow-sm"
                   : "text-text-muted hover:text-text",
@@ -342,7 +333,7 @@ export function MissionInput({
                 setDepartment(event.target.value);
               }}
               placeholder="any"
-              className="h-7 w-36 rounded-md border border-border bg-surface px-2 text-xs text-text placeholder:text-text-subtle focus:border-accent focus:outline-none"
+              className="field h-8 w-36 text-xs"
             />
           </div>
         ) : null}
@@ -392,10 +383,8 @@ export function MissionInput({
           Auto-approve plans
         </label>
       </div>
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm">
-        <span className="mr-2 font-mono text-2xs tracking-label text-text-subtle uppercase">
-          Try
-        </span>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <span className="eyebrow mr-1">Try</span>
         {examples.map((example) => (
           <button
             key={example.value}
@@ -404,9 +393,9 @@ export function MissionInput({
               setValue(example.value);
               inputRef.current?.focus();
             }}
-            className="inline-flex min-h-7 items-center rounded-md px-2 py-1 text-left font-mono text-xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+            className="chip max-w-full"
           >
-            {example.label}
+            <span className="truncate">{example.label}</span>
           </button>
         ))}
       </div>

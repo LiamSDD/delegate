@@ -3,7 +3,6 @@
 import {
   ArrowRightLeft,
   Ban,
-  CircleCheck,
   Hand,
   MessageSquareText,
   ShieldAlert,
@@ -19,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 import { fallbackReasonText } from "@/lib/fallback-copy";
 
-import { Chip, Eyebrow } from "./primitives";
+import { Chip, emptyCard, LiveDot, panelMeta, panelTitle } from "./primitives";
 
 function Card({
   tone = "neutral",
@@ -35,17 +34,15 @@ function Card({
   return (
     <li
       className={cn(
-        "flex gap-3 rounded-lg border bg-surface px-3 py-2.5 shadow-sm",
-        tone === "neutral" && "border-border",
-        tone === "success" && "border-success/30",
-        tone === "warning" && "border-warning/40 bg-warning-soft/40",
-        tone === "danger" && "border-danger/40 bg-danger-soft/40",
+        "flex gap-3 px-3 py-2",
+        tone === "warning" && "bg-warning-soft",
+        tone === "danger" && "bg-danger-soft",
         fresh && "motion-safe:animate-card-in",
       )}
     >
       <span
         className={cn(
-          "mt-0.5 shrink-0",
+          "flex h-5 shrink-0 items-center",
           tone === "neutral" && "text-text-subtle",
           tone === "success" && "text-success",
           tone === "warning" && "text-warning",
@@ -73,38 +70,32 @@ function ToolCard({
   return (
     <Card tone={tone} icon={<Wrench className={iconClass} />} fresh={fresh}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 font-mono text-sm font-medium break-all text-text">
+        <span className="min-w-0 font-mono text-xs font-medium break-all text-text">
           {item.tool}
         </span>
         {item.host === null ? null : (
-          <span className="min-w-0 truncate font-mono text-xs text-text-muted">{item.host}</span>
+          <span className="min-w-0 truncate text-xs text-text-muted">{item.host}</span>
         )}
         <span className="ml-auto flex items-center gap-2">
           {item.durationMs === null ? null : (
-            <span className="font-mono text-2xs text-text-subtle tabular">
+            <span className="text-xs text-text-subtle tabular">
               {formatDuration(item.durationMs)}
             </span>
           )}
           {item.status === "running" ? (
             <Chip tone="accent">
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-current motion-safe:animate-pulse"
-              />
+              <LiveDot />
               running
             </Chip>
           ) : item.status === "ok" ? (
-            <Chip tone="success">
-              <CircleCheck className="size-3" aria-hidden="true" />
-              ok
-            </Chip>
+            <Chip tone="success">ok</Chip>
           ) : (
             <Chip tone="danger">error</Chip>
           )}
         </span>
       </div>
       {item.summary === null ? (
-        <p className="truncate font-mono text-xs text-text-subtle">{item.argsSummary}</p>
+        <p className="truncate font-mono text-2xs text-text-subtle">{item.argsSummary}</p>
       ) : (
         <p className="text-xs break-words text-text-muted">{item.summary}</p>
       )}
@@ -129,7 +120,7 @@ function PolicyCard({
         </p>
         <p className="text-xs break-words text-text-muted">
           {policyLabel(item.reason)}{" "}
-          <span className="font-mono text-text-subtle">· {policyLabel(item.policyId)}</span>
+          <span className="text-text-subtle">· {policyLabel(item.policyId)}</span>
         </p>
       </Card>
     );
@@ -148,9 +139,7 @@ function PolicyCard({
         <span className="font-mono text-xs text-text-muted">{item.tool}</span>
       </p>
       <p className="text-xs break-words text-text">{policyLabel(item.reason)}</p>
-      <p className="font-mono text-2xs break-all text-text-subtle">
-        rule {policyLabel(item.policyId)}
-      </p>
+      <p className="text-xs break-all text-text-subtle">rule {policyLabel(item.policyId)}</p>
     </Card>
   );
 }
@@ -178,18 +167,18 @@ function FlagCard({
         {item.injection ? "Prompt injection suspected" : "Critic flag"}
         <Chip tone="warning">{item.severity}</Chip>
       </p>
-      <blockquote className="rounded-md border border-warning/30 bg-surface px-2 py-1.5 font-mono text-xs break-words whitespace-pre-wrap text-text">
+      <blockquote className="rounded-md border border-warning/30 bg-surface px-2 py-1.5 text-xs break-words whitespace-pre-wrap text-text">
         {item.claim}
       </blockquote>
       <p className="text-xs break-words text-text">
         <span className="font-medium">Verdict: </span>
         {item.reason.replace(/^Verdict:\s*/i, "")}
         {item.sourceId === null ? null : (
-          <span className="font-mono text-text-subtle"> · source {item.sourceId}</span>
+          <span className="text-text-subtle"> · source {item.sourceId}</span>
         )}
       </p>
       {item.injection ? (
-        <p className="text-2xs text-text-subtle">
+        <p className="text-xs text-text-subtle">
           Quoted as inert text. The span was not passed to a privileged agent.
         </p>
       ) : null}
@@ -223,9 +212,9 @@ function FallbackCard({
     <Card tone="warning" icon={<ArrowRightLeft className={iconClass} />} fresh={fresh}>
       <p className="text-sm">
         <span className="font-medium text-warning">Model fallback</span>{" "}
-        <span className="font-mono text-2xs text-text-subtle">{item.role}</span>
+        <span className="text-xs text-text-subtle">{item.role}</span>
       </p>
-      <p className="font-mono text-xs break-words text-text-muted">
+      <p className="text-xs break-words text-text-muted">
         {item.from.provider} · {item.from.model} →{" "}
         {item.to === null ? "no model left in the chain" : `${item.to.provider} · ${item.to.model}`}
       </p>
@@ -250,7 +239,7 @@ function ApprovalCard({
       <p className="text-sm break-words text-text">{item.summary}</p>
       <p className="text-xs break-words text-text-muted">
         {policyLabel(item.reason)}{" "}
-        <span className="font-mono text-text-subtle">· {policyLabel(item.policyId)}</span>
+        <span className="text-text-subtle">· {policyLabel(item.policyId)}</span>
       </p>
     </Card>
   );
@@ -284,20 +273,26 @@ export function ActivityLane({
 }) {
   return (
     <section aria-labelledby="activity-heading" className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 id="activity-heading">
-          <Eyebrow>Agent activity</Eyebrow>
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h2 id="activity-heading" className={panelTitle}>
+          Agent activity
         </h2>
-        <span className="font-mono text-2xs text-text-subtle tabular">{items.length} items</span>
+        <span className={panelMeta}>{items.length} items</span>
       </div>
       {items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-text-muted">
-          {waiting
-            ? "Tool calls, policy decisions and agent messages appear here as they happen."
-            : "This run recorded no agent activity."}
+        <div className={emptyCard}>
+          <p>
+            {waiting
+              ? "Tool calls, policy decisions and agent messages appear here as they happen."
+              : "This run recorded no agent activity."}
+          </p>
         </div>
       ) : (
-        <ol role="log" aria-live="off" className="flex flex-col gap-2">
+        <ol
+          role="log"
+          aria-live="off"
+          className="card flex flex-col divide-y divide-border overflow-hidden"
+        >
           {items.map((item) => (
             <ActivityItemCard
               key={item.key}

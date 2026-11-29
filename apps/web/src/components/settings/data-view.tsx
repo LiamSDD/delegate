@@ -1,9 +1,7 @@
-import { Download } from "lucide-react";
-
-import { actionButton } from "@/components/run/primitives";
 import { type DataInventory, isEmptyInventory } from "@/server/data/inventory";
 
 import { DeleteDataForm } from "./delete-data-form";
+import { callout } from "./section";
 import { SettingsFrame, SettingsSection } from "./settings-frame";
 
 export const DATA_TITLE = "Take your data with you, or remove it";
@@ -50,7 +48,7 @@ function Inventory({ inventory }: { inventory: DataInventory }) {
     return (
       <div
         data-empty-state=""
-        className="flex flex-col gap-1.5 rounded-xl border border-dashed border-border-strong px-5 py-6"
+        className="flex flex-col gap-1 rounded-lg border border-dashed border-border-strong p-4"
       >
         <p className="text-sm font-medium text-text">This workspace holds no data yet</p>
         <p className="max-w-2xl text-sm text-text-muted text-pretty">
@@ -61,10 +59,10 @@ function Inventory({ inventory }: { inventory: DataInventory }) {
       </div>
     );
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border shadow-sm sm:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
       {INVENTORY.map((entry) => (
         <div key={entry.key} className="flex min-w-0 flex-col gap-0.5 bg-surface px-4 py-3">
-          <dd className="font-mono text-lg text-text tabular">
+          <dd className="text-lg font-medium text-text tabular">
             {count.format(inventory[entry.key])}
           </dd>
           <dt className="text-sm break-words text-text-muted">
@@ -105,43 +103,41 @@ export function DataView({
         lede="One JSON file with the workspace, its settings and connections, and every run with its events and artifacts, newest run first. Secrets and token values are never stored in readable form and are not in the file."
       >
         {exportOutcome === null ? null : (
-          <p
-            role="status"
-            className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning"
-          >
+          <p role="status" className={callout.warning}>
             {EXPORT_OUTCOME[exportOutcome]}
           </p>
         )}
         <form
           method="post"
           action="/settings/data/export"
-          className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface px-4 py-4 shadow-sm"
+          className="card flex min-w-0 flex-col items-start gap-4 p-4"
         >
-          <ul className="flex max-w-2xl list-disc flex-col gap-1 pl-5 text-sm text-text-muted">
+          <ul className="flex max-w-2xl list-disc flex-col gap-1 pl-4 text-sm text-text-muted">
             <li>
               The file stops at {megabytes(exportFacts.maxBytes)} or {exportFacts.maxSeconds}{" "}
               seconds, whichever comes first.
             </li>
             <li>
               If it had to stop early it is still valid JSON, and its{" "}
-              <code className="font-mono text-text">truncated</code> field says why and which runs
-              are missing or incomplete. A complete file has{" "}
-              <code className="font-mono text-text">&quot;truncated&quot;: null</code>.
+              <code className="font-mono text-xs text-text">truncated</code> field says why and
+              which runs are missing or incomplete. A complete file has{" "}
+              <code className="font-mono text-xs text-text">&quot;truncated&quot;: null</code>.
             </li>
             <li>
               Up to {exportFacts.perHour} exports an hour. Each one is recorded in the workspace
               audit trail before the file starts.
             </li>
           </ul>
-          <button type="submit" disabled={!hasWorkspace} className={`${actionButton} self-start`}>
-            <Download className="size-3.5" aria-hidden="true" />
-            Export my data
-          </button>
-          {hasWorkspace ? null : (
-            <p className="text-sm text-text-subtle">
-              There is no workspace in this browser yet, so there is nothing to export.
-            </p>
-          )}
+          <div className="flex w-full flex-wrap items-center gap-3 border-t border-border pt-4">
+            <button type="submit" disabled={!hasWorkspace} className="btn btn-primary">
+              Export my data
+            </button>
+            {hasWorkspace ? null : (
+              <p className="field-hint">
+                There is no workspace in this browser yet, so there is nothing to export.
+              </p>
+            )}
+          </div>
         </form>
       </SettingsSection>
 

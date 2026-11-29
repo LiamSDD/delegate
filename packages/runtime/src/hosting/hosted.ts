@@ -16,7 +16,7 @@ export const HOSTED_GENERATED_PREFIX = "_delegate/";
 const UPLOAD_CONCURRENCY = 4;
 const NAME_ATTEMPTS = 5;
 
-const BADGE_CSS = `.__dlg-badge{all:initial;position:fixed;right:12px;bottom:12px;z-index:2147483647;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(20,20,20,.78);color:#f4f4f4;font:500 11px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+const BADGE_CSS = `.__dlg-badge{all:initial;position:fixed;right:12px;bottom:12px;z-index:2147483647;display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:#18181b;color:#ececee;font:500 12px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.16)}
 .__dlg-badge a{all:unset;cursor:pointer;color:inherit}
 .__dlg-badge a:hover,.__dlg-badge a:focus-visible{text-decoration:underline}
 .__dlg-badge span{all:unset;opacity:.6}

@@ -31,8 +31,8 @@ export function SchedulePicker({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-xs text-text-muted" htmlFor={`${id}-kind`}>
-          Repeats
+        <label className="flex flex-col gap-1.5" htmlFor={`${id}-kind`}>
+          <span className="field-label">Repeats</span>
           <select
             id={`${id}-kind`}
             className={`${inputClass} w-auto`}
@@ -51,23 +51,20 @@ export function SchedulePicker({
         </label>
         {value.kind === "daily" ? (
           <>
-            <label className="flex flex-col gap-1 text-xs text-text-muted" htmlFor={`${id}-time`}>
-              Time
+            <label className="flex flex-col gap-1.5" htmlFor={`${id}-time`}>
+              <span className="field-label">Time</span>
               <input
                 id={`${id}-time`}
                 type="time"
-                className={`${inputClass} w-32`}
+                className={`${inputClass} w-32 tabular`}
                 value={value.time}
                 onChange={(event) => {
                   onChange({ ...value, time: event.target.value });
                 }}
               />
             </label>
-            <label
-              className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-text-muted"
-              htmlFor={`${id}-zone`}
-            >
-              Time zone
+            <label className="flex min-w-40 flex-1 flex-col gap-1.5" htmlFor={`${id}-zone`}>
+              <span className="field-label">Time zone</span>
               <input
                 id={`${id}-zone`}
                 className={inputClass}
@@ -80,8 +77,8 @@ export function SchedulePicker({
           </>
         ) : null}
         {value.kind === "hourly" ? (
-          <label className="flex flex-col gap-1 text-xs text-text-muted" htmlFor={`${id}-minute`}>
-            Minute past the hour (UTC)
+          <label className="flex flex-col gap-1.5" htmlFor={`${id}-minute`}>
+            <span className="field-label">Minute past the hour (UTC)</span>
             <input
               id={`${id}-minute`}
               type="number"
@@ -96,8 +93,8 @@ export function SchedulePicker({
           </label>
         ) : null}
         {value.kind === "every" ? (
-          <label className="flex flex-col gap-1 text-xs text-text-muted" htmlFor={`${id}-minutes`}>
-            Minutes between runs
+          <label className="flex flex-col gap-1.5" htmlFor={`${id}-minutes`}>
+            <span className="field-label">Minutes between runs</span>
             <input
               id={`${id}-minutes`}
               type="number"
@@ -112,7 +109,7 @@ export function SchedulePicker({
           </label>
         ) : null}
       </div>
-      <p className="max-w-xl text-xs text-pretty text-text-subtle">{SCHEDULE_PRECISION_NOTE}</p>
+      <p className="field-hint max-w-xl text-pretty">{SCHEDULE_PRECISION_NOTE}</p>
     </div>
   );
 }

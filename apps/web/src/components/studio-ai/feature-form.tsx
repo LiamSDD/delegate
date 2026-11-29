@@ -39,7 +39,7 @@ export function FeatureForm({
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-3"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-2 p-4"
       aria-label="Declare an AI feature"
       onSubmit={(event) => {
         event.preventDefault();
@@ -53,13 +53,13 @@ export function FeatureForm({
       }}
     >
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-xs text-text-muted">Kind</legend>
-        <div className="grid grid-cols-2 gap-1.5">
+        <legend className="field-label mb-1.5">Kind</legend>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {FEATURE_KINDS.map((kind) => (
             <label
               key={kind}
               className={cn(
-                "flex cursor-pointer flex-col gap-0.5 rounded-md border px-2.5 py-2 text-left transition-colors",
+                "flex cursor-pointer flex-col gap-0.5 rounded-md border px-3 py-2 text-left transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
                 draft.kind === kind
                   ? "border-accent bg-accent-soft"
                   : "border-border bg-surface hover:border-border-strong",
@@ -76,14 +76,14 @@ export function FeatureForm({
                 className="sr-only"
               />
               <span className="text-sm font-medium text-text">{KIND_COPY[kind].title}</span>
-              <span className="text-2xs text-text-muted">{KIND_COPY[kind].body}</span>
+              <span className="text-xs text-text-muted text-pretty">{KIND_COPY[kind].body}</span>
             </label>
           ))}
         </div>
       </fieldset>
 
-      <label className="flex flex-col gap-1 text-xs text-text-muted">
-        Name visitors see
+      <label className="flex flex-col gap-1.5">
+        <span className="field-label">Name visitors see</span>
         <input
           className={fieldClass}
           value={draft.label}
@@ -96,8 +96,8 @@ export function FeatureForm({
       </label>
 
       {draft.kind === "summarise" ? (
-        <label className="flex flex-col gap-1 text-xs text-text-muted">
-          Length
+        <label className="flex flex-col gap-1.5">
+          <span className="field-label">Length</span>
           <select
             className={fieldClass}
             value={draft.length}
@@ -115,8 +115,8 @@ export function FeatureForm({
       ) : null}
 
       {draft.kind === "classify" ? (
-        <label className="flex flex-col gap-1 text-xs text-text-muted">
-          Labels, separated by commas (2 to 8)
+        <label className="flex flex-col gap-1.5">
+          <span className="field-label">Labels, separated by commas (2 to 8)</span>
           <input
             className={fieldClass}
             value={draft.labels}
@@ -129,9 +129,9 @@ export function FeatureForm({
       ) : null}
 
       {draft.kind === "draft" ? (
-        <div className="grid grid-cols-2 gap-2">
-          <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Purpose
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className="field-label">Purpose</span>
             <select
               className={fieldClass}
               value={draft.purpose}
@@ -146,8 +146,8 @@ export function FeatureForm({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Tone
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className="field-label">Tone</span>
             <select
               className={fieldClass}
               value={draft.tone}
@@ -166,8 +166,8 @@ export function FeatureForm({
       ) : null}
 
       {draft.kind === "extract" ? (
-        <label className="flex flex-col gap-1 text-xs text-text-muted">
-          Fields to copy out, separated by commas (1 to 8)
+        <label className="flex flex-col gap-1.5">
+          <span className="field-label">Fields to copy out, separated by commas (1 to 8)</span>
           <input
             className={fieldClass}
             value={draft.fields}
@@ -179,8 +179,8 @@ export function FeatureForm({
         </label>
       ) : null}
 
-      <label className="flex flex-col gap-1 text-xs text-text-muted">
-        Longest input a visitor may send
+      <label className="flex flex-col gap-1.5">
+        <span className="field-label">Longest input a visitor may send</span>
         <select
           className={fieldClass}
           value={draft.inputMaxChars}
@@ -196,7 +196,7 @@ export function FeatureForm({
         </select>
       </label>
 
-      <p className="text-2xs text-text-subtle text-pretty">
+      <p className="text-xs text-text-subtle text-pretty">
         Delegate writes the instructions; a visitor&apos;s text is passed to the model as data and
         the answer is checked against these settings before anyone sees it.
       </p>

@@ -32,7 +32,7 @@ export function CredentialList({
 
   if (credentials.length === 0)
     return (
-      <p className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-text-muted">
+      <p className="rounded-lg border border-dashed border-border-strong p-4 text-sm text-text-muted">
         {emptyText}
       </p>
     );
@@ -62,7 +62,7 @@ export function CredentialList({
   }
 
   return (
-    <ul className="flex flex-col rounded-xl border border-border bg-surface">
+    <ul className="card flex flex-col">
       {credentials.map((credential) => (
         <li
           key={credential.id}
@@ -70,11 +70,13 @@ export function CredentialList({
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
-              <p className="truncate text-sm text-text">
+              <p className="truncate text-sm font-medium text-text">
                 {credential.label}{" "}
-                <span className="font-mono text-2xs text-text-subtle">…{credential.keyTail}</span>
+                <span className="font-mono text-xs font-normal text-text-subtle">
+                  …{credential.keyTail}
+                </span>
               </p>
-              <p className="font-mono text-2xs text-text-subtle">
+              <p className="text-xs text-text-subtle">
                 {providerDisplayName(credential.providerId)}
                 {credential.lastStatus === null
                   ? null
@@ -94,7 +96,7 @@ export function CredentialList({
               </button>
               <button
                 type="button"
-                className={quietButton}
+                className="btn btn-danger-ghost btn-sm"
                 disabled={busy === credential.id}
                 onClick={() => {
                   void act(credential.id, "delete");
@@ -107,7 +109,7 @@ export function CredentialList({
           {notes[credential.id] === undefined ? null : (
             <p
               role="status"
-              className={`rounded-md border px-3 py-2 text-xs ${toneClass[notes[credential.id]?.tone ?? "ok"]}`}
+              className={`rounded-lg border px-3 py-2 text-xs ${toneClass[notes[credential.id]?.tone ?? "ok"]}`}
             >
               {notes[credential.id]?.text}
             </p>

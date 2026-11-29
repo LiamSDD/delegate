@@ -15,6 +15,8 @@ import {
   settingsRequest,
 } from "@/lib/models-settings";
 
+import { SettingsSection as Section } from "../section";
+
 import { CapsForm, type CapsValue } from "./caps-form";
 import { CredentialForm, type SavedCredential } from "./credential-form";
 import { CredentialList, type CredentialRow } from "./credential-list";
@@ -26,33 +28,6 @@ export interface ModelsPanelInitial {
   credentials: CredentialRow[];
   roles: RoleChoice;
   settings: (CapsValue & { monthSpentUsd: number }) | null;
-}
-
-function Section({
-  id,
-  title,
-  lede,
-  children,
-}: {
-  id: string;
-  title: string;
-  lede: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section
-      aria-labelledby={id}
-      className="flex min-w-0 flex-col gap-5 border-t border-border pt-8"
-    >
-      <div className="flex max-w-2xl flex-col gap-2">
-        <h2 id={id} className="text-lg font-medium text-text">
-          {title}
-        </h2>
-        <p className="text-sm text-text-muted text-pretty">{lede}</p>
-      </div>
-      {children}
-    </section>
-  );
 }
 
 export function ModelsPanel({
@@ -110,13 +85,13 @@ export function ModelsPanel({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-10">
+    <div className="flex min-w-0 flex-col gap-8">
       <Section
         id="add-key"
         title="Add a key"
         lede="Pick the provider; the form asks for exactly the fields that provider needs."
       >
-        <div className="flex max-w-xl flex-col gap-6">
+        <div className="card flex max-w-xl min-w-0 flex-col gap-4 p-4">
           <ProviderPicker providers={providers} value={providerId} onChange={setProviderId} />
           {provider === undefined ? null : (
             <CredentialForm key={provider.id} provider={provider} onSaved={saved} />
@@ -144,14 +119,16 @@ export function ModelsPanel({
       </Section>
       {ownSandbox ? (
         <Section id="build-sandbox" title={BUILD_SANDBOX_COPY.title} lede={BUILD_SANDBOX_COPY.lede}>
-          <div className="flex max-w-xl flex-col gap-6">
+          <div className="flex max-w-xl min-w-0 flex-col gap-4">
             <CredentialList
               credentials={sandboxCredentials}
               emptyText={BUILD_SANDBOX_COPY.empty}
               onChanged={() => void refresh()}
             />
             {sandboxCredentials.length > 0 ? null : (
-              <CredentialForm provider={sandboxProvider} onSaved={saved} />
+              <div className="card p-4">
+                <CredentialForm provider={sandboxProvider} onSaved={saved} />
+              </div>
             )}
           </div>
         </Section>
@@ -162,7 +139,7 @@ export function ModelsPanel({
         lede="Your keys spend your money, so you set the limits."
       >
         <CapsForm value={caps} monthSpentUsd={monthSpentUsd} onChange={setCaps} />
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <button
             type="button"
             className={primaryButton}
@@ -176,7 +153,7 @@ export function ModelsPanel({
           {note === null ? null : (
             <p
               role="status"
-              className={`rounded-md border px-3 py-2 text-sm ${toneClass[note.tone]}`}
+              className={`rounded-lg border px-3 py-2 text-sm ${toneClass[note.tone]}`}
             >
               {note.text}
             </p>

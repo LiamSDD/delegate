@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { quietButton, toneClass } from "@/components/studio/agents/builder/fields";
+import { noticeClass, quietButton, toneClass } from "@/components/studio/agents/builder/fields";
 import type { FlowGraph } from "@/lib/flows/graph";
 
 import {
@@ -16,12 +16,12 @@ const POLL_MS = 3_000;
 const ACTIVE = new Set<WorkflowRunView["status"]>(["queued", "running", "waiting"]);
 
 const RUN_TONE: Record<WorkflowRunView["status"], string> = {
-  queued: "border-border bg-surface-2 text-text-muted",
-  running: "border-border bg-surface-2 text-text-muted",
-  waiting: toneClass.warn,
-  succeeded: toneClass.ok,
-  failed: toneClass.error,
-  cancelled: "border-border bg-surface-2 text-text-muted",
+  queued: "",
+  running: "",
+  waiting: "badge-warning",
+  succeeded: "badge-success",
+  failed: "badge-danger",
+  cancelled: "",
 };
 
 const RUN_LABEL: Record<WorkflowRunView["status"], string> = {
@@ -35,11 +35,9 @@ const RUN_LABEL: Record<WorkflowRunView["status"], string> = {
 
 function RunPill({ status }: { status: WorkflowRunView["status"] }) {
   return (
-    <span
-      className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-xs ${RUN_TONE[status]}`}
-    >
+    <span className={`badge ${RUN_TONE[status]}`}>
       {status === "running" || status === "queued" ? (
-        <span className="size-1.5 animate-pulse rounded-full bg-current" aria-hidden />
+        <span className="size-1.5 rounded-full bg-current motion-safe:animate-pulse" aria-hidden />
       ) : null}
       {RUN_LABEL[status]}
     </span>
@@ -117,7 +115,7 @@ function attemptsOf(events: readonly WorkflowEventView[]): {
 function Json({ value }: { value: unknown }) {
   if (value === null || value === undefined) return <span className="text-text-subtle">—</span>;
   return (
-    <pre className="max-h-48 overflow-auto rounded-md bg-surface-2 p-2 font-mono text-2xs whitespace-pre-wrap break-words text-text">
+    <pre className="max-h-48 overflow-auto rounded-md bg-surface-2 p-2 text-xs whitespace-pre-wrap break-words text-text">
       {typeof value === "string" ? value : JSON.stringify(value, null, 2)}
     </pre>
   );
@@ -146,13 +144,22 @@ function RunDetail({
   useEffect(() => {
     load();
   }, [load, run.status]);
-  if (problem !== null) return <p className="text-sm text-danger">{problem}</p>;
-  if (events === null) return <p className="text-sm text-text-subtle">Loading the run log…</p>;
+  if (problem !== null) return <p className={`${noticeClass} ${toneClass.error}`}>{problem}</p>;
+  if (events === null)
+    return (
+      <div aria-busy="true" className="flex flex-col gap-2">
+        <span className="sr-only">Loading the run log…</span>
+        <span aria-hidden="true" className="skeleton h-4 w-48" />
+        <span aria-hidden="true" className="skeleton h-20 w-full" />
+      </div>
+    );
   const { steps, notes } = attemptsOf(events);
   const labels = new Map(graph.nodes.map((node) => [node.id, node.label]));
   return (
     <div className="flex flex-col gap-3">
-      {run.error === null ? null : <p className="text-sm text-danger">{run.error}</p>}
+      {run.error === null ? null : (
+        <p className={`${noticeClass} ${toneClass.error}`}>{run.error}</p>
+      )}
       {notes.map((note, index) => (
         <p key={index} className="text-xs text-text-subtle">
           {note}
@@ -168,28 +175,32 @@ function RunDetail({
             className="flex min-w-0 flex-col gap-2 rounded-md border border-border p-3"
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
-              <span className="font-medium text-text">
+              <span className="text-sm font-medium text-text">
                 {labels.get(step.nodeId) ?? step.nodeId}
               </span>
-              <span className="font-mono text-2xs">{step.nodeId}</span>
-              <span>attempt {String(step.attempt)}</span>
+              <code className="text-2xs text-text-subtle">{step.nodeId}</code>
+              <span className="tabular">attempt {String(step.attempt)}</span>
               <span
-                className={
+                className={`badge ${
                   step.status === "succeeded"
-                    ? "text-success"
+                    ? "badge-success"
                     : step.status === "failed"
-                      ? "text-danger"
+                      ? "badge-danger"
                       : step.status === "retrying"
-                        ? "text-warning"
-                        : "text-text-muted"
-                }
+                        ? "badge-warning"
+                        : ""
+                }`}
               >
                 {step.status === "retrying" ? "failed, retrying" : step.status}
               </span>
               {step.port === null || step.port === "next" ? null : <span>took “{step.port}”</span>}
-              {step.durationMs === null ? null : <span>{String(step.durationMs)} ms</span>}
+              {step.durationMs === null ? null : (
+                <span className="tabular">{String(step.durationMs)} ms</span>
+              )}
             </div>
-            {step.error === null ? null : <p className="text-sm text-danger">{step.error}</p>}
+            {step.error === null ? null : (
+              <p className="text-sm break-words text-danger">{step.error}</p>
+            )}
             {step.notes.map((note, at) => (
               <p key={at} className="text-xs text-text-subtle">
                 {note}
@@ -197,11 +208,11 @@ function RunDetail({
             ))}
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-2xs tracking-label text-text-subtle uppercase">Input</span>
+                <span className="eyebrow">Input</span>
                 <Json value={step.input} />
               </div>
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-2xs tracking-label text-text-subtle uppercase">Output</span>
+                <span className="eyebrow">Output</span>
                 <Json value={step.output} />
               </div>
             </div>
@@ -251,38 +262,39 @@ export function WorkflowRuns({
       className="flex min-w-0 flex-col gap-4 border-t border-border pt-8"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 id="runs-title" className="text-lg font-medium text-text">
+        <h2 id="runs-title" className="font-serif text-xl tracking-heading text-text">
           Run log
         </h2>
         <button type="button" className={quietButton} onClick={refresh}>
           Refresh
         </button>
       </div>
-      {problem === null ? null : <p className="text-sm text-danger">{problem}</p>}
+      {problem === null ? null : <p className={`${noticeClass} ${toneClass.error}`}>{problem}</p>}
       {runs === null && problem === null ? (
-        <p className="text-sm text-text-subtle">Loading runs…</p>
+        <div aria-busy="true" className="flex flex-col gap-2">
+          <span className="sr-only">Loading runs…</span>
+          <span aria-hidden="true" className="skeleton h-12 w-full" />
+          <span aria-hidden="true" className="skeleton h-12 w-full" />
+        </div>
       ) : null}
       {runs?.length === 0 ? (
-        <p className="text-sm text-text-muted">
+        <p className="rounded-lg border border-dashed border-border p-4 text-sm text-pretty text-text-muted">
           No runs yet. Each step's input, output, duration and error will show here.
         </p>
       ) : null}
       <ul className="flex flex-col gap-2">
         {runs?.map((run) => (
-          <li
-            key={run.id}
-            className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-3"
-          >
+          <li key={run.id} className="card flex min-w-0 flex-col gap-3 p-3">
             <button
               type="button"
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-left text-xs text-text-muted"
+              className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-sm text-left text-xs text-text-muted"
               aria-expanded={open === run.id}
               onClick={() => {
                 setOpen(open === run.id ? null : run.id);
               }}
             >
               <RunPill status={run.status} />
-              <span>
+              <span className="tabular">
                 {new Date(run.createdAt).toLocaleString(undefined, {
                   dateStyle: "medium",
                   timeStyle: "medium",
@@ -290,11 +302,11 @@ export function WorkflowRuns({
               </span>
               <span>from {run.triggerKind}</span>
               {run.finishedAt === null || run.startedAt === null ? null : (
-                <span>
+                <span className="tabular">
                   {String(Math.max(0, Date.parse(run.finishedAt) - Date.parse(run.startedAt)))} ms
                 </span>
               )}
-              <span className="ml-auto text-text-subtle">
+              <span className="ml-auto font-medium text-text-muted hover:text-text">
                 {open === run.id ? "Hide steps" : "Show steps"}
               </span>
             </button>

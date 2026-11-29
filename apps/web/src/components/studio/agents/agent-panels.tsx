@@ -1,7 +1,7 @@
 "use client";
 
 import { AGENT_SPEC_LIMITS, type AgentMemorySettings, type AgentSpec } from "@delegate/runtime";
-import { Copy, FileUp, Trash2 } from "lucide-react";
+import { Copy, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -23,9 +23,13 @@ import {
 } from "./agent-client";
 import {
   Check,
+  dangerButton,
+  ghostButton,
   inputClass,
+  noticeClass,
   primaryButton,
   quietButton,
+  secondaryButton,
   textareaClass,
   toneClass,
 } from "./builder/fields";
@@ -36,7 +40,7 @@ function NoticeLine({ notice }: { notice: Notice }) {
   if (notice === null) return null;
   return (
     <p
-      className={`rounded-md border px-3 py-2 text-sm ${toneClass[notice.tone]}`}
+      className={`${noticeClass} ${toneClass[notice.tone]}`}
       role={notice.tone === "error" ? "alert" : "status"}
     >
       {notice.text}
@@ -73,11 +77,14 @@ function useLoaded<T>(load: () => Promise<T>) {
 
 function Loading() {
   return (
-    <ul aria-hidden="true" className="flex flex-col">
+    <ul aria-hidden="true" className="card flex max-w-3xl flex-col divide-y divide-border">
       {[0, 1].map((row) => (
-        <li key={row} className="flex items-center gap-4 border-b border-border py-3">
-          <span className="h-4 w-48 rounded bg-surface-2 motion-safe:animate-pulse" />
-          <span className="ml-auto h-3 w-16 rounded bg-surface-2 motion-safe:animate-pulse" />
+        <li key={row} className="flex items-center gap-4 px-4 py-3">
+          <span className="flex flex-1 flex-col gap-1.5">
+            <span className="skeleton h-4 w-48 max-w-full" />
+            <span className="skeleton h-3 w-32 max-w-full" />
+          </span>
+          <span className="skeleton h-5 w-16" />
         </li>
       ))}
     </ul>
@@ -119,19 +126,17 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <p className="max-w-2xl text-sm text-text-muted">
+    <div className="flex min-w-0 flex-col gap-6">
+      <p className="max-w-2xl text-sm text-pretty text-text-muted">
         Files, pages and notes are split into passages and indexed for hybrid search. The agent
         retrieves the closest passages for each message and cites them. Everything added here is
         read as untrusted data; passages that look like instructions to the agent are flagged and
         never retrieved.
       </p>
       <div className="grid max-w-3xl grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
-          <p className="text-sm font-medium text-text">Upload a file</p>
-          <p className="text-xs text-text-subtle">
-            Text, Markdown, CSV, JSON, HTML, PDF or DOCX, up to 5 MB.
-          </p>
+        <div className="card flex min-w-0 flex-col gap-1.5 p-4">
+          <p className="field-label">Upload a file</p>
+          <p className="field-hint">Text, Markdown, CSV, JSON, HTML, PDF or DOCX, up to 5 MB.</p>
           <input
             ref={fileInput}
             type="file"
@@ -146,16 +151,15 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
           />
           <button
             type="button"
-            className={`${quietButton} self-start gap-2`}
+            className={`${quietButton} mt-1.5 self-start`}
             disabled={busy}
             onClick={() => fileInput.current?.click()}
           >
-            <FileUp className="size-3.5" aria-hidden="true" />
             Choose a file
           </button>
         </div>
         <form
-          className="flex flex-col gap-2 rounded-lg border border-border p-4"
+          className="card flex min-w-0 flex-col gap-1.5 p-4"
           onSubmit={(event) => {
             event.preventDefault();
             const target = url.trim();
@@ -167,7 +171,7 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
             });
           }}
         >
-          <label htmlFor="knowledge-url" className="text-sm font-medium text-text">
+          <label htmlFor="knowledge-url" className="field-label">
             Add a page
           </label>
           <input
@@ -180,13 +184,13 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
               setUrl(event.target.value);
             }}
           />
-          <button type="submit" className={`${quietButton} self-start`} disabled={busy}>
+          <button type="submit" className={`${quietButton} mt-1.5 self-start`} disabled={busy}>
             Fetch and index
           </button>
         </form>
       </div>
       <form
-        className="flex max-w-3xl flex-col gap-2 rounded-lg border border-border p-4"
+        className="card flex max-w-3xl min-w-0 flex-col gap-1.5 p-4"
         onSubmit={(event) => {
           event.preventDefault();
           if (title.trim() === "" || text.trim() === "") return;
@@ -196,7 +200,7 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
           });
         }}
       >
-        <label htmlFor="knowledge-title" className="text-sm font-medium text-text">
+        <label htmlFor="knowledge-title" className="field-label">
           Add text
         </label>
         <input
@@ -217,12 +221,16 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
             setText(event.target.value);
           }}
         />
-        <button type="submit" className={`${quietButton} self-start`} disabled={busy}>
+        <button type="submit" className={`${quietButton} mt-1.5 self-start`} disabled={busy}>
           Index text
         </button>
       </form>
       {busy ? (
-        <p className="font-mono text-2xs text-text-subtle motion-safe:animate-pulse">
+        <p className="flex items-center gap-2 text-xs text-text-subtle">
+          <span
+            aria-hidden="true"
+            className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
+          />
           Reading and indexing…
         </p>
       ) : null}
@@ -234,15 +242,15 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
       ) : state.value.length === 0 ? (
         <p className="text-sm text-text-muted">No sources yet.</p>
       ) : (
-        <ul className="flex max-w-3xl flex-col divide-y divide-border rounded-lg border border-border">
+        <ul className="card flex max-w-3xl flex-col divide-y divide-border">
           {state.value.map((source) => (
             <li
               key={source.id}
-              className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
+              className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
             >
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate text-sm font-medium text-text">{source.title}</span>
-                <span className="font-mono text-2xs break-all text-text-subtle">
+                <span className="text-xs break-all text-text-subtle">
                   {[source.kind, source.sourceUrl, sizeLabel(source.bytes)]
                     .filter((part) => part !== null && part !== "")
                     .join(" · ")}
@@ -252,10 +260,8 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
                 ) : null}
               </div>
               <span
-                className={`self-start rounded-sm px-1.5 font-mono text-2xs sm:self-center ${
-                  source.status === "indexed"
-                    ? "bg-success-soft text-success"
-                    : "bg-danger-soft text-danger"
+                className={`badge self-start sm:self-center ${
+                  source.status === "indexed" ? "badge-success" : "badge-danger"
                 }`}
               >
                 {source.status === "indexed"
@@ -265,7 +271,7 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
               <button
                 type="button"
                 aria-label={`Remove ${source.title}`}
-                className="inline-flex size-8 items-center justify-center self-start rounded-md text-text-muted hover:bg-surface-2 hover:text-danger sm:self-center"
+                className="inline-flex size-8 shrink-0 items-center justify-center self-start rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-danger sm:self-center"
                 onClick={() => {
                   void agentApi
                     .removeKnowledge(agentId, source.id)
@@ -325,24 +331,24 @@ function MemoryRow({
               setDraft(event.target.value);
             }}
           />
-          <button type="submit" className={quietButton}>
+          <button type="submit" className={secondaryButton}>
             Save
           </button>
         </form>
       ) : (
         <p className="text-sm break-words text-text">{fact.fact}</p>
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-2xs text-text-subtle">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-subtle">
         <span>{fact.scope === "global" ? "all visitors" : `visitor ${fact.visitor ?? ""}`}</span>
-        <span>until {fact.expiresAt.slice(0, 10)}</span>
+        <span className="tabular">until {fact.expiresAt.slice(0, 10)}</span>
         {fact.sourceRunId === null ? null : (
-          <a href={`/runs/${fact.sourceRunId}`} className="text-accent hover:underline">
+          <a href={`/runs/${fact.sourceRunId}`} className="link hover:underline">
             from run
           </a>
         )}
         <button
           type="button"
-          className="text-text-muted hover:text-text"
+          className="font-medium text-text-muted transition-colors hover:text-text"
           onClick={() => {
             setEditing(!editing);
             setDraft(fact.fact);
@@ -352,7 +358,7 @@ function MemoryRow({
         </button>
         <button
           type="button"
-          className="text-text-muted hover:text-danger"
+          className="font-medium text-text-muted transition-colors hover:text-danger"
           onClick={() => {
             void agentApi.forget(agentId, fact.id).then(
               () => {
@@ -378,8 +384,8 @@ export function MemoryPanel({ agentId, spec }: { agentId: string; spec: AgentSpe
   const [confirming, setConfirming] = useState(false);
   const enabled = spec.memory?.enabled === true;
   return (
-    <div className="flex flex-col gap-5">
-      <p className="max-w-2xl text-sm text-text-muted">
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="max-w-2xl text-sm text-pretty text-text-muted">
         {enabled
           ? "After each reply a small model call picks out durable facts and stores them here. Later conversations recall them. Instructions, secrets and payment details are never stored."
           : "Memory is off for this agent. Switch it on in Settings; facts stored before stay listed here until they expire or you delete them."}
@@ -393,7 +399,7 @@ export function MemoryPanel({ agentId, spec }: { agentId: string; spec: AgentSpe
         <p className="text-sm text-text-muted">Nothing remembered yet.</p>
       ) : (
         <>
-          <ul className="flex max-w-3xl flex-col divide-y divide-border rounded-lg border border-border">
+          <ul className="card flex max-w-3xl flex-col divide-y divide-border">
             {state.value.map((fact) => (
               <MemoryRow
                 key={`${fact.id}-${fact.updatedAt}`}
@@ -414,7 +420,7 @@ export function MemoryPanel({ agentId, spec }: { agentId: string; spec: AgentSpe
                 </span>
                 <button
                   type="button"
-                  className={`${quietButton} border-danger/40 text-danger`}
+                  className={dangerButton}
                   onClick={() => {
                     setConfirming(false);
                     void agentApi.clearMemory(agentId).then(
@@ -478,43 +484,45 @@ export function ActivityPanel({ agentId }: { agentId: string }) {
   const failed = runs.filter((run) => run.status === "failed").length;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 font-mono text-xs text-text-muted tabular">
+      <div className="flex max-w-3xl flex-wrap items-center gap-x-6 gap-y-2 text-sm text-text-muted tabular">
         <span>
-          <span className="text-text">{runs.length}</span> recent runs
+          <span className="font-medium text-text">{runs.length}</span> recent runs
         </span>
         <span>
-          <span className="text-text">{failed}</span> failed
+          <span className="font-medium text-text">{failed}</span> failed
         </span>
         <span>
-          <span className="text-text">{tokens.toLocaleString("en-GB")}</span> tokens
+          <span className="font-medium text-text">{tokens.toLocaleString("en-GB")}</span> tokens
         </span>
-        <button type="button" className="text-accent hover:underline" onClick={refresh}>
+        <button type="button" className={`${ghostButton} sm:ml-auto`} onClick={refresh}>
           Refresh
         </button>
       </div>
       {runs.length === 0 ? (
         <p className="text-sm text-text-muted">No runs yet. Send a message in the test chat.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+        <ul className="card flex max-w-3xl flex-col divide-y divide-border overflow-hidden">
           {runs.map((run) => (
             <li key={run.runId}>
               <a
                 href={`/runs/${run.runId}`}
-                className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-3 hover:bg-surface-2/60"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 px-4 py-3 transition-colors -outline-offset-2 hover:bg-surface-2"
               >
-                <span className="truncate text-sm text-text">{run.message || "(no message)"}</span>
+                <span className="truncate text-sm font-medium text-text">
+                  {run.message || "(no message)"}
+                </span>
                 <span
-                  className={`font-mono text-2xs ${
+                  className={`badge ${
                     run.status === "completed"
-                      ? "text-success"
+                      ? "badge-success"
                       : run.status === "failed"
-                        ? "text-danger"
-                        : "text-text-muted"
+                        ? "badge-danger"
+                        : ""
                   }`}
                 >
                   {run.status}
                 </span>
-                <span className="col-span-2 font-mono text-2xs text-text-subtle">
+                <span className="col-span-2 text-xs text-text-subtle tabular">
                   {[
                     channelLabel[run.channel] ?? run.channel,
                     run.createdAt.replace("T", " ").slice(0, 16),
@@ -555,7 +563,7 @@ export function SettingsPanel({
   return (
     <div className="flex max-w-2xl flex-col gap-8">
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 text-md font-medium text-text">Memory</legend>
+        <legend className="mb-3 font-serif text-xl tracking-heading text-text">Memory</legend>
         <Check
           id="memory-enabled"
           label="Remember durable facts between conversations"
@@ -585,8 +593,8 @@ export function SettingsPanel({
             setMemory({ ...memory, global });
           }}
         />
-        <label htmlFor="memory-retention" className="flex flex-col gap-1.5 text-sm text-text">
-          Keep facts for (days)
+        <label htmlFor="memory-retention" className="mt-1 flex flex-col gap-1.5">
+          <span className="field-label">Keep facts for (days)</span>
           <input
             id="memory-retention"
             type="number"
@@ -606,8 +614,10 @@ export function SettingsPanel({
           />
         </label>
       </fieldset>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-md font-medium text-text">Changes and started runs</legend>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-3 font-serif text-xl tracking-heading text-text">
+          Changes and started runs
+        </legend>
         {(["ask", "deny"] as const).map((mode) => (
           <label
             key={mode}
@@ -618,13 +628,13 @@ export function SettingsPanel({
               id={`settings-side-${mode}`}
               type="radio"
               name="settings-side-effects"
-              className="mt-0.5 size-4 shrink-0 accent-current"
+              className="mt-0.5 size-4 shrink-0 accent-accent"
               checked={sideEffects === mode}
               onChange={() => {
                 setSideEffects(mode);
               }}
             />
-            <span className="text-text-muted">
+            <span className="text-pretty text-text">
               {mode === "ask"
                 ? "Ask me: every change waits for a human approval. Embeds never offer these tools."
                 : "Never: tools that change things are not offered."}
@@ -658,17 +668,19 @@ export function SettingsPanel({
         </button>
         <NoticeLine notice={notice} />
       </div>
-      <div className="flex flex-col gap-2 border-t border-border pt-6">
-        <p className="text-md font-medium text-text">Archive</p>
-        <p className="text-sm text-text-muted">
-          The agent leaves the list, its embed, keys and triggers stop working. Past runs stay
-          readable.
-        </p>
+      <div className="flex flex-col items-start gap-3 border-t border-border pt-6">
+        <div className="flex flex-col gap-1">
+          <h3 className="font-serif text-xl tracking-heading text-text">Archive</h3>
+          <p className="text-sm text-pretty text-text-muted">
+            The agent leaves the list, its embed, keys and triggers stop working. Past runs stay
+            readable.
+          </p>
+        </div>
         {archiving ? (
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              className={`${quietButton} border-danger/40 text-danger`}
+              className={dangerButton}
               onClick={() => {
                 void onArchive().catch((error: unknown) => {
                   setArchiving(false);
@@ -691,7 +703,7 @@ export function SettingsPanel({
         ) : (
           <button
             type="button"
-            className={`${quietButton} self-start`}
+            className={quietButton}
             onClick={() => {
               setArchiving(true);
             }}
@@ -708,7 +720,7 @@ function CopyField({ id, label, value }: { id: string; label: string; value: str
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm text-text">
+      <label htmlFor={id} className="field-label">
         {label}
       </label>
       <div className="flex min-w-0 items-start gap-2">
@@ -725,7 +737,7 @@ function CopyField({ id, label, value }: { id: string; label: string; value: str
         <button
           type="button"
           aria-label={`Copy ${label}`}
-          className={`${quietButton} shrink-0 gap-1.5`}
+          className={secondaryButton}
           onClick={() => {
             void navigator.clipboard.writeText(value).then(() => {
               setCopied(true);
@@ -752,11 +764,12 @@ function KeysSection({ agentId, origin }: { agentId: string; origin: string }) {
   const curl = `curl -X POST ${origin}/api/v1/agents/${agentId}/chat \\\n  -H "Authorization: Bearer $DELEGATE_AGENT_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"message":"Hello","visitorId":"customer-1234"}'`;
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-text-muted">
-        POST a message to <code className="font-mono text-xs">/api/v1/agents/{agentId}/chat</code>{" "}
-        and get the reply with citations. Keys created here work only for this agent and only from a
-        server: never put them in a web page.{" "}
-        <a href="/api/v1/openapi.json" className="text-accent hover:underline">
+      <p className="text-sm text-pretty text-text-muted">
+        POST a message to{" "}
+        <code className="text-xs break-all text-text">/api/v1/agents/{agentId}/chat</code> and get
+        the reply with citations. Keys created here work only for this agent and only from a server:
+        never put them in a web page.{" "}
+        <a href="/api/v1/openapi.json" className="link hover:underline">
           OpenAPI reference
         </a>
       </p>
@@ -779,8 +792,8 @@ function KeysSection({ agentId, origin }: { agentId: string; origin: string }) {
           );
         }}
       >
-        <label htmlFor="agent-key-name" className="flex flex-1 flex-col gap-1.5 text-sm text-text">
-          New key name
+        <label htmlFor="agent-key-name" className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="field-label">New key name</span>
           <input
             id="agent-key-name"
             className={inputClass}
@@ -792,24 +805,26 @@ function KeysSection({ agentId, origin }: { agentId: string; origin: string }) {
             }}
           />
         </label>
-        <button type="submit" className={quietButton}>
+        <button type="submit" className={`${secondaryButton} self-start sm:self-auto`}>
           Create key
         </button>
       </form>
       {fresh === null ? null : (
-        <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3">
-          <p className="text-sm text-warning">Copy this key now. It is shown once.</p>
+        <div className="flex flex-col gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3">
+          <p className="text-sm font-medium text-warning">Copy this key now. It is shown once.</p>
           <CopyField id="agent-key-value" label="API key" value={fresh} />
         </div>
       )}
       <NoticeLine notice={notice} />
       {state.kind === "ready" && state.value.length > 0 ? (
-        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+        <ul className="card flex flex-col divide-y divide-border">
           {state.value.map((key: ApiKey) => (
             <li key={key.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-              <span className="min-w-0 flex-1 truncate text-sm text-text">{key.name}</span>
-              <span className="font-mono text-2xs text-text-subtle">{key.prefix}…</span>
-              <span className="font-mono text-2xs text-text-subtle">
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">
+                {key.name}
+              </span>
+              <code className="text-xs text-text-subtle">{key.prefix}…</code>
+              <span className="text-xs text-text-subtle tabular">
                 {key.revokedAt !== null
                   ? "revoked"
                   : key.lastUsedAt === null
@@ -819,7 +834,7 @@ function KeysSection({ agentId, origin }: { agentId: string; origin: string }) {
               {key.revokedAt === null ? (
                 <button
                   type="button"
-                  className="text-xs text-text-muted hover:text-danger"
+                  className="btn btn-danger-ghost btn-xs"
                   onClick={() => {
                     void agentApi.revokeKey(agentId, key.id).then(refresh, (error: unknown) => {
                       setNotice({
@@ -859,10 +874,10 @@ export function SharePanel({
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <section className="flex flex-col gap-3" aria-labelledby="share-public">
-        <h3 id="share-public" className="text-md font-medium text-text">
+        <h3 id="share-public" className="font-serif text-xl tracking-heading text-text">
           Public access
         </h3>
-        <p className="text-sm text-text-muted">
+        <p className="text-sm text-pretty text-text-muted">
           {shared
             ? "Anyone with the link or the embed can talk to this agent. Runs use your workspace, your model choice and your keys, which never leave the server. Tools that change things are never offered to the public."
             : "Only you can talk to this agent. Turn public access on to use the link and the embed."}
@@ -870,7 +885,7 @@ export function SharePanel({
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            className={shared ? quietButton : primaryButton}
+            className={shared ? secondaryButton : primaryButton}
             disabled={saving}
             onClick={() => {
               setSaving(true);
@@ -899,7 +914,7 @@ export function SharePanel({
       </section>
       {shared ? (
         <section className="flex flex-col gap-4" aria-labelledby="share-embed">
-          <h3 id="share-embed" className="text-md font-medium text-text">
+          <h3 id="share-embed" className="font-serif text-xl tracking-heading text-text">
             Link and embed
           </h3>
           <CopyField
@@ -908,8 +923,8 @@ export function SharePanel({
             value={agentShareUrl(origin, agentId)}
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label htmlFor="embed-theme" className="flex flex-col gap-1.5 text-sm text-text">
-              Theme
+            <label htmlFor="embed-theme" className="flex min-w-0 flex-col gap-1.5">
+              <span className="field-label">Theme</span>
               <select
                 id="embed-theme"
                 className={inputClass}
@@ -925,8 +940,8 @@ export function SharePanel({
                 <option value="dark">Dark</option>
               </select>
             </label>
-            <label htmlFor="embed-position" className="flex flex-col gap-1.5 text-sm text-text">
-              Position
+            <label htmlFor="embed-position" className="flex min-w-0 flex-col gap-1.5">
+              <span className="field-label">Position</span>
               <select
                 id="embed-position"
                 className={inputClass}
@@ -940,8 +955,8 @@ export function SharePanel({
                 <option value="left">Bottom left</option>
               </select>
             </label>
-            <label htmlFor="embed-accent" className="flex flex-col gap-1.5 text-sm text-text">
-              Accent colour
+            <label htmlFor="embed-accent" className="flex min-w-0 flex-col gap-1.5">
+              <span className="field-label">Accent colour</span>
               <input
                 id="embed-accent"
                 className={inputClass}
@@ -961,7 +976,7 @@ export function SharePanel({
             label="Embed snippet: paste before </body> on any site"
             value={agentEmbedSnippet(origin, agentId, look)}
           />
-          <p className="text-xs text-text-subtle">
+          <p className="field-hint text-pretty">
             Works on plain HTML, React and Next.js (in a Script tag or the root layout), WordPress
             (a Custom HTML block or footer code), Shopify (theme.liquid), Webflow (custom code in
             the footer). The chat carries the agent&apos;s identity, model, knowledge and memory.
@@ -969,7 +984,7 @@ export function SharePanel({
         </section>
       ) : null}
       <section className="flex flex-col gap-4" aria-labelledby="share-api">
-        <h3 id="share-api" className="text-md font-medium text-text">
+        <h3 id="share-api" className="font-serif text-xl tracking-heading text-text">
           API
         </h3>
         <KeysSection agentId={agentId} origin={origin} />
@@ -981,7 +996,7 @@ export function SharePanel({
 export function ExportPanel({ agentId, slug }: { agentId: string; slug: string }) {
   return (
     <div className="flex max-w-2xl flex-col gap-4">
-      <p className="text-sm text-text-muted">
+      <p className="text-sm text-pretty text-text-muted">
         One JSON file with a schema version: the identity, work field, instructions, knowledge (text
         and the extracted text of files, with where each came from), memory settings, model choice,
         tools and triggers. Keys are never exported: on import the agent uses a key of the same

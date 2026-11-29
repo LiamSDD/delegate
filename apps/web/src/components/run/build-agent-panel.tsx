@@ -8,7 +8,7 @@ import type { RunEvent } from "@delegate/runtime";
 import { buildAgentDeliverables } from "@/lib/runs/build-agent";
 
 import { AssistantCard, EvalResults, GapsList } from "../agents/deliverables";
-import { Eyebrow } from "./primitives";
+import { emptyCard, panelTitle } from "./primitives";
 
 export function BuildAgentPanel({
   events,
@@ -21,14 +21,14 @@ export function BuildAgentPanel({
   const { assistant, evals, gaps, invalid } = deliverables;
 
   return (
-    <section aria-labelledby="build-heading" className="flex flex-col gap-5">
-      <h2 id="build-heading">
-        <Eyebrow>Assistant</Eyebrow>
+    <section aria-labelledby="build-heading" className="flex flex-col gap-6">
+      <h2 id="build-heading" className={panelTitle}>
+        Assistant
       </h2>
       {invalid.length === 0 ? null : (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-danger/40 bg-danger-soft/40 px-3 py-2.5 text-sm"
+          className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm"
         >
           <FileWarning className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
           <p className="text-text">
@@ -38,25 +38,27 @@ export function BuildAgentPanel({
         </div>
       )}
       {assistant === null ? (
-        <div className="flex flex-col gap-3 rounded-lg border border-dashed border-border px-4 py-6 text-sm text-text-muted">
-          {running
-            ? "The site is crawled within its robots.txt, chunked and indexed; the assistant card appears once it is designed."
-            : "This run produced no assistant."}
+        <div className={emptyCard}>
+          <p>
+            {running
+              ? "The site is crawled within its robots.txt, chunked and indexed; the assistant card appears once it is designed."
+              : "This run produced no assistant."}
+          </p>
           {running ? (
             <div aria-hidden="true" className="flex flex-col gap-2">
-              <span className="h-28 rounded-lg bg-surface-2 motion-safe:animate-pulse" />
+              <span className="skeleton h-28 rounded-lg" />
             </div>
           ) : null}
         </div>
       ) : (
         <AssistantCard assistant={assistant} passRate={evals?.passRate} />
       )}
-      <div className="flex flex-col gap-2">
-        <Eyebrow>Evals</Eyebrow>
+      <div className="flex flex-col gap-3">
+        <h3 className={panelTitle}>Evals</h3>
         <EvalResults evals={evals} running={running} />
       </div>
-      <div className="flex flex-col gap-2">
-        <Eyebrow>Gaps found</Eyebrow>
+      <div className="flex flex-col gap-3">
+        <h3 className={panelTitle}>Gaps found</h3>
         <GapsList gaps={gaps} running={running} />
       </div>
     </section>

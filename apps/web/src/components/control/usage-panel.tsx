@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { rowHeaderTable } from "@/components/evals/parts";
 import { missionLabel } from "@/lib/m2-contract";
 import { cn } from "@/lib/utils";
 import { VERCEL_SANDBOX_HOBBY, type WorkspaceUsage } from "@/server/control/usage";
@@ -19,13 +20,10 @@ function Tile({
   className?: string;
 }) {
   return (
-    <div
-      data-usage={label}
-      className={cn("flex min-w-0 flex-col gap-3 bg-surface px-4 py-4", className)}
-    >
+    <div data-usage={label} className={cn("flex min-w-0 flex-col gap-3 bg-surface p-4", className)}>
       <div className="flex flex-col gap-0.5">
         <h3 className="text-sm font-medium text-text">{label}</h3>
-        <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">{window}</p>
+        <p className="text-xs text-text-subtle">{window}</p>
       </div>
       {children}
     </div>
@@ -35,7 +33,7 @@ function Tile({
 function Figure({ value, unit }: { value: string; unit: string }) {
   return (
     <p className="flex flex-wrap items-baseline gap-x-2">
-      <span className="font-mono text-xl text-text tabular">{value}</span>
+      <span className="text-xl font-medium text-text tabular">{value}</span>
       <span className="text-sm text-text-muted">{unit}</span>
     </p>
   );
@@ -54,39 +52,29 @@ function MissionTokens({ usage }: { usage: WorkspaceUsage }) {
       </Note>
     );
   return (
-    <div className="-mx-4 overflow-x-auto px-4">
-      <table className="w-full min-w-0 border-collapse text-left text-sm">
+    <div className="overflow-x-auto rounded-md border border-border">
+      <table className={rowHeaderTable}>
         <thead>
-          <tr className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-            <th scope="col" className="py-1.5 pr-3 font-normal">
-              Mission
-            </th>
-            <th scope="col" className="py-1.5 pr-3 text-right font-normal">
+          <tr>
+            <th scope="col">Mission</th>
+            <th scope="col" className="text-right">
               Runs
             </th>
-            <th scope="col" className="py-1.5 pr-3 text-right font-normal">
+            <th scope="col" className="text-right">
               Tokens in
             </th>
-            <th scope="col" className="py-1.5 text-right font-normal">
+            <th scope="col" className="text-right">
               Tokens out
             </th>
           </tr>
         </thead>
         <tbody>
           {usage.missions.map((row) => (
-            <tr key={row.mission} className="border-t border-border">
-              <th scope="row" className="py-2 pr-3 font-normal break-words text-text">
-                {missionLabel(row.mission)}
-              </th>
-              <td className="py-2 pr-3 text-right font-mono text-text tabular">
-                {formatCount(row.runs)}
-              </td>
-              <td className="py-2 pr-3 text-right font-mono text-text tabular">
-                {formatCount(row.inputTokens)}
-              </td>
-              <td className="py-2 text-right font-mono text-text tabular">
-                {formatCount(row.outputTokens)}
-              </td>
+            <tr key={row.mission}>
+              <th scope="row">{missionLabel(row.mission)}</th>
+              <td className="text-right tabular">{formatCount(row.runs)}</td>
+              <td className="text-right tabular">{formatCount(row.inputTokens)}</td>
+              <td className="text-right tabular">{formatCount(row.outputTokens)}</td>
             </tr>
           ))}
         </tbody>
@@ -104,7 +92,7 @@ export function UsagePanel({ usage }: { usage: WorkspaceUsage }) {
   );
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border shadow-sm md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-2">
         <Tile label="Runs started" window="Last 60 minutes, and today (UTC)">
           <Figure value={formatCount(quota.lastHour)} unit="runs started in the last 60 minutes" />
           <Note>
@@ -141,12 +129,10 @@ export function UsagePanel({ usage }: { usage: WorkspaceUsage }) {
                     key={row.reason}
                     className="flex items-baseline justify-between gap-4 border-t border-border pt-1 text-sm"
                   >
-                    <span className="min-w-0 font-mono break-all text-text-muted">
+                    <span className="min-w-0 font-mono text-xs break-all text-text-muted">
                       {row.reason}
                     </span>
-                    <span className="shrink-0 font-mono text-text tabular">
-                      {formatCount(row.count)}
-                    </span>
+                    <span className="shrink-0 text-text tabular">{formatCount(row.count)}</span>
                   </li>
                 ))}
               </ul>
@@ -192,7 +178,7 @@ export function UsagePanel({ usage }: { usage: WorkspaceUsage }) {
           </Note>
         </Tile>
       </div>
-      <p className="text-sm text-text-subtle">
+      <p className="text-xs text-text-subtle">
         Every figure is summed from this workspace&apos;s run log at {utcDateTime.format(usage.now)}{" "}
         UTC. Nothing here is estimated.
       </p>

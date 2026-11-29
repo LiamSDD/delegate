@@ -33,8 +33,12 @@ export function TriggerEditor({
   };
   const prefix = `triggers.${String(scheduleIndex)}`;
   return (
-    <div className="flex flex-col gap-5">
-      {available ? null : <p className="text-sm text-text-muted">{BUILDER_COPY.triggersOff}</p>}
+    <div className="flex flex-col gap-4">
+      {available ? null : (
+        <p className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-pretty text-text-muted">
+          {BUILDER_COPY.triggersOff}
+        </p>
+      )}
       <Check
         id="trigger-manual"
         label="When someone messages it"
@@ -61,15 +65,15 @@ export function TriggerEditor({
           }}
         />
         {schedule === undefined ? null : (
-          <div className="ml-7 grid max-w-md grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="ml-6 grid max-w-md grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="schedule-time" className="text-sm text-text">
+              <label htmlFor="schedule-time" className="field-label">
                 Time
               </label>
               <input
                 id="schedule-time"
                 type="time"
-                className={`${inputClass} font-mono`}
+                className={`${inputClass} tabular`}
                 value={schedule.time}
                 aria-invalid={errors[`${prefix}.time`] !== undefined}
                 aria-describedby="schedule-time-error"
@@ -80,12 +84,12 @@ export function TriggerEditor({
               <FieldError id="schedule-time-error" message={errors[`${prefix}.time`]} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="schedule-zone" className="text-sm text-text">
+              <label htmlFor="schedule-zone" className="field-label">
                 Time zone
               </label>
               <input
                 id="schedule-zone"
-                className={`${inputClass} font-mono`}
+                className={inputClass}
                 value={schedule.timezone}
                 aria-invalid={errors[`${prefix}.timezone`] !== undefined}
                 aria-describedby="schedule-zone-error"
@@ -112,7 +116,7 @@ export function TriggerEditor({
             );
           }}
         />
-        {has("webhook") && webhook !== undefined ? <div className="ml-7">{webhook}</div> : null}
+        {has("webhook") && webhook !== undefined ? <div className="ml-6">{webhook}</div> : null}
       </div>
       <Check
         id="trigger-a2a"

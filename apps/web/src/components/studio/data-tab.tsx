@@ -1,7 +1,7 @@
 "use client";
 
 import { STUDIO_COPY, STUDIO_LIMITS, type Dataset, type VersionView } from "@delegate/studio";
-import { RefreshCw, Upload } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 
 import type { StudioClient } from "@/lib/studio/api-client";
@@ -9,7 +9,6 @@ import { formatBytes } from "@/lib/studio/labels";
 import { errorNotice, type Notice } from "@/lib/studio/notices";
 import type { ChangeGate } from "@/lib/studio/workbench-model";
 
-import { Chip, Eyebrow, primaryButton } from "../run/primitives";
 import { CsvButton, CsvPreviewCard, useCsvPick } from "./csv-preview";
 import { DatabasePanel } from "./database-panel";
 import { StudioNotice } from "./notice";
@@ -54,40 +53,45 @@ export function DataTab({
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      <section aria-labelledby="data-bound" className="flex flex-col gap-2">
-        <h3 id="data-bound">
-          <Eyebrow>
-            Datasets in this version · {datasets.length} of {STUDIO_LIMITS.datasets}
-          </Eyebrow>
+    <div className="flex min-w-0 flex-col gap-6">
+      <section aria-labelledby="data-bound" className="flex min-w-0 flex-col gap-3">
+        <h3 id="data-bound" className="text-sm font-medium text-text">
+          Datasets in this version{" "}
+          <span className="font-normal text-text-subtle tabular">
+            · {datasets.length} of {STUDIO_LIMITS.datasets}
+          </span>
         </h3>
         {datasets.length === 0 && pending.length === 0 ? (
-          <p className="text-sm text-text-muted">
+          <p className="rounded-lg border border-dashed border-border p-4 text-sm text-text-muted text-pretty">
             No dataset is bound. Charts and tables read from one you upload here.
           </p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex min-w-0 flex-col gap-2">
             {[
               ...datasets.map((d) => ({ dataset: d, unsaved: false })),
               ...pending.map((d) => ({ dataset: d, unsaved: true })),
             ].map(({ dataset, unsaved }) => (
               <li
                 key={`${dataset.id}-${String(unsaved)}`}
-                className="flex flex-col gap-1.5 rounded-lg border border-border px-3 py-2.5"
+                className="card flex min-w-0 flex-col gap-2 p-3"
               >
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  {dataset.name}
-                  {unsaved ? <Chip tone="warning">unsaved</Chip> : null}
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium text-text">
+                    <span className="min-w-0 break-words">{dataset.name}</span>
+                    {unsaved ? <span className="badge badge-warning">unsaved</span> : null}
+                  </span>
+                  <span className="text-xs text-text-subtle tabular">
+                    {dataset.rows.toLocaleString("en-GB")} rows · {dataset.columns.length} columns ·{" "}
+                    {formatBytes(dataset.bytes)}
+                  </span>
                 </span>
-                <span className="font-mono text-2xs text-text-subtle tabular">
-                  {dataset.rows.toLocaleString("en-GB")} rows · {dataset.columns.length} columns ·{" "}
-                  {formatBytes(dataset.bytes)}
-                </span>
-                <span className="flex flex-wrap gap-1">
+                <span className="flex min-w-0 flex-wrap gap-1">
                   {dataset.columns.map((column) => (
-                    <Chip key={column.id}>
-                      {column.label} · {column.type}
-                    </Chip>
+                    <span key={column.id} className="badge max-w-full">
+                      <span className="truncate">
+                        {column.label} · {column.type}
+                      </span>
+                    </span>
                   ))}
                 </span>
               </li>
@@ -95,14 +99,18 @@ export function DataTab({
           </ul>
         )}
       </section>
-      <section aria-labelledby="data-upload" className="flex flex-col gap-3">
-        <h3 id="data-upload">
-          <Eyebrow>Upload a CSV</Eyebrow>
-        </h3>
-        <p className="text-xs text-text-muted text-pretty">{STUDIO_COPY.datasetRules}</p>
-        {gate.reason === null ? null : <p className="text-xs text-text-muted">{gate.reason}</p>}
+      <section aria-labelledby="data-upload" className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h3 id="data-upload" className="text-sm font-medium text-text">
+            Upload a CSV
+          </h3>
+          <p className="text-xs text-text-muted text-pretty">{STUDIO_COPY.datasetRules}</p>
+        </div>
+        {gate.reason === null ? null : (
+          <p className="text-xs text-text-muted text-pretty">{gate.reason}</p>
+        )}
         {full ? (
-          <p className="text-xs text-text-muted">
+          <p className="text-xs text-text-muted text-pretty">
             This version already holds {STUDIO_LIMITS.datasets} datasets, the most a project can
             bind.
           </p>
@@ -117,12 +125,15 @@ export function DataTab({
             }}
           />
           {csv.state.kind === "ready" ? (
-            <button type="button" className={primaryButton} onClick={upload} disabled={disabled}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={upload}
+              disabled={disabled}
+            >
               {uploading ? (
-                <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-              ) : (
-                <Upload className="size-3.5" aria-hidden="true" />
-              )}
+                <RefreshCw className="motion-safe:animate-spin" aria-hidden="true" />
+              ) : null}
               {uploading ? "Uploading…" : "Upload and bind"}
             </button>
           ) : null}
@@ -133,14 +144,14 @@ export function DataTab({
             {notice.body}
           </StudioNotice>
         )}
-        <p className="text-xs text-text-subtle">
+        <p className="field-hint text-pretty">
           Binding adds the dataset to your unsaved changes; Save makes it a version.
         </p>
       </section>
       {database ? (
         <section
           aria-labelledby="data-project-database"
-          className="flex min-w-0 flex-col gap-4 border-t border-border pt-5"
+          className="flex min-w-0 flex-col gap-4 border-t border-border pt-6"
         >
           <div className="flex flex-col gap-1">
             <h3 id="data-project-database" className="text-sm font-medium text-text">

@@ -17,7 +17,7 @@ import {
 import type { BriefArtifact } from "@/lib/runs/run-view";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, Eyebrow } from "./primitives";
+import { actionButton, Chip, emptyCard, errorCard, panelMeta, panelTitle } from "./primitives";
 
 function Citations({
   citations,
@@ -78,7 +78,7 @@ export function CitationMarker({ target }: { target: CitationTarget }) {
           if (event.key === "Escape") setOpen(false);
         }}
         className={cn(
-          "ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-xs px-1 font-mono text-2xs leading-none tabular transition-colors",
+          "ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-xs px-1 text-2xs leading-none font-medium tabular transition-colors",
           target.source === null
             ? "bg-danger-soft text-danger"
             : "bg-accent-soft text-accent hover:bg-accent hover:text-accent-fg",
@@ -92,9 +92,9 @@ export function CitationMarker({ target }: { target: CitationTarget }) {
         id={id}
         style={placement.style}
         className={cn(
-          "absolute left-1/2 z-40 w-72 max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col gap-1 rounded-lg border border-border-strong bg-surface p-3 text-left align-baseline font-sans text-xs leading-4 shadow-lg",
+          "popover absolute left-1/2 z-40 w-72 max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col gap-1.5 p-3 text-left align-baseline font-sans text-xs font-normal",
           placement.side === "top" ? "bottom-full mb-1.5" : "top-full mt-1.5",
-          open ? "flex" : "hidden",
+          open ? "flex animate-pop-in" : "hidden",
         )}
       >
         {target.source === null ? (
@@ -107,13 +107,15 @@ export function CitationMarker({ target }: { target: CitationTarget }) {
             <span className="font-medium text-text">
               {target.source.title || target.source.url}
             </span>
-            <span className="font-mono text-2xs text-text-muted">
+            <span className="truncate text-2xs text-text-subtle">
               {target.host ?? target.source.url}
             </span>
             {quote === undefined ? (
               <span className="text-text-subtle">No quoted span recorded.</span>
             ) : (
-              <span className="border-l-2 border-accent pl-2 text-text-muted">“{quote}”</span>
+              <span className="border-l-2 border-border-strong pl-2 text-text-muted">
+                “{quote}”
+              </span>
             )}
           </>
         )}
@@ -144,7 +146,7 @@ function Exports({
 }) {
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
         className={actionButton}
@@ -208,14 +210,12 @@ export function BriefPanel({
 
   return (
     <section aria-labelledby="brief-heading" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <h2 id="brief-heading">
-            <Eyebrow>Brief</Eyebrow>
+          <h2 id="brief-heading" className={panelTitle}>
+            Brief
           </h2>
-          {artifact === null ? null : (
-            <span className="font-mono text-2xs text-text-subtle">v{artifact.version}</span>
-          )}
+          {artifact === null ? null : <span className={panelMeta}>v{artifact.version}</span>}
         </div>
         {brief === null ? null : (
           <Exports brief={brief} heading={heading} fileStem={`xray-${target ?? "brief"}`} />
@@ -223,16 +223,23 @@ export function BriefPanel({
       </div>
 
       {artifact === null || artifact.content === null ? (
-        <div className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-text-muted">
-          {running
-            ? "The brief renders here section by section as the editor writes it."
-            : "This run produced no brief."}
+        <div className={emptyCard}>
+          <p>
+            {running
+              ? "The brief renders here section by section as the editor writes it."
+              : "This run produced no brief."}
+          </p>
+          {running ? (
+            <div aria-hidden="true" className="flex flex-col gap-2">
+              <span className="skeleton h-6 w-2/3" />
+              <span className="skeleton h-3 w-11/12" />
+              <span className="skeleton h-3 w-4/5" />
+              <span className="skeleton h-3 w-5/6" />
+            </div>
+          ) : null}
         </div>
       ) : parsed?.ok === false ? (
-        <div
-          role="alert"
-          className="flex flex-col gap-2 rounded-lg border border-danger/40 bg-danger-soft/40 p-4"
-        >
+        <div role="alert" className={errorCard}>
           <p className="flex items-center gap-2 text-sm font-medium text-danger">
             <FileWarning className="size-4" aria-hidden="true" />
             Unexpected artifact shape
@@ -241,16 +248,18 @@ export function BriefPanel({
             Version {artifact.contentVersion ?? artifact.version} of “{artifact.title}” does not
             match the brief schema, so it is not rendered. Nothing was guessed.
           </p>
-          <ul className="font-mono text-2xs text-text-muted">
+          <ul className="font-mono text-2xs break-words text-text-muted">
             {parsed.issues.map((issue) => (
               <li key={issue}>{issue}</li>
             ))}
           </ul>
         </div>
       ) : brief === null ? null : (
-        <article className="flex flex-col gap-6">
-          <div className="flex flex-col gap-1">
-            <h3 className="font-serif text-xl tracking-display text-text">{artifact.title}</h3>
+        <article className="card flex flex-col gap-6 p-4 sm:p-6">
+          <div className="flex flex-col gap-2">
+            <h3 className="font-serif text-xl tracking-heading text-balance text-text">
+              {artifact.title}
+            </h3>
             {brief.company.oneLiner === null ? null : (
               <p className="text-sm leading-6 text-text-muted">
                 {brief.company.oneLiner.text}
@@ -270,9 +279,9 @@ export function BriefPanel({
               </h4>
               {section === null ? (
                 running ? (
-                  <div aria-hidden="true" className="flex flex-col gap-1.5">
-                    <span className="h-3 w-11/12 rounded-sm bg-surface-2 motion-safe:animate-pulse" />
-                    <span className="h-3 w-2/3 rounded-sm bg-surface-2 motion-safe:animate-pulse" />
+                  <div aria-hidden="true" className="flex flex-col gap-2 py-1">
+                    <span className="skeleton h-3 w-11/12" />
+                    <span className="skeleton h-3 w-2/3" />
                   </div>
                 ) : (
                   <p className="text-sm text-text-subtle">Not covered in this run.</p>
@@ -290,10 +299,8 @@ export function BriefPanel({
                   ))}
                 </ul>
               ) : (
-                <div className="flex flex-col gap-1 rounded-md border border-border bg-surface-2/60 px-3 py-2">
-                  <Chip tone="neutral" className="w-fit">
-                    Insufficient evidence
-                  </Chip>
+                <div className="flex flex-col items-start gap-1.5 rounded-md bg-surface-2 px-3 py-2">
+                  <Chip>Insufficient evidence</Chip>
                   <p className="text-sm text-text-muted">{section.note}</p>
                 </div>
               )}
@@ -305,7 +312,9 @@ export function BriefPanel({
           >
             <h4 id="brief-sources" className="text-sm font-medium text-text">
               Sources{" "}
-              <span className="font-mono text-2xs text-text-subtle">{brief.sources.length}</span>
+              <span className="text-xs font-normal text-text-subtle tabular">
+                {brief.sources.length}
+              </span>
             </h4>
             {brief.sources.length === 0 ? (
               <p className="text-sm text-text-subtle">No sources recorded yet.</p>
@@ -315,19 +324,19 @@ export function BriefPanel({
                   const number = index.get(source.sourceId)?.number;
                   return (
                     <li key={source.sourceId} className="flex gap-2 text-sm">
-                      <span className="w-5 shrink-0 font-mono text-2xs leading-5 text-text-subtle tabular">
+                      <span className="w-5 shrink-0 text-xs leading-5 text-text-subtle tabular">
                         {number ?? "–"}
                       </span>
-                      <span className="flex min-w-0 flex-col">
+                      <span className="flex min-w-0 flex-col gap-0.5">
                         <a
                           href={source.url}
                           target="_blank"
                           rel="noopener noreferrer nofollow"
-                          className="truncate text-text underline decoration-border-strong underline-offset-4 hover:text-accent hover:decoration-accent"
+                          className="link truncate"
                         >
                           {source.title || source.url}
                         </a>
-                        <span className="font-mono text-2xs text-text-subtle">
+                        <span className="text-xs text-text-subtle">
                           {source.kind} · fetched {new Date(source.fetchedAt).toLocaleString()}
                         </span>
                       </span>

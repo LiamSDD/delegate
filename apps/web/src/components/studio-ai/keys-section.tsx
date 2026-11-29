@@ -6,13 +6,13 @@ import {
   EXPORT_AI_CONFIG_PATH,
   type AiKeyRecord,
 } from "@delegate/studio";
-import { Copy, Download, KeyRound } from "lucide-react";
+import { Copy } from "lucide-react";
 import { useState } from "react";
 
 import type { AiKeyCreated } from "@/server/studio/ai/views";
 
 import { createKey, revokeKey } from "./client";
-import { buttonClass, fieldClass, labelClass, Notice, primaryClass, quietClass } from "./ui";
+import { buttonClass, fieldClass, Notice, primaryClass, quietClass } from "./ui";
 
 export function formatDay(iso: string | null): string {
   if (iso === null) return "No expiry";
@@ -56,7 +56,7 @@ export function CreatedKey({ created, onDone }: { created: AiKeyCreated; onDone:
         {formatDay(created.key.expiresAt)}. {created.followsHead}
       </p>
       <div className="flex items-center gap-2">
-        <code className="min-w-0 flex-1 truncate rounded-md border border-border bg-surface px-2 py-1.5 font-mono text-xs text-text">
+        <code className="flex h-8 min-w-0 flex-1 items-center truncate rounded-md border border-border bg-surface px-2 font-mono text-xs text-text">
           {created.secret}
         </code>
         <button
@@ -76,10 +76,10 @@ export function CreatedKey({ created, onDone }: { created: AiKeyCreated; onDone:
         </Notice>
       ) : (
         <div className="flex flex-col gap-1.5">
-          <p className={labelClass}>
+          <p className="text-xs text-text-muted">
             {EXPORT_AI_CONFIG_PATH}, next to index.html in the exported site
           </p>
-          <pre className="overflow-x-auto rounded-md border border-border bg-surface p-2 font-mono text-2xs text-text">
+          <pre className="overflow-x-auto rounded-md border border-border bg-surface p-3 font-mono text-xs text-text">
             {file}
           </pre>
           <div className="flex gap-2">
@@ -90,7 +90,6 @@ export function CreatedKey({ created, onDone }: { created: AiKeyCreated; onDone:
                 download(EXPORT_AI_CONFIG_PATH, file);
               }}
             >
-              <Download className="size-3.5" aria-hidden="true" />
               Download
             </button>
             <button
@@ -187,20 +186,15 @@ export function KeysSection({
         />
       )}
       {keys.length === 0 ? null : (
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface">
+        <ul className="card flex flex-col divide-y divide-border">
           {keys.map((key) => {
             const status = keyStatus(key, now);
             return (
               <li key={key.id} className="flex items-start justify-between gap-3 px-3 py-2">
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="flex items-center gap-1.5 font-mono text-xs text-text">
-                    <KeyRound className="size-3 text-text-subtle" aria-hidden="true" />
-                    {key.prefix}…
-                  </span>
-                  <span className="truncate text-2xs text-text-muted">
-                    {key.origins.join(", ")}
-                  </span>
-                  <span className="text-2xs text-text-subtle">
+                  <span className="font-mono text-xs text-text">{key.prefix}…</span>
+                  <span className="truncate text-xs text-text-muted">{key.origins.join(", ")}</span>
+                  <span className="text-xs text-text-subtle">
                     {status === "live"
                       ? key.expiresAt === null
                         ? "No expiry"
@@ -228,14 +222,14 @@ export function KeysSection({
       )}
       {creating ? (
         <form
-          className="flex flex-col gap-2 rounded-lg border border-border bg-surface-2 p-3"
+          className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-3"
           aria-label="Create a publishable key"
           onSubmit={(event) => {
             event.preventDefault();
             void submit();
           }}
         >
-          <p className="text-xs text-text-muted">
+          <p className="field-label">
             Sites that may use the key (https, up to {AI_KEY_MAX_ORIGINS})
           </p>
           {origins.map((origin, index) => (
@@ -253,10 +247,10 @@ export function KeysSection({
               }}
             />
           ))}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
-              className={quietClass}
+              className={`${quietClass} -ml-2`}
               disabled={origins.length >= AI_KEY_MAX_ORIGINS}
               onClick={() => {
                 setOrigins((current) => [...current, ""]);
@@ -290,12 +284,14 @@ export function KeysSection({
             setCreating(true);
           }}
         >
-          <KeyRound className="size-3.5" aria-hidden="true" />
           {live >= keyLimit ? `${String(keyLimit)} live keys: revoke one first` : "Create a key"}
         </button>
       )}
       {error === null ? null : (
-        <p role="alert" className="text-xs text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {error}
         </p>
       )}

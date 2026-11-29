@@ -6,7 +6,7 @@ import {
   type IntegrationView,
   type ProjectSecretView,
 } from "@delegate/studio";
-import { ChevronDown, ExternalLink, Plug, RefreshCw } from "lucide-react";
+import { ChevronDown, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import {
@@ -22,8 +22,7 @@ import {
 import { relativeTime } from "@/lib/studio/labels";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, Eyebrow, primaryButton, useNow } from "../run/primitives";
-import { fieldClass, labelClass } from "../studio-ai/ui";
+import { useNow } from "../run/primitives";
 import { ConfirmAction, localError, RequestError } from "./database-panel";
 import { StudioNotice } from "./notice";
 
@@ -106,9 +105,14 @@ export function IntegrationsPanel({ projectId }: { projectId: string }) {
 
   if (state.kind === "loading")
     return (
-      <p role="status" className="text-sm text-text-muted">
-        {INTEGRATIONS_COPY.loading}
-      </p>
+      <div role="status" aria-busy="true" className="flex flex-col gap-3">
+        <p className="sr-only">{INTEGRATIONS_COPY.loading}</p>
+        <div className="skeleton h-5 w-40" />
+        <div className="skeleton h-4 w-3/4" />
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="skeleton h-16 rounded-lg" />
+        ))}
+      </div>
     );
 
   if (state.kind === "error") {
@@ -119,17 +123,16 @@ export function IntegrationsPanel({ projectId }: { projectId: string }) {
         </StudioNotice>
       );
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <RequestError error={state.error} title="Integrations could not be loaded" />
         <button
           type="button"
-          className={cn(actionButton, "self-start")}
+          className="btn btn-secondary btn-sm self-start"
           onClick={() => {
             setState({ kind: "loading" });
             setAttempt((count) => count + 1);
           }}
         >
-          <RefreshCw className="size-3.5" aria-hidden="true" />
           Try again
         </button>
       </div>
@@ -138,7 +141,7 @@ export function IntegrationsPanel({ projectId }: { projectId: string }) {
 
   const { overview } = state;
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-6">
       {overview.encryption ? null : (
         <StudioNotice role="status" tone="warning" title={INTEGRATIONS_COPY.encryptionTitle}>
           {INTEGRATIONS_COPY.encryptionOff}
@@ -148,13 +151,17 @@ export function IntegrationsPanel({ projectId }: { projectId: string }) {
         <RequestError error={state.refreshError} title="The latest state could not be loaded" />
       )}
       <section aria-labelledby="integrations-services" className="flex min-w-0 flex-col gap-3">
-        <h3 id="integrations-services">
-          <Eyebrow>
-            Services · {overview.integrations.length} of {overview.catalogue.length} connected
-          </Eyebrow>
-        </h3>
-        <p className="text-xs text-text-muted text-pretty">{INTEGRATIONS_COPY.intro}</p>
-        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+        <div className="flex flex-col gap-1">
+          <h3 id="integrations-services" className="text-sm font-medium text-text">
+            Services
+            <span className="font-normal text-text-subtle tabular">
+              {" "}
+              · {overview.integrations.length} of {overview.catalogue.length} connected
+            </span>
+          </h3>
+          <p className="field-hint text-pretty">{INTEGRATIONS_COPY.intro}</p>
+        </div>
+        <ul className="flex flex-col gap-2">
           {overview.catalogue.map((entry) => (
             <IntegrationRow
               key={entry.kind}
@@ -184,12 +191,12 @@ export function IntegrationsPanel({ projectId }: { projectId: string }) {
 }
 
 function statusChip(connected: IntegrationView | null) {
-  if (connected === null) return <Chip>not connected</Chip>;
-  if (connected.lastTest === null) return <Chip tone="accent">connected</Chip>;
+  if (connected === null) return <span className="badge">not connected</span>;
+  if (connected.lastTest === null) return <span className="badge badge-accent">connected</span>;
   return connected.lastTest.ok ? (
-    <Chip tone="success">connected · test passed</Chip>
+    <span className="badge badge-success">connected · test passed</span>
   ) : (
-    <Chip tone="warning">connected · test failed</Chip>
+    <span className="badge badge-warning">connected · test failed</span>
   );
 }
 
@@ -254,16 +261,19 @@ function IntegrationRow({
   const settings = Object.entries(connected?.settings ?? {});
 
   return (
-    <li className="min-w-0">
+    <li className="card min-w-0">
       <h4>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={`${id}-body`}
           onClick={onToggle}
-          className="flex w-full items-start gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className={cn(
+            "flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-surface-2",
+            open ? "rounded-t-lg" : "rounded-lg",
+          )}
         >
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium text-text">{entry.name}</span>
               {statusChip(connected)}
@@ -282,41 +292,49 @@ function IntegrationRow({
       <div
         id={`${id}-body`}
         hidden={!open}
-        className="flex min-w-0 flex-col gap-3 border-t border-border bg-bg/40 px-3 py-3"
+        className="flex min-w-0 flex-col gap-4 border-t border-border p-4"
       >
         {open ? (
           <>
             {connected === null ? null : (
-              <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex min-w-0 flex-col gap-3">
                 {saved.length === 0 && settings.length === 0 ? null : (
-                  <dl className="flex flex-col gap-1 text-xs">
+                  <dl className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface-2 font-mono text-xs">
                     {saved.map((secret) => (
-                      <div key={secret.name} className="flex flex-wrap items-baseline gap-x-2">
-                        <dt className="font-mono text-text">{secret.name}</dt>
-                        <dd className="font-mono text-text-subtle">{secret.hint}</dd>
+                      <div
+                        key={secret.name}
+                        className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 px-3 py-1.5"
+                      >
+                        <dt className="min-w-0 break-all text-text">{secret.name}</dt>
+                        <dd className="text-text-subtle">{secret.hint}</dd>
                       </div>
                     ))}
                     {settings
                       .filter(([name]) => !saved.some((secret) => secret.name === name))
                       .map(([name, value]) => (
-                        <div key={name} className="flex flex-wrap items-baseline gap-x-2">
-                          <dt className="font-mono text-text">{name}</dt>
-                          <dd className="break-all text-text-muted">{value}</dd>
+                        <div
+                          key={name}
+                          className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 px-3 py-1.5"
+                        >
+                          <dt className="min-w-0 break-all text-text">{name}</dt>
+                          <dd className="min-w-0 break-all text-text-muted">{value}</dd>
                         </div>
                       ))}
                   </dl>
                 )}
                 <div aria-live="polite" className="flex flex-col gap-1">
                   {shown === null ? (
-                    <p className="text-xs text-text-muted">Not tested yet.</p>
+                    <p className="text-xs text-text-subtle">Not tested yet.</p>
                   ) : (
                     <p className="flex flex-wrap items-center gap-2 text-xs text-text">
-                      <Chip tone={shown.ok ? "success" : "danger"}>
+                      <span className={cn("badge", shown.ok ? "badge-success" : "badge-danger")}>
                         {shown.ok ? "passed" : "failed"}
-                      </Chip>
+                      </span>
                       <span className="min-w-0 text-pretty">{shown.detail}</span>
                       {"at" in shown ? (
-                        <span className="text-text-subtle">{relativeTime(shown.at, now)}</span>
+                        <span className="text-text-subtle tabular">
+                          {relativeTime(shown.at, now)}
+                        </span>
                       ) : null}
                     </p>
                   )}
@@ -324,16 +342,14 @@ function IntegrationRow({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    className={actionButton}
+                    className="btn btn-secondary btn-sm"
                     disabled={busy}
                     aria-describedby={`${id}-test`}
                     onClick={runTest}
                   >
                     {busy ? (
-                      <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Plug className="size-3.5" aria-hidden="true" />
-                    )}
+                      <RefreshCw className="motion-safe:animate-spin" aria-hidden="true" />
+                    ) : null}
                     {busy ? "Testing…" : "Test connection"}
                   </button>
                   <ConfirmAction
@@ -344,7 +360,7 @@ function IntegrationRow({
                     onConfirm={disconnect}
                   />
                 </div>
-                <p id={`${id}-test`} className="text-xs text-text-subtle">
+                <p id={`${id}-test`} className="field-hint">
                   The test {entry.testLabel.charAt(0).toLowerCase()}
                   {entry.testLabel.slice(1)}.
                 </p>
@@ -383,10 +399,9 @@ function IntegrationRow({
               href={entry.docsUrl}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex items-center gap-1 self-start text-xs text-accent underline-offset-4 hover:underline"
+              className="link self-start text-xs"
             >
               {entry.name} documentation
-              <ExternalLink className="size-3" aria-hidden="true" />
               <span className="sr-only">(opens in a new tab)</span>
             </a>
             {error === null ? null : <RequestError error={error.error} title={error.title} />}
@@ -419,11 +434,11 @@ function GithubConnect({
   const [error, setError] = useState<DataClientError | null>(null);
   if (login === null)
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <p className="text-xs text-text-muted text-pretty">
           Connect GitHub to Delegate first; pull requests go through that connection.
         </p>
-        <a href={connectPath} className={cn(actionButton, "self-start")}>
+        <a href={connectPath} className="btn btn-secondary btn-sm self-start">
           Connect GitHub
         </a>
       </div>
@@ -441,9 +456,9 @@ function GithubConnect({
     });
   };
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       <p className="text-xs text-text-muted text-pretty">
-        Delegate is connected to GitHub as <span className="font-mono text-text">@{login}</span>.
+        Delegate is connected to GitHub as <span className="font-medium text-text">@{login}</span>.
         {connected
           ? " This project uses that account."
           : " Link it to this project to open pull requests."}
@@ -451,7 +466,7 @@ function GithubConnect({
       {connected ? null : (
         <button
           type="button"
-          className={cn(primaryButton, "self-start")}
+          className="btn btn-primary btn-sm self-start"
           disabled={busy}
           onClick={link}
         >
@@ -524,7 +539,7 @@ function ConnectForm({
 
   return (
     <form
-      className="flex min-w-0 flex-col gap-3"
+      className="flex min-w-0 flex-col gap-4"
       aria-label={connected ? `Replace ${entry.name} keys` : `Connect ${entry.name}`}
       onSubmit={(event) => {
         event.preventDefault();
@@ -537,13 +552,13 @@ function ConnectForm({
         </p>
       ) : null}
       {entry.kind === "model" ? (
-        <div className="flex min-w-0 flex-col gap-1">
-          <label htmlFor={`${id}-provider`} className={labelClass}>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={`${id}-provider`} className="field-label">
             Provider
           </label>
           <select
             id={`${id}-provider`}
-            className={fieldClass}
+            className="field"
             value={providerId}
             disabled={!encryption}
             onChange={(event) => {
@@ -558,7 +573,7 @@ function ConnectForm({
             ))}
           </select>
           {provider === null ? null : (
-            <p className="text-xs text-text-subtle">
+            <p className="field-hint">
               {provider.baseUrl === null ? (
                 "This provider needs the base URL of your endpoint."
               ) : (
@@ -566,12 +581,7 @@ function ConnectForm({
                   Calls go to <span className="font-mono break-all">{provider.baseUrl}</span>.
                 </>
               )}{" "}
-              <a
-                href={provider.docsUrl}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="text-accent underline-offset-4 hover:underline"
-              >
+              <a href={provider.docsUrl} target="_blank" rel="noreferrer noopener" className="link">
                 Get a {provider.name} key
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
@@ -583,18 +593,21 @@ function ConnectForm({
         const value = values[field.env] ?? "";
         const mismatch = patternMismatch(field, value);
         return (
-          <div key={field.env} className="flex min-w-0 flex-col gap-1">
-            <label htmlFor={`${id}-${field.env}`} className="flex flex-wrap items-baseline gap-x-2">
-              <span className="text-sm text-text">
+          <div key={field.env} className="flex min-w-0 flex-col gap-1.5">
+            <label
+              htmlFor={`${id}-${field.env}`}
+              className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2"
+            >
+              <span className="field-label">
                 {field.label}
                 {field.required ? "" : " (optional)"}
               </span>
-              <span className="font-mono text-2xs text-text-subtle">{field.env}</span>
+              <span className="font-mono text-2xs break-all text-text-subtle">{field.env}</span>
             </label>
             <input
               id={`${id}-${field.env}`}
               type={field.secret ? "password" : "text"}
-              className={cn(fieldClass, "font-mono")}
+              className="field font-mono"
               value={value}
               required={field.required}
               autoComplete="off"
@@ -608,14 +621,14 @@ function ConnectForm({
             />
             <p
               id={`${id}-${field.env}-help`}
-              className={cn("text-xs text-pretty", mismatch ? "text-warning" : "text-text-subtle")}
+              className={cn("text-pretty", mismatch ? "text-xs text-warning" : "field-hint")}
             >
               {mismatch ? `This does not look right. ${field.help}` : field.help}
             </p>
           </div>
         );
       })}
-      <button type="submit" className={cn(primaryButton, "self-start")} disabled={!canSave}>
+      <button type="submit" className="btn btn-primary btn-sm self-start" disabled={!canSave}>
         {busy ? "Saving…" : connected ? "Replace keys" : `Connect ${entry.name}`}
       </button>
       {error === null ? null : (
@@ -684,22 +697,28 @@ function VariablesSection({
 
   return (
     <section aria-labelledby={`${id}-variables`} className="flex min-w-0 flex-col gap-3">
-      <h3 id={`${id}-variables`}>
-        <Eyebrow>Variables · {secrets.length}</Eyebrow>
-      </h3>
-      <p className="text-xs text-text-muted text-pretty">{INTEGRATIONS_COPY.variablesIntro}</p>
+      <div className="flex flex-col gap-1">
+        <h3 id={`${id}-variables`} className="text-sm font-medium text-text">
+          Variables
+          <span className="font-normal text-text-subtle tabular"> · {secrets.length}</span>
+        </h3>
+        <p className="field-hint text-pretty">{INTEGRATIONS_COPY.variablesIntro}</p>
+      </div>
       {secrets.length === 0 ? (
-        <p className="text-sm text-text-muted">No variables yet.</p>
+        <p className="text-sm text-text-subtle">No variables yet.</p>
       ) : (
         <ul
           aria-label="Project variables"
           className="flex flex-col divide-y divide-border rounded-lg border border-border"
         >
           {secrets.map((secret) => (
-            <li key={secret.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-              <span className="min-w-0 font-mono text-sm break-all text-text">{secret.name}</span>
+            <li
+              key={secret.name}
+              className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-2 pl-3"
+            >
+              <span className="min-w-0 font-mono text-xs break-all text-text">{secret.name}</span>
               <span className="font-mono text-2xs text-text-subtle">{secret.hint}</span>
-              <span className="text-2xs text-text-subtle">
+              <span className="text-2xs text-text-subtle tabular">
                 updated {relativeTime(secret.updatedAt, now)}
               </span>
               <span className="ml-auto">
@@ -719,59 +738,58 @@ function VariablesSection({
         </ul>
       )}
       <form
-        className="flex min-w-0 flex-col gap-2"
+        className="flex min-w-0 flex-col gap-3"
         aria-label="Add a variable"
         onSubmit={(event) => {
           event.preventDefault();
           if (canSave) save();
         }}
       >
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-1">
-            <label htmlFor={`${id}-name`} className={labelClass}>
-              Name
-            </label>
-            <input
-              id={`${id}-name`}
-              className={cn(fieldClass, "font-mono")}
-              value={name}
-              maxLength={64}
-              autoComplete="off"
-              spellCheck={false}
-              disabled={!encryption}
-              aria-invalid={nameProblem}
-              aria-describedby={`${id}-name-hint`}
-              onChange={(event) => {
-                setName(event.target.value.toUpperCase());
-              }}
-              placeholder="MAPS_API_KEY"
-            />
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor={`${id}-name`} className="field-label">
+                Name
+              </label>
+              <input
+                id={`${id}-name`}
+                className="field font-mono"
+                value={name}
+                maxLength={64}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={!encryption}
+                aria-invalid={nameProblem}
+                aria-describedby={`${id}-name-hint`}
+                onChange={(event) => {
+                  setName(event.target.value.toUpperCase());
+                }}
+                placeholder="MAPS_API_KEY"
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor={`${id}-value`} className="field-label">
+                Value
+              </label>
+              <input
+                id={`${id}-value`}
+                type="password"
+                className="field font-mono"
+                value={value}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={!encryption}
+                onChange={(event) => {
+                  setValue(event.target.value);
+                }}
+              />
+            </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-1">
-            <label htmlFor={`${id}-value`} className={labelClass}>
-              Value
-            </label>
-            <input
-              id={`${id}-value`}
-              type="password"
-              className={cn(fieldClass, "font-mono")}
-              value={value}
-              autoComplete="off"
-              spellCheck={false}
-              disabled={!encryption}
-              onChange={(event) => {
-                setValue(event.target.value);
-              }}
-            />
-          </div>
+          <p id={`${id}-name-hint`} className={nameProblem ? "text-xs text-warning" : "field-hint"}>
+            {INTEGRATIONS_COPY.secretName}
+          </p>
         </div>
-        <p
-          id={`${id}-name-hint`}
-          className={cn("text-xs", nameProblem ? "text-warning" : "text-text-subtle")}
-        >
-          {INTEGRATIONS_COPY.secretName}
-        </p>
-        <button type="submit" className={cn(primaryButton, "self-start")} disabled={!canSave}>
+        <button type="submit" className="btn btn-primary btn-sm self-start" disabled={!canSave}>
           {busy ? "Saving…" : "Save variable"}
         </button>
       </form>

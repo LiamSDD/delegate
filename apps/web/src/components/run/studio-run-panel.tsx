@@ -1,7 +1,6 @@
 "use client";
 
 import { studioPath } from "@delegate/studio";
-import { ArrowUpRight, GitBranch } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -12,7 +11,7 @@ import { studioRunLinks } from "@/lib/studio/run-links";
 import { studioRunSummary } from "@/lib/studio/run-summary";
 
 import type { MissionPanelProps } from "./panels/types";
-import { actionButton, Chip, Eyebrow } from "./primitives";
+import { actionButton, Chip, emptyCard, panelTitle } from "./primitives";
 
 export function StudioRunPanel({ events, state, running }: MissionPanelProps) {
   const summary = studioRunSummary(state);
@@ -40,15 +39,14 @@ export function StudioRunPanel({ events, state, running }: MissionPanelProps) {
 
   return (
     <section aria-labelledby="studio-run-heading" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 id="studio-run-heading">
-          <Eyebrow>Studio</Eyebrow>
+      <div className="flex min-h-8 flex-wrap items-center gap-3">
+        <h2 id="studio-run-heading" className={panelTitle}>
+          Studio
         </h2>
         {links === null ? null : (
           <span className="ml-auto flex flex-wrap gap-2">
             <Link href={links.workbenchHref} className={actionButton}>
               Open in the workbench
-              <ArrowUpRight className="size-3.5" aria-hidden="true" />
             </Link>
             {links.branchFrom === null ? null : (
               <button
@@ -58,7 +56,6 @@ export function StudioRunPanel({ events, state, running }: MissionPanelProps) {
                 disabled={branching}
                 title="Studio's form of fork: a new project that starts from this version"
               >
-                <GitBranch className="size-3.5" aria-hidden="true" />
                 {branching ? "Branching…" : "Branch into a new project"}
               </button>
             )}
@@ -66,13 +63,21 @@ export function StudioRunPanel({ events, state, running }: MissionPanelProps) {
         )}
       </div>
       {summary === null ? (
-        <p className="text-sm text-text-muted">
-          {running
-            ? "Waiting for the first build unit."
-            : "This run recorded no Studio work. Nothing is shown rather than a sample."}
-        </p>
+        <div className={emptyCard}>
+          <p>
+            {running
+              ? "Waiting for the first build unit."
+              : "This run recorded no Studio work. Nothing is shown rather than a sample."}
+          </p>
+          {running ? (
+            <div aria-hidden="true" className="flex flex-col gap-2">
+              <span className="skeleton h-4 w-2/3" />
+              <span className="skeleton h-4 w-1/2" />
+            </div>
+          ) : null}
+        </div>
       ) : (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+        <dl className="card grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 p-4 text-sm">
           <dt className="text-text-muted">Units settled</dt>
           <dd className="tabular">
             {summary.units.settled} ({summary.units.model} by a model, {summary.units.default} by
@@ -90,10 +95,7 @@ export function StudioRunPanel({ events, state, running }: MissionPanelProps) {
               "not committed yet"
             ) : (
               <>
-                <Link
-                  href={summary.version.href}
-                  className="text-text underline underline-offset-4 hover:text-accent"
-                >
+                <Link href={summary.version.href} className="link tabular">
                   v{summary.version.number}
                 </Link>
                 {summary.version.badge === null ? null : (
@@ -114,7 +116,10 @@ export function StudioRunPanel({ events, state, running }: MissionPanelProps) {
         </dl>
       )}
       {error === null ? null : (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {error}
         </p>
       )}

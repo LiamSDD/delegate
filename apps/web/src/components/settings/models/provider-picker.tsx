@@ -15,8 +15,8 @@ export function ProviderPicker({
 }) {
   const current = providers.find((provider) => provider.id === value);
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor="model-provider" className="text-sm font-medium text-text">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor="model-provider" className="field-label">
         Provider
       </label>
       <select
@@ -34,18 +34,13 @@ export function ProviderPicker({
         ))}
       </select>
       {current?.freeTier === undefined ? null : (
-        <p className="text-xs text-text-muted">
+        <p className="field-hint">
           {current.freeTier.summary}
           {current.freeTier.dataUse === undefined ? null : ` ${current.freeTier.dataUse}`}
         </p>
       )}
       {current === undefined ? null : (
-        <a
-          href={current.docsUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="w-fit font-mono text-2xs text-text-subtle underline-offset-2 hover:text-text hover:underline"
-        >
+        <a href={current.docsUrl} target="_blank" rel="noreferrer" className="link w-fit text-xs">
           Where to find your {current.name} key
         </a>
       )}

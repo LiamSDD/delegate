@@ -1,7 +1,7 @@
 "use client";
 
 import type { FrameMessage, FrameSource, PreviewBundle } from "@delegate/studio";
-import { Columns2, Monitor, MousePointerClick, PencilLine, Smartphone, Tablet } from "lucide-react";
+import { Monitor, Smartphone, Tablet } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -38,10 +38,8 @@ function Toggle({
       disabled={disabled}
       title={title}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-        pressed
-          ? "border-accent bg-accent-soft text-accent"
-          : "border-border bg-surface text-text hover:border-border-strong",
+        "btn btn-sm",
+        pressed ? "border-accent/40 bg-accent-soft text-accent" : "btn-secondary",
       )}
     >
       {children}
@@ -92,7 +90,7 @@ export function PreviewPane({
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         <h2 className="sr-only">Live preview</h2>
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           <label htmlFor={pageSelectId} className="sr-only">
             Page
           </label>
@@ -103,7 +101,7 @@ export function PreviewPane({
               onPath(event.target.value);
             }}
             disabled={bundle === null || bundle.pages.length === 0}
-            className="h-8 max-w-[11rem] rounded-md border border-border bg-surface px-2 text-sm"
+            className="field h-8 w-auto max-w-44 min-w-0 px-2"
           >
             {(
               bundle?.pages ?? [{ pageId: "home", path: "/", title: "Home", file: "index.html" }]
@@ -114,13 +112,13 @@ export function PreviewPane({
             ))}
           </select>
           {versionNumber === null ? null : (
-            <span className="font-mono text-2xs text-text-subtle tabular">v{versionNumber}</span>
+            <span className="shrink-0 text-xs text-text-subtle tabular">v{versionNumber}</span>
           )}
         </span>
         <div
           role="group"
           aria-label="Preview width"
-          className="flex rounded-lg border border-border bg-surface-2 p-0.5"
+          className="flex h-8 items-center rounded-md bg-surface-2 p-0.5"
         >
           {WIDTHS.map((option) => {
             const Icon = option.icon;
@@ -135,13 +133,13 @@ export function PreviewPane({
                   onWidth(option.id);
                 }}
                 className={cn(
-                  "inline-flex h-7 w-8 items-center justify-center rounded-md transition-colors",
+                  "inline-flex h-full w-8 items-center justify-center rounded-sm transition-colors",
                   width === option.id
                     ? "bg-surface text-text shadow-sm"
                     : "text-text-muted hover:text-text",
                 )}
               >
-                <Icon className="size-3.5" aria-hidden="true" />
+                <Icon className="size-4" aria-hidden="true" />
               </button>
             );
           })}
@@ -154,7 +152,6 @@ export function PreviewPane({
             }}
             title="Click a block in the preview to scope your next request to it"
           >
-            <MousePointerClick className="size-3.5" aria-hidden="true" />
             Select
           </Toggle>
           <Toggle
@@ -165,7 +162,6 @@ export function PreviewPane({
               onEditing(!editing);
             }}
           >
-            <PencilLine className="size-3.5" aria-hidden="true" />
             {editing ? "Done editing" : "Edit"}
           </Toggle>
           <Toggle
@@ -174,17 +170,16 @@ export function PreviewPane({
             disabled={!canCompare}
             title="Compare two versions side by side"
           >
-            <Columns2 className="size-3.5" aria-hidden="true" />
             Compare
           </Toggle>
         </span>
       </div>
       {draftBar}
       {notices}
-      <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-surface-2/60 p-3">
+      <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-surface-2 p-3">
         <div
           className={cn(
-            "flex h-full min-h-[24rem] w-full flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm transition-[max-width] duration-300 motion-reduce:transition-none",
+            "flex h-full min-h-96 w-full flex-col overflow-hidden rounded-lg border border-border bg-surface transition-[max-width] duration-250 motion-reduce:transition-none",
             width === "phone"
               ? "max-w-[390px]"
               : width === "tablet"
@@ -199,6 +194,7 @@ export function PreviewPane({
             selectable={selectMode}
             {...(highlight === null ? {} : { highlight })}
             onMessage={onMessage}
+            className="flex-1 rounded-none border-0"
           />
         </div>
       </div>

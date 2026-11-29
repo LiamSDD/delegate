@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, RefreshCw, Square } from "lucide-react";
+import { RefreshCw, Square } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -18,7 +18,7 @@ import {
 } from "@/lib/runs/run-view";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, Eyebrow, type Tone } from "./primitives";
+import { actionButton, Chip, LiveDot, type Tone } from "./primitives";
 
 type ReadyView = Extract<RunView, { ok: true }>;
 
@@ -55,11 +55,9 @@ function Metric({
   className?: string;
 }) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-0.5", className)}>
-      <dt>
-        <Eyebrow>{label}</Eyebrow>
-      </dt>
-      <dd className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-sm text-text tabular">
+    <div className={cn("flex min-w-0 flex-col gap-1", className)}>
+      <dt className="text-xs text-text-subtle">{label}</dt>
+      <dd className="flex min-h-5 min-w-0 flex-wrap items-center gap-1.5 text-sm text-text tabular">
         {children}
       </dd>
     </div>
@@ -67,14 +65,14 @@ function Metric({
 }
 
 function CitationBadge({ metric }: { metric: CitationMetric | null }) {
-  if (metric === null) return <span className="text-text-muted">n/a</span>;
+  if (metric === null) return <span className="text-text-subtle">n/a</span>;
   if (metric.kind === "reported") {
     const value = Math.round(metric.value * 100);
     return (
       <>
         <Chip tone={value >= 90 ? "success" : value >= 75 ? "neutral" : "warning"}>{value}%</Chip>
         {metric.checked === null ? null : (
-          <span className="text-2xs text-text-subtle">{metric.checked} checked</span>
+          <span className="text-xs text-text-subtle">{metric.checked} checked</span>
         )}
       </>
     );
@@ -112,7 +110,7 @@ function GoalCoverageBadge({ coverage }: { coverage: GoalCoverage }) {
 
 function ModelChip({ entry }: { entry: ModelMixEntry }) {
   return (
-    <Chip tone={entry.fellBackFrom && entry.calls === 0 ? "neutral" : "accent"}>
+    <Chip className={entry.fellBackFrom && entry.calls === 0 ? "text-text-subtle" : ""}>
       <span className="truncate">
         {entry.provider} · {entry.model}
       </span>
@@ -156,49 +154,41 @@ export function RunTopBar({
   const active = view.outcome === null && !replaying;
 
   return (
-    <div
-      data-print="hide"
-      className="border-b border-border bg-bg md:sticky md:top-14 md:z-30 md:bg-bg/90 md:backdrop-blur-md"
-    >
-      <div className="mx-auto flex max-w-[96rem] flex-col gap-4 px-4 py-4 md:px-6">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Eyebrow>{missionLabel(view.missionId)}</Eyebrow>
-          <span aria-hidden="true" className="text-text-subtle">
-            /
-          </span>
-          <h1 className="min-w-0 truncate font-mono text-base font-medium text-text">
-            {view.target ?? "unknown target"}
-          </h1>
-          <Chip tone={status.tone}>
-            {active ? (
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-current motion-safe:animate-pulse"
-              />
-            ) : null}
-            {status.label}
-          </Chip>
-          {view.execution === "simulated" ? (
-            <Chip tone="warning">Simulated · no research, no model calls</Chip>
-          ) : null}
-          {replaying ? <Chip tone="accent">Replay</Chip> : null}
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {actions}
-            <Link href={`/runs/${runId}/trace`} className={actionButton}>
-              <Activity className="size-3.5" aria-hidden="true" />
-              Trace
-            </Link>
+    <div data-print="hide" className="border-b border-border">
+      <div className="page flex flex-col gap-6 py-6 sm:py-8">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-text-muted">{missionLabel(view.missionId)}</span>
+              <Chip tone={status.tone}>
+                {active ? <LiveDot /> : null}
+                {status.label}
+              </Chip>
+              {view.execution === "simulated" ? (
+                <Chip tone="warning">Simulated · no research, no model calls</Chip>
+              ) : null}
+              {replaying ? <Chip tone="accent">Replay</Chip> : null}
+            </div>
+            <h1 className="min-w-0 font-serif text-display-sm tracking-display text-balance break-words text-text">
+              {view.target ?? "unknown target"}
+            </h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             {stopError === null ? null : (
               <span role="alert" className="text-xs text-danger">
                 {stopError}
               </span>
             )}
+            {actions}
+            <Link href={`/runs/${runId}/trace`} className={actionButton}>
+              Trace
+            </Link>
             {active ? (
               <button
                 type="button"
                 onClick={onStop}
                 disabled={stopping}
-                className={cn(actionButton, "hover:border-danger hover:text-danger")}
+                className={cn(actionButton, "hover:text-danger")}
               >
                 {stopping ? (
                   <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
@@ -210,7 +200,7 @@ export function RunTopBar({
             ) : null}
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-start lg:gap-x-8">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-4 lg:flex lg:flex-wrap lg:gap-x-8">
           <Metric label="Elapsed">
             <time dateTime={`PT${Math.floor(elapsed / 1000)}S`}>{formatDuration(elapsed)}</time>
           </Metric>
@@ -229,7 +219,7 @@ export function RunTopBar({
           </Metric>
           <Metric label="Cache hit">
             {view.usage.cacheHitRate === null ? (
-              <span className="text-text-muted" title="No provider reported cached tokens">
+              <span className="text-text-subtle" title="No provider reported cached tokens">
                 n/a
               </span>
             ) : (
@@ -239,7 +229,7 @@ export function RunTopBar({
           <Metric label="Lanes">
             {view.lanes.filter((lane) => lane.role !== null).length}
             {view.lanes.some((lane) => lane.status === "running" && lane.role !== null) ? (
-              <span className="text-2xs text-accent">
+              <span className="text-xs text-accent">
                 {
                   view.lanes.filter((lane) => lane.status === "running" && lane.role !== null)
                     .length
@@ -256,9 +246,9 @@ export function RunTopBar({
               <GoalCoverageBadge coverage={view.goalCoverage} />
             </Metric>
           )}
-          <Metric label="Models" className="col-span-2 sm:col-span-3 lg:col-span-1">
+          <Metric label="Models" className="col-span-2 sm:col-span-4 lg:col-span-1">
             {view.modelMix.length === 0 ? (
-              <span className="text-text-muted">none yet</span>
+              <span className="text-text-subtle">none yet</span>
             ) : (
               view.modelMix.map((entry) => (
                 <ModelChip key={`${entry.provider}:${entry.model}`} entry={entry} />

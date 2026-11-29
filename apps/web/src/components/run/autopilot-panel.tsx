@@ -1,7 +1,7 @@
 "use client";
 
 import type { AutopilotReport, RunEvent } from "@delegate/runtime";
-import { ArrowRight, ExternalLink, Workflow } from "lucide-react";
+import { Workflow } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -13,11 +13,8 @@ import {
 } from "@/lib/runs/autopilot";
 import { cn } from "@/lib/utils";
 
-import { Chip, Eyebrow } from "./primitives";
+import { actionButton, Chip, Eyebrow, LiveDot } from "./primitives";
 import { Banner } from "./run-status";
-
-const linkButton =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-sm font-medium text-text shadow-sm transition-colors hover:border-border-strong";
 
 function isExternal(href: string): boolean {
   return /^https?:\/\//.test(href);
@@ -25,17 +22,11 @@ function isExternal(href: string): boolean {
 
 function DeliverableLink({ label, href }: { label: string; href: string }) {
   return isExternal(href) ? (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer noopener"
-      className="inline-flex items-center gap-1 text-sm text-accent underline-offset-2 hover:underline"
-    >
+    <a href={href} target="_blank" rel="noreferrer noopener" className="link text-sm">
       {label}
-      <ExternalLink className="size-3" aria-hidden="true" />
     </a>
   ) : (
-    <Link href={href} className="text-sm text-accent underline-offset-2 hover:underline">
+    <Link href={href} className="link text-sm">
       {label}
     </Link>
   );
@@ -49,24 +40,19 @@ function NodeCard({ node, index }: { node: GraphNode; index: number }) {
       data-node={node.nodeId}
       data-status={node.status}
       className={cn(
-        "relative flex min-w-0 flex-col gap-2 rounded-lg border bg-surface p-3",
-        node.status === "queued" ? "border-dashed border-border" : "border-border-strong",
+        "card relative flex min-w-0 flex-col gap-2 p-3",
+        node.status === "queued" && "border-dashed",
         (node.status === "awaiting_plan_approval" || node.status === "awaiting_approval") &&
-          "border-warning/60",
-        node.status === "failed" && "border-danger/50",
+          "border-warning/50",
+        node.status === "failed" && "border-danger/40",
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-2xs text-text-subtle tabular">
+        <span className="text-xs text-text-subtle tabular">
           {String(index + 1).padStart(2, "0")}
         </span>
         <Chip tone={status.tone}>
-          {status.live ? (
-            <span
-              aria-hidden="true"
-              className="inline-block size-1.5 animate-pulse rounded-full bg-current"
-            />
-          ) : null}
+          {status.live ? <LiveDot /> : null}
           {status.label}
         </Chip>
       </div>
@@ -87,7 +73,7 @@ function NodeCard({ node, index }: { node: GraphNode; index: number }) {
           {node.metrics.map((metric) => (
             <div key={metric.label} className="flex gap-1 text-xs">
               <dt className="text-text-subtle">{metric.label}</dt>
-              <dd className="font-mono text-text tabular">{metric.value}</dd>
+              <dd className="text-text tabular">{metric.value}</dd>
             </div>
           ))}
         </dl>
@@ -96,10 +82,7 @@ function NodeCard({ node, index }: { node: GraphNode; index: number }) {
         {node.runId === null ? (
           <span className="text-xs text-text-subtle">Starts when the step before it is done</span>
         ) : (
-          <Link
-            href={`/runs/${node.runId}`}
-            className="text-sm font-medium text-accent underline-offset-2 hover:underline"
-          >
+          <Link href={`/runs/${node.runId}`} className="link text-sm font-medium">
             {node.status === "awaiting_plan_approval" ? "Review the plan" : "Open run"}
           </Link>
         )}
@@ -107,7 +90,7 @@ function NodeCard({ node, index }: { node: GraphNode; index: number }) {
           <DeliverableLink key={link.href} label={link.label} href={link.href} />
         ))}
       </div>
-      {note === null ? null : <p className="font-mono text-2xs text-text-subtle">{note}</p>}
+      {note === null ? null : <p className="text-xs text-text-subtle">{note}</p>}
     </li>
   );
 }
@@ -121,11 +104,11 @@ export function MissionGraph({
 }) {
   return (
     <section aria-labelledby="mission-graph" className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex min-h-8 items-center justify-between gap-3">
         <h2 id="mission-graph" className="text-sm font-medium text-text">
           Mission graph
         </h2>
-        <Eyebrow>
+        <Eyebrow className="tabular">
           {nodes.filter((node) => node.runId !== null).length} of {nodes.length} launched
         </Eyebrow>
       </div>
@@ -135,8 +118,7 @@ export function MissionGraph({
         ))}
       </ol>
       {deciding ? (
-        <p className="flex items-center gap-1.5 text-xs text-text-muted">
-          <ArrowRight className="size-3.5" aria-hidden="true" />
+        <p className="text-xs text-text-muted">
           The next missions are chosen from the brief’s ranked actions when it is done.
         </p>
       ) : null}
@@ -152,13 +134,10 @@ const REPORT_TONE: Record<AutopilotReport["status"], "success" | "warning" | "da
 
 export function AutopilotReportPanel({ report }: { report: AutopilotReport }) {
   return (
-    <section
-      aria-labelledby="autopilot-report"
-      className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-4 md:p-5"
-    >
+    <section aria-labelledby="autopilot-report" className="card flex flex-col gap-6 p-4 sm:p-6">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="autopilot-report" className="font-serif text-xl tracking-display">
+          <h2 id="autopilot-report" className="font-serif text-xl tracking-heading">
             Autopilot report
           </h2>
           <Chip tone={REPORT_TONE[report.status]}>{report.status}</Chip>
@@ -166,14 +145,14 @@ export function AutopilotReportPanel({ report }: { report: AutopilotReport }) {
             <Chip>GitHub not connected: read-only and patches</Chip>
           ) : null}
         </div>
-        <p className="text-md text-text text-pretty">{report.headline}</p>
+        <p className="max-w-prose text-base text-pretty text-text">{report.headline}</p>
       </div>
 
       <div className="flex flex-col gap-2">
         <Eyebrow>What was done</Eyebrow>
-        <ol className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ol className="flex flex-col divide-y divide-border rounded-lg border border-border">
           {report.steps.map((step) => (
-            <li key={step.nodeId} className="flex flex-col gap-1 px-3 py-2.5">
+            <li key={step.nodeId} className="flex flex-col gap-1 px-3 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium text-text">{step.label}</span>
                 <Chip
@@ -189,7 +168,7 @@ export function AutopilotReportPanel({ report }: { report: AutopilotReport }) {
                 </Chip>
                 {step.outcome?.metrics.map((metric) => (
                   <span key={metric.label} className="text-xs text-text-muted">
-                    {metric.label} <span className="font-mono text-text">{metric.value}</span>
+                    {metric.label} <span className="text-text tabular">{metric.value}</span>
                   </span>
                 ))}
               </div>
@@ -223,23 +202,23 @@ export function AutopilotReportPanel({ report }: { report: AutopilotReport }) {
         </div>
       )}
 
-      <dl className="grid grid-cols-3 gap-3 border-t border-border pt-3 text-xs">
+      <dl className="grid grid-cols-1 gap-3 border-t border-border pt-4 text-xs sm:grid-cols-3">
         <div>
           <dt className="text-text-subtle">Child runs</dt>
-          <dd className="font-mono text-text tabular">
+          <dd className="text-sm text-text tabular">
             {report.usage.children} / {report.limits.maxChildren}
           </dd>
         </div>
         <div>
           <dt className="text-text-subtle">Tokens</dt>
-          <dd className="font-mono text-text tabular">
+          <dd className="text-sm text-text tabular">
             {report.usage.tokens.toLocaleString("en-US")} /{" "}
             {report.limits.maxTokens.toLocaleString("en-US")}
           </dd>
         </div>
         <div>
           <dt className="text-text-subtle">Wall time</dt>
-          <dd className="font-mono text-text tabular">
+          <dd className="text-sm text-text tabular">
             {formatMinutes(report.usage.wallMs)} / {formatMinutes(report.limits.maxWallMs)}
           </dd>
         </div>
@@ -257,14 +236,14 @@ export function AutopilotBanner({ events }: { events: readonly RunEvent[] }) {
       icon={<Workflow className="size-4" />}
       title={`Part of Autopilot run ${parent.parentRunId.slice(0, 8)}`}
       action={
-        <Link href={`/runs/${parent.parentRunId}`} className={linkButton}>
+        <Link href={`/runs/${parent.parentRunId}`} className={actionButton}>
           Autopilot run
         </Link>
       }
     >
       <span>
-        Step <span className="font-mono">{parent.nodeId}</span>. This run keeps its own plan,
-        approvals and deliverable; Autopilot continues when it finishes.
+        Step <span className="font-mono text-xs">{parent.nodeId}</span>. This run keeps its own
+        plan, approvals and deliverable; Autopilot continues when it finishes.
       </span>
     </Banner>
   );

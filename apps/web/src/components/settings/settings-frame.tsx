@@ -14,6 +14,8 @@ import {
 } from "@/flags";
 import { cn } from "@/lib/utils";
 
+export { SettingsSection } from "./section";
+
 export const SETTINGS_PAGES = [
   {
     href: "/settings",
@@ -92,92 +94,89 @@ export function visibleSettingsPages(
 
 export type SettingsHref = (typeof SETTINGS_PAGES)[number]["href"];
 
+export type SettingsNavHref =
+  | SettingsHref
+  | (typeof MODELS_SETTINGS_PAGE)["href"]
+  | (typeof WORKSPACE_SETTINGS_PAGE)["href"]
+  | (typeof INTEGRATIONS_SETTINGS_PAGE)["href"]
+  | (typeof HOSTING_SETTINGS_PAGE)["href"];
+
+function SettingsNav({ current }: { current?: SettingsNavHref | undefined }) {
+  return (
+    <nav
+      aria-label="Settings sections"
+      className="-mx-4 min-w-0 overflow-x-auto border-b border-border px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:overflow-visible lg:border-b-0 lg:px-0"
+    >
+      <div className="flex flex-col gap-2 lg:sticky lg:top-24">
+        <p className="eyebrow hidden px-2.5 lg:block">Settings</p>
+        <ul className="flex w-max gap-1 pb-3 lg:w-auto lg:flex-col lg:gap-0.5 lg:pb-0">
+          {visibleSettingsPages().map((entry) => (
+            <li key={entry.href}>
+              <Link
+                href={entry.href}
+                aria-current={entry.href === current ? "page" : undefined}
+                className="tab lg:flex lg:w-full"
+              >
+                {entry.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </nav>
+  );
+}
+
+export function SettingsShell({
+  current,
+  busy = false,
+  wide = false,
+  children,
+}: {
+  current?: SettingsNavHref;
+  busy?: boolean;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div aria-busy={busy ? "true" : undefined} className="page py-8 sm:py-10">
+      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-12">
+        <SettingsNav current={current} />
+        <div className={cn("flex min-w-0 flex-col gap-8", wide ? null : "max-w-3xl")}>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SettingsFrame({
   current,
   title,
   summary,
   busy = false,
+  wide = false,
   children,
 }: {
-  current: SettingsHref;
+  current: SettingsNavHref;
   title: string;
-  summary: string;
+  summary: ReactNode;
   busy?: boolean;
+  wide?: boolean;
   children: ReactNode;
 }) {
-  const page = SETTINGS_PAGES.find((entry) => entry.href === current);
   return (
-    <div
-      aria-busy={busy ? "true" : undefined}
-      className="mx-auto flex max-w-content min-w-0 flex-col gap-10 px-4 pt-16 pb-24 sm:px-6 md:pt-24"
-    >
-      <header className="flex flex-col gap-4">
-        <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-          {current === "/settings" ? (
-            "Settings"
-          ) : (
-            <>
-              <Link href="/settings" className="hover:text-text">
-                Settings
-              </Link>{" "}
-              <span aria-hidden="true">/</span> {page?.label}
-            </>
-          )}
-        </p>
-        <h1 className="font-serif text-display-sm tracking-display text-balance sm:text-display-md">
+    <SettingsShell current={current} busy={busy} wide={wide}>
+      <header className="flex max-w-2xl min-w-0 flex-col gap-2">
+        <h1 className="font-serif text-display-sm tracking-display text-balance break-words">
           {title}
         </h1>
-        <p className="max-w-2xl text-md text-text-muted text-pretty">{summary}</p>
-        <nav aria-label="Settings sections" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          <ul className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
-            {visibleSettingsPages().map((entry) => (
-              <li key={entry.href}>
-                <Link
-                  href={entry.href}
-                  aria-current={entry.href === current ? "page" : undefined}
-                  className={cn(
-                    "inline-flex h-8 items-center rounded-md border px-3 text-sm whitespace-nowrap",
-                    entry.href === current
-                      ? "border-border-strong bg-surface text-text shadow-sm"
-                      : "border-border text-text-muted hover:border-border-strong hover:text-text",
-                  )}
-                >
-                  {entry.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <div className="flex flex-col gap-2 text-sm text-text-muted text-pretty">
+          {typeof summary === "string" ? <p>{summary}</p> : summary}
+        </div>
       </header>
       {children}
-    </div>
-  );
-}
-
-export function SettingsSection({
-  id,
-  title,
-  lede,
-  children,
-}: {
-  id: string;
-  title: string;
-  lede?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      aria-labelledby={id}
-      className="flex min-w-0 scroll-mt-28 flex-col gap-5 border-t border-border pt-8"
-    >
-      <div className="flex max-w-2xl flex-col gap-2">
-        <h2 id={id} className="text-lg font-medium text-text">
-          {title}
-        </h2>
-        {lede === undefined ? null : <p className="text-sm text-text-muted text-pretty">{lede}</p>}
-      </div>
-      {children}
-    </section>
+    </SettingsShell>
   );
 }
 
@@ -196,18 +195,15 @@ export function SettingsLoading({
 }) {
   return (
     <SettingsFrame current={current} title={title} summary={summary} busy>
-      <p role="status" className="font-mono text-2xs text-text-subtle">
+      <p role="status" className="text-sm text-text-subtle">
         {reading}
       </p>
       {sections.map((section) => (
-        <section key={section} className="flex flex-col gap-5 border-t border-border pt-8">
-          <h2 className="text-lg font-medium text-text">{section}</h2>
-          <div
-            aria-hidden="true"
-            className="flex flex-col gap-2 rounded-xl border border-border bg-surface px-4 py-4 motion-safe:animate-pulse"
-          >
-            <span className="h-4 w-32 rounded-sm bg-surface-2" />
-            <span className="h-4 w-2/3 rounded-sm bg-surface-2" />
+        <section key={section} className="flex flex-col gap-4 border-t border-border pt-6">
+          <h2 className="text-sm font-medium text-text">{section}</h2>
+          <div aria-hidden="true" className="card flex flex-col gap-2 p-4">
+            <span className="skeleton h-4 w-32" />
+            <span className="skeleton h-4 w-2/3" />
           </div>
         </section>
       ))}

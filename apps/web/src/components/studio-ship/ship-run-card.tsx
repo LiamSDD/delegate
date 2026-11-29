@@ -1,17 +1,7 @@
 "use client";
 
 import { STUDIO_COPY, sharePath } from "@delegate/studio";
-import {
-  Check,
-  CircleSlash,
-  Copy,
-  ExternalLink,
-  GitPullRequest,
-  Link2,
-  Loader2,
-  ShieldCheck,
-  X,
-} from "lucide-react";
+import { Check, CircleSlash, Copy, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
 import { formatBytes, shortHash } from "@/lib/studio/labels";
@@ -19,7 +9,15 @@ import { expiryDate, linkExpiry, PUBLISH_RULE_LABELS } from "@/lib/studio-ship/l
 import type { ShipRunState, ShipRunView } from "@/lib/studio-ship/run-view";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, primaryButton, type Tone, useNow } from "../run/primitives";
+import { type Tone, useNow } from "../run/primitives";
+
+const TONE_BADGE: Record<Tone, string> = {
+  neutral: "",
+  accent: "badge-accent",
+  success: "badge-success",
+  warning: "badge-warning",
+  danger: "badge-danger",
+};
 
 const STATE_LABELS: Record<ShipRunState, { label: string; tone: Tone }> = {
   checking: { label: "Rebuilding and checking", tone: "accent" },
@@ -39,8 +37,11 @@ export function shipStateLabel(state: ShipRunState) {
 
 function Progress({ text }: { text: string }) {
   return (
-    <p role="status" className="flex items-center gap-2 text-sm text-text-muted">
-      <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+    <p role="status" className="flex items-start gap-2 text-sm text-text-muted">
+      <span
+        aria-hidden="true"
+        className="mt-2 size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
+      />
       {text}
     </p>
   );
@@ -50,7 +51,7 @@ function Hash({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
       <dt className="text-xs text-text-muted">{label}</dt>
-      <dd className="font-mono text-xs text-text tabular" title={value}>
+      <dd className="font-mono text-xs text-text" title={value}>
         {shortHash(value)}
       </dd>
     </div>
@@ -65,7 +66,7 @@ function Findings({ view }: { view: ShipRunView }) {
       {findings.slice(0, 12).map((finding, index) => (
         <li
           key={`${finding.rule}-${String(index)}`}
-          className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm"
+          className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
         >
           <span
             className={cn(
@@ -82,7 +83,7 @@ function Findings({ view }: { view: ShipRunView }) {
               {finding.blockId === undefined ? "" : ` / ${finding.blockId}`}
             </span>
           )}
-          <p className="text-xs text-text-muted">{finding.detail}</p>
+          <p className="text-xs break-words text-text-muted">{finding.detail}</p>
         </li>
       ))}
     </ul>
@@ -102,12 +103,12 @@ function ApprovalCard({
   if (request === null) return null;
   const share = request.target === "share";
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning-soft/40 p-3">
+    <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft p-3">
       <div className="flex flex-col gap-1">
         <p className="text-sm font-medium text-text">{request.title}</p>
         <p className="text-sm text-text-muted">{view.consent}</p>
       </div>
-      <dl className="flex flex-col gap-1 rounded-md border border-border bg-surface px-2.5 py-2">
+      <dl className="flex flex-col gap-1 rounded-md border border-border bg-surface px-3 py-2">
         <div className="flex items-baseline justify-between gap-3">
           <dt className="text-xs text-text-muted">Files</dt>
           <dd className="text-xs text-text tabular">
@@ -123,7 +124,7 @@ function ApprovalCard({
         {!share && request.repo !== undefined ? (
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-xs text-text-muted">Repository</dt>
-            <dd className="truncate font-mono text-xs text-text">
+            <dd className="min-w-0 truncate font-mono text-xs text-text">
               {request.repo} · {request.branch ?? ""} → {request.base ?? ""}
             </dd>
           </div>
@@ -152,24 +153,22 @@ function ApprovalCard({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className={primaryButton}
+          className="btn btn-primary btn-sm"
           disabled={busy}
           onClick={() => {
             onDecide("approved");
           }}
         >
-          <Check className="size-3.5" aria-hidden="true" />
           {share ? "Approve and publish" : "Approve and open the pull request"}
         </button>
         <button
           type="button"
-          className={actionButton}
+          className="btn btn-secondary btn-sm"
           disabled={busy}
           onClick={() => {
             onDecide("rejected");
           }}
         >
-          <X className="size-3.5" aria-hidden="true" />
           Do not ship
         </button>
       </div>
@@ -182,7 +181,7 @@ function CopyLink({ url }: { url: string }) {
   return (
     <button
       type="button"
-      className={actionButton}
+      className="btn btn-ghost btn-xs"
       onClick={() => {
         void navigator.clipboard.writeText(url).then(() => {
           setCopied(true);
@@ -192,11 +191,7 @@ function CopyLink({ url }: { url: string }) {
         });
       }}
     >
-      {copied ? (
-        <Check className="size-3.5" aria-hidden="true" />
-      ) : (
-        <Copy className="size-3.5" aria-hidden="true" />
-      )}
+      {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
       {copied ? "Copied" : "Copy link"}
     </button>
   );
@@ -218,10 +213,12 @@ export function ShipRunCard({
   const publication = view.result?.publication;
   const pull = view.result?.pullRequest;
   return (
-    <div className="flex flex-col gap-3" aria-live="polite">
+    <div className="flex min-w-0 flex-col gap-3" aria-live="polite">
       <div className="flex items-center gap-2">
-        <Chip tone={state.tone}>{state.label}</Chip>
-        <span className="font-mono text-2xs text-text-subtle">run {view.runId.slice(0, 8)}</span>
+        <span className={cn("badge", TONE_BADGE[state.tone])}>{state.label}</span>
+        <span className="text-2xs text-text-subtle">
+          run <code className="font-mono">{view.runId.slice(0, 8)}</code>
+        </span>
       </div>
       {view.state === "checking" ? (
         <Progress text="Rebuilding this version, running the checks and the publish gate, and pinning every file by SHA-256." />
@@ -239,52 +236,57 @@ export function ShipRunCard({
         />
       ) : null}
       {view.state === "published" && publication !== undefined ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-success/30 bg-success-soft/40 p-3">
-          <p className="flex items-center gap-2 text-sm font-medium">
-            <Link2 className="size-4 text-success" aria-hidden="true" />
+        <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-success/30 bg-success-soft p-3">
+          <p className="text-sm font-medium text-text">
             Unlisted link, {linkExpiry(publication.expiresAt, now).toLowerCase()}
           </p>
-          <a
-            href={sharePath(publication.slug)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="truncate font-mono text-sm text-accent underline-offset-4 hover:underline"
-          >
-            {`${origin}${sharePath(publication.slug)}`}
-          </a>
-          <div className="flex flex-wrap gap-2">
-            <CopyLink url={`${origin}${sharePath(publication.slug)}`} />
+          <div className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
             <a
               href={sharePath(publication.slug)}
               target="_blank"
               rel="noopener noreferrer"
-              className={actionButton}
+              className="min-w-0 flex-1 truncate py-0.5 font-mono text-xs text-text underline-offset-4 hover:underline"
+            >
+              {`${origin}${sharePath(publication.slug)}`}
+            </a>
+            <CopyLink url={`${origin}${sharePath(publication.slug)}`} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={sharePath(publication.slug)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-secondary btn-sm"
             >
               Open
-              <ExternalLink className="size-3.5" aria-hidden="true" />
             </a>
           </div>
-          <p className="text-xs text-text-muted">{STUDIO_COPY.shareReports}</p>
+          <p className="field-hint">{STUDIO_COPY.shareReports}</p>
         </div>
       ) : null}
       {view.state === "pull_request_opened" && pull !== undefined ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-success/30 bg-success-soft/40 p-3">
-          <p className="flex items-center gap-2 text-sm font-medium">
-            <GitPullRequest className="size-4 text-success" aria-hidden="true" />
-            Pull request #{String(pull.number)} on {pull.repo}
-          </p>
-          <p className="font-mono text-xs text-text-muted">
-            {pull.branch} → {pull.base} · commit {pull.commitSha.slice(0, 7)}
-          </p>
-          <a href={pull.url} target="_blank" rel="noopener noreferrer" className={actionButton}>
+        <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-success/30 bg-success-soft p-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="text-sm font-medium break-words text-text">
+              Pull request #{String(pull.number)} on {pull.repo}
+            </p>
+            <p className="font-mono text-xs break-all text-text-muted">
+              {pull.branch} → {pull.base} · commit {pull.commitSha.slice(0, 7)}
+            </p>
+          </div>
+          <a
+            href={pull.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-secondary btn-sm self-start"
+          >
             Open on GitHub
-            <ExternalLink className="size-3.5" aria-hidden="true" />
           </a>
         </div>
       ) : null}
       {view.state === "blocked" ? (
         <div className="flex flex-col gap-2">
-          <p className="flex items-start gap-2 text-sm">
+          <p className="flex items-start gap-2 text-sm text-text">
             <CircleSlash className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
             <span>{view.result?.reason ?? "The publish gate blocked these bytes."}</span>
           </p>
@@ -295,7 +297,10 @@ export function ShipRunCard({
         <p className="text-sm text-text-muted">{view.result?.reason ?? "Nothing was shipped."}</p>
       ) : null}
       {view.state === "failed" ? (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {view.error?.message ?? "The ship run failed. Nothing was shipped."}
         </p>
       ) : null}

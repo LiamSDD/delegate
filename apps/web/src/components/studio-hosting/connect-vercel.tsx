@@ -5,8 +5,6 @@ import { useId, useState } from "react";
 
 import { hostingClient } from "@/lib/studio/hosting-client";
 
-import { actionButton, primaryButton } from "../run/primitives";
-
 export const CONNECT_COPY = {
   label: "Vercel access token",
   connect: "Connect Vercel",
@@ -29,8 +27,8 @@ export function ConnectedAccount({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-2 p-3">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+    <div className="card flex min-w-0 flex-col gap-3 p-3">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
         <dt className="text-text-muted">{CONNECT_COPY.connectedAs}</dt>
         <dd className="min-w-0 truncate text-text">
           {connection.accountName} <span className="text-text-subtle">@{connection.username}</span>
@@ -40,17 +38,20 @@ export function ConnectedAccount({
           {connection.teamName ?? CONNECT_COPY.personal}
         </dd>
         <dt className="text-text-muted">{CONNECT_COPY.tail}</dt>
-        <dd className="font-mono text-text">…{connection.keyTail}</dd>
+        <dd className="font-mono text-xs leading-5 text-text">…{connection.keyTail}</dd>
       </dl>
-      <p className="text-2xs text-text-subtle">{HOSTING_COPY.connectedNote}</p>
+      <p className="field-hint">{HOSTING_COPY.connectedNote}</p>
       {error === null ? null : (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {error}
         </p>
       )}
       <button
         type="button"
-        className={`${actionButton} self-start`}
+        className="btn btn-secondary btn-sm self-start"
         disabled={busy}
         onClick={() => {
           setBusy(true);
@@ -79,7 +80,7 @@ export function ConnectVercelForm({
   const [error, setError] = useState<string | null>(null);
   return (
     <form
-      className="flex flex-col gap-2"
+      className="flex min-w-0 flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
         if (token.trim() === "" || busy) return;
@@ -96,29 +97,34 @@ export function ConnectVercelForm({
         });
       }}
     >
-      <label htmlFor={id} className="text-sm font-medium text-text">
-        {CONNECT_COPY.label}
-      </label>
-      <input
-        id={id}
-        type="password"
-        autoComplete="off"
-        spellCheck={false}
-        value={token}
-        onChange={(event) => {
-          setToken(event.target.value);
-        }}
-        className="h-9 w-full min-w-0 rounded-md border border-border bg-surface px-3 font-mono text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      />
-      <p className="text-2xs text-text-subtle">{HOSTING_COPY.tokenHelp}</p>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <label htmlFor={id} className="field-label">
+          {CONNECT_COPY.label}
+        </label>
+        <input
+          id={id}
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          value={token}
+          onChange={(event) => {
+            setToken(event.target.value);
+          }}
+          className="field font-mono"
+        />
+        <p className="field-hint">{HOSTING_COPY.tokenHelp}</p>
+      </div>
       {error === null ? null : (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {error}
         </p>
       )}
       <button
         type="submit"
-        className={`${primaryButton} self-start`}
+        className="btn btn-primary btn-sm self-start"
         disabled={busy || token.trim() === ""}
       >
         {busy ? CONNECT_COPY.connecting : CONNECT_COPY.connect}

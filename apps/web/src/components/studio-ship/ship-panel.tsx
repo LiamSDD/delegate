@@ -8,24 +8,14 @@ import {
   type ProjectView,
   type VersionView,
 } from "@delegate/studio";
-import {
-  Code2,
-  Download,
-  ExternalLink,
-  GitBranch,
-  GitPullRequest,
-  Link2,
-  Trash2,
-} from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
 
 import { shortHash } from "@/lib/studio/labels";
 import { linkExpiry } from "@/lib/studio-ship/labels";
 import { SETTLED_SHIP_STATES } from "@/lib/studio-ship/run-view";
-import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, Eyebrow, primaryButton, useNow } from "../run/primitives";
+import { useNow } from "../run/primitives";
 import { EMBED_PANEL_COPY, EmbedPanel } from "../studio/embed-panel";
 import { PublicLinkPanel } from "../studio-public/public-link-panel";
 import {
@@ -65,22 +55,19 @@ const EXPIRY_CHOICES = [1, 7, 14, 30] as const;
 
 function Section({
   title,
-  icon,
   children,
   id,
 }: {
   title: string;
-  icon: React.ReactNode;
   children: React.ReactNode;
   id: string;
 }) {
   return (
     <section
       aria-labelledby={id}
-      className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0"
+      className="flex min-w-0 flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0"
     >
-      <h3 id={id} className="flex items-center gap-2 text-sm font-medium text-text">
-        {icon}
+      <h3 id={id} className="text-sm font-medium text-text">
         {title}
       </h3>
       {children}
@@ -90,10 +77,9 @@ function Section({
 
 function GithubNotice({ text }: { text: string }) {
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-2/60 p-3">
+    <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-3">
       <p className="text-sm text-text-muted">{text}</p>
-      <Link href="/settings/connections" className={cn(actionButton, "self-start")}>
-        <GitBranch className="size-3.5" aria-hidden="true" />
+      <Link href="/settings/connections" className="btn btn-secondary btn-sm self-start">
         Connect GitHub
       </Link>
     </div>
@@ -118,28 +104,28 @@ function LiveLinks({
   );
   if (shown.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2">
-      <Eyebrow>Links of this project</Eyebrow>
+    <div className="flex min-w-0 flex-col gap-2">
+      <p className="eyebrow">Links of this project</p>
       <ul className="flex flex-col gap-2">
         {shown.map((publication) => {
           const live = publication.status === "live" && Date.parse(publication.expiresAt) > now;
           return (
             <li
               key={publication.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2"
+              className="card flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2"
             >
-              <div className="min-w-0">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 {live ? (
                   <a
                     href={sharePath(publication.slug)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block truncate font-mono text-sm text-accent underline-offset-4 hover:underline"
+                    className="link block truncate font-mono text-xs"
                   >
                     {`${origin}${sharePath(publication.slug)}`}
                   </a>
                 ) : (
-                  <span className="block truncate font-mono text-sm text-text-subtle">
+                  <span className="block truncate font-mono text-xs text-text-subtle">
                     {sharePath(publication.slug)}
                   </span>
                 )}
@@ -158,7 +144,7 @@ function LiveLinks({
               {live ? (
                 <button
                   type="button"
-                  className={actionButton}
+                  className="btn btn-secondary btn-sm"
                   disabled={busy === publication.slug}
                   onClick={() => {
                     setBusy(publication.slug);
@@ -170,7 +156,6 @@ function LiveLinks({
                     });
                   }}
                 >
-                  <Trash2 className="size-3.5" aria-hidden="true" />
                   Revoke
                 </button>
               ) : null}
@@ -179,7 +164,10 @@ function LiveLinks({
         })}
       </ul>
       {error === null ? null : (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {error}
         </p>
       )}
@@ -245,22 +233,22 @@ export function ShipPanel({
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Eyebrow>Ship version {String(version.version.number)}</Eyebrow>
-        <Chip>output {shortHash(version.version.outputHash)}</Chip>
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="text-sm font-medium text-text">
+          Ship version {String(version.version.number)}
+        </p>
+        <p className="text-xs text-text-subtle">
+          output <code className="font-mono">{shortHash(version.version.outputHash)}</code>
+        </p>
       </div>
 
-      <Section
-        id={`${ids}-download`}
-        title="Download or open elsewhere"
-        icon={<Download className="size-4 text-text-subtle" aria-hidden="true" />}
-      >
-        <p className="text-sm text-text-muted">{SHIP_PANEL_COPY.zip}</p>
+      <Section id={`${ids}-download`} title="Download or open elsewhere">
+        <p className="field-hint text-pretty">{SHIP_PANEL_COPY.zip}</p>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            className={primaryButton}
+            className="btn btn-primary btn-sm"
             disabled={exportState.busy !== null}
             onClick={() => {
               setExportState({ busy: "zip", message: null });
@@ -269,12 +257,11 @@ export function ShipPanel({
               });
             }}
           >
-            <Download className="size-3.5" aria-hidden="true" />
             {exportState.busy === "zip" ? "Preparing…" : "Download zip"}
           </button>
           <button
             type="button"
-            className={actionButton}
+            className="btn btn-secondary btn-sm"
             disabled={exportState.busy !== null}
             onClick={() => {
               setExportState({ busy: "stackblitz", message: null });
@@ -284,38 +271,36 @@ export function ShipPanel({
               });
             }}
           >
-            <ExternalLink className="size-3.5" aria-hidden="true" />
             {exportState.busy === "stackblitz" ? "Opening…" : "Open in StackBlitz"}
           </button>
         </div>
-        <p className="text-xs text-text-subtle">{SHIP_PANEL_COPY.stackblitz}</p>
+        <p className="field-hint">{SHIP_PANEL_COPY.stackblitz}</p>
         {exportState.message === null ? null : (
-          <p role="alert" className="text-sm text-danger">
+          <p
+            role="alert"
+            className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+          >
             {exportState.message}
           </p>
         )}
       </Section>
 
       {sharing ? (
-        <Section
-          id={`${ids}-share`}
-          title="Share link"
-          icon={<Link2 className="size-4 text-text-subtle" aria-hidden="true" />}
-        >
-          <p className="text-sm text-text-muted">{SHIP_PANEL_COPY.shareIntro}</p>
+        <Section id={`${ids}-share`} title="Share link">
+          <p className="field-hint text-pretty">{SHIP_PANEL_COPY.shareIntro}</p>
           {!connected ? (
             <GithubNotice text={STUDIO_COPY.shareNeedsGithub} />
           ) : (
             <>
               <div className="flex flex-wrap items-end gap-2">
-                <label className="flex flex-col gap-1 text-sm">
-                  <span className="text-xs text-text-muted">Expires after</span>
+                <label className="flex w-36 flex-col gap-1.5">
+                  <span className="field-label">Expires after</span>
                   <select
                     value={days}
                     onChange={(event) => {
                       setDays(Number(event.target.value));
                     }}
-                    className="h-8 rounded-md border border-border bg-surface px-2 text-sm"
+                    className="field"
                   >
                     {EXPIRY_CHOICES.map((choice) => (
                       <option key={choice} value={choice}>
@@ -326,7 +311,7 @@ export function ShipPanel({
                 </label>
                 <button
                   type="button"
-                  className={primaryButton}
+                  className="btn btn-primary"
                   disabled={
                     scaffold ||
                     starting !== null ||
@@ -339,7 +324,7 @@ export function ShipPanel({
                   {starting === "share" ? "Starting…" : "Review and share"}
                 </button>
               </div>
-              <p className="text-xs text-text-subtle">
+              <p className="field-hint text-pretty">
                 Never past the project's own expiry. {STUDIO_COPY.shareReports} At most{" "}
                 {String(STUDIO_RETENTION.publication.livePerWorkspace)} live links, and{" "}
                 {String(STUDIO_RETENTION.publication.perDay)} new links a day.
@@ -356,7 +341,10 @@ export function ShipPanel({
             />
           )}
           {share.error === null ? null : (
-            <p role="alert" className="text-sm text-danger">
+            <p
+              role="alert"
+              className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+            >
               {share.error}
             </p>
           )}
@@ -365,44 +353,32 @@ export function ShipPanel({
       ) : null}
 
       {publicLinks ? (
-        <Section
-          id={`${ids}-public`}
-          title="Public link"
-          icon={<Link2 className="size-4 text-text-subtle" aria-hidden="true" />}
-        >
+        <Section id={`${ids}-public`} title="Public link">
           <PublicLinkPanel projectId={projectId} versionId={versionId} />
         </Section>
       ) : null}
 
       {embeds ? (
-        <Section
-          id={`${ids}-embed`}
-          title={EMBED_PANEL_COPY.title}
-          icon={<Code2 className="size-4 text-text-subtle" aria-hidden="true" />}
-        >
+        <Section id={`${ids}-embed`} title={EMBED_PANEL_COPY.title}>
           <EmbedPanel projectId={projectId} versionId={scaffold ? null : versionId} kind="static" />
         </Section>
       ) : null}
 
       {pullRequests ? (
-        <Section
-          id={`${ids}-pull`}
-          title="Pull request"
-          icon={<GitPullRequest className="size-4 text-text-subtle" aria-hidden="true" />}
-        >
-          <p className="text-sm text-text-muted">{SHIP_PANEL_COPY.pullIntro}</p>
+        <Section id={`${ids}-pull`} title="Pull request">
+          <p className="field-hint text-pretty">{SHIP_PANEL_COPY.pullIntro}</p>
           {!connected ? (
             <GithubNotice text={SHIP_PANEL_COPY.pullNeedsGithub} />
           ) : (
             <form
-              className="flex flex-col gap-2"
+              className="flex min-w-0 flex-col gap-3"
               onSubmit={(event) => {
                 event.preventDefault();
                 begin("pull_request");
               }}
             >
-              <label className="flex flex-col gap-1 text-sm">
-                <span className="text-xs text-text-muted">Repository (owner/name)</span>
+              <label className="flex min-w-0 flex-col gap-1.5">
+                <span className="field-label">Repository (owner/name)</span>
                 <input
                   value={repo}
                   required
@@ -412,14 +388,12 @@ export function ShipPanel({
                   onChange={(event) => {
                     setRepo(event.target.value);
                   }}
-                  className="h-8 rounded-md border border-border bg-surface px-2 font-mono text-sm"
+                  className="field font-mono"
                 />
               </label>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <label className="flex flex-col gap-1 text-sm">
-                  <span className="text-xs text-text-muted">
-                    Base branch (default branch if empty)
-                  </span>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="flex min-w-0 flex-col gap-1.5">
+                  <span className="field-label">Base branch (default branch if empty)</span>
                   <input
                     value={base}
                     placeholder="main"
@@ -427,24 +401,24 @@ export function ShipPanel({
                     onChange={(event) => {
                       setBase(event.target.value);
                     }}
-                    className="h-8 rounded-md border border-border bg-surface px-2 font-mono text-sm"
+                    className="field font-mono"
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-sm">
-                  <span className="text-xs text-text-muted">Directory (never .github)</span>
+                <label className="flex min-w-0 flex-col gap-1.5">
+                  <span className="field-label">Directory (never .github)</span>
                   <input
                     value={directory}
                     autoComplete="off"
                     onChange={(event) => {
                       setDirectory(event.target.value);
                     }}
-                    className="h-8 rounded-md border border-border bg-surface px-2 font-mono text-sm"
+                    className="field font-mono"
                   />
                 </label>
               </div>
               <button
                 type="submit"
-                className={cn(primaryButton, "self-start")}
+                className="btn btn-primary btn-sm self-start"
                 disabled={scaffold || starting !== null}
               >
                 {starting === "pull_request" ? "Starting…" : "Review and open a pull request"}
@@ -455,7 +429,10 @@ export function ShipPanel({
             <ShipRunCard view={pull.view} busy={pull.busy} onDecide={pull.decide} origin={origin} />
           )}
           {pull.error === null ? null : (
-            <p role="alert" className="text-sm text-danger">
+            <p
+              role="alert"
+              className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+            >
               {pull.error}
             </p>
           )}
@@ -463,7 +440,10 @@ export function ShipPanel({
       ) : null}
 
       {startError === null ? null : (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {startError}
         </p>
       )}

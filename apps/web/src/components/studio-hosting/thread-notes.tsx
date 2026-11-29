@@ -42,7 +42,7 @@ export function AutoDeployNotes({
       {notes.map((note) => (
         <li
           key={note.id}
-          className="rounded-md border border-border bg-surface-2 px-3 py-2 text-xs text-text-muted"
+          className="min-w-0 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-text-muted"
         >
           {note.text}{" "}
           {note.url === null ? null : (
@@ -50,7 +50,7 @@ export function AutoDeployNotes({
               href={note.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-mono text-text underline underline-offset-4"
+              className="font-mono break-all text-text underline underline-offset-4"
             >
               {note.url.replace(/^https:\/\//, "")}
             </a>

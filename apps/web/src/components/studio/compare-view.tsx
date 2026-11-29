@@ -1,16 +1,13 @@
 "use client";
 
 import type { Version, VersionView } from "@delegate/studio";
-import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import type { RunUsage, StudioClient } from "@/lib/studio/api-client";
 import { checkDeltas, diffSpecs, type BlockChange, type CheckDelta } from "@/lib/studio/compare";
 import { checksLabel } from "@/lib/studio/labels";
-import { cn } from "@/lib/utils";
-
-import { actionButton, Chip, Eyebrow } from "../run/primitives";
 import { PreviewFrame } from "../studio-preview/preview-frame";
+import { badgeClass } from "./notice";
 
 type UsageState = { kind: "loading" } | { kind: "ready"; usage: RunUsage } | { kind: "unknown" };
 
@@ -84,8 +81,8 @@ function VersionPicker({
 }) {
   const id = useId();
   return (
-    <span className="flex items-center gap-2">
-      <label htmlFor={id} className="font-mono text-2xs tracking-label text-text-subtle uppercase">
+    <span className="flex min-w-0 items-center gap-2">
+      <label htmlFor={id} className="text-xs text-text-subtle">
         {label}
       </label>
       <select
@@ -94,7 +91,7 @@ function VersionPicker({
         onChange={(event) => {
           onChange(event.target.value);
         }}
-        className="h-8 rounded-md border border-border bg-surface px-2 text-sm"
+        className="field h-8 w-auto max-w-56 min-w-0 px-2"
       >
         {versions.map((version) => (
           <option key={version.id} value={version.id}>
@@ -150,37 +147,37 @@ export function CompareView({
         </h2>
         <VersionPicker label="From" versions={versions} value={from} onChange={setFrom} />
         <VersionPicker label="To" versions={versions} value={to} onChange={setTo} />
-        <button type="button" className={cn(actionButton, "ml-auto")} onClick={onClose}>
-          <X className="size-3.5" aria-hidden="true" />
+        <button type="button" className="btn btn-secondary btn-sm ml-auto" onClick={onClose}>
           Close
         </button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-3">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {[
             { view: a, version: versionA },
             { view: b, version: versionB },
           ].map(({ view, version }, index) => (
             <figure key={index} className="flex min-w-0 flex-col gap-2">
-              <figcaption className="flex items-center gap-2 text-sm">
-                <span className="font-mono tabular">v{version?.number ?? "?"}</span>
+              <figcaption className="flex min-w-0 items-center gap-2 text-sm">
+                <span className="shrink-0 font-medium tabular">v{version?.number ?? "?"}</span>
                 <span className="truncate text-text-muted">{version?.label}</span>
               </figcaption>
-              <div className="h-[22rem] overflow-hidden rounded-lg border border-border bg-surface-2">
+              <div className="h-88 overflow-hidden rounded-lg border border-border bg-surface-2">
                 <PreviewFrame
                   source={view === null ? null : { mode: "preview", bundle: view.preview }}
                   path="/"
                   width={width}
                   selectable={false}
+                  className="rounded-none border-0"
                 />
               </div>
             </figure>
           ))}
         </div>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <section aria-labelledby="compare-blocks" className="flex flex-col gap-2">
-            <h3 id="compare-blocks">
-              <Eyebrow>Changes by block</Eyebrow>
+          <section aria-labelledby="compare-blocks" className="flex min-w-0 flex-col gap-2">
+            <h3 id="compare-blocks" className="eyebrow">
+              Changes by block
             </h3>
             {diff === null ? (
               <p className="text-sm text-text-muted">Loading both versions…</p>
@@ -191,9 +188,9 @@ export function CompareView({
                 {diff.theme.map((entry) => (
                   <li
                     key={entry.key}
-                    className="flex items-center gap-2 border-b border-border py-1.5 text-sm"
+                    className="flex flex-wrap items-center gap-2 border-b border-border py-2 text-sm"
                   >
-                    <Chip tone="warning">theme</Chip>
+                    <span className={badgeClass("warning")}>theme</span>
                     <span className="font-mono text-xs">{entry.key}</span>
                     <span className="text-text-muted">
                       {entry.from ?? "none"} → {entry.to ?? "none"}
@@ -203,11 +200,11 @@ export function CompareView({
                 {changed.map((block) => (
                   <li
                     key={`${block.pageId}/${block.blockId}`}
-                    className="flex flex-wrap items-center gap-2 border-b border-border py-1.5 text-sm last:border-0"
+                    className="flex flex-wrap items-center gap-2 border-b border-border py-2 text-sm last:border-0"
                   >
-                    <Chip tone={KIND_TONE[block.kind]}>{block.kind}</Chip>
-                    <span className="font-mono text-xs">
-                      {block.pageTitle} / {block.blockId}
+                    <span className={badgeClass(KIND_TONE[block.kind])}>{block.kind}</span>
+                    <span className="min-w-0 break-words">
+                      {block.pageTitle} / <span className="font-mono text-xs">{block.blockId}</span>
                     </span>
                     {block.kind === "edited" && block.slots.length > 0 ? (
                       <span className="text-xs text-text-muted">{block.slots.join(", ")}</span>
@@ -221,7 +218,7 @@ export function CompareView({
                       </span>
                     ) : null}
                     {block.kind === "moved" && block.from !== null && block.to !== null ? (
-                      <span className="font-mono text-2xs text-text-subtle">
+                      <span className="text-xs text-text-subtle tabular">
                         #{block.from.index + 1} → #{block.to.index + 1}
                       </span>
                     ) : null}
@@ -232,8 +229,8 @@ export function CompareView({
           </section>
           <div className="flex flex-col gap-4">
             <section aria-labelledby="compare-checks" className="flex flex-col gap-2">
-              <h3 id="compare-checks">
-                <Eyebrow>Checks</Eyebrow>
+              <h3 id="compare-checks" className="eyebrow">
+                Checks
               </h3>
               <p className="text-sm tabular">
                 {checksLabel(versionA?.checks ?? null)?.text ?? "not run"} →{" "}
@@ -244,11 +241,11 @@ export function CompareView({
                   {deltas.map((delta) => (
                     <li
                       key={delta.id}
-                      className="flex items-center gap-2 border-b border-border py-1 text-xs last:border-0"
+                      className="flex items-center gap-2 border-b border-border py-1.5 text-xs last:border-0"
                     >
-                      <Chip tone={DELTA_TONE[delta.change]}>{delta.change}</Chip>
+                      <span className={badgeClass(DELTA_TONE[delta.change])}>{delta.change}</span>
                       <span className="min-w-0 flex-1 truncate">{delta.title}</span>
-                      <span className="font-mono text-2xs text-text-subtle">
+                      <span className="shrink-0 text-text-subtle tabular">
                         {delta.from ?? "–"} → {delta.to ?? "–"}
                       </span>
                     </li>
@@ -257,36 +254,36 @@ export function CompareView({
               )}
             </section>
             <section aria-labelledby="compare-usage" className="flex flex-col gap-2">
-              <h3 id="compare-usage">
-                <Eyebrow>Model calls and tokens</Eyebrow>
+              <h3 id="compare-usage" className="eyebrow">
+                Model calls and tokens
               </h3>
               <table className="w-full text-left text-sm">
                 <caption className="sr-only">Calls and tokens of each version&apos;s run</caption>
                 <thead>
-                  <tr className="text-2xs text-text-subtle">
-                    <th scope="col" className="font-normal" />
-                    <th scope="col" className="font-normal">
+                  <tr className="border-b border-border text-xs text-text-subtle">
+                    <th scope="col" className="py-1.5 font-normal" />
+                    <th scope="col" className="py-1.5 pr-2 font-medium">
                       v{versionA?.number ?? "?"}
                     </th>
-                    <th scope="col" className="font-normal">
+                    <th scope="col" className="py-1.5 font-medium">
                       v{versionB?.number ?? "?"}
                     </th>
                   </tr>
                 </thead>
                 <tbody className="tabular">
-                  <tr>
-                    <th scope="row" className="pr-2 font-normal text-text-muted">
+                  <tr className="border-b border-border">
+                    <th scope="row" className="py-1.5 pr-3 font-normal text-text-muted">
                       Calls
                     </th>
-                    <td>{usageA.calls}</td>
-                    <td>{usageB.calls}</td>
+                    <td className="py-1.5 pr-2">{usageA.calls}</td>
+                    <td className="py-1.5">{usageB.calls}</td>
                   </tr>
                   <tr>
-                    <th scope="row" className="pr-2 font-normal text-text-muted">
+                    <th scope="row" className="py-1.5 pr-3 font-normal text-text-muted">
                       Tokens
                     </th>
-                    <td>{usageA.tokens}</td>
-                    <td>{usageB.tokens}</td>
+                    <td className="py-1.5 pr-2">{usageA.tokens}</td>
+                    <td className="py-1.5">{usageB.tokens}</td>
                   </tr>
                 </tbody>
               </table>

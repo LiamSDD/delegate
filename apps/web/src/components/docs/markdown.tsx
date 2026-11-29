@@ -21,15 +21,23 @@ import { CodeBlock } from "./code-block";
 import { HEADING_SCROLL_MARGIN, INLINE_CODE_CLASS, LINK_CLASS } from "./styles";
 
 const HEADING_CLASSES: Readonly<Record<number, string>> = {
-  1: "mt-12 border-t border-border pt-8 font-serif text-xl tracking-display",
-  2: "mt-12 border-t border-border pt-8 font-serif text-xl tracking-display",
-  3: "mt-9 text-md font-semibold",
-  4: "mt-7 text-base font-semibold",
+  1: "mt-12 font-serif text-xl tracking-heading",
+  2: "mt-12 font-serif text-xl tracking-heading",
+  3: "mt-8 text-md font-semibold",
+  4: "mt-6 text-base font-semibold",
   5: "mt-6 text-sm font-semibold",
-  6: "mt-6 font-mono text-2xs tracking-label text-text-muted uppercase",
+  6: "mt-6 text-sm font-medium text-text-muted",
 };
 
+const HEADING_CODE = "[&_code]:[font-size:inherit]";
+
 const ALIGN_CLASSES = { left: "text-left", center: "text-center", right: "text-right" } as const;
+
+const HEADER_ALIGN_CLASSES = {
+  left: "text-left",
+  center: "text-center",
+  right: "text-right",
+} as const;
 
 interface RenderContext {
   source: string;
@@ -232,13 +240,20 @@ function renderHeading(token: Tokens.Heading, context: RenderContext): ReactNode
   const text = inlineText(token.tokens).replace(/\s+/g, " ").trim();
   const children = renderInline(token.tokens, { ...context, plain: true });
   if (id === undefined)
-    return <Tag className={cn("text-text", HEADING_CLASSES[token.depth])}>{children}</Tag>;
+    return (
+      <Tag className={cn("text-text", HEADING_CODE, HEADING_CLASSES[token.depth])}>{children}</Tag>
+    );
   context.section.id = id;
   context.section.text = text;
   return (
     <Tag
       id={id}
-      className={cn("group text-text", HEADING_SCROLL_MARGIN, HEADING_CLASSES[token.depth])}
+      className={cn(
+        "group text-text",
+        HEADING_CODE,
+        HEADING_SCROLL_MARGIN,
+        HEADING_CLASSES[token.depth],
+      )}
     >
       {children}
       <a
@@ -258,19 +273,16 @@ function renderTable(token: Tokens.Table, context: RenderContext): ReactNode {
       role="region"
       aria-label={context.section.text === null ? "Table" : `Table: ${context.section.text}`}
       tabIndex={0}
-      className="mt-5 overflow-x-auto rounded-lg border border-border bg-surface"
+      className="mt-6 overflow-x-auto rounded-lg border border-border bg-surface"
     >
-      <table className="w-full border-collapse text-sm">
+      <table className="table-ui">
         <thead>
           <tr>
             {token.header.map((cell, index) => (
               <th
                 key={index}
                 scope="col"
-                className={cn(
-                  "border-b border-border bg-surface-2 px-3.5 py-2 align-bottom font-medium whitespace-nowrap text-text",
-                  ALIGN_CLASSES[cell.align ?? "left"],
-                )}
+                className={cn("align-bottom", HEADER_ALIGN_CLASSES[cell.align ?? "left"])}
               >
                 {renderInline(cell.tokens, context)}
               </th>
@@ -279,14 +291,11 @@ function renderTable(token: Tokens.Table, context: RenderContext): ReactNode {
         </thead>
         <tbody>
           {token.rows.map((row, rowIndex) => (
-            <tr key={rowIndex} className="border-b border-border last:border-b-0">
+            <tr key={rowIndex}>
               {row.map((cell, index) => (
                 <td
                   key={index}
-                  className={cn(
-                    "min-w-32 px-3.5 py-2.5 align-top text-text",
-                    ALIGN_CLASSES[cell.align ?? "left"],
-                  )}
+                  className={cn("min-w-32 text-text", ALIGN_CLASSES[cell.align ?? "left"])}
                 >
                   {renderInline(cell.tokens, context)}
                 </td>
@@ -309,14 +318,14 @@ function renderListItem(item: Tokens.ListItem, context: RenderContext, key: numb
       </li>
     );
   return (
-    <li key={key} className="-ml-5 flex list-none items-start gap-2.5">
+    <li key={key} className="-ml-5 flex list-none items-start gap-2">
       <input
         type="checkbox"
         checked={item.checked === true}
         disabled
         readOnly
         aria-label={item.checked === true ? "Done" : "Not done"}
-        className="mt-1.5 size-3.5 shrink-0 accent-[var(--accent)]"
+        className="mt-1.5 size-3.5 shrink-0 rounded-xs accent-[var(--accent)]"
       />
       <div className="min-w-0 flex-1">{content}</div>
     </li>
@@ -352,7 +361,7 @@ function renderBlock(token: Token, context: RenderContext, nested: boolean): Rea
     }
     case "blockquote":
       return (
-        <blockquote className="mt-5 border-l-2 border-border-strong pl-4 text-text-muted [&>*:first-child]:mt-0">
+        <blockquote className="mt-6 border-l-2 border-border-strong pl-4 text-text-muted [&>*:first-child]:mt-0">
           {renderBlocks(known.tokens, context, false)}
         </blockquote>
       );
@@ -377,7 +386,7 @@ function renderBlock(token: Token, context: RenderContext, nested: boolean): Rea
     case "table":
       return renderTable(known, context);
     case "hr":
-      return <hr className="mt-10 border-border" />;
+      return <hr className="mt-12 border-border" />;
     case "html": {
       const directive = directiveName(known.text);
       if (directive !== null)
@@ -434,12 +443,7 @@ export function Markdown({
   if (paragraph !== null)
     return <span className={className}>{renderInline(paragraph.tokens, context)}</span>;
   return (
-    <div
-      className={cn(
-        "text-base text-text [&>*:first-child]:mt-0 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0",
-        className,
-      )}
-    >
+    <div className={cn("text-base leading-7 text-text [&>*:first-child]:mt-0", className)}>
       {renderBlocks(markdown.tokens, context, false)}
     </div>
   );

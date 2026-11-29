@@ -9,7 +9,7 @@ import {
   type ProjectView,
   type VersionView,
 } from "@delegate/studio";
-import { ArrowLeft, GitBranch, RefreshCw } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
@@ -28,7 +28,7 @@ import {
 import { STUDIO_SETTINGS } from "@/flags";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, useNow } from "../run/primitives";
+import { useNow } from "../run/primitives";
 import { AiPanel } from "../studio-ai/ai-panel";
 import { DeployPanel } from "../studio-hosting/deploy-panel";
 import { HostButton, HostedAppNotes } from "../studio-hosting/host-panel";
@@ -399,8 +399,9 @@ export function Workbench({
   if (loaded.kind === "loading") return <WorkbenchSkeleton />;
   if (loaded.kind === "error" || view === null)
     return (
-      <div className="mx-auto flex max-w-content flex-col gap-4 px-4 py-16 sm:px-6">
+      <div className="page py-8 sm:py-10">
         <StudioNotice
+          className="mx-auto w-full max-w-2xl"
           role="alert"
           tone={loaded.kind === "error" ? loaded.notice.tone : "danger"}
           title={loaded.kind === "error" ? loaded.notice.title : "Not found"}
@@ -409,17 +410,16 @@ export function Workbench({
               {loaded.kind === "error" && loaded.notice.retryable ? (
                 <button
                   type="button"
-                  className={actionButton}
+                  className="btn btn-secondary btn-sm"
                   onClick={() => {
                     setLoaded({ kind: "loading" });
                     void refresh();
                   }}
                 >
-                  <RefreshCw className="size-3.5" aria-hidden="true" />
                   Try again
                 </button>
               ) : null}
-              <Link href="/studio" className={actionButton}>
+              <Link href="/studio" className="btn btn-ghost btn-sm">
                 All projects
               </Link>
             </>
@@ -448,7 +448,9 @@ export function Workbench({
     {
       id: "checks",
       label: "Checks",
-      ...(openChecks > 0 ? { badge: <Chip tone="warning">{openChecks}</Chip> } : {}),
+      ...(openChecks > 0
+        ? { badge: <span className="badge badge-warning">{openChecks}</span> }
+        : {}),
     },
     { id: "ai", label: "AI" },
     { id: "ship", label: "Ship" },
@@ -503,19 +505,18 @@ export function Workbench({
             {lastChange === null ? null : (
               <button
                 type="button"
-                className={actionButton}
+                className="btn btn-secondary btn-sm"
                 disabled={!gate.allowed}
                 onClick={() => {
                   void startChange(lastChange);
                 }}
               >
-                <RefreshCw className="size-3.5" aria-hidden="true" />
                 Retry
               </button>
             )}
             <button
               type="button"
-              className={actionButton}
+              className="btn btn-ghost btn-sm"
               onClick={() => {
                 setRunFailure(null);
               }}
@@ -531,31 +532,29 @@ export function Workbench({
 
   return (
     <div className="flex flex-col lg:h-[calc(100dvh-3.5rem-1px)]">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2.5 sm:px-5">
+      <header className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border px-3 py-2 sm:gap-x-3 sm:px-4">
         <Link
           href="/studio"
-          className="inline-flex size-8 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 hover:text-text"
+          className="btn btn-ghost btn-sm w-8 shrink-0 px-0"
           aria-label="All Studio projects"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
         </Link>
-        <div className="flex min-w-0 flex-col">
-          <h1 className="truncate font-serif text-xl leading-tight tracking-display">
-            {view.project.name}
-          </h1>
-          <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-muted">
-            <span>{archetypeLabel(view.project.archetype)}</span>
+        <div className="flex min-w-0 flex-1 basis-48 flex-col">
+          <h1 className="truncate font-serif text-lg tracking-heading">{view.project.name}</h1>
+          <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-text-subtle">
+            <span className="truncate">{archetypeLabel(view.project.archetype)}</span>
             <span aria-hidden="true">·</span>
-            <span className="tabular">
-              {head === null ? "no version yet" : `v${String(head.number)}`} · {allowance.left} of{" "}
-              {allowance.limit} versions left
+            <span className="shrink-0 tabular">
+              {head === null ? "no version yet" : `v${String(head.number)}`}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="truncate tabular">
+              {allowance.left} of {allowance.limit} versions left
             </span>
           </p>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {features.hostedApps === true && head !== null ? (
-            <HostButton tier="kit" projectId={projectId} />
-          ) : null}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {expiry === null ? null : (
             <button
               type="button"
@@ -563,28 +562,30 @@ export function Workbench({
                 setRightTab("ship");
                 setArea("panel");
               }}
-              className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-text"
+              className="btn btn-ghost btn-sm px-2"
               title="Projects expire; download to keep yours"
             >
-              <Chip tone={expiry.urgent ? "warning" : "neutral"}>{expiry.text}</Chip>
-              <span className="hidden underline underline-offset-4 sm:inline">
-                Download to keep it
+              <span className={cn("badge", expiry.urgent ? "badge-warning" : "")}>
+                {expiry.text}
               </span>
+              <span className="hidden sm:inline">Download to keep it</span>
             </button>
           )}
           <button
             type="button"
-            className={actionButton}
+            className="btn btn-secondary btn-sm"
             onClick={branch}
             disabled={branching || head === null}
           >
-            <GitBranch className="size-3.5" aria-hidden="true" />
             {branching ? "Branching…" : "Branch"}
           </button>
+          {features.hostedApps === true && head !== null ? (
+            <HostButton tier="kit" projectId={projectId} />
+          ) : null}
         </div>
       </header>
 
-      <div className="border-b border-border px-2 lg:hidden">
+      <div className="border-b border-border px-3 py-1.5 lg:hidden">
         <StudioTabs
           group="studio-area"
           label="Workbench area"
@@ -595,7 +596,7 @@ export function Workbench({
       </div>
 
       {actionNotice === null ? null : (
-        <div className="px-4 pt-3 sm:px-5">
+        <div className="px-3 pt-3 sm:px-4">
           <StudioNotice
             role="alert"
             tone={actionNotice.tone}
@@ -603,7 +604,7 @@ export function Workbench({
             action={
               <button
                 type="button"
-                className={actionButton}
+                className="btn btn-secondary btn-sm"
                 onClick={() => {
                   setActionNotice(null);
                 }}
@@ -620,17 +621,17 @@ export function Workbench({
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(17rem,20rem)_minmax(0,1fr)_minmax(20rem,24rem)]">
+      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(17rem,20rem)_minmax(0,1fr)_minmax(20rem,24rem)] lg:gap-2 lg:p-2 lg:pl-0">
         <section
           aria-label={editing ? "Direct edits" : "Thread"}
           className={cn(
-            "min-h-[60dvh] border-border lg:min-h-0 lg:border-r",
+            "min-h-[60dvh] min-w-0 lg:min-h-0",
             area === "thread" ? "block" : "hidden lg:block",
           )}
         >
           {editing && headView !== null ? (
             <div className="h-full overflow-y-auto">
-              <div className="sticky top-0 z-10 bg-surface lg:hidden">{draftBar}</div>
+              <div className="sticky top-0 z-10 bg-bg lg:hidden">{draftBar}</div>
               <EditPanel
                 draft={draft}
                 dispatch={dispatch}
@@ -726,7 +727,7 @@ export function Workbench({
         <section
           aria-label="Preview"
           className={cn(
-            "min-h-[70dvh] lg:min-h-0",
+            "m-2 min-h-[70dvh] min-w-0 overflow-hidden rounded-lg border border-border bg-surface lg:m-0 lg:min-h-0",
             area === "preview" ? "block" : "hidden lg:block",
           )}
         >
@@ -781,12 +782,12 @@ export function Workbench({
         <section
           aria-label="Inspect"
           className={cn(
-            "min-h-[60dvh] border-border lg:min-h-0 lg:border-l",
+            "min-h-[60dvh] min-w-0 bg-surface lg:min-h-0 lg:overflow-hidden lg:rounded-lg lg:border lg:border-border",
             area === "panel" ? "flex" : "hidden lg:flex",
             "flex-col",
           )}
         >
-          <div className="border-b border-border px-2">
+          <div className="border-b border-border px-2 py-1.5">
             <StudioTabs
               group="studio-inspect"
               label="Inspect this version"
@@ -796,7 +797,7 @@ export function Workbench({
               onChange={setRightTab}
             />
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
             {rightTabs.map(({ id: tab }) => (
               <StudioTabPanel key={tab} group="studio-inspect" id={tab} active={rightTab === tab}>
                 {tab === "checks" ? (
@@ -906,21 +907,40 @@ function WorkbenchSkeleton() {
       aria-label="Loading the project"
       className="flex flex-col lg:h-[calc(100dvh-3.5rem-1px)]"
     >
-      <div className="flex items-center gap-3 border-b border-border px-5 py-3">
-        <span className="h-6 w-56 rounded bg-surface-2 motion-safe:animate-pulse" />
-        <span className="ml-auto h-8 w-24 rounded bg-surface-2 motion-safe:animate-pulse" />
+      <div className="flex items-center gap-3 border-b border-border px-3 py-2 sm:px-4">
+        <span className="skeleton size-8 shrink-0" />
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="skeleton h-5 w-48 max-w-full" />
+          <span className="skeleton h-3 w-32 max-w-full" />
+        </span>
+        <span className="skeleton h-8 w-20 shrink-0" />
       </div>
-      <div className="grid flex-1 grid-cols-1 gap-0 lg:grid-cols-[20rem_minmax(0,1fr)_24rem]">
-        <div className="hidden flex-col gap-3 border-r border-border p-3 lg:flex">
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(17rem,20rem)_minmax(0,1fr)_minmax(20rem,24rem)] lg:gap-2 lg:p-2 lg:pl-0">
+        <div className="hidden flex-col gap-3 p-3 lg:flex">
           {[0, 1].map((row) => (
-            <span key={row} className="h-28 rounded-lg bg-surface-2 motion-safe:animate-pulse" />
+            <span key={row} className="skeleton h-28 rounded-lg" />
           ))}
         </div>
-        <div className="min-h-[60dvh] bg-surface-2/60 p-3">
-          <span className="block h-full rounded-lg bg-surface-2 motion-safe:animate-pulse" />
+        <div className="m-2 flex min-h-[60dvh] flex-col overflow-hidden rounded-lg border border-border bg-surface lg:m-0 lg:min-h-0">
+          <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+            <span className="skeleton h-8 w-40" />
+            <span className="skeleton ml-auto h-8 w-24" />
+          </div>
+          <div className="flex-1 p-3">
+            <span className="skeleton block h-full min-h-96 rounded-lg" />
+          </div>
         </div>
-        <div className="hidden border-l border-border p-3 lg:block">
-          <span className="block h-40 rounded-lg bg-surface-2 motion-safe:animate-pulse" />
+        <div className="hidden flex-col overflow-hidden rounded-lg border border-border bg-surface lg:flex">
+          <div className="flex gap-1 border-b border-border px-2 py-1.5">
+            {[0, 1, 2, 3].map((tab) => (
+              <span key={tab} className="skeleton h-7 w-14" />
+            ))}
+          </div>
+          <div className="flex flex-col gap-3 p-4">
+            <span className="skeleton h-4 w-24" />
+            <span className="skeleton h-20 rounded-lg" />
+            <span className="skeleton h-20 rounded-lg" />
+          </div>
         </div>
       </div>
     </div>

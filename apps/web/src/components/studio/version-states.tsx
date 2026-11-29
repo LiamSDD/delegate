@@ -6,8 +6,7 @@ import { useId, useState } from "react";
 import type { HonestState } from "@/lib/studio/workbench-model";
 import { cn } from "@/lib/utils";
 
-import { Chip } from "../run/primitives";
-import { StudioNotice } from "./notice";
+import { badgeClass, StudioNotice } from "./notice";
 
 const CHIP_TONE = { neutral: "neutral", warning: "warning", danger: "danger" } as const;
 
@@ -40,34 +39,34 @@ export function VersionStates({
         onClick={() => {
           setOpen(!open);
         }}
-        className="flex w-full flex-wrap items-center gap-1.5 px-3 py-2 text-left hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset"
+        className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:-outline-offset-2"
       >
-        <span className="mr-1 font-mono text-2xs tracking-label text-text-subtle uppercase">
+        <span className="eyebrow">
           About {versionNumber === null ? "this version" : `v${String(versionNumber)}`}
         </span>
         {states.map((state) => (
-          <Chip key={state.key} tone={CHIP_TONE[state.tone]}>
+          <span key={state.key} className={badgeClass(CHIP_TONE[state.tone])}>
             {chipLabel(state)}
-          </Chip>
+          </span>
         ))}
-        <span className="ml-auto inline-flex items-center gap-1 text-2xs text-text-muted">
+        <span className="ml-auto inline-flex items-center gap-1 text-xs text-text-muted">
           {open ? "Hide" : "Details"}
           <ChevronDown
             className={cn(
-              "size-3 transition-transform motion-reduce:transition-none",
+              "size-3.5 transition-transform motion-reduce:transition-none",
               open ? "rotate-180" : "",
             )}
             aria-hidden="true"
           />
         </span>
       </button>
-      <ul id={panelId} hidden={shown.length === 0} className="flex flex-col gap-1.5 px-3 pb-2">
+      <ul id={panelId} hidden={shown.length === 0} className="flex flex-col gap-2 px-3 pb-3">
         {shown.map((state) => (
           <li key={state.key}>
             <StudioNotice compact tone={state.tone} title={state.title}>
               {state.body}
               {state.items === undefined ? null : (
-                <ul className="mt-1 flex flex-col gap-0.5">
+                <ul className="mt-1 flex flex-col gap-1">
                   {state.items.map((item) => (
                     <li key={item.text}>
                       <span className="text-text">{item.text}</span>: {item.alternative}

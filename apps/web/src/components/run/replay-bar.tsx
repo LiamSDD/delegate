@@ -1,7 +1,7 @@
 "use client";
 
 import type { RunEvent } from "@delegate/runtime";
-import { Pause, Play, RotateCcw, X } from "lucide-react";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import { type Dispatch, useId, useMemo } from "react";
 
 import {
@@ -12,12 +12,11 @@ import {
 } from "@/lib/runs/replay";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, Eyebrow } from "./primitives";
+import { actionButton, Chip } from "./primitives";
 
 export function ReplayButton({ onStart }: { onStart: () => void }) {
   return (
     <button type="button" className={actionButton} onClick={onStart}>
-      <Play className="size-3.5" aria-hidden="true" />
       Replay
     </button>
   );
@@ -45,7 +44,7 @@ export function ReplayBar({
     <section
       aria-label="Replay controls"
       data-print="hide"
-      className="flex flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft/40 px-4 py-3"
+      className="card flex flex-col gap-4 p-4 animate-fade-in"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Chip tone="accent">Replay</Chip>
@@ -59,7 +58,6 @@ export function ReplayBar({
             dispatch({ type: "exit" });
           }}
         >
-          <X className="size-3.5" aria-hidden="true" />
           Exit replay
         </button>
       </div>
@@ -84,7 +82,7 @@ export function ReplayBar({
           <div
             role="radiogroup"
             aria-label="Replay speed"
-            className="flex rounded-md border border-border bg-surface p-0.5"
+            className="flex h-8 items-center gap-0.5 rounded-md border border-border bg-surface p-0.5"
           >
             {REPLAY_SPEEDS.map((speed) => (
               <button
@@ -96,9 +94,9 @@ export function ReplayBar({
                   dispatch({ type: "speed", speed });
                 }}
                 className={cn(
-                  "h-6 min-w-8 rounded-sm px-1.5 font-mono text-2xs tabular transition-colors",
+                  "h-6 min-w-8 rounded-sm px-2 text-xs tabular transition-colors",
                   state.speed === speed
-                    ? "bg-accent text-accent-fg"
+                    ? "bg-surface-2 font-medium text-text"
                     : "text-text-muted hover:text-text",
                 )}
               >
@@ -150,7 +148,7 @@ export function ReplayBar({
                     dispatch({ type: "seek", cursor: marker.cursor, total });
                   }}
                   className={cn(
-                    "font-mono text-2xs transition-colors hover:text-accent",
+                    "text-xs transition-colors hover:text-accent",
                     state.cursor >= marker.cursor ? "text-text" : "text-text-subtle",
                   )}
                 >
@@ -160,9 +158,9 @@ export function ReplayBar({
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-start gap-0.5 md:items-end">
-          <Eyebrow>
+          <span className="text-xs font-medium text-text tabular">
             Event {state.cursor} / {total}
-          </Eyebrow>
+          </span>
           <span className="font-mono text-2xs text-text-subtle">
             {current === undefined
               ? ""

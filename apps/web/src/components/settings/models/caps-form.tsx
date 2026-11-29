@@ -2,6 +2,8 @@
 
 import { MODELS_COPY } from "@/lib/models-settings";
 
+import { checkboxClass } from "../section";
+
 import { inputClass } from "./shared";
 
 export interface CapsValue {
@@ -28,7 +30,7 @@ function Toggle({
       <input
         id={id}
         type="checkbox"
-        className="mt-0.5 size-4 accent-current"
+        className={`mt-0.5 ${checkboxClass}`}
         checked={checked}
         onChange={(event) => {
           onChange(event.target.checked);
@@ -59,11 +61,11 @@ function NumberField({
   onChange: (value: number) => void;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm text-text">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={id} className="field-label">
         {label}
       </label>
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <input
           id={id}
           type="number"
@@ -71,13 +73,13 @@ function NumberField({
           min={min}
           max={max}
           step={step}
-          className={`${inputClass} max-w-40 font-mono`}
+          className={`${inputClass} max-w-40 tabular`}
           value={Number.isFinite(value) ? value : ""}
           onChange={(event) => {
             onChange(event.target.valueAsNumber);
           }}
         />
-        <span className="font-mono text-2xs text-text-subtle">{unit}</span>
+        <span className="text-xs text-text-subtle">{unit}</span>
       </div>
     </div>
   );
@@ -93,7 +95,7 @@ export function CapsForm({
   onChange: (value: CapsValue) => void;
 }) {
   return (
-    <div className="flex flex-col gap-5">
+    <div className="card flex min-w-0 flex-col gap-4 p-4">
       <div className="flex flex-col gap-3">
         <Toggle
           id="use-free-models"
@@ -112,7 +114,7 @@ export function CapsForm({
           }}
         />
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-3">
         <NumberField
           id="run-cap"
           label={MODELS_COPY.runCap}
@@ -150,7 +152,7 @@ export function CapsForm({
           }}
         />
       </div>
-      <p className="font-mono text-2xs text-text-subtle">
+      <p className="field-hint tabular">
         Spent this month on your keys: ${monthSpentUsd.toFixed(2)}. Costs use each provider&apos;s
         list price per million tokens; models without a known price run under the token limit.
       </p>

@@ -9,7 +9,7 @@ import {
   type SpecOp,
   type VersionView,
 } from "@delegate/studio";
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import type { AiKeysView } from "@/server/studio/ai/views";
@@ -20,7 +20,7 @@ import { describeFeature, KIND_COPY } from "./feature-draft";
 import { FeatureForm } from "./feature-form";
 import { KeysSection } from "./keys-section";
 import { TryBox } from "./try-box";
-import { buttonClass, labelClass, Meter, Notice, quietClass, Section } from "./ui";
+import { buttonClass, Meter, Notice, quietClass, Section } from "./ui";
 
 export interface AiPanelProps {
   project: ProjectView;
@@ -56,8 +56,8 @@ export function UsageSummary({ usage }: { usage: AiKeysView["usage"] }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <span className={labelClass}>Today</span>
-        <span className="font-mono text-xs text-text tabular">
+        <span className="eyebrow">Today</span>
+        <span className="text-xs font-medium text-text tabular">
           {usage.today.used.toLocaleString("en")} / {usage.today.limit.toLocaleString("en")} calls
         </span>
       </div>
@@ -66,7 +66,7 @@ export function UsageSummary({ usage }: { usage: AiKeysView["usage"] }) {
         limit={usage.today.limit}
         label="AI calls this project made today"
       />
-      <p className="text-2xs text-text-subtle text-pretty">
+      <p className="text-xs text-text-subtle text-pretty">
         Counted across the preview, share links and exported copies. Each visitor address may make{" "}
         {usage.perAddress.minute} calls a minute and {usage.perAddress.hour} an hour. Every Studio
         site shares {usage.shared.minute} calls a minute and {usage.shared.day.toLocaleString("en")}{" "}
@@ -99,16 +99,14 @@ function FeatureRow({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-border bg-surface px-3 py-2.5">
+    <li className="card flex flex-col gap-3 p-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="flex items-center gap-2">
-            <span className="text-sm font-medium text-text">{feature.label}</span>
-            <span className="rounded-full border border-border px-1.5 py-px font-mono text-2xs text-text-subtle">
-              {KIND_COPY[feature.kind].title}
-            </span>
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="text-sm font-medium break-words text-text">{feature.label}</span>
+            <span className="badge">{KIND_COPY[feature.kind].title}</span>
           </span>
-          <span className="text-2xs text-text-muted">{describeFeature(feature)}</span>
+          <span className="text-xs text-text-muted text-pretty">{describeFeature(feature)}</span>
         </div>
         <div className="flex shrink-0 gap-1">
           <button
@@ -123,7 +121,7 @@ function FeatureRow({
           </button>
           <button
             type="button"
-            className={quietClass}
+            className={`${quietClass} btn-icon`}
             disabled={locked}
             aria-label={`Remove ${feature.label}`}
             onClick={onRemove}
@@ -202,7 +200,7 @@ export function AiPanel({ project, version, enabled, onHighlight, onChangeStarte
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-6">
       <p className="text-xs text-text-muted text-pretty">{AI_PANEL_COPY.intro}</p>
       {project.activeRun === null ? null : (
         <Notice tone="neutral" title="Busy">
@@ -246,7 +244,7 @@ export function AiPanel({ project, version, enabled, onHighlight, onChangeStarte
                 },
               ]);
             }}
-            className="group relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-border bg-surface-2 transition-colors aria-checked:border-accent aria-checked:bg-accent disabled:opacity-60"
+            className="group relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-border-strong bg-surface-2 transition-colors aria-checked:border-accent aria-checked:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span className="ml-0.5 size-3.5 rounded-full bg-surface shadow-sm transition-transform group-aria-checked:translate-x-4" />
           </button>
@@ -274,7 +272,7 @@ export function AiPanel({ project, version, enabled, onHighlight, onChangeStarte
         id="ai-features"
         title="AI features"
         aside={
-          <span className="font-mono text-2xs text-text-subtle tabular">
+          <span className="text-xs text-text-subtle tabular">
             {spec.aiFeatures.length} / {STUDIO_LIMITS.aiFeatures}
           </span>
         }
@@ -321,7 +319,6 @@ export function AiPanel({ project, version, enabled, onHighlight, onChangeStarte
               setAdding(true);
             }}
           >
-            <Plus className="size-3.5" aria-hidden="true" />
             Add a feature
           </button>
         )}

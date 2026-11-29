@@ -22,30 +22,26 @@ export default async function AgentsPage() {
   const saved = builder && guest !== null ? await listAgents(guest.app, guest.session) : [];
 
   return (
-    <div className="mx-auto flex max-w-content flex-col gap-10 px-6 pt-16 pb-24 md:pt-24">
-      <header className="flex flex-col gap-4">
-        <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">Agents</p>
-        <h1 className="font-serif text-display-md tracking-display text-balance">
-          Assistants you built
-        </h1>
-        <p className="max-w-xl text-md text-pretty text-text-muted">
-          Each assistant answers only from the pages crawled from its company&apos;s site, cites
-          every claim and says so when the answer is not there. Built from an Audit with one click
-          on “Build it”.
-        </p>
-        <div className="flex flex-wrap items-center gap-4">
+    <div className="page flex flex-col gap-8 py-8 sm:py-10">
+      <header className="flex max-w-3xl flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <p className="eyebrow">Agents</p>
+          <h1 className="font-serif text-display-sm tracking-display text-balance">
+            Assistants you built
+          </h1>
+          <p className="max-w-xl text-md text-pretty text-text-muted">
+            Each assistant answers only from the pages crawled from its company&apos;s site, cites
+            every claim and says so when the answer is not there. Built from an Audit with one click
+            on “Build it”.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
           {builder ? (
-            <Link
-              href="/studio/agents/new"
-              className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent/90"
-            >
+            <Link href="/studio/agents/new" className="btn btn-primary">
               New agent
             </Link>
           ) : null}
-          <Link
-            href="/agents/playbooks"
-            className="text-sm font-medium text-accent hover:underline"
-          >
+          <Link href="/agents/playbooks" className="btn btn-ghost">
             What the agents learned from past runs
           </Link>
         </div>
@@ -53,25 +49,30 @@ export default async function AgentsPage() {
 
       {saved.length === 0 ? null : (
         <section aria-labelledby="saved-agents" className="flex flex-col gap-4">
-          <h2 id="saved-agents" className="text-lg font-medium">
+          <h2 id="saved-agents" className="font-serif text-xl tracking-heading text-text">
             Saved agents
           </h2>
-          <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
+          <ul className="card flex flex-col divide-y divide-border overflow-hidden">
             {saved.map((agent) => (
-              <li key={agent.id} className="relative hover:bg-surface-2/60">
-                <div className="flex flex-col gap-1 px-4 py-4">
-                  <Link
-                    href={`/studio/agents/${agent.id}`}
-                    className="text-md font-medium text-text after:absolute after:inset-0 hover:text-accent"
-                  >
-                    {agent.spec.name}
-                  </Link>
-                  <span className="font-mono text-2xs text-text-subtle">
-                    {`${agent.slug} · version ${String(agent.version)}`}
+              <li key={agent.id} className="relative transition-colors hover:bg-surface-2">
+                <div className="flex min-w-0 items-center gap-4 px-4 py-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <Link
+                      href={`/studio/agents/${agent.id}`}
+                      className="truncate text-sm font-medium text-text -outline-offset-2 after:absolute after:inset-0"
+                    >
+                      {agent.spec.name}
+                    </Link>
+                    {agent.spec.description === "" ? null : (
+                      <span className="truncate text-xs text-text-muted">
+                        {agent.spec.description}
+                      </span>
+                    )}
+                  </div>
+                  <span className="hidden min-w-0 truncate text-xs text-text-subtle sm:inline">
+                    <code>{agent.slug}</code>
                   </span>
-                  {agent.spec.description === "" ? null : (
-                    <span className="text-sm text-text-muted">{agent.spec.description}</span>
-                  )}
+                  <span className="badge shrink-0">{`v${String(agent.version)}`}</span>
                 </div>
               </li>
             ))}
@@ -80,33 +81,30 @@ export default async function AgentsPage() {
       )}
 
       {assistants.length === 0 ? (
-        <div className="flex flex-col items-start gap-4 rounded-xl border border-dashed border-border-strong px-6 py-10">
-          <h2 className="text-lg font-medium">No assistants yet</h2>
-          <p className="max-w-lg text-sm text-text-muted">
+        <div className="card flex flex-col items-start gap-3 p-6">
+          <h2 className="text-sm font-medium text-text">No assistants yet</h2>
+          <p className="max-w-lg text-sm text-pretty text-text-muted">
             Run an AI Automation Audit on a company URL, then press “Build it” on an opportunity.
             Delegate crawls the site within its robots.txt, indexes it, writes an eval set and
             reports the gaps it found.
           </p>
-          <Link
-            href="/?focus=mission"
-            className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent/90"
-          >
+          <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
             Start an Audit
           </Link>
         </div>
       ) : (
-        <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
+        <ul className="card flex flex-col divide-y divide-border overflow-hidden">
           {assistants.map((assistant) => (
-            <li key={assistant.id} className="relative hover:bg-surface-2/60">
-              <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:gap-6">
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <li key={assistant.id} className="relative transition-colors hover:bg-surface-2">
+              <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-6">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <Link
                     href={`/agents/${assistant.id}`}
-                    className="text-md font-medium text-text after:absolute after:inset-0 hover:text-accent"
+                    className="truncate text-sm font-medium text-text -outline-offset-2 after:absolute after:inset-0"
                   >
                     {assistant.name}
                   </Link>
-                  <span className="font-mono text-2xs text-text-subtle">
+                  <span className="text-xs text-text-subtle tabular">
                     {hostOf(assistant.url)} ·{" "}
                     <time dateTime={assistant.createdAt}>
                       {dateFormat.format(new Date(assistant.createdAt))}
@@ -114,18 +112,19 @@ export default async function AgentsPage() {
                     UTC
                   </span>
                 </div>
-                <div className="flex items-center gap-6 font-mono text-xs text-text-muted tabular">
+                <div className="flex items-center gap-4 text-xs text-text-muted tabular">
                   <span>
-                    <span className="text-text">{assistant.pages}</span> pages
+                    <span className="font-medium text-text">{assistant.pages}</span> pages
                   </span>
                   <span>
-                    <span className="text-text">{passRateLabel(assistant.passRate)}</span> evals
+                    <span className="font-medium text-text">
+                      {passRateLabel(assistant.passRate)}
+                    </span>{" "}
+                    evals
                   </span>
                   <span
                     className={
-                      assistant.status === "ready"
-                        ? "rounded-sm bg-success-soft px-1.5 text-2xs text-success"
-                        : "rounded-sm bg-warning-soft px-1.5 text-2xs text-warning"
+                      assistant.status === "ready" ? "badge badge-success" : "badge badge-warning"
                     }
                   >
                     {assistant.status}

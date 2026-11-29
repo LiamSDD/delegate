@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 
 import { AiResult, type BlockRef } from "./ai-result";
 import { callGateway } from "./client";
-import { fieldClass, primaryClass } from "./ui";
+import { fieldClass, labelClass, primaryClass } from "./ui";
 
 export function TryBox({
   token,
@@ -59,14 +59,18 @@ export function TryBox({
         void run();
       }}
     >
-      <label htmlFor={id} className="text-xs text-text-muted">
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
-      {multiline ? <textarea {...shared} rows={3} /> : <input {...shared} type="text" />}
+      {multiline ? (
+        <textarea {...shared} className={`${fieldClass} field-area`} rows={3} />
+      ) : (
+        <input {...shared} type="text" />
+      )}
       <div className="flex items-center justify-between gap-3">
         <span
           id={`${id}-count`}
-          className={`font-mono text-2xs tabular ${over ? "text-danger" : "text-text-subtle"}`}
+          className={`text-xs tabular ${over ? "text-danger" : "text-text-subtle"}`}
         >
           {input.length.toLocaleString("en")} / {maxChars.toLocaleString("en")}
         </span>

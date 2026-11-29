@@ -1,10 +1,7 @@
 "use client";
 
-import { Square } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
-import { actionButton } from "@/components/run/primitives";
 
 import { readError } from "./http";
 
@@ -39,9 +36,8 @@ export function StopRunButton({ runId, name }: { runId: string; name: string }) 
         onClick={() => {
           void stop();
         }}
-        className={actionButton}
+        className="btn btn-secondary btn-sm"
       >
-        <Square className="size-3" aria-hidden="true" />
         {state === "stopping" ? "Stopping…" : state === "stopped" ? "Stopped" : "Stop"}
       </button>
       {error === null ? null : (

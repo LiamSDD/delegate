@@ -4,8 +4,11 @@ import { useMemo, useState } from "react";
 
 import {
   inputClass,
+  noticeClass,
   primaryButton,
   quietButton,
+  secondaryButton,
+  textareaClass,
   toneClass,
 } from "@/components/studio/agents/builder/fields";
 import {
@@ -77,18 +80,18 @@ function EntryAddress({ workflow }: { workflow: WorkflowView }) {
   const savedKind = workflow.triggerKind;
   const what = trigger.kind === "form" ? "form link" : "webhook address";
   return (
-    <section
-      aria-labelledby="entry-title"
-      className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-    >
-      <h2 id="entry-title" className="text-sm font-medium text-text">
-        {trigger.kind === "form" ? "Public form" : "Signed webhook"}
-      </h2>
-      {savedKind !== trigger.kind ? (
-        <p className="text-xs text-text-subtle">Save the workflow first, then create its {what}.</p>
-      ) : (
+    <section aria-labelledby="entry-title" className="card flex min-w-0 flex-col gap-3 p-4">
+      <div className="flex flex-col gap-1">
+        <h2 id="entry-title" className="text-sm font-medium text-text">
+          {trigger.kind === "form" ? "Public form" : "Signed webhook"}
+        </h2>
+        {savedKind !== trigger.kind ? (
+          <p className="field-hint">Save the workflow first, then create its {what}.</p>
+        ) : null}
+      </div>
+      {savedKind !== trigger.kind ? null : (
         <>
-          <p className="text-xs text-pretty text-text-subtle">
+          <p className="field-hint text-pretty">
             The address carries a secret token that is shown once. Creating a new one turns the old
             one off.
             {workflow.entry.tokenPrefix === null
@@ -121,7 +124,9 @@ function EntryAddress({ workflow }: { workflow: WorkflowView }) {
               </div>
             </div>
           )}
-          {problem === null ? null : <p className="text-xs text-danger">{problem}</p>}
+          {problem === null ? null : (
+            <p className={`${noticeClass} ${toneClass.error}`}>{problem}</p>
+          )}
           <button
             type="button"
             className={`${quietButton} self-start`}
@@ -262,12 +267,9 @@ export function WorkflowBuilder({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end">
-        <label
-          htmlFor="workflow-name"
-          className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm font-medium text-text"
-        >
-          Name
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:gap-4">
+        <label htmlFor="workflow-name" className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="field-label">Name</span>
           <input
             id="workflow-name"
             className={inputClass}
@@ -278,9 +280,10 @@ export function WorkflowBuilder({
             }}
           />
         </label>
-        <label className="flex h-9 items-center gap-2 text-sm text-text">
+        <label className="flex h-9 items-center gap-2 text-sm whitespace-nowrap text-text">
           <input
             type="checkbox"
+            className="size-4 shrink-0 accent-accent"
             checked={enabled}
             onChange={(event) => {
               setEnabled(event.target.checked);
@@ -290,7 +293,7 @@ export function WorkflowBuilder({
         </label>
         <button
           type="button"
-          className={primaryButton}
+          className={`${primaryButton} self-start md:self-auto`}
           disabled={saving || !dirty}
           onClick={() => void save()}
         >
@@ -299,10 +302,7 @@ export function WorkflowBuilder({
       </div>
 
       {issues.length === 0 ? null : (
-        <ul
-          className={`flex flex-col gap-1 rounded-md border p-3 text-xs ${toneClass.error}`}
-          role="alert"
-        >
+        <ul className={`${noticeClass} flex flex-col gap-1 ${toneClass.error}`} role="alert">
           {issues.map((issue) => (
             <li key={issue}>{issue}</li>
           ))}
@@ -314,16 +314,14 @@ export function WorkflowBuilder({
         </p>
       )}
 
-      <div className="flex min-w-0 flex-col gap-2">
-        <span className="text-xs font-medium text-text-muted">
-          Add a step after the selected one
-        </span>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className="field-label">Add a step after the selected one</span>
         <div className="flex gap-2 overflow-x-auto pb-1">
           {PALETTE.map((kind) => (
             <button
               key={kind}
               type="button"
-              className={`${quietButton} shrink-0 whitespace-nowrap`}
+              className={quietButton}
               onClick={() => {
                 addStep(kind);
               }}
@@ -343,7 +341,7 @@ export function WorkflowBuilder({
           onChange={setGraph}
         />
         {selected === null ? (
-          <p className="rounded-lg border border-dashed border-border p-4 text-sm text-text-muted">
+          <p className="rounded-lg border border-dashed border-border p-4 text-sm text-pretty text-text-muted">
             Select a node to edit it. Drag from a node's right handle to another node to connect
             them; the red handle underneath is the on-error path. Select a connection and press
             Delete to remove it.
@@ -382,19 +380,19 @@ export function WorkflowBuilder({
 
       <EntryAddress key={`${saved.id}-${String(saved.version)}`} workflow={saved} />
 
-      <section
-        aria-labelledby="manual-title"
-        className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      >
-        <h2 id="manual-title" className="text-sm font-medium text-text">
-          Run it now
-        </h2>
-        <p className="text-xs text-text-subtle">
-          Runs the saved version, even when it is off. The JSON below becomes {"{{trigger.body}}"}.
-        </p>
+      <section aria-labelledby="manual-title" className="card flex min-w-0 flex-col gap-3 p-4">
+        <div className="flex flex-col gap-1">
+          <h2 id="manual-title" className="text-sm font-medium text-text">
+            Run it now
+          </h2>
+          <p className="field-hint">
+            Runs the saved version, even when it is off. The JSON below becomes{" "}
+            <code>{"{{trigger.body}}"}</code>.
+          </p>
+        </div>
         <textarea
           aria-label="Run input"
-          className="min-h-16 w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-xs text-text"
+          className={`${textareaClass} min-h-16 font-mono text-xs`}
           value={runInput}
           onChange={(event) => {
             setRunInput(event.target.value);
@@ -402,7 +400,7 @@ export function WorkflowBuilder({
         />
         <button
           type="button"
-          className={`${primaryButton} self-start`}
+          className={`${secondaryButton} self-start`}
           disabled={dirty}
           onClick={() => void run()}
         >

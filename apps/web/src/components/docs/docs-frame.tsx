@@ -59,20 +59,20 @@ function Drawer({ sections, onClose }: { sections: readonly NavSection[]; onClos
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(21rem,calc(100vw-3rem))] max-w-none overflow-y-auto overscroll-contain border-r border-border bg-bg p-0 text-text shadow-lg backdrop:bg-overlay"
+      className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(20rem,calc(100vw-3rem))] max-w-none overflow-y-auto overscroll-contain border-r border-border bg-bg p-0 text-text shadow-lg backdrop:bg-overlay open:animate-fade-in"
     >
-      <div className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-border bg-bg px-5">
-        <p className="font-serif text-xl leading-none tracking-display">Docs</p>
+      <div className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-border bg-bg pr-2 pl-4">
+        <p className="font-serif text-lg tracking-heading">Docs</p>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close the documentation menu"
-          className="inline-flex size-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+          className="btn btn-ghost btn-icon size-8"
         >
           <X className="size-4" strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
-      <div className="px-5 pt-5 pb-10">
+      <div className="px-2 pt-4 pb-8">
         <DocsNav sections={sections} onNavigate={onClose} label="Documentation, menu" />
       </div>
     </dialog>
@@ -87,7 +87,7 @@ function MobileBar({ sections }: { sections: readonly NavSection[] }) {
   return (
     <div
       data-print="hide"
-      className="sticky top-[var(--docs-top)] z-30 -mx-4 flex h-11 items-center gap-1 border-b border-border bg-bg/90 px-2 backdrop-blur-md sm:-mx-6 sm:px-4 lg:hidden"
+      className="sticky top-[var(--docs-top)] z-30 -mx-4 flex h-11 items-center gap-1 border-b border-border bg-bg px-2 sm:-mx-6 sm:px-4 lg:hidden"
     >
       <button
         type="button"
@@ -96,7 +96,7 @@ function MobileBar({ sections }: { sections: readonly NavSection[] }) {
         }}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-sm text-text transition-colors hover:bg-surface-2"
+        className="btn btn-ghost btn-sm px-2 text-text"
       >
         <Menu className="size-4" strokeWidth={1.5} aria-hidden="true" />
         Menu
@@ -139,20 +139,17 @@ export function DocsFrame({
   const rootRef = useHeaderOffset();
   return (
     <DocsSearchProvider>
-      <div
-        ref={rootRef}
-        className="mx-auto w-full max-w-content px-4 [--docs-top:6.375rem] sm:px-6 md:[--docs-top:3.5625rem]"
-      >
+      <div ref={rootRef} className="page [--docs-top:6.375rem] md:[--docs-top:3.5625rem]">
         <MobileBar sections={sections} />
-        <div className="lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:gap-12">
+        <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12">
           <aside
             data-print="hide"
-            className="sticky top-[var(--docs-top)] hidden h-[calc(100dvh-var(--docs-top))] flex-col gap-6 overflow-y-auto overscroll-contain py-8 pr-2 lg:flex"
+            className="sticky top-[var(--docs-top)] hidden h-[calc(100dvh-var(--docs-top))] -ml-1 flex-col gap-6 overflow-y-auto overscroll-contain py-8 pr-2 pl-1 lg:flex"
           >
             <DocsSearchButton />
             <DocsNav sections={sections} />
           </aside>
-          <div className="min-w-0 pt-8 pb-24 lg:pt-10">{children}</div>
+          <div className="min-w-0 pt-8 pb-16 lg:pt-10">{children}</div>
         </div>
       </div>
     </DocsSearchProvider>

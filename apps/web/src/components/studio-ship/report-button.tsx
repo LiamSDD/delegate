@@ -1,11 +1,9 @@
 "use client";
 
 import { REPORT_REASONS, STUDIO_API, type ReportReason } from "@delegate/studio";
-import { Flag } from "lucide-react";
 import { useId, useState } from "react";
 
 import { REPORT_REASON_LABELS } from "@/lib/studio-ship/labels";
-import { cn } from "@/lib/utils";
 
 type Phase =
   | { kind: "closed" }
@@ -57,9 +55,8 @@ export function ReportButton(target: ReportTarget) {
         onClick={() => {
           setPhase({ kind: "open" });
         }}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2.5 text-sm text-text hover:bg-surface-2"
+        className="btn btn-secondary btn-sm"
       >
-        <Flag className="size-3.5" aria-hidden="true" />
         Report
       </button>
     );
@@ -74,19 +71,19 @@ export function ReportButton(target: ReportTarget) {
   return (
     <form
       aria-labelledby={`${id}-title`}
-      className="flex w-full flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:w-80"
+      className="card flex w-full flex-col gap-4 p-4 sm:w-80"
       onSubmit={(event) => {
         event.preventDefault();
         void send();
       }}
     >
-      <p id={`${id}-title`} className="text-sm font-medium">
+      <p id={`${id}-title`} className="text-sm font-medium text-text">
         {title}
       </p>
-      <fieldset className="flex flex-col gap-1.5">
+      <fieldset className="flex flex-col gap-2">
         <legend className="sr-only">Reason</legend>
         {REPORT_REASONS.map((value) => (
-          <label key={value} className="flex items-start gap-2 text-sm">
+          <label key={value} className="flex items-start gap-2 text-sm text-text">
             <input
               type="radio"
               name={`${id}-reason`}
@@ -95,14 +92,14 @@ export function ReportButton(target: ReportTarget) {
               onChange={() => {
                 setReason(value);
               }}
-              className="mt-1"
+              className="mt-0.5 size-4 shrink-0 accent-accent"
             />
             <span>{REPORT_REASON_LABELS[value]}</span>
           </label>
         ))}
       </fieldset>
-      <label className="flex flex-col gap-1 text-sm">
-        <span className="text-text-muted">What did you see? (optional)</span>
+      <label className="flex flex-col gap-1.5">
+        <span className="field-label">What did you see? (optional)</span>
         <textarea
           value={note}
           maxLength={500}
@@ -110,11 +107,14 @@ export function ReportButton(target: ReportTarget) {
           onChange={(event) => {
             setNote(event.target.value);
           }}
-          className="rounded-md border border-border bg-bg px-2 py-1.5 text-sm"
+          className="field field-area"
         />
       </label>
       {phase.kind === "error" ? (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {phase.message}
         </p>
       ) : null}
@@ -124,17 +124,14 @@ export function ReportButton(target: ReportTarget) {
           onClick={() => {
             setPhase({ kind: "closed" });
           }}
-          className="h-8 rounded-md px-3 text-sm text-text-muted hover:bg-surface-2"
+          className="btn btn-ghost btn-sm"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={phase.kind === "sending"}
-          className={cn(
-            "h-8 rounded-md bg-text px-3 text-sm font-medium text-bg hover:bg-text/90",
-            phase.kind === "sending" && "opacity-60",
-          )}
+          className="btn btn-primary btn-sm"
         >
           {phase.kind === "sending" ? "Sending…" : "Send report"}
         </button>

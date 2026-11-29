@@ -1,18 +1,18 @@
 import type { ReactNode } from "react";
 
-export const inputClass =
-  "h-9 w-full min-w-0 rounded-md border border-border bg-surface px-3 text-sm text-text placeholder:text-text-subtle focus-visible:border-border-strong focus-visible:outline-none aria-[invalid=true]:border-danger";
-export const textareaClass =
-  "min-h-24 w-full min-w-0 rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-subtle focus-visible:border-border-strong focus-visible:outline-none aria-[invalid=true]:border-danger";
-export const primaryButton =
-  "inline-flex h-9 items-center justify-center rounded-md bg-text px-4 text-sm font-medium text-surface hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
-export const quietButton =
-  "inline-flex h-8 items-center justify-center rounded-md border border-border px-3 text-sm text-text-muted hover:border-border-strong hover:text-text disabled:opacity-50";
+export const inputClass = "field";
+export const textareaClass = "field field-area";
+export const primaryButton = "btn btn-primary";
+export const secondaryButton = "btn btn-secondary";
+export const quietButton = "btn btn-secondary btn-sm";
+export const ghostButton = "btn btn-ghost btn-sm";
+export const dangerButton = "btn btn-danger btn-sm";
 export const toneClass = {
-  ok: "border-success/40 bg-success-soft text-success",
-  warn: "border-warning/40 bg-warning-soft text-warning",
-  error: "border-danger/40 bg-danger-soft text-danger",
+  ok: "border-success/30 bg-success-soft text-success",
+  warn: "border-warning/30 bg-warning-soft text-warning",
+  error: "border-danger/30 bg-danger-soft text-danger",
 } as const;
+export const noticeClass = "rounded-lg border px-3 py-2 text-sm text-pretty break-words";
 
 export function FieldError({ id, message }: { id: string; message: string | undefined }) {
   if (message === undefined) return null;
@@ -37,10 +37,10 @@ export function Section({
   return (
     <section
       aria-labelledby={id}
-      className="flex min-w-0 flex-col gap-5 border-t border-border pt-8"
+      className="flex min-w-0 flex-col gap-4 border-t border-border pt-8 first:border-t-0 first:pt-0"
     >
-      <div className="flex max-w-2xl flex-col gap-2">
-        <h2 id={id} className="text-lg font-medium text-text">
+      <div className="flex max-w-2xl flex-col gap-1">
+        <h2 id={id} className="font-serif text-xl tracking-heading text-text">
           {title}
         </h2>
         <p className="text-sm text-pretty text-text-muted">{lede}</p>
@@ -66,11 +66,14 @@ export function Check({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label htmlFor={id} className="flex items-start gap-3 text-sm text-text">
+    <label
+      htmlFor={id}
+      className="flex items-start gap-2 text-sm text-text has-[:disabled]:cursor-not-allowed"
+    >
       <input
         id={id}
         type="checkbox"
-        className="mt-0.5 size-4 shrink-0 accent-current"
+        className="mt-0.5 size-4 shrink-0 accent-accent disabled:opacity-60"
         checked={checked}
         disabled={disabled}
         onChange={(event) => {

@@ -17,7 +17,7 @@ import {
 
 import { AutopilotBuildReview } from "./autopilot-build-review";
 import { AutopilotReportPanel, MissionGraph } from "./autopilot-panel";
-import { actionButton, Chip, Eyebrow, useNow } from "./primitives";
+import { actionButton, Chip, Eyebrow, LiveDot, useNow } from "./primitives";
 import { Banner, StreamBanner } from "./run-status";
 import { useRunStream } from "./use-run-stream";
 
@@ -72,10 +72,10 @@ export function AutopilotView({
 
   if (stream.phase === "not_found")
     return (
-      <div className="mx-auto flex max-w-content flex-col gap-4 px-6 pt-16 pb-24">
+      <div className="page flex flex-col gap-4 py-8 sm:py-10">
         <Eyebrow>Autopilot · 404</Eyebrow>
         <h1 className="font-serif text-display-sm tracking-display">This run is not available</h1>
-        <Link href="/runs" className="text-sm text-accent hover:underline">
+        <Link href="/runs" className="btn btn-secondary w-fit">
           Your runs
         </Link>
       </div>
@@ -108,57 +108,60 @@ export function AutopilotView({
   return (
     <div className="flex flex-col">
       <div className="border-b border-border">
-        <div className="mx-auto flex max-w-[96rem] flex-col gap-2 px-4 py-4 md:px-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <Eyebrow>Autopilot</Eyebrow>
-            {simulated ? (
-              <span className="rounded-sm bg-warning-soft px-1.5 font-mono text-2xs text-warning">
-                Simulated
-              </span>
-            ) : null}
-            {state === null ? null : (
-              <Chip
-                tone={
-                  state.status === "completed"
-                    ? "success"
-                    : state.status === "failed"
-                      ? "danger"
-                      : "accent"
-                }
-              >
-                {terminal ? state.status : "working"}
-              </Chip>
+        <div className="page flex flex-col gap-4 py-6 sm:py-8 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-text-muted">Autopilot</span>
+              {state === null ? (
+                <span aria-hidden="true" className="skeleton h-5 w-16" />
+              ) : (
+                <Chip
+                  tone={
+                    state.status === "completed"
+                      ? "success"
+                      : state.status === "failed"
+                        ? "danger"
+                        : "accent"
+                  }
+                >
+                  {terminal ? null : <LiveDot />}
+                  {terminal ? state.status : "working"}
+                </Chip>
+              )}
+              {simulated ? <span className="badge badge-warning">Simulated</span> : null}
+              {startedAt === null ? null : (
+                <span className="text-xs text-text-subtle tabular">
+                  {formatMinutes(
+                    (terminal ? Date.parse(events.at(-1)?.at ?? "") : now) - startedAt,
+                  )}{" "}
+                  of {formatMinutes(AUTOPILOT_LIMITS.maxWallMs)}
+                </span>
+              )}
+            </div>
+            <h1 className="max-w-4xl font-serif text-display-sm tracking-display text-balance break-words">
+              {goal ?? "Autopilot run"}
+            </h1>
+            {stopError === null ? null : (
+              <p role="alert" className="text-sm text-danger">
+                {stopError}
+              </p>
             )}
-            {startedAt === null ? null : (
-              <span className="font-mono text-2xs text-text-subtle tabular">
-                {formatMinutes((terminal ? Date.parse(events.at(-1)?.at ?? "") : now) - startedAt)}{" "}
-                of {formatMinutes(AUTOPILOT_LIMITS.maxWallMs)}
-              </span>
-            )}
-            {state !== null && !terminal ? (
-              <button
-                type="button"
-                onClick={stop}
-                disabled={stopping}
-                className={`${actionButton} ml-auto`}
-              >
-                <Square className="size-3.5" aria-hidden="true" />
-                {stopping ? "Stopping…" : "Stop"}
-              </button>
-            ) : null}
           </div>
-          <h1 className="max-w-4xl font-serif text-display-sm tracking-display text-balance">
-            {goal ?? "Autopilot run"}
-          </h1>
-          {stopError === null ? null : (
-            <p role="alert" className="text-sm text-danger">
-              {stopError}
-            </p>
-          )}
+          {state !== null && !terminal ? (
+            <button
+              type="button"
+              onClick={stop}
+              disabled={stopping}
+              className={`${actionButton} self-start lg:self-auto`}
+            >
+              <Square className="size-3 fill-current" aria-hidden="true" />
+              {stopping ? "Stopping…" : "Stop"}
+            </button>
+          ) : null}
         </div>
       </div>
 
-      <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-5 px-4 py-4 md:px-6 md:py-6">
+      <div className="page flex flex-col gap-6 py-6 sm:py-8">
         <div aria-live="polite" className="flex flex-col gap-3">
           <StreamBanner stream={stream} onReconnect={reconnect} />
           {waitingNode?.runId === null || waitingNode === undefined ? null : (

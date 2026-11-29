@@ -7,17 +7,15 @@ import {
   type HostedDeploy,
   type HostingTier,
 } from "@delegate/studio";
-import { ExternalLink, Globe } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { hostedClient, isHostedBusy } from "@/lib/studio/hosted-client";
-import { cn } from "@/lib/utils";
 
-import { actionButton, primaryButton } from "../run/primitives";
 import {
-  CopyButton,
+  CodeLine,
   DomainsSection,
   LogView,
+  PanelSkeleton,
   Problem,
   Section,
   StatusChip,
@@ -89,18 +87,16 @@ function useHostedState(
 
 function LiveLink({ url }: { url: string }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5">
+    <CodeLine copy={url}>
       <a
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex min-w-0 items-center gap-1 font-mono text-sm text-text underline underline-offset-4"
+        className="underline-offset-4 hover:underline"
       >
-        <span className="truncate">{url.replace(/^https:\/\//, "")}</span>
-        <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+        {url.replace(/^https:\/\//, "")}
       </a>
-      <CopyButton value={url} />
-    </span>
+    </CodeLine>
   );
 }
 
@@ -116,16 +112,18 @@ export function HostButton({ tier, projectId }: { tier: HostingTier; projectId: 
   const url = state.app?.url ?? null;
   if (url !== null && state.app?.status === "live")
     return (
-      <span className="inline-flex min-w-0 items-center gap-2">
+      <span className="inline-flex min-w-0 max-w-full items-center gap-2">
         <StatusChip status="live" />
-        <LiveLink url={url} />
+        <span className="min-w-0 max-w-72">
+          <LiveLink url={url} />
+        </span>
       </span>
     );
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <button
         type="button"
-        className={primaryButton}
+        className="btn btn-primary btn-sm"
         disabled={busy || isHostedBusy(state)}
         onClick={() => {
           setBusy(true);
@@ -137,7 +135,6 @@ export function HostButton({ tier, projectId }: { tier: HostingTier; projectId: 
           });
         }}
       >
-        <Globe className="size-3.5" aria-hidden="true" />
         {busy || isHostedBusy(state) ? HOST_PANEL_COPY.hosting : HOST_PANEL_COPY.host}
       </button>
       {error === null ? null : (
@@ -152,13 +149,13 @@ export function HostButton({ tier, projectId }: { tier: HostingTier; projectId: 
 function DeployRows({ deploys }: { deploys: readonly HostedDeploy[] }) {
   if (deploys.length === 0) return null;
   return (
-    <ul className="flex flex-col gap-1.5">
+    <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
       {deploys.slice(0, 8).map((deploy) => (
-        <li key={deploy.id} className="flex flex-col gap-0.5 text-sm">
-          <span className="flex flex-wrap items-center gap-2">
+        <li key={deploy.id} className="flex min-w-0 flex-col gap-0.5 px-3 py-2 text-sm">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <StatusChip status={deploy.status} />
-            <span className="text-text">Version {deploy.versionNumber}</span>
-            <span className="text-2xs text-text-subtle">
+            <span className="text-text tabular">Version {deploy.versionNumber}</span>
+            <span className="text-2xs text-text-subtle tabular">
               {deploy.trigger === "auto"
                 ? "automatic"
                 : deploy.trigger === "host"
@@ -169,7 +166,7 @@ function DeployRows({ deploys }: { deploys: readonly HostedDeploy[] }) {
             </span>
           </span>
           {deploy.error === null ? null : (
-            <span className="text-xs text-text-muted">{deploy.error}</span>
+            <span className="text-xs break-words text-text-muted">{deploy.error}</span>
           )}
         </li>
       ))}
@@ -191,11 +188,11 @@ function ClaimSection({
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-2">
-      <p className="max-w-prose text-2xs text-text-subtle">{HOSTED_APP_COPY.claimHelp}</p>
+      <p className="field-hint max-w-prose">{HOSTED_APP_COPY.claimHelp}</p>
       {claim === null ? (
         <button
           type="button"
-          className={cn(actionButton, "self-start")}
+          className="btn btn-secondary btn-sm self-start"
           disabled={busy}
           onClick={() => {
             setBusy(true);
@@ -210,23 +207,20 @@ function ClaimSection({
           {busy ? HOST_PANEL_COPY.claiming : HOST_PANEL_COPY.claim}
         </button>
       ) : (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1.5">
           <a
             href={claim.claimUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={cn(primaryButton, "self-start")}
+            className="btn btn-primary btn-sm self-start"
             onClick={() => {
               setClaim(null);
               setTimeout(onClaimed, 15_000);
             }}
           >
             {HOST_PANEL_COPY.openClaim}
-            <ExternalLink className="size-3.5" aria-hidden="true" />
           </a>
-          <p className="text-2xs text-text-subtle">
-            {HOST_PANEL_COPY.claimExpires(claim.expiresAt)}
-          </p>
+          <p className="field-hint">{HOST_PANEL_COPY.claimExpires(claim.expiresAt)}</p>
         </div>
       )}
       <Problem message={error} />
@@ -240,7 +234,7 @@ function UnhostButton({ onConfirm, busy }: { onConfirm: () => void; busy: boolea
     return (
       <button
         type="button"
-        className={cn(actionButton, "self-start")}
+        className="btn btn-secondary btn-sm self-start"
         onClick={() => {
           setAsking(true);
         }}
@@ -249,20 +243,15 @@ function UnhostButton({ onConfirm, busy }: { onConfirm: () => void; busy: boolea
       </button>
     );
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-2 p-3">
+    <div className="flex flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3">
       <p className="max-w-prose text-sm text-text">{HOSTED_APP_COPY.unhostConfirm}</p>
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={cn(actionButton, "text-danger")}
-          disabled={busy}
-          onClick={onConfirm}
-        >
+        <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={onConfirm}>
           {busy ? HOST_PANEL_COPY.unhosting : HOST_PANEL_COPY.unhostNow}
         </button>
         <button
           type="button"
-          className={actionButton}
+          className="btn btn-ghost btn-sm"
           onClick={() => {
             setAsking(false);
           }}
@@ -292,7 +281,7 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
     return (
       <Section title={HOST_PANEL_COPY.title}>
         {error === null ? (
-          <p className="text-sm text-text-muted">{HOST_PANEL_COPY.loading}</p>
+          <PanelSkeleton label={HOST_PANEL_COPY.loading} />
         ) : (
           <Problem message={error} />
         )}
@@ -322,22 +311,21 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
           <p className="max-w-prose text-sm text-text-muted">{HOST_PANEL_COPY.intro}</p>
           <button
             type="button"
-            className={cn(primaryButton, "self-start")}
+            className="btn btn-primary self-start"
             disabled={deploying}
             onClick={host}
           >
-            <Globe className="size-3.5" aria-hidden="true" />
             {deploying ? HOST_PANEL_COPY.hosting : HOST_PANEL_COPY.host}
           </button>
-          <p className="max-w-prose text-2xs text-text-subtle">{HOSTED_APP_COPY.lifetime}</p>
+          <p className="field-hint max-w-prose">{HOSTED_APP_COPY.lifetime}</p>
         </>
       ) : app.status === "suspended" ? (
         <p className="max-w-prose text-sm text-text-muted">{HOSTED_APP_COPY.suspended}</p>
       ) : app.status === "claimed" ? (
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-2">
           <p className="text-sm text-text">{HOSTED_APP_COPY.claimed}</p>
           {app.url === null ? null : <LiveLink url={app.url} />}
-          <p className="max-w-prose text-2xs text-text-subtle">{HOSTED_APP_COPY.claimedNext}</p>
+          <p className="field-hint max-w-prose">{HOSTED_APP_COPY.claimedNext}</p>
         </div>
       ) : (
         <>
@@ -350,10 +338,15 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
                 : (app.lastError ?? "The last deploy failed.")}
           </p>
           {app.status === "live" ? (
-            <p className="max-w-prose text-2xs text-text-subtle">{HOSTED_APP_COPY.lifetime}</p>
+            <p className="field-hint max-w-prose">{HOSTED_APP_COPY.lifetime}</p>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={actionButton} disabled={deploying} onClick={host}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={deploying}
+              onClick={host}
+            >
               {deploying
                 ? HOST_PANEL_COPY.hosting
                 : HOST_PANEL_COPY.redeploy(latest?.versionNumber ?? app.versionNumber ?? 0)}
@@ -363,17 +356,19 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
       )}
       <Problem message={error} />
       {!state.available && state.eligible ? (
-        <p className="max-w-prose text-2xs text-text-subtle">{HOSTED_APP_COPY.notSetUpStatus}</p>
+        <p className="field-hint max-w-prose">{HOSTED_APP_COPY.notSetUpStatus}</p>
       ) : null}
       {app === null || app.status === "claimed" ? null : (
         <>
           <DeployRows deploys={state.deploys} />
           {state.logs.length > 0 || app.status === "failed" ? (
-            <details className="flex flex-col gap-1" open={app.status === "failed"}>
-              <summary className="cursor-pointer text-xs font-medium text-text-muted">
+            <details className="min-w-0" open={app.status === "failed"}>
+              <summary className="cursor-pointer rounded-md text-xs font-medium text-text-muted transition-colors hover:text-text">
                 {HOST_PANEL_COPY.buildLog}
               </summary>
-              <LogView lines={state.logs} label={HOST_PANEL_COPY.buildLog} />
+              <div className="mt-2">
+                <LogView lines={state.logs} label={HOST_PANEL_COPY.buildLog} />
+              </div>
             </details>
           ) : null}
         </>
@@ -449,7 +444,7 @@ export function HostedAppNotes({
       {notes.map((note) => (
         <li
           key={note.id}
-          className="rounded-md border border-border bg-surface-2 px-3 py-2 text-xs text-text-muted"
+          className="min-w-0 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-text-muted"
         >
           {note.text}{" "}
           {note.url === null ? null : (
@@ -457,7 +452,7 @@ export function HostedAppNotes({
               href={note.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-mono text-text underline underline-offset-4"
+              className="font-mono break-all text-text underline underline-offset-4"
             >
               {note.url.replace(/^https:\/\//, "")}
             </a>

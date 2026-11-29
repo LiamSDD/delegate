@@ -23,31 +23,28 @@ export function ArrivalPage({
 }: ArrivalPageProps) {
   const target = milestoneById(milestone);
   return (
-    <div className="mx-auto grid grid-cols-1 max-w-content gap-16 px-6 pt-16 pb-24 md:pt-24 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-24">
-      <div className="flex flex-col gap-12">
-        <header className="flex flex-col gap-5">
-          <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">
+    <div className="page grid grid-cols-1 gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16">
+      <div className="flex max-w-2xl min-w-0 flex-col gap-8">
+        <header className="flex flex-col gap-3">
+          <p className="eyebrow">
             {section} <span aria-hidden="true">·</span> arrives in{" "}
             <span className="text-accent">{target.id}</span> <span aria-hidden="true">·</span>{" "}
             {target.title}
           </p>
-          <h1 className="font-serif text-display-md tracking-display text-balance">{title}</h1>
-          <p className="max-w-xl text-md text-text-muted text-pretty">{summary}</p>
+          <h1 className="font-serif text-display-sm tracking-display text-balance sm:text-display-md">
+            {title}
+          </h1>
+          <p className="text-md text-text-muted text-pretty">{summary}</p>
         </header>
-        <section aria-labelledby="will-show" className="flex flex-col gap-4">
-          <h2
-            id="will-show"
-            className="font-mono text-2xs tracking-label text-text-subtle uppercase"
-          >
+        <section aria-labelledby="will-show" className="flex flex-col gap-3">
+          <h2 id="will-show" className="text-sm font-medium text-text">
             What this page will show
           </h2>
-          <ol className="border-b border-border">
+          <ol className="card divide-y divide-border">
             {willShow.map((item, index) => (
-              <li key={item} className="flex gap-5 border-t border-border py-3.5 text-base">
-                <span className="w-6 shrink-0 pt-px font-mono text-xs leading-6 text-text-subtle tabular">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <span className="text-text">{item}</span>
+              <li key={item} className="flex gap-3 px-4 py-3 text-sm">
+                <span className="w-4 shrink-0 text-text-subtle tabular">{index + 1}</span>
+                <span className="min-w-0 text-text">{item}</span>
               </li>
             ))}
           </ol>
@@ -56,12 +53,12 @@ export function ArrivalPage({
         <p className="text-sm text-text-muted">
           Nothing on this page is simulated. Until {target.id} ships it stays empty rather than
           showing sample data.{" "}
-          <Link href="/" className="text-text underline underline-offset-4 hover:text-accent">
+          <Link href="/" className="link">
             Back to home
           </Link>
         </p>
       </div>
-      <aside className="lg:pt-2">
+      <aside className="min-w-0">
         <RoadmapRail target={milestone} />
       </aside>
     </div>

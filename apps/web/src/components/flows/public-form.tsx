@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import {
   inputClass,
+  noticeClass,
   primaryButton,
   textareaClass,
   toneClass,
@@ -33,12 +34,12 @@ export function PublicForm({
     return (
       <div className="flex flex-col gap-3" aria-live="polite">
         <h1 className="font-serif text-display-sm tracking-display text-balance">{title}</h1>
-        <p className="text-md text-text-muted">Thanks, your answers were sent.</p>
+        <p className="text-md text-pretty text-text-muted">Thanks, your answers were sent.</p>
       </div>
     );
   return (
     <form
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
         setState("sending");
@@ -71,45 +72,42 @@ export function PublicForm({
         <h1 className="font-serif text-display-sm tracking-display text-balance">{title}</h1>
         {intro === "" ? null : <p className="text-md text-pretty text-text-muted">{intro}</p>}
       </div>
-      {fields.map((field) => (
-        <label
-          key={field.name}
-          htmlFor={`form-${field.name}`}
-          className="flex flex-col gap-1.5 text-sm font-medium text-text"
-        >
-          {field.label}
-          {field.required ? <span className="sr-only">(required)</span> : null}
-          {field.type === "textarea" ? (
-            <textarea
-              id={`form-${field.name}`}
-              className={textareaClass}
-              required={field.required}
-              maxLength={5000}
-              value={values[field.name] ?? ""}
-              onChange={(event) => {
-                setValues({ ...values, [field.name]: event.target.value });
-              }}
-            />
-          ) : (
-            <input
-              id={`form-${field.name}`}
-              className={inputClass}
-              type={field.type}
-              required={field.required}
-              maxLength={500}
-              value={values[field.name] ?? ""}
-              onChange={(event) => {
-                setValues({ ...values, [field.name]: event.target.value });
-              }}
-            />
-          )}
-        </label>
-      ))}
+      <div className="flex flex-col gap-4">
+        {fields.map((field) => (
+          <label key={field.name} htmlFor={`form-${field.name}`} className="flex flex-col gap-1.5">
+            <span className="field-label">
+              {field.label}
+              {field.required ? <span className="sr-only">(required)</span> : null}
+            </span>
+            {field.type === "textarea" ? (
+              <textarea
+                id={`form-${field.name}`}
+                className={textareaClass}
+                required={field.required}
+                maxLength={5000}
+                value={values[field.name] ?? ""}
+                onChange={(event) => {
+                  setValues({ ...values, [field.name]: event.target.value });
+                }}
+              />
+            ) : (
+              <input
+                id={`form-${field.name}`}
+                className={inputClass}
+                type={field.type}
+                required={field.required}
+                maxLength={500}
+                value={values[field.name] ?? ""}
+                onChange={(event) => {
+                  setValues({ ...values, [field.name]: event.target.value });
+                }}
+              />
+            )}
+          </label>
+        ))}
+      </div>
       {problems.length === 0 ? null : (
-        <ul
-          className={`flex flex-col gap-1 rounded-md border p-3 text-xs ${toneClass.error}`}
-          role="alert"
-        >
+        <ul className={`${noticeClass} flex flex-col gap-1 ${toneClass.error}`} role="alert">
           {problems.map((problem) => (
             <li key={problem}>{problem}</li>
           ))}

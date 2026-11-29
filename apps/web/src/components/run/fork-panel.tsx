@@ -1,7 +1,7 @@
 "use client";
 
 import { forkableSteps, MAX_FORK_OBJECTIVE_CHARS, type RunEvent } from "@delegate/runtime";
-import { GitBranch, RefreshCw, X } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 
@@ -13,7 +13,6 @@ import { actionButton, Chip, Eyebrow, primaryButton } from "./primitives";
 export function ForkButton({ onOpen, disabled }: { onOpen: () => void; disabled?: boolean }) {
   return (
     <button type="button" className={actionButton} onClick={onOpen} disabled={disabled}>
-      <GitBranch className="size-3.5" aria-hidden="true" />
       Fork
     </button>
   );
@@ -67,12 +66,12 @@ export function ForkPanel({
     <section
       aria-labelledby={`${groupId}-title`}
       data-print="hide"
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface px-4 py-4"
+      className="card flex flex-col gap-4 p-4 animate-fade-in"
     >
       <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <Eyebrow>Fork from step</Eyebrow>
-          <h2 id={`${groupId}-title`} className="text-sm font-medium text-text">
+          <h2 id={`${groupId}-title`} className="text-base font-medium text-text">
             Re-run from a step in a new run
           </h2>
           <p className="max-w-2xl text-sm text-text-muted">
@@ -81,11 +80,7 @@ export function ForkPanel({
             again. This run is not changed.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 hover:text-text"
-        >
+        <button type="button" onClick={onClose} className="btn btn-ghost btn-icon btn-sm size-8">
           <X className="size-4" aria-hidden="true" />
           <span className="sr-only">Close fork panel</span>
         </button>
@@ -98,16 +93,14 @@ export function ForkPanel({
       ) : (
         <>
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1.5">
-              <Eyebrow>Step</Eyebrow>
-            </legend>
+            <legend className="field-label mb-1.5">Step</legend>
             {steps.map((step, index) => (
               <label
                 key={step.id}
                 className={cn(
                   "flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 transition-colors",
                   step.id === stepId
-                    ? "border-accent/50 bg-accent-soft/40"
+                    ? "border-accent/50 bg-accent-soft"
                     : "border-border hover:border-border-strong",
                 )}
               >
@@ -123,10 +116,10 @@ export function ForkPanel({
                 />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-2xs text-text-subtle tabular">
+                    <span className="text-xs text-text-subtle tabular">
                       {String(index + 1).padStart(2, "0")}
                     </span>
-                    <span className="font-mono text-sm text-text">{step.id}</span>
+                    <span className="font-mono text-xs font-medium text-text">{step.id}</span>
                     <Chip tone={step.outcome === "succeeded" ? "success" : "danger"}>
                       {step.outcome === "succeeded" ? "done" : "failed"}
                     </Chip>
@@ -138,8 +131,8 @@ export function ForkPanel({
           </fieldset>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={objectiveId}>
-              <Eyebrow>Objective for {chosen?.id ?? "the step"} (optional edit)</Eyebrow>
+            <label htmlFor={objectiveId} className="field-label">
+              Objective for {chosen?.id ?? "the step"} (optional edit)
             </label>
             <textarea
               id={objectiveId}
@@ -151,16 +144,16 @@ export function ForkPanel({
                 if (chosen === null) return;
                 setObjectives((current) => ({ ...current, [chosen.id]: event.target.value }));
               }}
-              className="w-full resize-y rounded-md border border-border bg-bg px-3 py-2 text-sm text-text placeholder:text-text-subtle focus:border-accent focus:outline-none"
+              className="field field-area"
             />
             {chosen !== null && objective.trim() !== chosen.objective ? (
-              <p className="text-xs text-text-subtle">
+              <p className="field-hint">
                 Recorded in the fork’s log as a plan revision of {chosen.id}.
               </p>
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               className={primaryButton}
@@ -169,9 +162,7 @@ export function ForkPanel({
             >
               {pending ? (
                 <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-              ) : (
-                <GitBranch className="size-3.5" aria-hidden="true" />
-              )}
+              ) : null}
               {pending ? "Forking…" : `Fork from ${chosen?.id ?? "step"}`}
             </button>
             <button type="button" className={actionButton} onClick={onClose} disabled={pending}>

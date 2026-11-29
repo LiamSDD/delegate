@@ -1,4 +1,3 @@
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -68,31 +67,25 @@ function docLabel(path: string): string {
 
 export function TrustStrip() {
   return (
-    <ol className="grid grid-cols-1 border-b border-border sm:grid-cols-2 lg:grid-cols-4">
-      {CLAIMS.map((item, index) => {
+    <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {CLAIMS.map((item) => {
         const href = docsHref(item.doc.source, item.doc.anchor);
         return (
-          <li
-            key={item.title}
-            className="flex flex-col gap-4 border-t border-border py-6 sm:pr-6 sm:even:border-l sm:even:pl-6 lg:not-first:border-l lg:not-first:pl-6"
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-text-subtle tabular">0{index + 1}</span>
+          <li key={item.title} className="card flex flex-col gap-4 p-4">
+            <div className="flex items-start justify-between gap-3">
+              {item.diagram}
               <MilestoneBadge id={item.arrives} />
             </div>
-            {item.diagram}
-            <div className="flex flex-col gap-2">
-              <h3 className="text-base font-medium text-text">{item.title}</h3>
+            <div className="flex flex-col gap-1.5">
+              <h3 className="text-sm font-medium text-text">{item.title}</h3>
               <p className="text-sm text-text-muted text-pretty">{item.claim}</p>
             </div>
-            <div className="mt-auto flex items-center justify-between gap-3 pt-2 font-mono text-xs">
-              <span className="min-w-0 truncate text-text-subtle">{item.mechanism}</span>
-              <Link
-                href={href}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-text-muted underline-offset-4 transition-colors hover:text-accent hover:underline"
-              >
+            <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3 text-xs">
+              <code className="min-w-0 truncate font-mono text-2xs text-text-subtle">
+                {item.mechanism}
+              </code>
+              <Link href={href} className="link shrink-0 whitespace-nowrap">
                 {docLabel(item.doc.source)}
-                <ArrowRight className="size-3" strokeWidth={1.5} aria-hidden="true" />
               </Link>
             </div>
           </li>

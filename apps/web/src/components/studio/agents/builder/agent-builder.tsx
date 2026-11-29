@@ -17,6 +17,7 @@ import { EvalEditor } from "./eval-editor";
 import {
   FieldError,
   inputClass,
+  noticeClass,
   primaryButton,
   quietButton,
   Section,
@@ -78,7 +79,7 @@ function TemplatePicker({
   const template = templates.find((candidate) => candidate.id === chosen);
   return (
     <form
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (template === undefined) return;
@@ -107,38 +108,38 @@ function TemplatePicker({
         }
       }}
     >
-      <fieldset className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <legend className="sr-only">Template</legend>
         {templates.map((candidate) => (
           <label
             key={candidate.id}
             htmlFor={`template-${candidate.id}`}
-            className={`flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 ${
+            className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
               candidate.id === chosen
-                ? "border-border-strong bg-surface-2"
-                : "border-border bg-surface"
+                ? "border-accent/50 bg-accent-soft"
+                : "border-border bg-surface hover:border-border-strong"
             }`}
           >
             <input
               id={`template-${candidate.id}`}
               type="radio"
               name="template"
-              className="mt-1 size-4 shrink-0 accent-current"
+              className="mt-0.5 size-4 shrink-0 accent-accent"
               checked={candidate.id === chosen}
               onChange={() => {
                 setChosen(candidate.id);
               }}
             />
-            <span className="flex min-w-0 flex-col gap-1">
+            <span className="flex min-w-0 flex-col gap-0.5">
               <span className="text-sm font-medium text-text">{candidate.title}</span>
               <span className="text-xs text-pretty text-text-muted">{candidate.description}</span>
             </span>
           </label>
         ))}
       </fieldset>
-      <div className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="template-name" className="text-sm text-text">
+          <label htmlFor="template-name" className="field-label">
             Name
           </label>
           <input
@@ -154,7 +155,7 @@ function TemplatePicker({
         </div>
         {chosen === "site-assistant" ? (
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="template-url" className="text-sm text-text">
+            <label htmlFor="template-url" className="field-label">
               Website
             </label>
             <input
@@ -171,7 +172,7 @@ function TemplatePicker({
         ) : null}
         {CONNECTOR_TEMPLATES.has(chosen) && usable.length > 0 ? (
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="template-connector" className="text-sm text-text">
+            <label htmlFor="template-connector" className="field-label">
               Connector
             </label>
             <select
@@ -192,7 +193,7 @@ function TemplatePicker({
         ) : null}
       </div>
       {error === null ? null : (
-        <p className={`rounded-md border px-3 py-2 text-sm ${toneClass.error}`} role="alert">
+        <p className={`${noticeClass} ${toneClass.error}`} role="alert">
           {error}
         </p>
       )}
@@ -234,7 +235,7 @@ function TextField({
   };
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm text-text">
+      <label htmlFor={id} className="field-label">
         {label}
       </label>
       {multiline === true ? (
@@ -254,7 +255,7 @@ function TextField({
           }}
         />
       )}
-      {hint === undefined ? null : <p className="text-xs text-text-subtle">{hint}</p>}
+      {hint === undefined ? null : <p className="field-hint">{hint}</p>}
       <FieldError id={`${id}-error`} message={error} />
     </div>
   );
@@ -332,7 +333,7 @@ export function AgentBuilder({
   };
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex w-full max-w-3xl min-w-0 flex-col gap-8">
       {agentId === null ? (
         <Section
           id="builder-template"
@@ -360,7 +361,7 @@ export function AgentBuilder({
         title="Identity"
         lede="One master prompt for who the agent is, what it does, where it operates, its tone and its boundaries. It applies everywhere the agent runs: test chat, embeds, the API, A2A and MCP."
       >
-        <div className="flex max-w-3xl flex-col gap-4">
+        <div className="flex flex-col gap-4">
           <TextField
             id="agent-identity"
             label="Identity prompt"
@@ -418,7 +419,7 @@ export function AgentBuilder({
             />
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
-            <label htmlFor="agent-work-responsibilities" className="text-sm text-text">
+            <label htmlFor="agent-work-responsibilities" className="field-label">
               Responsibilities
             </label>
             <textarea
@@ -435,7 +436,7 @@ export function AgentBuilder({
                   });
               }}
             />
-            <p className="text-xs text-text-subtle">
+            <p className="field-hint">
               {`Up to ${String(AGENT_SPEC_LIMITS.responsibilities)}, one per line.`}
             </p>
           </div>
@@ -447,7 +448,7 @@ export function AgentBuilder({
         title="Instructions"
         lede="What the agent is for and how it should answer. Security does not depend on these words: tools, approvals and the quarantined reader are enforced in the runtime."
       >
-        <div className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField
             id="agent-name"
             label="Name"
@@ -477,7 +478,7 @@ export function AgentBuilder({
             }}
           />
         </div>
-        <div className="flex max-w-3xl flex-col gap-4">
+        <div className="flex flex-col gap-4">
           <TextField
             id="agent-description"
             label="Description"
@@ -506,75 +507,54 @@ export function AgentBuilder({
               change({ instructions });
             }}
           />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <span id="agent-model-label" className="text-sm text-text">
-                Model
-              </span>
-              <div
-                className="self-start rounded-md border border-border"
-                aria-labelledby="agent-model-label"
-              >
-                <ModelPicker
-                  value={spec.model ?? { kind: "free" }}
-                  onChoose={(model) => {
-                    change({ model, version: 2 });
-                  }}
-                />
-              </div>
-              <p className="text-xs text-text-subtle">
-                The model that runs this agent everywhere: test chat, embeds, the API and triggers.
-                Free models are the default; a key saved in Settings, Models stays on the server.
-              </p>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="agent-role" className="text-sm text-text">
-                Free model size
-              </label>
-              <select
-                id="agent-role"
-                className={inputClass}
-                value={spec.roles.main}
-                onChange={(event) => {
-                  const main = event.target.value;
-                  if (main === "worker" || main === "planner" || main === "fast")
-                    change({ roles: { main } });
+        </div>
+      </Section>
+
+      <Section
+        id="builder-model"
+        title="Model"
+        lede="The model that runs this agent everywhere: test chat, embeds, the API and triggers. Free models are the default; a key saved in Settings, Models stays on the server."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span id="agent-model-label" className="field-label">
+              Model
+            </span>
+            <div
+              className="self-start rounded-md border border-border"
+              aria-labelledby="agent-model-label"
+            >
+              <ModelPicker
+                value={spec.model ?? { kind: "free" }}
+                onChoose={(model) => {
+                  change({ model, version: 2 });
                 }}
-              >
-                {(Object.keys(ROLE_LABELS) as AgentSpec["roles"]["main"][]).map((role) => (
-                  <option key={role} value={role}>
-                    {ROLE_LABELS[role]}
-                  </option>
-                ))}
-              </select>
-              <p className="text-xs text-text-subtle">
-                Which free model chain answers when the agent runs on free models.
-              </p>
+              />
             </div>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1.5 text-sm text-text">Changes and started runs</legend>
-              {(["ask", "deny"] as const).map((mode) => (
-                <label
-                  key={mode}
-                  htmlFor={`side-effects-${mode}`}
-                  className="flex items-start gap-2 text-sm"
-                >
-                  <input
-                    id={`side-effects-${mode}`}
-                    type="radio"
-                    name="side-effects"
-                    className="mt-0.5 size-4 shrink-0 accent-current"
-                    checked={spec.approvals.sideEffects === mode}
-                    onChange={() => {
-                      change({ approvals: { sideEffects: mode } });
-                    }}
-                  />
-                  <span className="text-text-muted">
-                    {mode === "ask" ? BUILDER_COPY.askMode : BUILDER_COPY.denyMode}
-                  </span>
-                </label>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor="agent-role" className="field-label">
+              Free model size
+            </label>
+            <select
+              id="agent-role"
+              className={inputClass}
+              value={spec.roles.main}
+              onChange={(event) => {
+                const main = event.target.value;
+                if (main === "worker" || main === "planner" || main === "fast")
+                  change({ roles: { main } });
+              }}
+            >
+              {(Object.keys(ROLE_LABELS) as AgentSpec["roles"]["main"][]).map((role) => (
+                <option key={role} value={role}>
+                  {ROLE_LABELS[role]}
+                </option>
               ))}
-            </fieldset>
+            </select>
+            <p className="field-hint">
+              Which free model chain answers when the agent runs on free models.
+            </p>
           </div>
         </div>
       </Section>
@@ -584,14 +564,40 @@ export function AgentBuilder({
         title="Tools"
         lede="The agent can call only what is ticked here. Tools that change things wait for an approval, or are not offered at all when changes are set to never."
       >
-        <ToolPicker
-          tools={spec.tools}
-          connectors={connectors}
-          errors={errorsUnder(errors, "tools")}
-          onChange={(tools) => {
-            change({ tools });
-          }}
-        />
+        <div className="flex flex-col gap-6">
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-3 text-sm font-medium text-text">Changes and started runs</legend>
+            {(["ask", "deny"] as const).map((mode) => (
+              <label
+                key={mode}
+                htmlFor={`side-effects-${mode}`}
+                className="flex items-start gap-2 text-sm"
+              >
+                <input
+                  id={`side-effects-${mode}`}
+                  type="radio"
+                  name="side-effects"
+                  className="mt-0.5 size-4 shrink-0 accent-accent"
+                  checked={spec.approvals.sideEffects === mode}
+                  onChange={() => {
+                    change({ approvals: { sideEffects: mode } });
+                  }}
+                />
+                <span className="text-pretty text-text">
+                  {mode === "ask" ? BUILDER_COPY.askMode : BUILDER_COPY.denyMode}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <ToolPicker
+            tools={spec.tools}
+            connectors={connectors}
+            errors={errorsUnder(errors, "tools")}
+            onChange={(tools) => {
+              change({ tools });
+            }}
+          />
+        </div>
       </Section>
 
       <Section
@@ -606,20 +612,18 @@ export function AgentBuilder({
             change({ knowledge });
           }}
         />
-        <div className="max-w-3xl">
-          <TextField
-            id="agent-knowledge-prompt"
-            label="How to use knowledge"
-            value={spec.knowledgePrompt ?? ""}
-            error={shown("knowledgePrompt")}
-            hint="Which sources to prefer, what to do when they disagree, and how to cite. Files and pages are added in the Knowledge tab once the agent is saved."
-            maxLength={AGENT_SPEC_LIMITS.knowledgePromptChars}
-            multiline
-            onChange={(knowledgePrompt) => {
-              change(knowledgePrompt === "" ? { knowledgePrompt: undefined } : { knowledgePrompt });
-            }}
-          />
-        </div>
+        <TextField
+          id="agent-knowledge-prompt"
+          label="How to use knowledge"
+          value={spec.knowledgePrompt ?? ""}
+          error={shown("knowledgePrompt")}
+          hint="Which sources to prefer, what to do when they disagree, and how to cite. Files and pages are added in the Knowledge tab once the agent is saved."
+          maxLength={AGENT_SPEC_LIMITS.knowledgePromptChars}
+          multiline
+          onChange={(knowledgePrompt) => {
+            change(knowledgePrompt === "" ? { knowledgePrompt: undefined } : { knowledgePrompt });
+          }}
+        />
       </Section>
 
       <Section
@@ -662,10 +666,10 @@ export function AgentBuilder({
         />
       </Section>
 
-      <div className="sticky bottom-0 z-10 -mx-6 flex flex-col gap-2 border-t border-border bg-surface/95 px-6 py-4 backdrop-blur sm:flex-row sm:items-center sm:gap-4">
+      <div className="sticky bottom-0 z-10 flex flex-col gap-3 border-t border-border bg-bg py-3 sm:flex-row sm:items-center">
         <button
           type="button"
-          className={primaryButton}
+          className={`${primaryButton} self-start sm:self-auto`}
           disabled={!check.ok || saving}
           onClick={() => {
             void save();
@@ -674,17 +678,14 @@ export function AgentBuilder({
           {saving ? "Saving…" : "Save agent"}
         </button>
         {check.ok ? null : (
-          <p className="text-xs text-text-muted">
+          <p className="min-w-0 text-xs text-pretty break-words text-text-muted">
             {spec.name.trim() === "" && spec.instructions.trim() === ""
               ? "Pick a template or write a name and instructions to save."
               : `${BUILDER_COPY.invalid} ${Object.keys(errors).slice(0, 4).join(", ")}`}
           </p>
         )}
         {notice === null ? null : (
-          <p
-            className={`rounded-md border px-3 py-2 text-sm ${toneClass[notice.tone]}`}
-            role="status"
-          >
+          <p className={`${noticeClass} min-w-0 ${toneClass[notice.tone]}`} role="status">
             {notice.text}
           </p>
         )}

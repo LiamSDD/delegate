@@ -4,9 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import {
   FieldError,
+  ghostButton,
   inputClass,
+  noticeClass,
   primaryButton,
   quietButton,
+  secondaryButton,
   textareaClass,
   toneClass,
 } from "@/components/studio/agents/builder/fields";
@@ -44,10 +47,10 @@ function blankSpec(): TaskSpec {
 }
 
 const STATUS_TONE: Record<TaskRunView["status"], string> = {
-  pending: "border-border bg-surface-2 text-text-muted",
-  running: "border-border bg-surface-2 text-text-muted",
-  done: toneClass.ok,
-  failed: toneClass.error,
+  pending: "",
+  running: "",
+  done: "badge-success",
+  failed: "badge-danger",
 };
 
 const STATUS_LABEL: Record<TaskRunView["status"], string> = {
@@ -59,11 +62,9 @@ const STATUS_LABEL: Record<TaskRunView["status"], string> = {
 
 export function StatusPill({ status }: { status: TaskRunView["status"] }) {
   return (
-    <span
-      className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-xs ${STATUS_TONE[status]}`}
-    >
+    <span className={`badge ${STATUS_TONE[status]}`}>
       {status === "running" || status === "pending" ? (
-        <span className="size-1.5 animate-pulse rounded-full bg-current" aria-hidden />
+        <span className="size-1.5 rounded-full bg-current motion-safe:animate-pulse" aria-hidden />
       ) : null}
       {STATUS_LABEL[status]}
     </span>
@@ -91,8 +92,8 @@ function InputsEditor({
 }) {
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="mb-2 text-sm font-medium text-text">Inputs</legend>
-      <div className="flex flex-wrap gap-4 text-sm text-text">
+      <legend className="field-label mb-2">Inputs</legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-text">
         {(
           [
             ["none", "None"],
@@ -103,6 +104,7 @@ function InputsEditor({
           <label key={kind} className="flex items-center gap-2">
             <input
               type="radio"
+              className="size-4 shrink-0 accent-accent"
               name="task-inputs"
               checked={value.kind === kind}
               onChange={() => {
@@ -145,7 +147,7 @@ function InputsEditor({
               />
               <button
                 type="button"
-                className={quietButton}
+                className="btn btn-ghost self-start sm:self-auto"
                 disabled={value.pairs.length === 1}
                 onClick={() => {
                   onChange({
@@ -194,8 +196,8 @@ function OutputSchemaEditor({
   const fields = value?.fields ?? [];
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="mb-2 text-sm font-medium text-text">Output schema (optional)</legend>
-      <p className="text-xs text-text-subtle">
+      <legend className="field-label mb-2">Output schema (optional)</legend>
+      <p className="field-hint text-pretty">
         With fields here, the agent is asked for one JSON object; replies that do not match are
         retried once, then the run is marked failed.
       </p>
@@ -247,7 +249,7 @@ function OutputSchemaEditor({
           />
           <button
             type="button"
-            className={quietButton}
+            className="btn btn-ghost self-start sm:self-auto"
             onClick={() => {
               const rest = fields.filter((_entry, at) => at !== index);
               onChange(rest.length === 0 ? null : { fields: rest });
@@ -312,14 +314,14 @@ function TaskForm({
   };
   return (
     <form
-      className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-surface p-4 sm:p-6"
+      className="card flex min-w-0 flex-col gap-6 p-4 sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
-      <label className="flex flex-col gap-1.5 text-sm font-medium text-text" htmlFor="task-title">
-        Title
+      <label className="flex flex-col gap-1.5" htmlFor="task-title">
+        <span className="field-label">Title</span>
         <input
           id="task-title"
           className={inputClass}
@@ -331,11 +333,8 @@ function TaskForm({
           }}
         />
       </label>
-      <label
-        className="flex flex-col gap-1.5 text-sm font-medium text-text"
-        htmlFor="task-instructions"
-      >
-        Instructions
+      <label className="flex flex-col gap-1.5" htmlFor="task-instructions">
+        <span className="field-label">Instructions</span>
         <textarea
           id="task-instructions"
           className={textareaClass}
@@ -353,8 +352,8 @@ function TaskForm({
           setSpec({ ...spec, inputs });
         }}
       />
-      <label className="flex flex-col gap-1.5 text-sm font-medium text-text" htmlFor="task-output">
-        Expected output
+      <label className="flex flex-col gap-1.5" htmlFor="task-output">
+        <span className="field-label">Expected output</span>
         <textarea
           id="task-output"
           className={`${textareaClass} min-h-16`}
@@ -373,11 +372,12 @@ function TaskForm({
         }}
       />
       <fieldset className="flex min-w-0 flex-col gap-3">
-        <legend className="mb-2 text-sm font-medium text-text">When it runs</legend>
-        <div className="flex flex-wrap gap-4 text-sm text-text">
+        <legend className="field-label mb-2">When it runs</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-text">
           <label className="flex items-center gap-2">
             <input
               type="radio"
+              className="size-4 shrink-0 accent-accent"
               name="task-when"
               checked={spec.schedule === null}
               onChange={() => {
@@ -389,6 +389,7 @@ function TaskForm({
           <label className="flex items-center gap-2">
             <input
               type="radio"
+              className="size-4 shrink-0 accent-accent"
               name="task-when"
               checked={spec.schedule !== null}
               onChange={() => {
@@ -409,20 +410,17 @@ function TaskForm({
         )}
       </fieldset>
       {errors.length === 0 ? null : (
-        <ul
-          className={`flex flex-col gap-1 rounded-md border p-3 text-xs ${toneClass.error}`}
-          role="alert"
-        >
+        <ul className={`${noticeClass} flex flex-col gap-1 ${toneClass.error}`} role="alert">
           {errors.map((error) => (
             <li key={error}>{error}</li>
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
         <button type="submit" className={primaryButton} disabled={saving}>
           {saving ? "Saving…" : taskId === undefined ? "Add task" : "Save task"}
         </button>
-        <button type="button" className={quietButton} onClick={onCancel}>
+        <button type="button" className={secondaryButton} onClick={onCancel}>
           Cancel
         </button>
       </div>
@@ -432,10 +430,10 @@ function TaskForm({
 
 function RunRow({ run }: { run: TaskRunView }) {
   return (
-    <li className="flex min-w-0 flex-col gap-2 border-t border-border py-3 first:border-t-0">
+    <li className="flex min-w-0 flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted">
         <StatusPill status={run.status} />
-        <span>{formatTime(run.startedAt ?? run.createdAt)}</span>
+        <span className="tabular">{formatTime(run.startedAt ?? run.createdAt)}</span>
         <span>
           {run.origin === "manual"
             ? "Run by hand"
@@ -443,20 +441,20 @@ function RunRow({ run }: { run: TaskRunView }) {
               ? "Scheduled"
               : "From a workflow"}
         </span>
-        <span>{formatDuration(run.durationMs)}</span>
-        {run.model === null ? null : <span className="font-mono text-2xs">{run.model}</span>}
+        <span className="tabular">{formatDuration(run.durationMs)}</span>
+        {run.model === null ? null : <span className="break-all">{run.model}</span>}
         {run.runUrl === null ? null : (
-          <a className="text-accent underline-offset-4 hover:underline" href={run.runUrl}>
+          <a className="link font-medium hover:underline" href={run.runUrl}>
             Open run
           </a>
         )}
       </div>
-      {run.error === null ? null : <p className="text-sm text-danger">{run.error}</p>}
+      {run.error === null ? null : <p className="text-sm break-words text-danger">{run.error}</p>}
       {run.output === null ? null : (
         <div className="flex min-w-0 flex-col gap-2">
           <p className="text-sm whitespace-pre-wrap break-words text-text">{run.output.text}</p>
           {run.output.data === null ? null : (
-            <pre className="max-h-64 overflow-auto rounded-md bg-surface-2 p-3 font-mono text-2xs text-text">
+            <pre className="max-h-64 overflow-auto rounded-md bg-surface-2 p-3 text-xs text-text">
               {JSON.stringify(run.output.data, null, 2)}
             </pre>
           )}
@@ -496,24 +494,24 @@ function TaskCard({
       />
     );
   return (
-    <article className="flex min-w-0 flex-col gap-3 border-t border-border pt-5">
+    <article className="card flex min-w-0 flex-col gap-3 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="text-base font-medium break-words text-text">{task.spec.title}</h3>
-          <p className="text-xs text-text-subtle">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 className="text-sm font-medium break-words text-text">{task.spec.title}</h3>
+          <p className="text-xs text-text-subtle tabular">
             {task.spec.schedule === null ? "One-off" : describeSchedule(task.spec.schedule)}
             {task.nextRunAt === null ? "" : ` · next ${formatTime(task.nextRunAt)}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {latest === undefined ? (
-            <span className="text-xs text-text-subtle">Not run yet</span>
+            <span className="badge">Not run yet</span>
           ) : (
             <StatusPill status={latest.status} />
           )}
           <button
             type="button"
-            className={primaryButton}
+            className={quietButton}
             disabled={busy}
             onClick={() => {
               setBusy(true);
@@ -535,7 +533,7 @@ function TaskCard({
           </button>
           <button
             type="button"
-            className={quietButton}
+            className={ghostButton}
             onClick={() => {
               setEditing(true);
             }}
@@ -544,7 +542,7 @@ function TaskCard({
           </button>
           <button
             type="button"
-            className={quietButton}
+            className={ghostButton}
             onClick={() => {
               if (
                 !window.confirm(
@@ -565,13 +563,15 @@ function TaskCard({
           </button>
         </div>
       </div>
-      <p className="line-clamp-2 max-w-2xl text-sm text-text-muted">{task.spec.instructions}</p>
+      <p className="line-clamp-2 max-w-2xl text-sm text-pretty break-words text-text-muted">
+        {task.spec.instructions}
+      </p>
       {problem === null ? null : <FieldError id={`task-${task.id}-problem`} message={problem} />}
       {task.runs.length === 0 ? null : (
         <div className="flex flex-col gap-2">
           <button
             type="button"
-            className="self-start text-sm text-text-muted underline-offset-4 hover:text-text hover:underline"
+            className={`${ghostButton} -ml-2 self-start`}
             aria-expanded={open}
             onClick={() => {
               setOpen(!open);
@@ -580,7 +580,7 @@ function TaskCard({
             {open ? "Hide results" : `Results (${String(task.runs.length)})`}
           </button>
           {open ? (
-            <ul className="flex flex-col rounded-lg border border-border bg-surface px-4">
+            <ul className="flex flex-col divide-y divide-border rounded-md border border-border px-3">
               {task.runs.map((run) => (
                 <RunRow key={run.id} run={run} />
               ))}
@@ -620,10 +620,10 @@ export function TasksView({ agentId, agentName }: { agentId: string; agentName: 
     };
   }, [active, refresh]);
   return (
-    <section aria-labelledby="tasks-title" className="flex min-w-0 flex-col gap-6">
+    <section aria-labelledby="tasks-title" className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex max-w-2xl flex-col gap-2">
-          <h2 id="tasks-title" className="text-lg font-medium text-text">
+        <div className="flex max-w-2xl flex-col gap-1">
+          <h2 id="tasks-title" className="font-serif text-xl tracking-heading text-text">
             Tasks
           </h2>
           <p className="text-sm text-pretty text-text-muted">
@@ -657,21 +657,28 @@ export function TasksView({ agentId, agentName }: { agentId: string; agentName: 
         />
       ) : null}
       {problem === null ? null : (
-        <p className={`rounded-md border p-3 text-sm ${toneClass.error}`} role="alert">
+        <p className={`${noticeClass} ${toneClass.error}`} role="alert">
           {problem}
         </p>
       )}
       {tasks === null && problem === null ? (
-        <p className="text-sm text-text-subtle" aria-live="polite">
-          Loading tasks…
-        </p>
+        <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
+          <span className="sr-only">Loading tasks…</span>
+          {[0, 1].map((row) => (
+            <div key={row} aria-hidden="true" className="card flex flex-col gap-2 p-4">
+              <span className="skeleton h-4 w-48 max-w-full" />
+              <span className="skeleton h-3 w-32" />
+              <span className="skeleton h-3 w-full max-w-xl" />
+            </div>
+          ))}
+        </div>
       ) : null}
       {tasks?.length === 0 && !adding ? (
-        <p className="text-sm text-text-muted">
+        <p className="rounded-lg border border-dashed border-border p-4 text-sm text-text-muted">
           No tasks yet. Add one to give this agent real work.
         </p>
       ) : null}
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3">
         {tasks?.map((task) => (
           <TaskCard key={task.id} agentId={agentId} task={task} onChanged={refresh} />
         ))}

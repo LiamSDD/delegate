@@ -81,4 +81,4 @@ Agents: `code-reviewer`, `security-reviewer`, `eval-analyst`, `ux-critic`.
 
 - Conventional commits (`feat(runtime): ...`), small and focused.
 - Code: no explanatory comments; names carry intent. Prompt files and ADRs are where reasoning lives.
-- UI: follow `apps/web/src/styles/tokens.css`; no purple gradients, sparkle icons or default card grids. Motion only to show work happening.
+- UI: follow `docs/DESIGN.md` (tokens in `apps/web/src/styles/tokens.css`, shared classes in `apps/web/src/app/globals.css`); no purple gradients, sparkle icons or default card grids. Motion only to show work happening.

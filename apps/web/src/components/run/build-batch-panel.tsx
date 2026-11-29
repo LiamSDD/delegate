@@ -1,7 +1,6 @@
 "use client";
 
 import { BuildBatchInputSchema, foldBuildBatch, type BuildBatchItem } from "@delegate/runtime";
-import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 
@@ -9,7 +8,7 @@ import { rowBuildFromBatchItem } from "@/lib/runs/build-review";
 
 import { BuildCell } from "./opportunity-review-card";
 import type { MissionPanelProps } from "./panels/types";
-import { Eyebrow } from "./primitives";
+import { panelTitle } from "./primitives";
 
 export const BUILD_BATCH_PANEL_COPY = {
   heading: "Build queue",
@@ -38,26 +37,22 @@ export function BuildBatchPanel({ runId, events }: MissionPanelProps) {
     }
   }, [events]);
   if (view === null)
-    return <p className="text-sm text-text-muted">{BUILD_BATCH_PANEL_COPY.unreadable}</p>;
+    return <p className="card p-4 text-sm text-text-muted">{BUILD_BATCH_PANEL_COPY.unreadable}</p>;
   const folded = new Map(view.items.map((item) => [item.key, item]));
   return (
     <section aria-labelledby={`${runId}-queue`} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 id={`${runId}-queue`}>
-            <Eyebrow>{BUILD_BATCH_PANEL_COPY.heading}</Eyebrow>
+          <h2 id={`${runId}-queue`} className={panelTitle}>
+            {BUILD_BATCH_PANEL_COPY.heading}
           </h2>
           <p className="text-sm text-text-muted">{BUILD_BATCH_PANEL_COPY.intro}</p>
         </div>
-        <Link
-          href={`/runs/${view.input.sourceRunId}`}
-          className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text"
-        >
+        <Link href={`/runs/${view.input.sourceRunId}`} className="btn btn-ghost btn-sm">
           {BUILD_BATCH_PANEL_COPY.source}
-          <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Link>
       </div>
-      <ol className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
+      <ol className="card flex flex-col divide-y divide-border">
         {view.input.items.map((entry, index) => {
           const item = folded.get(entry.key);
           const label = itemLabel(entry.source);
@@ -65,9 +60,9 @@ export function BuildBatchPanel({ runId, events }: MissionPanelProps) {
             <li
               key={entry.key}
               data-build-row={entry.key}
-              className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center"
+              className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center"
             >
-              <span className="w-5 font-mono text-2xs text-text-subtle tabular">
+              <span className="w-5 text-xs text-text-subtle tabular">
                 {String(item?.position ?? index + 1).padStart(2, "0")}
               </span>
               <span className="min-w-0 flex-1 text-sm text-text">{label}</span>

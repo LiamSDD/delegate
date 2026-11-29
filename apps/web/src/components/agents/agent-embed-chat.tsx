@@ -155,8 +155,8 @@ export function AgentEmbedChat({
 
   return (
     <div className="flex h-full flex-col bg-surface text-text" style={accentStyle}>
-      <header className="flex items-center gap-2 border-b border-border px-3 py-2.5">
-        <span aria-hidden="true" className="size-2 rounded-full bg-accent" />
+      <header className="flex items-center gap-2 border-b border-border px-3 py-2">
+        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="truncate text-sm font-medium text-text">{name}</h1>
           {description === "" ? null : (
@@ -170,7 +170,7 @@ export function AgentEmbedChat({
             onClick={() => {
               window.parent.postMessage({ type: EMBED_CLOSE_MESSAGE }, "*");
             }}
-            className="inline-flex size-7 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 hover:text-text"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -180,19 +180,19 @@ export function AgentEmbedChat({
         {turns.length === 0 ? (
           <p className="text-sm text-text-muted">Ask {name} a question.</p>
         ) : (
-          <ol className="flex flex-col gap-3">
+          <ol className="flex flex-col gap-4">
             {turns.map((turn, index) => (
-              <li key={String(index)} className="flex flex-col gap-2">
+              <li key={String(index)} className="flex min-w-0 flex-col gap-2">
                 <p className="max-w-[85%] self-end rounded-lg bg-accent px-3 py-2 text-sm break-words whitespace-pre-wrap text-accent-fg">
                   {turn.message}
                 </p>
                 {turn.reply === null ? null : (
-                  <div className="flex max-w-[92%] flex-col gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2">
+                  <div className="flex max-w-[92%] min-w-0 flex-col gap-2 self-start rounded-lg bg-surface-2 px-3 py-2">
                     <p className="text-sm break-words whitespace-pre-wrap text-text">
                       {turn.reply.text}
                     </p>
                     {turn.reply.citations.length === 0 ? null : (
-                      <ol className="flex flex-col gap-0.5">
+                      <ol className="flex flex-col gap-0.5 border-t border-border pt-2">
                         {turn.reply.citations.map((citation, cited) => (
                           <li
                             key={`${citation.title}-${String(cited)}`}
@@ -206,7 +206,7 @@ export function AgentEmbedChat({
                                 href={citation.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="underline hover:text-text"
+                                className="underline underline-offset-2 transition-colors hover:text-text"
                               >
                                 {citation.title || citation.url}
                               </a>
@@ -218,14 +218,18 @@ export function AgentEmbedChat({
                   </div>
                 )}
                 {turn.reply === null && turn.failure === null ? (
-                  <p className="font-mono text-2xs text-text-subtle motion-safe:animate-pulse">
+                  <p className="flex items-center gap-2 text-xs text-text-subtle">
+                    <span
+                      aria-hidden="true"
+                      className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
+                    />
                     {turn.status ?? "Sending…"}
                   </p>
                 ) : null}
                 {turn.failure === null ? null : (
                   <p
                     role="alert"
-                    className="rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger"
+                    className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
                   >
                     {turn.failure}
                   </p>
@@ -237,7 +241,7 @@ export function AgentEmbedChat({
         <div ref={end} />
       </div>
       <form
-        className="flex items-end gap-2 border-t border-border px-3 py-2"
+        className="m-3 mt-0 flex items-end gap-2 rounded-xl border border-border bg-surface p-1.5 transition-colors focus-within:border-accent"
         onSubmit={(event) => {
           event.preventDefault();
           void send();
@@ -261,18 +265,18 @@ export function AgentEmbedChat({
               void send();
             }
           }}
-          className="max-h-32 min-h-9 flex-1 resize-none rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text outline-none placeholder:text-text-subtle focus:border-accent"
+          className="max-h-32 min-h-8 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-text outline-none placeholder:text-text-subtle"
         />
         <button
           type="submit"
           aria-label="Send"
           disabled={busy || message.trim() === ""}
-          className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-fg disabled:opacity-50"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-fg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ArrowUp className="size-4" aria-hidden="true" />
         </button>
       </form>
-      <p className="border-t border-border px-3 py-1.5 text-center font-mono text-2xs text-text-subtle">
+      <p className="border-t border-border px-3 py-1.5 text-center text-2xs text-text-subtle">
         Powered by Delegate · answers may be wrong; check the sources
       </p>
     </div>

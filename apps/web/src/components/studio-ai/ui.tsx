@@ -2,19 +2,15 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export const buttonClass =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-sm font-medium text-text shadow-sm transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60";
+export const buttonClass = "btn btn-secondary btn-sm";
 
-export const primaryClass =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-sm font-medium text-accent-fg transition-colors hover:bg-accent/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60";
+export const primaryClass = "btn btn-primary btn-sm";
 
-export const quietClass =
-  "inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60";
+export const quietClass = "btn btn-ghost btn-xs";
 
-export const fieldClass =
-  "w-full min-w-0 rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-text placeholder:text-text-subtle focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/25";
+export const fieldClass = "field";
 
-export const labelClass = "font-mono text-2xs tracking-label text-text-subtle uppercase";
+export const labelClass = "field-label";
 
 export function Section({
   title,
@@ -32,7 +28,7 @@ export function Section({
       aria-labelledby={id}
       className="flex min-w-0 flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0"
     >
-      <header className="flex items-baseline justify-between gap-3">
+      <header className="flex items-center justify-between gap-3">
         <h3 id={id} className="text-sm font-medium text-text">
           {title}
         </h3>
@@ -56,7 +52,7 @@ export function Notice({
     <div
       role={tone === "danger" || tone === "warning" ? "status" : undefined}
       className={cn(
-        "flex flex-col gap-1 rounded-md border px-3 py-2.5 text-sm",
+        "flex flex-col gap-1 rounded-lg border px-3 py-2 text-sm",
         tone === "neutral" && "border-border bg-surface-2 text-text-muted",
         tone === "warning" && "border-warning/30 bg-warning-soft text-text",
         tone === "danger" && "border-danger/30 bg-danger-soft text-text",

@@ -1,16 +1,13 @@
 "use client";
 
 import { GUIDANCE_LIMITS, STUDIO_SETTINGS_API, type Skill } from "@delegate/studio";
-import { ArrowUpRight, Download, Link2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronRight, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 
-import { actionButton, Chip, primaryButton } from "@/components/run/primitives";
 import { settingsClient, type WorkspaceView } from "@/lib/studio/settings-client";
-import { cn } from "@/lib/utils";
 
-const field =
-  "w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text outline-none placeholder:text-text-subtle focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)]";
+import { callout, SettingsSection } from "./section";
 
 interface SkillForm {
   id: string | null;
@@ -156,94 +153,100 @@ export function WorkspaceSettings({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-12">
-      <Section
+    <div className="flex min-w-0 flex-col gap-8">
+      <SettingsSection
         title="Workspace"
-        summary="The name shown for this workspace, and instructions every Studio project and agent follows unless a project's own instructions say otherwise."
+        lede="The name shown for this workspace, and instructions every Studio project and agent follows unless a project's own instructions say otherwise."
       >
         <form
-          className="flex max-w-2xl flex-col gap-3"
+          className="card flex max-w-2xl flex-col gap-4 p-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (dirty && !saving) saveProfile();
           }}
         >
-          <label htmlFor={ids.name} className="text-sm text-text">
-            Workspace name
-          </label>
-          <input
-            id={ids.name}
-            className={field}
-            value={name}
-            maxLength={80}
-            onChange={(event) => {
-              setName(event.target.value);
-              setSaved(null);
-            }}
-          />
-          <label htmlFor={ids.instructions} className="mt-2 text-sm text-text">
-            Workspace instructions
-          </label>
-          <textarea
-            id={ids.instructions}
-            className={cn(field, "min-h-32 resize-y font-mono text-xs")}
-            value={instructions}
-            maxLength={GUIDANCE_LIMITS.instructionsChars}
-            placeholder="Our brand voice is calm and direct. Use British spelling. Never promise delivery times."
-            onChange={(event) => {
-              setInstructions(event.target.value);
-              setSaved(null);
-            }}
-          />
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" className={primaryButton} disabled={!dirty || saving}>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={ids.name} className="field-label">
+              Workspace name
+            </label>
+            <input
+              id={ids.name}
+              className="field"
+              value={name}
+              maxLength={80}
+              onChange={(event) => {
+                setName(event.target.value);
+                setSaved(null);
+              }}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <label htmlFor={ids.instructions} className="field-label">
+                Workspace instructions
+              </label>
+              <span className="field-hint tabular">
+                {instructions.length}/{GUIDANCE_LIMITS.instructionsChars}
+              </span>
+            </div>
+            <textarea
+              id={ids.instructions}
+              className="field field-area min-h-32"
+              value={instructions}
+              maxLength={GUIDANCE_LIMITS.instructionsChars}
+              placeholder="Our brand voice is calm and direct. Use British spelling. Never promise delivery times."
+              onChange={(event) => {
+                setInstructions(event.target.value);
+                setSaved(null);
+              }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+            <button type="submit" className="btn btn-primary" disabled={!dirty || saving}>
               {saving ? "Saving…" : "Save"}
             </button>
-            <span className="font-mono text-2xs text-text-subtle tabular">
-              {instructions.length}/{GUIDANCE_LIMITS.instructionsChars}
-            </span>
             {saved === null ? null : (
               <span
                 role={saved.tone === "error" ? "alert" : "status"}
-                className={cn(
-                  "text-sm",
-                  saved.tone === "error" ? "text-danger" : "text-text-muted",
-                )}
+                className={
+                  saved.tone === "error" ? "text-sm text-danger" : "text-sm text-text-muted"
+                }
               >
                 {saved.text}
               </span>
             )}
           </div>
         </form>
-      </Section>
+      </SettingsSection>
 
-      <Section
+      <SettingsSection
         title="Skills"
-        summary="Saved how-tos. Type / and the skill's name in a Studio prompt to use one, or give it trigger words so it applies by itself when a prompt mentions them."
+        lede="Saved how-tos. Type / and the skill's name in a Studio prompt to use one, or give it trigger words so it applies by itself when a prompt mentions them."
       >
-        <div className="flex max-w-3xl flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           {view.skills.length === 0 && form === null ? (
-            <p className="text-sm text-text-muted">No skills yet.</p>
+            <p className="rounded-lg border border-dashed border-border-strong p-4 text-sm text-text-muted">
+              No skills yet.
+            </p>
           ) : (
-            <ul className="flex flex-col divide-y divide-border border-y border-border">
+            <ul className="card flex flex-col divide-y divide-border">
               {view.skills.map((skill) => (
-                <li key={skill.id} className="flex flex-col gap-1.5 py-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm text-text">/{skill.name}</span>
-                    {skill.source === "url" ? (
-                      <Chip>
-                        <Link2 className="size-3" aria-hidden="true" />
-                        Imported
-                      </Chip>
-                    ) : null}
+                <li key={skill.id} className="flex min-w-0 flex-col gap-1 px-4 py-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <code className="min-w-0 font-mono text-sm break-all text-text">
+                      /{skill.name}
+                    </code>
+                    {skill.source === "url" ? <span className="badge">Imported</span> : null}
                     {skill.triggers.map((trigger) => (
-                      <Chip key={trigger}>{trigger}</Chip>
+                      <span key={trigger} className="badge">
+                        {trigger}
+                      </span>
                     ))}
                     <span className="ml-auto flex gap-1">
                       <button
                         type="button"
                         aria-label={`Edit /${skill.name}`}
-                        className="inline-flex size-8 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 hover:text-text"
+                        className="btn btn-ghost btn-icon"
                         onClick={() => {
                           setSkillError(null);
                           setForm({
@@ -257,24 +260,24 @@ export function WorkspaceSettings({
                           });
                         }}
                       >
-                        <Pencil className="size-3.5" aria-hidden="true" />
+                        <Pencil className="size-4" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         aria-label={`Delete /${skill.name}`}
-                        className="inline-flex size-8 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 hover:text-danger"
+                        className="btn btn-ghost btn-icon hover:text-danger"
                         onClick={() => {
                           removeSkill(skill);
                         }}
                       >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
+                        <Trash2 className="size-4" aria-hidden="true" />
                       </button>
                     </span>
                   </div>
                   {skill.description === "" ? null : (
-                    <p className="text-sm text-text-muted">{skill.description}</p>
+                    <p className="text-sm break-words text-text-muted">{skill.description}</p>
                   )}
-                  <p className="line-clamp-2 font-mono text-xs text-text-subtle">{skill.body}</p>
+                  <p className="line-clamp-2 text-xs break-words text-text-subtle">{skill.body}</p>
                 </li>
               ))}
             </ul>
@@ -283,14 +286,13 @@ export function WorkspaceSettings({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <button
                 type="button"
-                className={cn(actionButton, "self-start")}
+                className="btn btn-secondary self-start sm:self-auto"
                 disabled={view.skills.length >= GUIDANCE_LIMITS.skillsPerWorkspace}
                 onClick={() => {
                   setSkillError(null);
                   setForm(EMPTY_FORM);
                 }}
               >
-                <Plus className="size-3.5" aria-hidden="true" />
                 New skill
               </button>
               <form
@@ -300,15 +302,15 @@ export function WorkspaceSettings({
                   if (importUrl.trim() !== "" && !importing) importSkill();
                 }}
               >
-                <label htmlFor={ids.url} className="text-xs text-text-muted">
+                <label htmlFor={ids.url} className="field-hint">
                   Or import one from a public https page (Markdown, text or HTML)
                 </label>
-                <div className="flex gap-2">
+                <div className="flex min-w-0 gap-2">
                   <input
                     id={ids.url}
                     type="url"
                     inputMode="url"
-                    className={field}
+                    className="field"
                     placeholder="https://example.com/skills/seo.md"
                     value={importUrl}
                     onChange={(event) => {
@@ -317,7 +319,7 @@ export function WorkspaceSettings({
                   />
                   <button
                     type="submit"
-                    className={actionButton}
+                    className="btn btn-secondary"
                     disabled={importing || importUrl.trim() === ""}
                   >
                     {importing ? (
@@ -330,22 +332,20 @@ export function WorkspaceSettings({
             </div>
           ) : (
             <form
-              className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+              className="card flex min-w-0 flex-col gap-4 p-4"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!skillBusy) saveSkill();
               }}
             >
               {form.note === null ? null : (
-                <p className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning">
-                  {form.note}
-                </p>
+                <p className={`break-words ${callout.warning}`}>{form.note}</p>
               )}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1 text-xs text-text-muted">
-                  Name (used as /name)
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="flex min-w-0 flex-col gap-1.5">
+                  <span className="field-label">Name (used as /name)</span>
                   <input
-                    className={cn(field, "font-mono")}
+                    className="field font-mono"
                     value={form.name}
                     maxLength={40}
                     required
@@ -355,10 +355,10 @@ export function WorkspaceSettings({
                     }}
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-xs text-text-muted">
-                  Trigger words, separated by commas
+                <label className="flex min-w-0 flex-col gap-1.5">
+                  <span className="field-label">Trigger words, separated by commas</span>
                   <input
-                    className={field}
+                    className="field"
                     value={form.triggers}
                     placeholder="search engines, seo"
                     onChange={(event) => {
@@ -367,10 +367,10 @@ export function WorkspaceSettings({
                   />
                 </label>
               </div>
-              <label className="flex flex-col gap-1 text-xs text-text-muted">
-                Description
+              <label className="flex min-w-0 flex-col gap-1.5">
+                <span className="field-label">Description</span>
                 <input
-                  className={field}
+                  className="field"
                   value={form.description}
                   maxLength={GUIDANCE_LIMITS.skillDescriptionChars}
                   onChange={(event) => {
@@ -378,10 +378,10 @@ export function WorkspaceSettings({
                   }}
                 />
               </label>
-              <label className="flex flex-col gap-1 text-xs text-text-muted">
-                How-to
+              <label className="flex min-w-0 flex-col gap-1.5">
+                <span className="field-label">How-to</span>
                 <textarea
-                  className={cn(field, "min-h-36 resize-y font-mono text-xs")}
+                  className="field field-area min-h-36"
                   value={form.body}
                   required
                   maxLength={GUIDANCE_LIMITS.skillBodyChars}
@@ -390,17 +390,17 @@ export function WorkspaceSettings({
                   }}
                 />
               </label>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 border-t border-border pt-4">
                 <button
                   type="submit"
-                  className={primaryButton}
+                  className="btn btn-primary"
                   disabled={skillBusy || form.name.trim() === "" || form.body.trim() === ""}
                 >
                   {skillBusy ? "Saving…" : form.id === null ? "Save skill" : "Save changes"}
                 </button>
                 <button
                   type="button"
-                  className={actionButton}
+                  className="btn btn-ghost"
                   onClick={() => {
                     setForm(null);
                     setSkillError(null);
@@ -412,15 +412,15 @@ export function WorkspaceSettings({
             </form>
           )}
           {skillError === null ? null : (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className={callout.danger}>
               {skillError}
             </p>
           )}
         </div>
-      </Section>
+      </SettingsSection>
 
-      <Section title="Connections" summary="Where this workspace connects to other tools.">
-        <ul className="flex max-w-2xl flex-col divide-y divide-border border-y border-border">
+      <SettingsSection title="Connections" lede="Where this workspace connects to other tools.">
+        <ul className="card flex flex-col divide-y divide-border overflow-hidden">
           {(
             [
               [
@@ -443,54 +443,38 @@ export function WorkspaceSettings({
             <li key={label}>
               <Link
                 href={href}
-                className="flex items-center gap-3 py-3 text-sm hover:bg-surface-2/50"
+                className="group flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-surface-2"
               >
-                <span className="font-medium text-text">{label}</span>
-                <span className="min-w-0 flex-1 truncate text-text-muted">{summary}</span>
-                <ArrowUpRight className="size-3.5 text-text-subtle" aria-hidden="true" />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-sm font-medium text-text">{label}</span>
+                  <span className="text-sm text-text-muted text-pretty">{summary}</span>
+                </span>
+                <ChevronRight
+                  className="size-4 shrink-0 text-text-subtle group-hover:text-text"
+                  aria-hidden="true"
+                />
               </Link>
             </li>
           ))}
         </ul>
-      </Section>
+      </SettingsSection>
 
-      <Section
+      <SettingsSection
         title="Your data"
-        summary="Download what this workspace holds in Studio, or delete everything for good."
+        lede="Download what this workspace holds in Studio, or delete everything for good."
       >
-        <div className="flex max-w-2xl flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap gap-2">
-            <a href={STUDIO_SETTINGS_API.workspaceExport} className={actionButton} download>
-              <Download className="size-3.5" aria-hidden="true" />
+            <a href={STUDIO_SETTINGS_API.workspaceExport} className="btn btn-secondary" download>
               Projects, versions and agents (JSON)
             </a>
-            <Link href="/settings/data" className={actionButton}>
+            <Link href="/settings/data" className="btn btn-secondary">
               Runs and everything else
             </Link>
           </div>
           {deleteForm}
         </div>
-      </Section>
+      </SettingsSection>
     </div>
-  );
-}
-
-function Section({
-  title,
-  summary,
-  children,
-}: {
-  title: string;
-  summary: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-serif text-xl tracking-display">{title}</h2>
-        <p className="max-w-2xl text-sm text-text-muted text-pretty">{summary}</p>
-      </div>
-      {children}
-    </section>
   );
 }

@@ -2,7 +2,6 @@ import type { Rule } from "@delegate/policy";
 import { policyLabel } from "@delegate/policy/display";
 import type { ReactNode } from "react";
 
-import { Chip } from "@/components/run/primitives";
 import { missionLabel } from "@/lib/m2-contract";
 import type { AppliedPolicy, PolicyFacts, RunOrigin } from "@/server/control/policies";
 
@@ -34,7 +33,7 @@ function Values({ values, none }: { values: readonly string[]; none: string }) {
       {values.map((value) => (
         <code
           key={value}
-          className="rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-xs break-all text-text"
+          className="rounded-xs bg-surface-2 px-1.5 py-0.5 font-mono text-xs break-all text-text"
         >
           {value === "*" ? "* (any)" : policyLabel(value)}
         </code>
@@ -119,14 +118,14 @@ function Uses({ applied }: { applied: AppliedPolicy }) {
     <dl className="flex flex-col gap-2">
       {origins.map((origin) => (
         <div key={origin} className="flex min-w-0 flex-col gap-1">
-          <dt className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-            {ORIGIN_LABEL[origin]}
-          </dt>
+          <dt className="text-xs text-text-subtle">{ORIGIN_LABEL[origin]}</dt>
           <dd className="flex flex-wrap gap-1.5">
             {applied.uses
               .filter((use) => use.origin === origin)
               .map((use) => (
-                <Chip key={use.missionId}>{missionLabel(use.missionId)}</Chip>
+                <span key={use.missionId} className="badge">
+                  {missionLabel(use.missionId)}
+                </span>
               ))}
           </dd>
         </div>
@@ -159,28 +158,28 @@ export function PolicySets({
           <li
             key={entry.policy.id}
             data-policy={entry.policy.id}
-            className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-surface px-4 py-4 shadow-sm"
+            className="card flex min-w-0 flex-col gap-4 p-4"
           >
-            <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <h3 className="text-base font-medium text-text">{entry.policy.name}</h3>
+                <h3 className="text-sm font-medium text-text">{entry.policy.name}</h3>
                 <code className="font-mono text-2xs break-all text-text-subtle">
                   {policyLabel(entry.policy.id)}
                 </code>
-                <Chip>read-only</Chip>
+                <span className="badge">read-only</span>
               </div>
               {entry.policy.description === undefined ? null : (
-                <p className="max-w-3xl text-sm text-text-muted text-pretty">
+                <p className="max-w-2xl text-sm text-text-muted text-pretty">
                   {entry.policy.description}
                 </p>
               )}
             </div>
             <Uses applied={entry} />
-            <ol className="flex flex-col rounded-lg border border-border">
+            <ol className="flex flex-col rounded-md border border-border">
               {entry.policy.rules.map((rule, index) => (
                 <li
                   key={rule.id ?? `${rule.kind}-${String(index)}`}
-                  className="grid grid-cols-1 min-w-0 gap-2 border-b border-border px-3 py-3 last:border-b-0 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-6"
+                  className="grid min-w-0 grid-cols-1 gap-2 border-b border-border px-3 py-3 last:border-b-0 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-4"
                 >
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <span className="text-sm font-medium text-text">{RULE_KIND[rule.kind]}</span>

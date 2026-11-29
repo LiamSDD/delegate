@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { KindGlyph } from "@/components/kind-glyph";
 import { AutoStartRun } from "@/components/run/auto-start";
 import { RunAgainButton } from "@/components/run/run-status";
 import { missionLabel } from "@/lib/m2-contract";
@@ -13,10 +12,8 @@ export const metadata: Metadata = { title: "New run" };
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 gap-1 border-t border-border py-3.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6">
-      <dt className="font-mono text-2xs leading-6 tracking-label text-text-subtle uppercase">
-        {term}
-      </dt>
+    <div className="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-baseline sm:gap-6">
+      <dt className="text-sm text-text-muted">{term}</dt>
       <dd className="min-w-0 text-sm text-text">{children}</dd>
     </div>
   );
@@ -28,16 +25,13 @@ export default async function NewRunPage({ searchParams }: PageProps<"/runs/new"
 
   if (draft === null) {
     return (
-      <div className="mx-auto flex max-w-content flex-col gap-5 px-6 pt-16 pb-24 md:pt-24">
-        <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">New run</p>
-        <h1 className="font-serif text-display-md tracking-display">Nothing to run yet</h1>
-        <p className="max-w-xl text-md text-text-muted">
+      <div className="page flex flex-col gap-4 py-8 sm:py-10">
+        <p className="eyebrow">New run</p>
+        <h1 className="font-serif text-display-sm tracking-display">Nothing to run yet</h1>
+        <p className="max-w-xl text-base text-text-muted">
           Start from the home page with a company URL, a GitHub repo or a goal.
         </p>
-        <Link
-          href="/?focus=mission"
-          className="inline-flex h-9 w-fit items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent/90"
-        >
+        <Link href="/?focus=mission" className="btn btn-primary w-fit">
           New run
         </Link>
       </div>
@@ -54,21 +48,21 @@ export default async function NewRunPage({ searchParams }: PageProps<"/runs/new"
       });
 
   return (
-    <div className="mx-auto flex max-w-content flex-col gap-12 px-6 pt-16 pb-24 md:pt-24">
-      <header className="flex max-w-3xl flex-col gap-5">
-        <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">
+    <div className="page flex flex-col gap-8 py-8 sm:py-10">
+      <header className="flex max-w-3xl flex-col gap-4">
+        <p className="eyebrow">
           New run <span aria-hidden="true">·</span> {company ? "ready" : "starting"}
         </p>
         {company ? (
           <>
-            <h1 className="font-serif text-display-md tracking-display text-balance">
+            <h1 className="font-serif text-display-sm tracking-display text-balance break-words">
               Analyse {detected.target}
             </h1>
-            <p className="max-w-xl text-md text-text-muted text-pretty">
+            <p className="max-w-xl text-base text-pretty text-text-muted">
               Pick a mission: the AI Automation Audit ranks workflows to automate with an adjustable
               ROI model; the Company X-ray writes a cited brief.
             </p>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-2">
               <RunAgainButton
                 input={{ missionId: "automation-audit", input: { url: detected.url } }}
                 label="Start Automation Audit"
@@ -81,10 +75,10 @@ export default async function NewRunPage({ searchParams }: PageProps<"/runs/new"
           </>
         ) : (
           <>
-            <h1 className="font-serif text-display-md tracking-display text-balance">
+            <h1 className="font-serif text-display-sm tracking-display text-balance break-words">
               {detected.kind === "repo" ? `X-ray ${detected.target}` : "Working on your goal"}
             </h1>
-            <p className="max-w-xl text-md text-text-muted text-pretty">
+            <p className="max-w-xl text-base text-pretty text-text-muted">
               The planner splits it into research, reading and verification steps; you see the plan
               before anything is fetched unless auto-approve is on.
             </p>
@@ -93,22 +87,19 @@ export default async function NewRunPage({ searchParams }: PageProps<"/runs/new"
         )}
       </header>
 
-      <section aria-labelledby="parsed" className="flex max-w-3xl flex-col gap-4">
-        <h2 id="parsed" className="font-mono text-2xs tracking-label text-text-subtle uppercase">
+      <section aria-labelledby="parsed" className="flex max-w-3xl flex-col gap-3">
+        <h2 id="parsed" className="text-sm font-medium text-text">
           Parsed input
         </h2>
-        <dl className="border-b border-border">
+        <dl className="card flex flex-col divide-y divide-border">
           <Row term="Input">
-            <span className="font-mono text-xs break-words text-text-muted">{draft.input}</span>
+            <span className="break-words">{draft.input}</span>
             {draft.truncated ? (
-              <span className="ml-2 font-mono text-2xs text-text-subtle">(truncated)</span>
+              <span className="ml-2 text-xs text-text-subtle">(truncated)</span>
             ) : null}
           </Row>
           <Row term="Detected">
-            <span className="inline-flex h-6 items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2 text-xs font-medium">
-              <KindGlyph kind={detected.kind} />
-              {detected.label}
-            </span>
+            <span className="badge">{detected.label}</span>
           </Row>
           <Row term="Mission">
             {request === null
@@ -118,17 +109,11 @@ export default async function NewRunPage({ searchParams }: PageProps<"/runs/new"
         </dl>
       </section>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Link
-          href="/?focus=mission"
-          className="inline-flex h-9 items-center rounded-md border border-border bg-surface px-4 text-sm font-medium text-text shadow-sm hover:border-border-strong"
-        >
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/?focus=mission" className="btn btn-secondary">
           Try another input
         </Link>
-        <Link
-          href="/runs"
-          className="inline-flex h-9 items-center rounded-md px-3 text-sm text-text-muted hover:bg-surface-2 hover:text-text"
-        >
+        <Link href="/runs" className="btn btn-ghost">
           Your runs
         </Link>
       </div>

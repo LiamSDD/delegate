@@ -2,17 +2,7 @@
 
 import { policyLabel } from "@delegate/policy/display";
 import type { RunEvent, TestRunSummary } from "@delegate/runtime";
-import {
-  Check,
-  Download,
-  ExternalLink,
-  FileCode2,
-  GitPullRequest,
-  RefreshCw,
-  ShieldCheck,
-  Terminal,
-  X,
-} from "lucide-react";
+import { Download, GitPullRequest } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { z } from "zod";
 
@@ -28,7 +18,16 @@ import {
 import { formatDuration } from "@/lib/runs/run-view";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, Eyebrow, primaryButton, type Tone } from "./primitives";
+import {
+  actionButton,
+  Chip,
+  emptyCard,
+  Eyebrow,
+  LiveDot,
+  panelTitle,
+  primaryButton,
+  type Tone,
+} from "./primitives";
 
 const errorSchema = z.object({ error: z.object({ message: z.string() }) });
 
@@ -68,13 +67,13 @@ function TestComparison({ view }: { view: ShipView }) {
     },
   ].filter((row) => row.label === "Tests" || row.before !== null || row.after !== null);
   return (
-    <section aria-label="Tests before and after" className="flex flex-col gap-2">
-      <Eyebrow>Repository checks · before → after</Eyebrow>
-      <div className="overflow-hidden rounded-lg border border-border">
+    <section aria-label="Tests before and after" className="flex flex-col gap-3">
+      <p className={panelTitle}>Repository checks · before → after</p>
+      <div className="card flex flex-col divide-y divide-border overflow-hidden">
         {rows.map((row) => (
           <div
             key={row.label}
-            className="flex flex-col gap-1.5 border-b border-border px-3 py-2.5 last:border-b-0 sm:flex-row sm:items-center sm:gap-3"
+            className="flex flex-col gap-1.5 px-3 py-3 sm:flex-row sm:items-center sm:gap-3"
           >
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-sm font-medium text-text">{row.label}</span>
@@ -102,16 +101,18 @@ function TestComparison({ view }: { view: ShipView }) {
 function DiffFileView({ file }: { file: PatchFile }) {
   const [open, setOpen] = useState(true);
   return (
-    <div className="overflow-hidden rounded-lg border border-border">
+    <div className="card overflow-hidden">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => {
           setOpen((value) => !value);
         }}
-        className="flex w-full items-center gap-2 bg-surface-2 px-3 py-2 text-left"
+        className={cn(
+          "flex w-full items-center gap-2 bg-surface-2 px-3 py-2 text-left",
+          open && "border-b border-border",
+        )}
       >
-        <FileCode2 className="size-3.5 shrink-0 text-text-subtle" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-text">{file.path}</span>
         <Chip
           tone={
@@ -120,8 +121,8 @@ function DiffFileView({ file }: { file: PatchFile }) {
         >
           {file.status}
         </Chip>
-        <span className="font-mono text-2xs text-success tabular">+{file.additions}</span>
-        <span className="font-mono text-2xs text-danger tabular">−{file.deletions}</span>
+        <span className="text-xs text-success tabular">+{file.additions}</span>
+        <span className="text-xs text-danger tabular">−{file.deletions}</span>
       </button>
       {open ? (
         file.binary ? (
@@ -133,7 +134,7 @@ function DiffFileView({ file }: { file: PatchFile }) {
             <table className="w-full border-collapse font-mono text-2xs leading-5">
               <tbody>
                 {file.hunks.flatMap((hunk, hunkIndex) => [
-                  <tr key={`h${hunkIndex}`} className="bg-accent-soft/40 text-text-subtle">
+                  <tr key={`h${hunkIndex}`} className="bg-surface-2 text-text-subtle">
                     <td colSpan={3} className="px-3 py-0.5 whitespace-pre">
                       {hunk.header}
                     </td>
@@ -142,8 +143,8 @@ function DiffFileView({ file }: { file: PatchFile }) {
                     <tr
                       key={`l${hunkIndex}-${lineIndex}`}
                       className={cn(
-                        line.kind === "add" && "bg-success-soft/50",
-                        line.kind === "del" && "bg-danger-soft/50",
+                        line.kind === "add" && "bg-success-soft",
+                        line.kind === "del" && "bg-danger-soft",
                       )}
                     >
                       <td className="w-10 px-2 text-right text-text-subtle tabular select-none">
@@ -177,20 +178,21 @@ function DiffViewer({ view }: { view: ShipView }) {
   const files = useMemo(() => (view.diff === null ? [] : parsePatch(view.diff.patch)), [view.diff]);
   if (view.diff === null) return null;
   return (
-    <section aria-label="Diff" className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Eyebrow>
+    <section aria-label="Diff" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <p className={panelTitle}>
           Diff · {view.diff.stat.files} file{view.diff.stat.files === 1 ? "" : "s"}
-        </Eyebrow>
-        <span className="font-mono text-2xs text-success tabular">+{view.diff.stat.additions}</span>
-        <span className="font-mono text-2xs text-danger tabular">−{view.diff.stat.deletions}</span>
-        <span className="font-mono text-2xs text-text-subtle">
-          base {view.diff.baseSha.slice(0, 7)} · {view.diff.rounds} round
+        </p>
+        <span className="text-xs text-success tabular">+{view.diff.stat.additions}</span>
+        <span className="text-xs text-danger tabular">−{view.diff.stat.deletions}</span>
+        <span className="text-xs text-text-subtle tabular">
+          base <span className="font-mono">{view.diff.baseSha.slice(0, 7)}</span> ·{" "}
+          {view.diff.rounds} round
           {view.diff.rounds === 1 ? "" : "s"}
         </span>
       </div>
       {view.diff.summary === "" ? null : (
-        <p className="rounded-md border border-border bg-surface-2 px-3 py-2 text-xs text-text-muted">
+        <p className="rounded-md bg-surface-2 px-3 py-2 text-xs text-text-muted">
           <span className="font-medium text-text">
             Engineer’s note (model output, unverified):{" "}
           </span>
@@ -217,9 +219,9 @@ function CommandRow({ command }: { command: ShipCommandView }) {
         onClick={() => {
           setOpen((value) => !value);
         }}
-        className="flex w-full items-center gap-2 px-3 py-1.5 text-left"
+        className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-surface-2/60"
       >
-        <span className="w-16 shrink-0 font-mono text-2xs text-text-subtle uppercase">
+        <span className="w-16 shrink-0 text-xs text-text-subtle">
           {COMMAND_PURPOSE_LABELS[command.purpose]}
         </span>
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-text">
@@ -228,12 +230,12 @@ function CommandRow({ command }: { command: ShipCommandView }) {
         <Chip tone={command.timedOut ? "warning" : failed ? "danger" : "success"}>
           {command.timedOut ? "timeout" : `exit ${command.exitCode ?? "?"}`}
         </Chip>
-        <span className="hidden w-14 text-right font-mono text-2xs text-text-subtle tabular sm:inline">
+        <span className="hidden w-14 text-right text-xs text-text-subtle tabular sm:inline">
           {formatDuration(command.durationMs)}
         </span>
       </button>
       {open && command.output !== "" ? (
-        <pre className="max-h-64 overflow-auto bg-surface-2 px-3 py-2 font-mono text-2xs leading-4 whitespace-pre-wrap text-text-muted">
+        <pre className="max-h-64 overflow-auto border-t border-border bg-surface-2 px-3 py-2 font-mono text-2xs whitespace-pre-wrap text-text-muted">
           {command.truncated ? "… (earlier output truncated)\n" : ""}
           {command.output}
         </pre>
@@ -250,23 +252,23 @@ function CommandLog({
   running: boolean;
 }) {
   return (
-    <section aria-label="Sandbox command log" className="flex flex-col gap-2">
+    <section aria-label="Sandbox command log" className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <Terminal className="size-3.5 text-text-subtle" aria-hidden="true" />
-        <Eyebrow>Sandbox commands · {commands.length}</Eyebrow>
-        {running ? (
-          <span
-            className="size-1.5 rounded-full bg-accent motion-safe:animate-pulse"
-            aria-hidden="true"
-          />
-        ) : null}
+        <p className={panelTitle}>Sandbox commands · {commands.length}</p>
+        {running ? <LiveDot className="text-accent" /> : null}
       </div>
       {commands.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-text-muted">
-          {running ? "Waiting for the sandbox to start…" : "No command ran."}
-        </p>
+        <div className={emptyCard}>
+          <p>{running ? "Waiting for the sandbox to start…" : "No command ran."}</p>
+          {running ? (
+            <div aria-hidden="true" className="flex flex-col gap-2">
+              <span className="skeleton h-4 w-3/4" />
+              <span className="skeleton h-4 w-1/2" />
+            </div>
+          ) : null}
+        </div>
       ) : (
-        <ol aria-live="polite" className="overflow-hidden rounded-lg border border-border">
+        <ol aria-live="polite" className="card overflow-hidden">
           {commands.map((command) => (
             <CommandRow key={command.key} command={command} />
           ))}
@@ -315,29 +317,20 @@ function ShipApprovalCard({ runId, view }: { runId: string; view: ShipView }) {
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-xl border border-accent/40 bg-surface p-4 shadow-md motion-safe:animate-card-in"
+      className="card flex flex-col gap-4 border-accent/40 p-4 motion-safe:animate-card-in"
     >
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
-          {pr ? (
-            <GitPullRequest className="size-4" aria-hidden="true" />
-          ) : (
-            <ShieldCheck className="size-4" aria-hidden="true" />
-          )}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <Eyebrow>Approval needed · {pr ? "pull request" : "patch"}</Eyebrow>
-          <h2 id={headingId} className="text-lg font-medium text-text">
-            {pr ? `Open a pull request on ${approval.repo}?` : "Hand over this change as a patch?"}
-          </h2>
-          <p className="text-sm text-text-muted">{policyLabel(approval.reason)}</p>
-          <p className="font-mono text-2xs break-all text-text-subtle">
-            {pr ? `${approval.branch} → ${approval.base}` : approval.branch} ·{" "}
-            {approval.diffStat.files} file
-            {approval.diffStat.files === 1 ? "" : "s"} · +{approval.diffStat.additions} −
-            {approval.diffStat.deletions}
-          </p>
-        </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <Eyebrow>Approval needed · {pr ? "pull request" : "patch"}</Eyebrow>
+        <h2 id={headingId} className="font-serif text-lg tracking-heading break-words text-text">
+          {pr ? `Open a pull request on ${approval.repo}?` : "Hand over this change as a patch?"}
+        </h2>
+        <p className="text-sm text-text-muted">{policyLabel(approval.reason)}</p>
+        <p className="font-mono text-2xs break-all text-text-subtle">
+          {pr ? `${approval.branch} → ${approval.base}` : approval.branch} ·{" "}
+          {approval.diffStat.files} file
+          {approval.diffStat.files === 1 ? "" : "s"} · +{approval.diffStat.additions} −
+          {approval.diffStat.deletions}
+        </p>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
         <span>Tests</span>
@@ -347,12 +340,12 @@ function ShipApprovalCard({ runId, view }: { runId: string; view: ShipView }) {
       </div>
       {submission === "sent" ? (
         <p role="status" className="flex items-center gap-2 text-sm text-text-muted">
-          <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+          <LiveDot className="text-accent" />
           Decision recorded; the run continues.
         </p>
       ) : rejecting ? (
-        <div className="flex flex-col gap-2">
-          <label className="flex flex-col gap-1 text-xs text-text-muted">
+        <div className="flex flex-col gap-3">
+          <label className="field-label flex max-w-xl flex-col gap-1.5">
             Reason (optional, kept in the audit log)
             <input
               value={reason}
@@ -361,14 +354,14 @@ function ShipApprovalCard({ runId, view }: { runId: string; view: ShipView }) {
               onChange={(event) => {
                 setReason(event.target.value);
               }}
-              className="h-9 rounded-md border border-border bg-surface px-2 text-sm text-text"
+              className="field font-normal"
             />
           </label>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={busy}
-              className={actionButton}
+              className="btn btn-danger btn-sm"
               onClick={() => {
                 void send(
                   reason.trim() === ""
@@ -378,7 +371,6 @@ function ShipApprovalCard({ runId, view }: { runId: string; view: ShipView }) {
                 );
               }}
             >
-              <X className="size-3.5" aria-hidden="true" />
               {submission === "rejecting" ? "Rejecting…" : "Reject"}
             </button>
             <button
@@ -403,7 +395,6 @@ function ShipApprovalCard({ runId, view }: { runId: string; view: ShipView }) {
               void send({ decision: "approved" }, "approving");
             }}
           >
-            <Check className="size-3.5" aria-hidden="true" />
             {submission === "approving"
               ? "Approving…"
               : pr
@@ -418,17 +409,19 @@ function ShipApprovalCard({ runId, view }: { runId: string; view: ShipView }) {
               setRejecting(true);
             }}
           >
-            <X className="size-3.5" aria-hidden="true" />
             Reject
           </button>
         </div>
       )}
       {error === null ? null : (
-        <p role="alert" className="text-xs text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {error}
         </p>
       )}
-      <p className="text-2xs text-text-subtle">
+      <p className="text-xs text-text-subtle">
         Review the diff below first. Nothing leaves the sandbox until you decide; without a decision
         the request times out as rejected.
       </p>
@@ -441,17 +434,16 @@ function ShipResultCard({ view }: { view: ShipView }) {
   if (result === null) return null;
   if (result.status === "opened" && view.pullRequest !== null)
     return (
-      <section className="flex flex-col gap-2 rounded-xl border border-success/40 bg-success-soft/30 p-4">
+      <section className="card flex flex-col gap-2 border-success/30 p-4">
         <Eyebrow>Shipped</Eyebrow>
         <a
           href={view.pullRequest.url}
           target="_blank"
           rel="noreferrer noopener"
-          className="inline-flex items-center gap-2 text-lg font-medium text-text underline-offset-4 hover:underline"
+          className="link inline-flex w-fit items-center gap-2 text-base font-medium"
         >
           <GitPullRequest className="size-4 text-success" aria-hidden="true" />
           {view.pullRequest.repo}#{view.pullRequest.number}
-          <ExternalLink className="size-3.5 text-text-subtle" aria-hidden="true" />
         </a>
         <p className="font-mono text-2xs text-text-subtle">
           {view.pullRequest.branch} → {view.pullRequest.base} · commit{" "}
@@ -462,7 +454,7 @@ function ShipResultCard({ view }: { view: ShipView }) {
   if (result.status === "patch_ready" && result.patch !== undefined) {
     const patch = result.patch;
     return (
-      <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+      <section className="card flex flex-col gap-3 p-4">
         <Eyebrow>Patch ready</Eyebrow>
         <p className="text-sm text-text-muted">{policyLabel(result.reason)}</p>
         <div className="flex flex-wrap gap-2">
@@ -488,19 +480,18 @@ function ShipResultCard({ view }: { view: ShipView }) {
                 );
               }}
             >
-              <Download className="size-3.5" aria-hidden="true" />
               Test report
             </button>
           )}
         </div>
-        <p className="font-mono text-2xs text-text-subtle">
-          Apply with: git apply {patch.fileName}
+        <p className="text-xs text-text-subtle">
+          Apply with: <code className="font-mono">git apply {patch.fileName}</code>
         </p>
       </section>
     );
   }
   return (
-    <section className="flex flex-col gap-1 rounded-xl border border-border bg-surface-2 p-4">
+    <section className="card flex flex-col gap-1 p-4">
       <Eyebrow>Not shipped</Eyebrow>
       <p className="text-sm text-text-muted">{policyLabel(result.reason)}</p>
     </section>
@@ -519,10 +510,10 @@ export function ShipPanel({
   const view = useMemo(() => buildShipView(events), [events]);
   const status = shipStatusLabel(view, running);
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col gap-2">
         <Eyebrow>Ship-a-PR{view.repo === null ? "" : ` · ${view.repo}`}</Eyebrow>
-        <h2 className="font-serif text-xl tracking-display text-text">
+        <h2 className="font-serif text-xl tracking-heading text-balance text-text">
           {view.title ?? "Improvement"}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
@@ -538,7 +529,7 @@ export function ShipPanel({
             {status}
           </Chip>
           {view.workspace === null ? null : (
-            <span className="font-mono text-2xs text-text-subtle">
+            <span className="text-xs text-text-subtle">
               {view.workspace.sandboxKind} sandbox · {view.workspace.profile.ecosystem}
               {view.workspace.profile.packageManager === null
                 ? ""
@@ -551,16 +542,11 @@ export function ShipPanel({
       <ShipApprovalCard runId={runId} view={view} />
       <ShipResultCard view={view} />
       {view.acceptance.length === 0 ? null : (
-        <section aria-label="Acceptance criteria" className="flex flex-col gap-1.5">
-          <Eyebrow>Acceptance criteria · for your review</Eyebrow>
-          <ul className="flex flex-col gap-1 text-sm text-text-muted">
+        <section aria-label="Acceptance criteria" className="flex flex-col gap-2">
+          <p className={panelTitle}>Acceptance criteria · for your review</p>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-text-muted marker:text-text-subtle">
             {view.acceptance.map((item) => (
-              <li key={item} className="flex gap-2">
-                <span aria-hidden="true" className="text-text-subtle">
-                  ☐
-                </span>
-                {item}
-              </li>
+              <li key={item}>{item}</li>
             ))}
           </ul>
         </section>

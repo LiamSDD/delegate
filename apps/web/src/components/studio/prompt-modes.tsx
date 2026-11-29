@@ -11,7 +11,7 @@ import {
   type StudioPlan,
   type StudioPromptMode,
 } from "@delegate/studio";
-import { Hammer, ListChecks, MessageSquare, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { RefreshCw, Trash2 } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -27,25 +27,19 @@ import {
 import { settingsClient, streamChat } from "@/lib/studio/settings-client";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, primaryButton } from "../run/primitives";
-import { StudioNotice } from "./notice";
+import { badgeClass, StudioNotice } from "./notice";
 
-export const MODE_COPY: Record<
-  StudioPromptMode,
-  { label: string; hint: string; send: string; icon: typeof Hammer }
-> = {
-  build: { label: "Build", hint: "Makes a new, checked version.", send: "Build", icon: Hammer },
+export const MODE_COPY: Record<StudioPromptMode, { label: string; hint: string; send: string }> = {
+  build: { label: "Build", hint: "Makes a new, checked version.", send: "Build" },
   chat: {
     label: "Chat",
     hint: "Answers questions about the project. Changes nothing and spends no version.",
     send: "Ask",
-    icon: MessageSquare,
   },
   plan: {
     label: "Plan",
     hint: "Writes a detailed plan first. Edit it, then approve it to build.",
     send: "Plan",
-    icon: ListChecks,
   },
 };
 
@@ -87,10 +81,12 @@ export function ModeSwitch({
         aria-label="Prompt mode (Alt + P to switch)"
         aria-describedby={showHint ? hintId : undefined}
         title={MODE_COPY[mode].hint}
-        className="inline-flex shrink-0 rounded-md border border-border bg-surface-2/60 p-0.5"
+        className={cn(
+          "inline-flex shrink-0 items-center rounded-md bg-surface-2 p-0.5",
+          size === "sm" ? "h-7" : "h-8",
+        )}
       >
         {STUDIO_PROMPT_MODES.map((entry) => {
-          const Icon = MODE_COPY[entry].icon;
           const active = entry === mode;
           return (
             <button
@@ -103,20 +99,19 @@ export function ModeSwitch({
                 onMode(entry);
               }}
               className={cn(
-                "inline-flex items-center gap-1 rounded px-2 font-medium transition-colors disabled:opacity-60",
-                size === "sm" ? "h-6 text-2xs" : "h-7 text-xs",
+                "inline-flex h-full items-center rounded-sm text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                size === "sm" ? "px-2" : "px-3",
                 active ? "bg-surface text-text shadow-sm" : "text-text-muted hover:text-text",
               )}
             >
-              <Icon className="size-3" aria-hidden="true" />
               {MODE_COPY[entry].label}
             </button>
           );
         })}
       </div>
       {showHint ? (
-        <span id={hintId} className="hidden truncate text-2xs text-text-subtle sm:inline">
-          {MODE_COPY[mode].hint} <span className="font-mono">Alt + P</span>
+        <span id={hintId} className="hidden min-w-0 truncate text-xs text-text-subtle sm:inline">
+          {MODE_COPY[mode].hint} <kbd className="kbd">Alt + P</kbd>
         </span>
       ) : null}
     </div>
@@ -208,7 +203,7 @@ export function SkillMenu({
     <ul
       role="listbox"
       aria-label="Skills"
-      className="mx-2 mb-2 flex flex-col overflow-hidden rounded-md border border-border bg-surface shadow-md"
+      className="popover mx-2 mb-2 flex animate-pop-in flex-col"
     >
       {matches.map((skill, index) => (
         <li key={skill.id} role="option" aria-selected={index === active}>
@@ -219,13 +214,13 @@ export function SkillMenu({
               onPick(skill);
             }}
             className={cn(
-              "flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left",
-              index === active ? "bg-surface-2" : "hover:bg-surface-2/60",
+              "menu-item flex-col items-start gap-0.5",
+              index === active ? "bg-surface-2" : "",
             )}
           >
             <span className="font-mono text-xs text-text">/{skill.name}</span>
             {skill.description === "" ? null : (
-              <span className="line-clamp-1 text-2xs text-text-muted">{skill.description}</span>
+              <span className="line-clamp-1 text-xs text-text-subtle">{skill.description}</span>
             )}
           </button>
         </li>
@@ -312,27 +307,26 @@ export function ChatTurns({ entries }: { entries: readonly ChatEntry[] }) {
     <ol className="flex flex-col gap-3" aria-label="Chat about this project">
       {entries.map((entry) => (
         <li key={entry.id} className="flex flex-col gap-2">
-          <p className="ml-6 self-end rounded-lg rounded-br-sm bg-surface-2 px-3 py-2 text-sm text-text text-pretty">
+          <p className="ml-8 max-w-full self-end rounded-lg bg-surface-2 px-3 py-2 text-sm break-words text-text text-pretty">
             {entry.question}
           </p>
           <div
-            className="flex flex-col gap-1.5 rounded-lg border border-dashed border-border bg-surface px-3 py-2.5"
+            className="flex flex-col gap-2 rounded-lg border border-dashed border-border-strong bg-surface p-3"
             aria-live={entry.state === "streaming" ? "polite" : undefined}
             aria-busy={entry.state === "streaming"}
           >
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Chip>
-                <MessageSquare className="size-3" aria-hidden="true" />
-                Chat
-              </Chip>
-              <span className="text-2xs text-text-subtle">No version made</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={badgeClass()}>Chat</span>
+              <span className="text-xs text-text-subtle">No version made</span>
               {entry.skills.map((skill) => (
-                <Chip key={skill}>/{skill}</Chip>
+                <span key={skill} className={badgeClass()}>
+                  /{skill}
+                </span>
               ))}
             </div>
             <p
               className={cn(
-                "text-sm whitespace-pre-wrap text-pretty",
+                "text-sm break-words whitespace-pre-wrap text-pretty",
                 entry.state === "refused" ? "text-text-muted" : "text-text",
               )}
             >
@@ -349,7 +343,7 @@ export function ChatTurns({ entries }: { entries: readonly ChatEntry[] }) {
               ) : null}
             </p>
             {entry.servedBy === null ? null : (
-              <span className="font-mono text-2xs text-text-subtle">{entry.servedBy}</span>
+              <span className="text-xs break-all text-text-subtle">{entry.servedBy}</span>
             )}
           </div>
         </li>
@@ -399,9 +393,6 @@ function lines(text: string, max: number, chars: number): string[] {
     .slice(0, max);
 }
 
-const field =
-  "w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm text-text outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)]";
-
 export function PlanCard({
   state,
   onEdit,
@@ -425,11 +416,11 @@ export function PlanCard({
   if (state.kind === "idle") return null;
   if (state.kind === "drafting")
     return (
-      <div
-        role="status"
-        className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-3 text-sm text-text-muted"
-      >
-        <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+      <div role="status" className="card flex items-center gap-2 p-3 text-sm text-text-muted">
+        <span
+          className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
+          aria-hidden="true"
+        />
         Writing a plan for “{state.request.slice(0, 80)}”…
       </div>
     );
@@ -443,15 +434,14 @@ export function PlanCard({
           <>
             <button
               type="button"
-              className={actionButton}
+              className="btn btn-secondary btn-sm"
               onClick={() => {
                 onRetry(state.request);
               }}
             >
-              <RefreshCw className="size-3.5" aria-hidden="true" />
               Try again
             </button>
-            <button type="button" className={actionButton} onClick={onDiscard}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onDiscard}>
               Dismiss
             </button>
           </>
@@ -471,24 +461,18 @@ export function PlanCard({
     });
   };
   return (
-    <section
-      aria-label="Plan"
-      className="flex flex-col gap-3 rounded-lg border border-accent/50 bg-surface px-3 py-3"
-    >
+    <section aria-label="Plan" className="card flex flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Chip tone="accent">
-          <ListChecks className="size-3" aria-hidden="true" />
-          Plan
-        </Chip>
-        <span className="text-2xs text-text-subtle">Nothing is built until you approve it</span>
-        <span className="ml-auto font-mono text-2xs text-text-subtle">{state.servedBy}</span>
+        <span className={badgeClass("accent")}>Plan</span>
+        <span className="text-xs text-text-subtle">Nothing is built until you approve it</span>
+        <span className="ml-auto min-w-0 truncate text-xs text-text-subtle">{state.servedBy}</span>
       </div>
       {editing ? (
         <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Title
+          <label className="flex flex-col gap-1.5">
+            <span className="field-label">Title</span>
             <input
-              className={field}
+              className="field"
               value={plan.title}
               maxLength={80}
               onChange={(event) => {
@@ -496,10 +480,10 @@ export function PlanCard({
               }}
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Summary
+          <label className="flex flex-col gap-1.5">
+            <span className="field-label">Summary</span>
             <textarea
-              className={cn(field, "resize-y")}
+              className="field field-area"
               rows={3}
               value={plan.summary}
               maxLength={PLAN_LIMITS.summaryChars}
@@ -511,13 +495,13 @@ export function PlanCard({
           {plan.pages.map((page, index) => (
             <fieldset
               key={index}
-              className="flex flex-col gap-2 rounded-md border border-border p-2"
+              className="flex flex-col gap-2 rounded-lg border border-border p-3"
             >
-              <legend className="px-1 text-2xs text-text-subtle">Page {index + 1}</legend>
+              <legend className="px-1 text-xs font-medium text-text-muted">Page {index + 1}</legend>
               <div className="flex items-center gap-2">
                 <input
                   aria-label={`Page ${String(index + 1)} title`}
-                  className={field}
+                  className="field"
                   value={page.title}
                   maxLength={60}
                   onChange={(event) => {
@@ -531,14 +515,14 @@ export function PlanCard({
                   onClick={() => {
                     onEdit({ ...plan, pages: plan.pages.filter((_, at) => at !== index) });
                   }}
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 disabled:opacity-40"
+                  className="btn btn-ghost btn-icon"
                 >
-                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  <Trash2 className="size-4" aria-hidden="true" />
                 </button>
               </div>
               <input
                 aria-label={`Purpose of ${page.title}`}
-                className={field}
+                className="field"
                 value={page.purpose}
                 maxLength={PLAN_LIMITS.textChars}
                 onChange={(event) => {
@@ -547,7 +531,7 @@ export function PlanCard({
               />
               <textarea
                 aria-label={`Sections of ${page.title}, one per line`}
-                className={cn(field, "resize-y font-mono text-xs")}
+                className="field field-area"
                 rows={Math.min(6, page.sections.length + 1)}
                 defaultValue={page.sections.join("\n")}
                 onBlur={(event) => {
@@ -564,7 +548,7 @@ export function PlanCard({
           {plan.pages.length < PLAN_LIMITS.pages ? (
             <button
               type="button"
-              className={cn(actionButton, "self-start")}
+              className="btn btn-secondary btn-sm self-start"
               onClick={() => {
                 onEdit({
                   ...plan,
@@ -575,14 +559,13 @@ export function PlanCard({
                 });
               }}
             >
-              <Plus className="size-3.5" aria-hidden="true" />
               Add a page
             </button>
           ) : null}
-          <label className="flex flex-col gap-1 text-xs text-text-muted">
-            Build steps, one per line
+          <label className="flex flex-col gap-1.5">
+            <span className="field-label">Build steps, one per line</span>
             <textarea
-              className={cn(field, "resize-y")}
+              className="field field-area"
               rows={Math.min(8, plan.steps.length + 1)}
               defaultValue={plan.steps.join("\n")}
               onBlur={(event) => {
@@ -594,8 +577,8 @@ export function PlanCard({
         </div>
       ) : (
         <div className="flex flex-col gap-3 text-sm">
-          <div>
-            <h3 className="font-medium text-text">{plan.title}</h3>
+          <div className="flex flex-col gap-1">
+            <h3 className="text-base font-medium text-text">{plan.title}</h3>
             <p className="text-text-muted text-pretty">{plan.summary}</p>
           </div>
           <PlanList title="Pages">
@@ -603,7 +586,7 @@ export function PlanCard({
               <li key={index}>
                 <span className="font-medium text-text">{page.title}</span>
                 <span className="text-text-muted"> · {page.purpose}</span>
-                <ul className="mt-1 ml-3 list-disc text-xs text-text-muted marker:text-text-subtle">
+                <ul className="mt-1 ml-4 flex list-disc flex-col gap-0.5 text-xs text-text-muted marker:text-text-subtle">
                   {page.sections.map((section, at) => (
                     <li key={at}>{section}</li>
                   ))}
@@ -643,7 +626,7 @@ export function PlanCard({
       <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
         <button
           type="button"
-          className={primaryButton}
+          className="btn btn-primary btn-sm"
           disabled={approving || blocked !== null}
           onClick={() => {
             onApprove(plan, state.request);
@@ -651,22 +634,19 @@ export function PlanCard({
         >
           {approving ? (
             <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-          ) : (
-            <Hammer className="size-3.5" aria-hidden="true" />
-          )}
+          ) : null}
           {approveLabel}
         </button>
         <button
           type="button"
-          className={actionButton}
+          className="btn btn-secondary btn-sm"
           onClick={() => {
             setEditing((current) => !current);
           }}
         >
           {editing ? "Done editing" : "Edit"}
         </button>
-        <button type="button" className={actionButton} onClick={onDiscard}>
-          <X className="size-3.5" aria-hidden="true" />
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onDiscard}>
           Discard
         </button>
         {blocked === null ? null : <span className="text-xs text-text-muted">{blocked}</span>}
@@ -686,8 +666,8 @@ function PlanList({
 }) {
   const List = ordered ? "ol" : "ul";
   return (
-    <div className="flex flex-col gap-1">
-      <h4 className="font-mono text-2xs tracking-label text-text-subtle uppercase">{title}</h4>
+    <div className="flex flex-col gap-1.5">
+      <h4 className="eyebrow">{title}</h4>
       <List className={cn("flex flex-col gap-1.5", ordered ? "ml-4 list-decimal" : "")}>
         {children}
       </List>

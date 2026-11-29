@@ -27,7 +27,6 @@ import {
   type FrameWidth,
 } from "@/lib/studio-preview/frame";
 import { usePreviewBridge } from "@/lib/studio-preview/use-preview-bridge";
-import { actionButton } from "@/components/run/primitives";
 import { cn } from "@/lib/utils";
 
 import { LinkInterstitial } from "./link-interstitial";
@@ -55,8 +54,8 @@ type FrameMessageBody = FrameMessage extends infer T
 
 export function PreviewFrame(props: PreviewFrameProps) {
   const source = useMemo(() => parseFrameSource(props.source), [props.source]);
-  if (props.source === null) return <FrameEmpty />;
-  if (source === null) return <FrameInvalid />;
+  if (props.source === null) return <FrameEmpty className={props.className} />;
+  if (source === null) return <FrameInvalid className={props.className} />;
   return <LiveFrame {...props} source={source} />;
 }
 
@@ -64,7 +63,7 @@ function Stage({ children, className }: { children: ReactNode; className?: strin
   return (
     <div
       className={cn(
-        "relative flex min-h-[28rem] w-full flex-col overflow-hidden rounded-lg border border-border bg-surface-2",
+        "relative flex min-h-112 w-full flex-col overflow-hidden rounded-lg border border-border bg-surface-2",
         className,
       )}
     >
@@ -87,25 +86,20 @@ function StageMessage({
   children?: ReactNode;
 }) {
   return (
-    <div className="m-auto flex max-w-md flex-col items-start gap-2 p-8">
-      <p
-        className={cn(
-          "font-mono text-2xs tracking-label uppercase",
-          tone === "danger" ? "text-danger" : "text-text-subtle",
-        )}
-      >
+    <div className="m-auto flex max-w-md flex-col items-start gap-2 p-6 sm:p-8">
+      <p className={cn("eyebrow", tone === "danger" ? "text-danger" : "text-text-subtle")}>
         {eyebrow}
       </p>
-      <p className="text-md font-medium text-balance">{title}</p>
+      <p className="text-base font-medium text-balance">{title}</p>
       <p className="text-sm text-text-muted text-pretty">{body}</p>
       {children}
     </div>
   );
 }
 
-function FrameEmpty() {
+function FrameEmpty({ className }: { className?: string | undefined }) {
   return (
-    <Stage>
+    <Stage className={className}>
       <StageMessage
         eyebrow="Preview"
         title="No preview yet"
@@ -115,9 +109,9 @@ function FrameEmpty() {
   );
 }
 
-function FrameInvalid() {
+function FrameInvalid({ className }: { className?: string | undefined }) {
   return (
-    <Stage>
+    <Stage className={className}>
       <StageMessage
         tone="danger"
         eyebrow="Preview · error"
@@ -141,7 +135,7 @@ function Notice({
     <div
       role={tone === "danger" ? "alert" : "status"}
       className={cn(
-        "flex items-start justify-between gap-3 border-b px-3 py-2 text-sm",
+        "flex items-center justify-between gap-3 border-b px-3 py-2 text-sm",
         tone === "info" && "border-border bg-surface text-text-muted",
         tone === "warning" && "border-warning/30 bg-warning-soft text-warning",
         tone === "danger" && "border-danger/30 bg-danger-soft text-danger",
@@ -273,7 +267,7 @@ function LiveFrame({
             onBundleExpired === undefined ? (
               <button
                 type="button"
-                className={actionButton}
+                className="btn btn-secondary btn-sm"
                 onClick={() => {
                   window.location.reload();
                 }}
@@ -294,7 +288,7 @@ function LiveFrame({
           action={
             <button
               type="button"
-              className={actionButton}
+              className="btn btn-secondary btn-sm"
               onClick={() => {
                 setReported(null);
               }}
@@ -324,8 +318,8 @@ function LiveFrame({
             send({ type: "init", mode: source.mode, selectable });
           }}
           className={cn(
-            "block h-full min-h-[28rem] flex-1 bg-white transition-opacity duration-base ease-standard",
-            px === null ? "w-full" : "my-4 flex-none rounded-md border border-border shadow-md",
+            "block h-full min-h-112 flex-1 transition-opacity duration-200 ease-standard",
+            px === null ? "w-full" : "my-4 flex-none rounded-md border border-border",
             load === "loaded" ? "opacity-100" : "opacity-0",
           )}
           style={px === null ? undefined : { width: `${String(px)}px`, maxWidth: "100%" }}
@@ -334,9 +328,7 @@ function LiveFrame({
           <div className="absolute inset-0 flex" aria-live="polite">
             {load === "loading" ? (
               <div className="m-auto flex flex-col items-center gap-3 text-sm text-text-muted">
-                <span className="relative block h-0.5 w-40 overflow-hidden rounded-full bg-border">
-                  <span className="absolute inset-y-0 left-0 w-1/3 animate-pulse rounded-full bg-accent" />
-                </span>
+                <span className="skeleton block h-1 w-40 rounded-full" aria-hidden="true" />
                 Loading the {source.mode === "preview" ? "preview" : "shared page"}
               </div>
             ) : (
@@ -347,7 +339,7 @@ function LiveFrame({
               >
                 <button
                   type="button"
-                  className={cn(actionButton, "mt-2")}
+                  className="btn btn-secondary btn-sm mt-2"
                   onClick={() => {
                     setAttempt((value) => value + 1);
                   }}

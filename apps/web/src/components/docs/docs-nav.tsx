@@ -27,14 +27,14 @@ export function findNavItem(
 }
 
 const ITEM_CLASS =
-  "-ml-px flex min-h-8 items-center border-l py-1 pr-2 pl-3.5 text-sm leading-5 transition-colors";
+  "flex min-h-8 min-w-0 items-center rounded-md px-2 py-1 text-sm transition-colors";
 
 function itemClass(current: boolean): string {
   return cn(
     ITEM_CLASS,
     current
-      ? "border-text font-medium text-text"
-      : "border-transparent text-text-muted hover:border-border-strong hover:text-text",
+      ? "bg-surface-2 font-medium text-text"
+      : "text-text-muted hover:bg-surface-2/60 hover:text-text",
   );
 }
 
@@ -58,7 +58,7 @@ function NavGroup({
   const listId = useId();
   return (
     <li>
-      <div className="flex items-stretch">
+      <div className="flex items-center gap-0.5">
         <Link
           href={item.route}
           aria-current={pathname === item.route ? "page" : undefined}
@@ -66,7 +66,7 @@ function NavGroup({
           className={cn(itemClass(pathname === item.route), "flex-1")}
         >
           {item.label}
-          <span className="ml-2 font-mono text-2xs font-normal text-text-subtle tabular">
+          <span className="ml-1.5 text-2xs font-normal text-text-subtle tabular">
             {children.length}
           </span>
         </Link>
@@ -78,7 +78,7 @@ function NavGroup({
           onClick={() => {
             setToggled({ at: pathname, open: !open });
           }}
-          className="inline-flex w-8 items-center justify-center rounded-md text-text-subtle transition-colors hover:bg-surface-2 hover:text-text"
+          className="btn btn-ghost btn-icon size-8 text-text-subtle"
         >
           <ChevronRight
             className={cn("size-3.5 transition-transform", open && "rotate-90")}
@@ -87,7 +87,11 @@ function NavGroup({
           />
         </button>
       </div>
-      <ul id={listId} hidden={!open} className="ml-3.5 border-l border-border">
+      <ul
+        id={listId}
+        hidden={!open}
+        className="mt-0.5 ml-3 flex flex-col gap-px border-l border-border pl-2"
+      >
         {children.map((child) => (
           <li key={child.route}>
             <Link
@@ -95,9 +99,9 @@ function NavGroup({
               aria-current={pathname === child.route ? "page" : undefined}
               {...handlers}
               title={child.label}
-              className={cn(itemClass(pathname === child.route), "gap-2.5")}
+              className={cn(itemClass(pathname === child.route), "gap-2")}
             >
-              <span className="font-mono text-2xs font-normal text-text-subtle tabular">
+              <span className="shrink-0 text-2xs font-normal text-text-subtle tabular">
                 {child.prefix}
               </span>
               <span className="min-w-0 truncate">{child.label}</span>
@@ -121,13 +125,11 @@ export function DocsNav({
   const pathname = normalise(usePathname());
   const handlers: LinkHandlers = onNavigate === undefined ? {} : { onClick: onNavigate };
   return (
-    <nav aria-label={label} className="flex flex-col gap-7">
+    <nav aria-label={label} className="flex flex-col gap-6">
       {sections.map((section) => (
-        <div key={section.id} className="flex flex-col gap-2.5">
-          <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-            {section.title}
-          </p>
-          <ul className="border-l border-border">
+        <div key={section.id} className="flex flex-col gap-1">
+          <p className="eyebrow px-2 pb-1">{section.title}</p>
+          <ul className="flex flex-col gap-px">
             {section.items.map((item) =>
               item.children === undefined ? (
                 <li key={item.route}>

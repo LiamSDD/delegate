@@ -14,7 +14,15 @@ import {
 import type { BriefArtifact } from "@/lib/runs/run-view";
 
 import { CitationMarker } from "./brief-panel";
-import { actionButton, Chip, Eyebrow, type Tone } from "./primitives";
+import {
+  actionButton,
+  Chip,
+  emptyCard,
+  errorCard,
+  panelMeta,
+  panelTitle,
+  type Tone,
+} from "./primitives";
 import { PartialNotice } from "./partial-notice";
 
 function Cites({
@@ -42,7 +50,7 @@ function GoalCoverageLine({ coverage }: { coverage: GoalCoverage }) {
   const text = COVERAGE_TEXT[coverage.verdict];
   return (
     <div className="flex flex-col gap-1">
-      <p className="flex flex-wrap items-center gap-1.5 font-mono text-2xs text-text-subtle">
+      <p className="flex flex-wrap items-center gap-1.5 text-xs text-text-subtle">
         <span>Goal coverage</span>
         <Chip tone={text.tone}>{text.label}</Chip>
         {coverage.researched === true ? <span>after a targeted research round</span> : null}
@@ -86,14 +94,12 @@ export function GoalBriefPanel({
 
   return (
     <section aria-labelledby="goal-heading" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <h2 id="goal-heading">
-            <Eyebrow>Goal brief</Eyebrow>
+          <h2 id="goal-heading" className={panelTitle}>
+            Goal brief
           </h2>
-          {artifact === null ? null : (
-            <span className="font-mono text-2xs text-text-subtle">v{artifact.version}</span>
-          )}
+          {artifact === null ? null : <span className={panelMeta}>v{artifact.version}</span>}
         </div>
         {brief === null ? null : (
           <button
@@ -119,16 +125,23 @@ export function GoalBriefPanel({
       </div>
 
       {artifact === null || artifact.content === null ? (
-        <div className="rounded-lg border border-dashed border-border px-4 py-6 text-sm text-text-muted">
-          {running
-            ? "The goal brief renders here once the editor has drafted it from the research."
-            : "This run produced no goal brief."}
+        <div className={emptyCard}>
+          <p>
+            {running
+              ? "The goal brief renders here once the editor has drafted it from the research."
+              : "This run produced no goal brief."}
+          </p>
+          {running ? (
+            <div aria-hidden="true" className="flex flex-col gap-2">
+              <span className="skeleton h-6 w-3/4" />
+              <span className="skeleton h-3 w-11/12" />
+              <span className="skeleton h-3 w-4/5" />
+              <span className="skeleton mt-2 h-16 rounded-lg" />
+            </div>
+          ) : null}
         </div>
       ) : parsed?.ok === false ? (
-        <div
-          role="alert"
-          className="flex flex-col gap-2 rounded-lg border border-danger/40 bg-danger-soft/40 p-4"
-        >
+        <div role="alert" className={errorCard}>
           <p className="flex items-center gap-2 text-sm font-medium text-danger">
             <FileWarning className="size-4" aria-hidden="true" />
             Unexpected artifact shape
@@ -137,17 +150,17 @@ export function GoalBriefPanel({
             Version {artifact.contentVersion ?? artifact.version} does not match the goal brief
             schema, so it is not rendered. Nothing was guessed.
           </p>
-          <ul className="font-mono text-2xs text-text-muted">
+          <ul className="font-mono text-2xs break-words text-text-muted">
             {parsed.issues.map((issue) => (
               <li key={issue}>{issue}</li>
             ))}
           </ul>
         </div>
       ) : brief === null ? null : (
-        <article className="flex flex-col gap-6">
+        <article className="card flex flex-col gap-6 p-4 sm:p-6">
           <PartialNotice partial={brief.partial} />
           <div className="flex flex-col gap-2">
-            <h3 className="font-serif text-xl tracking-display text-balance text-text">
+            <h3 className="font-serif text-xl tracking-heading text-balance text-text">
               {brief.objective}
             </h3>
             <p className="text-sm text-text-muted">
@@ -160,11 +173,11 @@ export function GoalBriefPanel({
                     href={brief.company.url}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
-                    className="font-mono text-xs underline decoration-border-strong underline-offset-4 hover:text-accent"
+                    className="link"
                   >
                     {new URL(brief.company.url).hostname.replace(/^www\./, "")}
                   </a>{" "}
-                  <span className="font-mono text-2xs text-text-subtle">
+                  <span className="text-xs text-text-subtle">
                     {brief.company.resolvedBy === "wikidata"
                       ? `resolved via Wikidata ${brief.company.entity ?? ""}`
                       : brief.company.resolvedBy === "input"
@@ -180,7 +193,7 @@ export function GoalBriefPanel({
               </Chip>
             ) : null}
             {brief.verification === undefined ? null : (
-              <p className="font-mono text-2xs text-text-subtle">
+              <p className="text-xs text-text-subtle tabular">
                 {brief.verification.citationAccuracy === null
                   ? "citations unchecked"
                   : `citations ${String(Math.round(brief.verification.citationAccuracy * 100))}% supported`}
@@ -203,11 +216,9 @@ export function GoalBriefPanel({
           {brief.context === undefined || brief.context.length === 0 ? null : (
             <aside
               aria-label="Context"
-              className="rounded-md border border-border bg-surface-2/60 px-3 py-2 text-sm leading-6 text-text-muted"
+              className="flex flex-col gap-1 rounded-md bg-surface-2 px-3 py-2 text-sm leading-6 text-text-muted"
             >
-              <span className="font-mono text-2xs uppercase tracking-wide text-text-subtle">
-                Context
-              </span>
+              <span className="eyebrow">Context</span>
               {brief.context.map((line, c) => (
                 <p key={String(c)}>
                   {line.text}
@@ -218,7 +229,7 @@ export function GoalBriefPanel({
           )}
 
           {brief.workstreams.length === 0 ? (
-            <p className="rounded-md border border-border bg-surface-2/60 px-3 py-2 text-sm text-text-muted">
+            <p className="rounded-md bg-surface-2 px-3 py-2 text-sm text-text-muted">
               No finding survived citation checks, so there are no workstreams. Nothing was guessed.
             </p>
           ) : (
@@ -249,7 +260,7 @@ export function GoalBriefPanel({
           <section aria-labelledby="goal-actions" className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
               <Heading id="goal-actions">Action plan</Heading>
-              <p className="font-mono text-2xs text-text-subtle">{brief.rankFormula}</p>
+              <p className="text-xs text-text-subtle">{brief.rankFormula}</p>
             </div>
             {brief.actions.length === 0 ? (
               <p className="text-sm text-text-subtle">No cited action could be proposed.</p>
@@ -257,7 +268,7 @@ export function GoalBriefPanel({
               <ol className="flex flex-col divide-y divide-border rounded-lg border border-border">
                 {brief.actions.map((action) => (
                   <li key={action.rank} className="flex gap-3 px-3 py-3">
-                    <span className="w-5 shrink-0 font-mono text-sm leading-6 text-text-subtle tabular">
+                    <span className="w-5 shrink-0 text-sm leading-6 text-text-subtle tabular">
                       {action.rank}
                     </span>
                     <div className="flex min-w-0 flex-col gap-1.5">
@@ -327,7 +338,9 @@ export function GoalBriefPanel({
           >
             <h4 id="goal-sources" className="text-sm font-medium text-text">
               Sources{" "}
-              <span className="font-mono text-2xs text-text-subtle">{brief.sources.length}</span>
+              <span className="text-xs font-normal text-text-subtle tabular">
+                {brief.sources.length}
+              </span>
             </h4>
             {brief.sources.length === 0 ? (
               <p className="text-sm text-text-subtle">No cited sources.</p>
@@ -335,19 +348,19 @@ export function GoalBriefPanel({
               <ol className="flex flex-col gap-2">
                 {brief.sources.map((source) => (
                   <li key={source.sourceId} className="flex gap-2 text-sm">
-                    <span className="w-5 shrink-0 font-mono text-2xs leading-5 text-text-subtle tabular">
+                    <span className="w-5 shrink-0 text-xs leading-5 text-text-subtle tabular">
                       {index.get(source.sourceId)?.number ?? "–"}
                     </span>
-                    <span className="flex min-w-0 flex-col">
+                    <span className="flex min-w-0 flex-col gap-0.5">
                       <a
                         href={source.url}
                         target="_blank"
                         rel="noopener noreferrer nofollow"
-                        className="truncate text-text underline decoration-border-strong underline-offset-4 hover:text-accent hover:decoration-accent"
+                        className="link truncate"
                       >
                         {source.title || source.url}
                       </a>
-                      <span className="font-mono text-2xs text-text-subtle">
+                      <span className="text-xs text-text-subtle">
                         {source.kind.replace("_", " ")} · fetched{" "}
                         {new Date(source.fetchedAt).toLocaleString()}
                       </span>

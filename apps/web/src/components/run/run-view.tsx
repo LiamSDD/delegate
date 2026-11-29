@@ -53,29 +53,25 @@ export interface RunViewProps {
 
 function UnknownRun() {
   return (
-    <div className="mx-auto flex max-w-content flex-col gap-4 px-6 pt-16 pb-24">
+    <div className="page flex flex-col gap-4 py-8 sm:py-10">
       <Eyebrow>Run · 404</Eyebrow>
       <h1 className="font-serif text-display-sm tracking-display">This run is not available</h1>
-      <p className="max-w-xl text-md text-text-muted">
+      <p className="max-w-xl text-base text-text-muted">
         It does not exist, belongs to another browser, or was deleted. {RETENTION_NOTE}
       </p>
-      <div className="flex gap-3">
-        <Link
-          href="/?focus=mission"
-          className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent/90"
-        >
+      <div className="flex flex-wrap gap-2">
+        <Link href="/?focus=mission" className="btn btn-primary">
           New run
         </Link>
-        <Link
-          href="/runs"
-          className="inline-flex h-9 items-center rounded-md px-3 text-sm text-text-muted hover:bg-surface-2 hover:text-text"
-        >
+        <Link href="/runs" className="btn btn-ghost">
           Your runs
         </Link>
       </div>
     </div>
   );
 }
+
+const SKELETON_METRICS = [0, 1, 2, 3, 4, 5];
 
 function Skeleton({
   target,
@@ -88,17 +84,28 @@ function Skeleton({
 }) {
   return (
     <div className="border-b border-border">
-      <div className="mx-auto flex max-w-[96rem] flex-wrap items-center gap-3 px-4 py-4 md:px-6">
-        <Eyebrow>{missionLabel(missionId)}</Eyebrow>
-        <span aria-hidden="true" className="text-text-subtle">
-          /
-        </span>
-        <h1 className="font-mono text-base font-medium">{target ?? "run"}</h1>
-        {simulated ? (
-          <span className="rounded-sm bg-warning-soft px-1.5 font-mono text-2xs text-warning">
-            Simulated
-          </span>
-        ) : null}
+      <div className="page flex flex-col gap-6 py-6 sm:py-8">
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-text-muted">{missionLabel(missionId)}</span>
+            <span aria-hidden="true" className="skeleton h-5 w-20" />
+            {simulated ? <span className="badge badge-warning">Simulated</span> : null}
+          </div>
+          <h1 className="min-w-0 font-serif text-display-sm tracking-display text-balance break-words text-text">
+            {target ?? "run"}
+          </h1>
+        </div>
+        <div
+          aria-hidden="true"
+          className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-4 lg:flex lg:gap-x-8"
+        >
+          {SKELETON_METRICS.map((index) => (
+            <div key={index} className="flex flex-col gap-1">
+              <span className="skeleton h-4 w-16" />
+              <span className="skeleton h-5 w-20" />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -307,7 +314,7 @@ export function RunView({
         />
       )}
 
-      <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-4 px-4 py-4 md:px-6 md:py-6">
+      <div className="page flex flex-col gap-6 py-6 sm:py-8">
         <div aria-live="polite" data-print="hide" className="flex flex-col gap-3">
           {replay.active ? (
             <ReplayBar events={recorded} state={replay} dispatch={dispatchReplay} />
@@ -342,14 +349,14 @@ export function RunView({
         {view?.ok === false ? (
           <div
             role="alert"
-            className="rounded-lg border border-danger/40 bg-danger-soft/40 px-4 py-3 text-sm"
+            className="flex flex-col gap-1 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm"
           >
             <p className="font-medium text-danger">The event log could not be rebuilt</p>
-            <p className="font-mono text-xs text-text-muted">{view.error}</p>
+            <p className="break-words text-text-muted">{view.error}</p>
           </div>
         ) : null}
         {malformed > 0 ? (
-          <p className="font-mono text-2xs text-warning">
+          <p className="text-xs text-warning">
             {malformed} event{malformed === 1 ? "" : "s"} failed validation and were skipped.
           </p>
         ) : null}
@@ -358,7 +365,7 @@ export function RunView({
           role="tablist"
           aria-label="Run panels"
           data-print="hide"
-          className="flex rounded-lg border border-border bg-surface-2 p-1 md:hidden"
+          className="flex gap-1 rounded-lg border border-border bg-surface p-1 md:hidden"
         >
           {TABS.map((item, index) => (
             <button
@@ -378,32 +385,21 @@ export function RunView({
               onKeyDown={(event) => {
                 onTabKey(event, index);
               }}
-              className={cn(
-                "h-8 flex-1 rounded-md text-sm font-medium transition-colors",
-                tab === item.id
-                  ? "bg-surface text-text shadow-sm"
-                  : "text-text-muted hover:text-text",
-              )}
+              className="tab flex-1 justify-center"
             >
               {item.label}
               {item.id === "brief" && hasBrief && tab !== "brief" ? (
-                <span
-                  aria-hidden="true"
-                  className="ml-1.5 inline-block size-1.5 rounded-full bg-accent align-middle"
-                />
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
               ) : null}
             </button>
           ))}
         </div>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-[15rem_minmax(0,1fr)] lg:grid-cols-[16rem_minmax(0,1fr)_minmax(0,1.15fr)] xl:grid-cols-[18rem_minmax(0,1fr)_minmax(0,1.25fr)] xl:gap-8">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-[15rem_minmax(0,1fr)] lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr] lg:gap-8">
           {pendingPlan === null ? null : (
             <div
               data-print="hide"
-              className={cn(
-                tab === "plan" ? "block" : "hidden",
-                "md:col-span-2 md:block lg:col-span-2",
-              )}
+              className={cn(tab === "plan" ? "block" : "hidden", "md:col-span-2 md:block")}
             >
               <PlanApprovalCard
                 key={pendingPlan.version}
@@ -457,7 +453,8 @@ export function RunView({
             data-print="full"
             className={cn(
               tab === "brief" ? "block" : "hidden",
-              "flex-col gap-4 md:col-span-2 md:flex lg:col-span-1",
+              "min-w-0 flex-col gap-4 md:col-span-2 md:flex",
+              pendingPlan === null && "lg:col-span-1 lg:col-start-2 lg:row-span-2 lg:row-start-1",
               tab === "brief" && "flex",
             )}
           >

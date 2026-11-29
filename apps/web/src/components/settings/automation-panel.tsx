@@ -5,7 +5,8 @@ import { useState } from "react";
 import { z } from "zod";
 
 import { readError } from "@/components/control/http";
-import { actionButton, Chip } from "@/components/run/primitives";
+
+import { callout, checkboxClass } from "./section";
 
 const automationSchema = z.object({
   autoApprovePlans: z.boolean(),
@@ -15,9 +16,6 @@ const automationSchema = z.object({
 export type AutomationState = z.infer<typeof automationSchema>;
 
 const responseSchema = z.object({ automation: automationSchema });
-
-const link =
-  "text-text underline decoration-border-strong underline-offset-4 hover:text-accent hover:decoration-accent";
 
 export function AutomationPanel({ initial }: { initial: AutomationState }) {
   const [automation, setAutomation] = useState(initial);
@@ -45,15 +43,15 @@ export function AutomationPanel({ initial }: { initial: AutomationState }) {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-8">
-      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface px-4 py-4 shadow-sm">
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="card flex min-w-0 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-base font-medium text-text">Mission plans</h3>
-          <Chip tone={automation.autoApprovePlans ? "warning" : "neutral"}>
+          <h3 className="text-sm font-medium text-text">Mission plans</h3>
+          <span className={automation.autoApprovePlans ? "badge badge-warning" : "badge"}>
             {automation.autoApprovePlans ? "Approved automatically" : "Ask every time"}
-          </Chip>
+          </span>
         </div>
-        <label className="inline-flex items-start gap-3 text-sm text-text">
+        <label className="flex items-start gap-3">
           <input
             type="checkbox"
             checked={automation.autoApprovePlans}
@@ -61,11 +59,11 @@ export function AutomationPanel({ initial }: { initial: AutomationState }) {
             onChange={(event) => {
               void save("plans", { autoApprovePlans: event.target.checked });
             }}
-            className="mt-1"
+            className={`mt-0.5 ${checkboxClass}`}
           />
-          <span>
-            Approve mission plans automatically
-            <span className="block max-w-2xl text-text-muted text-pretty">
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm text-text">Approve mission plans automatically</span>
+            <span className="field-hint max-w-2xl text-pretty">
               Applies to every run in this workspace, however it is started: the web app, the API,
               MCP clients and the steps of an Autopilot run. With it off, each plan waits in the
               approvals inbox and is rejected if nobody answers before its deadline. An automatic
@@ -75,15 +73,15 @@ export function AutomationPanel({ initial }: { initial: AutomationState }) {
         </label>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface px-4 py-4 shadow-sm">
+      <div className="card flex min-w-0 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-base font-medium text-text">Pre-approved connector tools</h3>
-          <Chip>{automation.preapprovedTools.length} pre-approved</Chip>
+          <h3 className="text-sm font-medium text-text">Pre-approved connector tools</h3>
+          <span className="badge tabular">{automation.preapprovedTools.length} pre-approved</span>
         </div>
-        <p className="max-w-2xl text-sm text-text-muted text-pretty">
+        <p className="field-hint max-w-2xl text-pretty">
           A connector tool with side effects asks before every call unless it is pre-approved. You
           choose tools one by one, next to each connector, on{" "}
-          <Link href="/settings/connections#connectors" className={link}>
+          <Link href="/settings/connections#connectors" className="link">
             Connections
           </Link>
           ; here you can see the whole list and take a tool off it.
@@ -91,19 +89,19 @@ export function AutomationPanel({ initial }: { initial: AutomationState }) {
         {automation.preapprovedTools.length === 0 ? (
           <p
             data-empty-state=""
-            className="rounded-lg border border-dashed border-border-strong px-4 py-4 text-sm text-text-muted"
+            className="rounded-md border border-dashed border-border-strong px-3 py-3 text-sm text-text-muted"
           >
             No connector tool is pre-approved: every side effect asks first. Tools you pre-approve
             on Connections will be listed here.
           </p>
         ) : (
-          <ul className="flex flex-col rounded-lg border border-border">
+          <ul className="flex flex-col rounded-md border border-border">
             {automation.preapprovedTools.map((tool) => (
               <li
                 key={tool}
-                className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border px-3 py-2.5 last:border-b-0"
+                className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border px-3 py-2 last:border-b-0"
               >
-                <code className="min-w-0 font-mono text-sm break-all text-text">{tool}</code>
+                <code className="min-w-0 font-mono text-xs break-all text-text">{tool}</code>
                 <button
                   type="button"
                   disabled={busy !== null}
@@ -112,7 +110,7 @@ export function AutomationPanel({ initial }: { initial: AutomationState }) {
                       preapprovedTools: automation.preapprovedTools.filter((name) => name !== tool),
                     });
                   }}
-                  className={actionButton}
+                  className="btn btn-secondary btn-sm"
                 >
                   {busy === tool ? "Saving…" : "Ask again for this tool"}
                 </button>
@@ -121,7 +119,7 @@ export function AutomationPanel({ initial }: { initial: AutomationState }) {
           </ul>
         )}
         {automation.changedTools.length === 0 ? null : (
-          <div className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2.5 text-sm text-warning">
+          <div className={`flex min-w-0 flex-col gap-1.5 ${callout.warning}`}>
             <p>
               Changed on their server since you pre-approved them, so they ask again until you
               pre-approve them once more on Connections:
@@ -138,7 +136,7 @@ export function AutomationPanel({ initial }: { initial: AutomationState }) {
       </div>
 
       {error === null ? null : (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className={callout.danger}>
           {error}
         </p>
       )}

@@ -1,7 +1,7 @@
 "use client";
 
 import type { PlanStep } from "@delegate/runtime";
-import { ArrowDown, ArrowUp, Check, Hand, Layers, RefreshCw, X } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useId, useState } from "react";
 import { z } from "zod";
 
@@ -18,7 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { BuildCell } from "./opportunity-review-card";
-import { actionButton, Chip, Eyebrow, primaryButton } from "./primitives";
+import { actionButton, Chip, Eyebrow, LiveDot, primaryButton } from "./primitives";
 import { type BuildActions, useBuilds } from "./use-builds";
 
 const errorSchema = z.object({
@@ -55,7 +55,6 @@ function PlanBuildAll({
       }}
       className={actionButton}
     >
-      <Layers className="size-3.5" aria-hidden="true" />
       {BUILD_REVIEW_COPY.buildAll(ready.length)}
     </button>
   );
@@ -120,18 +119,15 @@ export function PlanApprovalCard({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-4 rounded-xl border border-accent/40 bg-surface p-4 shadow-md motion-safe:animate-card-in md:p-5"
+      className="card flex flex-col gap-4 border-accent/40 p-4 motion-safe:animate-card-in sm:p-6"
     >
       <div className="flex flex-wrap items-start gap-3">
-        <span className="mt-0.5 flex size-8 items-center justify-center rounded-md bg-accent-soft text-accent">
-          <Hand className="size-4" aria-hidden="true" />
-        </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <Eyebrow>Approval needed · plan v{version}</Eyebrow>
-          <h2 id={headingId} className="text-lg font-medium text-text">
+          <h2 id={headingId} className="font-serif text-lg tracking-heading text-text">
             Review the plan before any agent starts
           </h2>
-          <p className="text-sm text-text-muted">
+          <p className="max-w-2xl text-sm text-text-muted">
             Edit objectives, turn steps off, reorder within their dependencies or rebalance the
             budget. Capabilities and roles are fixed by the planner and enforced by the runtime.
           </p>
@@ -139,7 +135,7 @@ export function PlanApprovalCard({
         <Chip tone={edited ? "warning" : "neutral"}>{edited ? "edited" : "as proposed"}</Chip>
       </div>
 
-      <ol className="flex flex-col gap-2">
+      <ol className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border">
         {draft.map((entry, index) => {
           const { step, enabled } = entry;
           const up = moveStep(draft, step.id, -1);
@@ -148,14 +144,12 @@ export function PlanApprovalCard({
             <li
               key={step.id}
               className={cn(
-                "flex flex-col gap-2 rounded-lg border px-3 py-2.5 transition-colors sm:flex-row sm:items-start",
-                enabled
-                  ? "border-border bg-surface"
-                  : "border-dashed border-border bg-surface-2/50",
+                "flex flex-col gap-2 px-3 py-3 transition-colors sm:flex-row sm:items-start",
+                enabled ? "bg-surface" : "bg-surface-2",
               )}
             >
               <div className="flex items-center gap-2 sm:pt-1">
-                <span className="w-5 font-mono text-2xs text-text-subtle tabular">{index + 1}</span>
+                <span className="w-5 text-xs text-text-subtle tabular">{index + 1}</span>
                 <label className="relative inline-flex cursor-pointer items-center">
                   <input
                     type="checkbox"
@@ -166,7 +160,7 @@ export function PlanApprovalCard({
                     }}
                     className="peer sr-only"
                   />
-                  <span className="h-4 w-7 rounded-full bg-border-strong transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-focus" />
+                  <span className="h-4 w-7 rounded-full bg-border-strong transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus" />
                   <span className="absolute left-0.5 size-3 rounded-full bg-surface shadow-sm transition-transform peer-checked:translate-x-3" />
                   <span className="sr-only">Run step {step.id}</span>
                 </label>
@@ -188,16 +182,14 @@ export function PlanApprovalCard({
                     }));
                   }}
                   className={cn(
-                    "w-full resize-none rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm leading-5 text-text hover:border-border focus:border-accent focus:outline-none",
+                    "w-full resize-none rounded-md border border-transparent bg-transparent px-2 py-1 text-sm leading-5 text-text transition-colors hover:border-border focus:border-accent focus:outline-none disabled:cursor-not-allowed",
                     !enabled && "text-text-subtle line-through",
                   )}
                 />
-                <div className="flex flex-wrap items-center gap-1.5 px-1.5 font-mono text-2xs text-text-subtle">
+                <div className="flex flex-wrap items-center gap-1.5 px-2 text-xs text-text-subtle">
                   <Chip>{step.role}</Chip>
                   {step.capabilities.map((capability) => (
-                    <Chip key={capability} tone="accent">
-                      {capability}
-                    </Chip>
+                    <Chip key={capability}>{capability}</Chip>
                   ))}
                   {step.inputs.length === 0 ? null : <span>after {step.inputs.join(", ")}</span>}
                 </div>
@@ -217,7 +209,7 @@ export function PlanApprovalCard({
                 );
               })()}
               <div className="flex items-center gap-1.5 sm:pt-1">
-                <label className="flex items-center gap-1 font-mono text-2xs text-text-subtle">
+                <label className="flex items-center gap-1 text-xs text-text-subtle">
                   <span className="sr-only">Budget share for {step.id}, percent</span>
                   <input
                     type="number"
@@ -233,7 +225,7 @@ export function PlanApprovalCard({
                         step: { ...current.step, budgetShare: value / 100 },
                       }));
                     }}
-                    className="h-7 w-14 rounded-md border border-border bg-surface px-1.5 text-right text-xs text-text tabular focus:border-accent focus:outline-none"
+                    className="field h-7 w-16 px-2 text-right text-xs tabular"
                   />
                   %
                 </label>
@@ -245,7 +237,7 @@ export function PlanApprovalCard({
                   onClick={() => {
                     if (up !== null) setDraft(up);
                   }}
-                  className="flex size-7 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 hover:text-text disabled:opacity-30"
+                  className="inline-flex size-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ArrowUp className="size-3.5" aria-hidden="true" />
                 </button>
@@ -257,7 +249,7 @@ export function PlanApprovalCard({
                   onClick={() => {
                     if (down !== null) setDraft(down);
                   }}
-                  className="flex size-7 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 hover:text-text disabled:opacity-30"
+                  className="inline-flex size-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ArrowDown className="size-3.5" aria-hidden="true" />
                 </button>
@@ -267,7 +259,7 @@ export function PlanApprovalCard({
         })}
       </ol>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-2xs tabular">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular">
         <span className={cn(total > 1 + 1e-9 ? "text-danger" : "text-text-muted")}>
           Budget allocated {Math.round(total * 100)}% of 100%
         </span>
@@ -280,7 +272,10 @@ export function PlanApprovalCard({
         <p className="text-xs text-text-muted">{PLAN_BUILD_COPY.note}</p>
       )}
       {builds.state.error === null ? null : (
-        <p role="alert" className="text-xs text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {builds.state.error}
         </p>
       )}
@@ -288,7 +283,7 @@ export function PlanApprovalCard({
       {issues.length > 0 || error !== null ? (
         <ul
           role="alert"
-          className="flex flex-col gap-1 rounded-md border border-danger/40 bg-danger-soft/40 px-3 py-2 text-xs text-danger"
+          className="flex flex-col gap-1 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
         >
           {[...(error ?? []), ...issues].map((issue) => (
             <li key={issue}>{issue}</li>
@@ -297,8 +292,8 @@ export function PlanApprovalCard({
       ) : null}
 
       {rejecting ? (
-        <div className="flex flex-col gap-2">
-          <label htmlFor={`${headingId}-reason`} className="text-xs text-text-muted">
+        <div className="flex max-w-xl flex-col gap-1.5">
+          <label htmlFor={`${headingId}-reason`} className="field-label">
             Reason (optional, recorded in the audit log)
           </label>
           <input
@@ -308,7 +303,7 @@ export function PlanApprovalCard({
             onChange={(event) => {
               setReason(event.target.value);
             }}
-            className="h-8 rounded-md border border-border bg-surface px-2 text-sm text-text focus:border-accent focus:outline-none"
+            className="field"
           />
         </div>
       ) : null}
@@ -316,7 +311,7 @@ export function PlanApprovalCard({
       <div className="flex flex-wrap items-center gap-2">
         {submission === "sent" ? (
           <p role="status" className="flex items-center gap-2 text-sm text-text-muted">
-            <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+            <LiveDot className="text-accent" />
             Decision recorded. Waiting for the runtime to pick it up…
           </p>
         ) : rejecting ? (
@@ -333,9 +328,8 @@ export function PlanApprovalCard({
                   "rejecting",
                 );
               }}
-              className={cn(actionButton, "border-danger/50 text-danger hover:border-danger")}
+              className="btn btn-danger btn-sm"
             >
-              <X className="size-3.5" aria-hidden="true" />
               {submission === "rejecting" ? "Rejecting…" : "Reject plan"}
             </button>
             <button
@@ -364,7 +358,6 @@ export function PlanApprovalCard({
               }}
               className={primaryButton}
             >
-              <Check className="size-3.5" aria-hidden="true" />
               {submission === "approving"
                 ? "Approving…"
                 : edited
@@ -391,14 +384,14 @@ export function PlanApprovalCard({
                 onClick={() => {
                   setDraft(draftFromPlan(steps));
                 }}
-                className="h-8 px-2 text-sm text-text-muted hover:text-text"
+                className="btn btn-ghost btn-sm"
               >
                 Reset edits
               </button>
             ) : null}
           </>
         )}
-        <span className="ml-auto font-mono text-2xs text-text-subtle">
+        <span className="text-xs text-text-subtle sm:ml-auto">
           Times out and rejects after 10 minutes
         </span>
       </div>

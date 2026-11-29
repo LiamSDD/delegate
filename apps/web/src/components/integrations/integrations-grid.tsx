@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 
-import { inputClass } from "@/components/settings/models/shared";
 import { exportContext } from "@/lib/integrations/export-context";
 import {
   type EnabledFeatures,
@@ -55,8 +54,8 @@ export function IntegrationsGrid({
     <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
       <div className="flex min-w-0 flex-col gap-6">
         <div className="flex flex-col gap-3 sm:flex-row">
-          <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-text-subtle">
-            Find a tool
+          <label className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span className="field-label">Find a tool</span>
             <input
               type="search"
               value={query}
@@ -64,18 +63,18 @@ export function IntegrationsGrid({
                 setQuery(event.target.value);
               }}
               placeholder="n8n, Cursor, Copilot Studio…"
-              className={inputClass}
+              className="field"
             />
           </label>
           {agents.length === 0 ? null : (
-            <label className="flex min-w-0 flex-col gap-1 text-xs text-text-subtle sm:w-64">
-              Files for
+            <label className="flex min-w-0 flex-col gap-1.5 sm:w-64">
+              <span className="field-label">Files for</span>
               <select
                 value={agentSlug}
                 onChange={(event) => {
                   setAgentSlug(event.target.value);
                 }}
-                className={inputClass}
+                className="field"
               >
                 <option value={PLATFORM}>All missions (Autopilot)</option>
                 {agents.map((option) => (
@@ -96,10 +95,8 @@ export function IntegrationsGrid({
               aria-label={METHOD_HEADINGS[method]}
               className="flex flex-col gap-2"
             >
-              <h2 className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-                {METHOD_HEADINGS[method]}
-              </h2>
-              <ul className="flex flex-col divide-y divide-border border-y border-border">
+              <h2 className="eyebrow">{METHOD_HEADINGS[method]}</h2>
+              <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
                 {rows.map((integration) => (
                   <li key={integration.id} className="flex flex-col">
                     <button
@@ -109,19 +106,21 @@ export function IntegrationsGrid({
                         setSelected(integration.id);
                       }}
                       className={cn(
-                        "flex min-w-0 items-center justify-between gap-3 px-2 py-3 text-left text-sm",
+                        "flex min-h-10 min-w-0 items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors",
                         integration.id === selected
-                          ? "bg-surface-2 text-text"
+                          ? "bg-surface-2 font-medium text-text"
                           : "text-text-muted hover:bg-surface-2 hover:text-text",
                       )}
                     >
                       <span className="min-w-0 truncate">{integration.name}</span>
-                      <span className="shrink-0 font-mono text-2xs text-text-subtle">
+                      <span
+                        className={cn("badge shrink-0", !integration.confirmed && "badge-warning")}
+                      >
                         {integration.confirmed ? METHOD_LABELS[integration.method] : "unconfirmed"}
                       </span>
                     </button>
                     {integration.id === selected ? (
-                      <div className="pb-4 lg:hidden">
+                      <div className="border-t border-border p-3 lg:hidden">
                         <IntegrationSheet integration={integration} ctx={ctx} enabled={enabled} />
                       </div>
                     ) : null}
@@ -132,7 +131,7 @@ export function IntegrationsGrid({
           );
         })}
         {visible.length === 0 ? (
-          <p className="text-sm text-text-muted">
+          <p className="text-sm break-words text-text-muted">
             No tool matches “{query.trim()}”. Most agent builders take an MCP server or an OpenAPI
             document; both are listed above when the search is empty.
           </p>

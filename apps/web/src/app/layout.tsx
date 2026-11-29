@@ -1,6 +1,3 @@
-import "@fontsource-variable/instrument-sans";
-import "@fontsource-variable/jetbrains-mono";
-import "@fontsource/instrument-serif";
 import "./globals.css";
 
 import type { Metadata, Viewport } from "next";
@@ -9,6 +6,7 @@ import { connection } from "next/server";
 import type { ReactNode } from "react";
 
 import { CommandPaletteProvider } from "@/components/command-palette";
+import { fontVariables } from "@/fonts";
 import { MotionProvider } from "@/components/motion-provider";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -31,8 +29,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f7f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f1011" },
+    { media: "(prefers-color-scheme: light)", color: "#f9f9f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e0e10" },
   ],
 };
 
@@ -41,7 +39,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const embed = (await headers()).get(EMBED_REQUEST_HEADER) === "1";
   if (embed) {
     return (
-      <html lang="en" suppressHydrationWarning>
+      <html lang="en" className={fontVariables} suppressHydrationWarning>
         <head>
           <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         </head>
@@ -50,7 +48,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     );
   }
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>

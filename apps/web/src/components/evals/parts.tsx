@@ -10,9 +10,11 @@ export function pct(value: number): string {
   return `${(value * 100).toFixed(0)}%`;
 }
 
+export const rowHeaderTable = "table-ui";
+
 export function Code({ children }: { children: ReactNode }) {
   return (
-    <code className="rounded-xs bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-text">
+    <code className="rounded-xs bg-surface-2 px-1 py-0.5 font-mono text-xs break-words text-text">
       {children}
     </code>
   );
@@ -20,9 +22,9 @@ export function Code({ children }: { children: ReactNode }) {
 
 export function Empty({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border-strong px-5 py-6">
-      <h3 className="text-base font-medium">{title}</h3>
-      <div className="max-w-xl text-sm text-text-muted text-pretty">{children}</div>
+    <div className="flex flex-col items-start gap-1 rounded-lg border border-dashed border-border-strong px-4 py-6">
+      <h3 className="text-sm font-medium text-text">{title}</h3>
+      <div className="max-w-2xl text-sm text-text-muted text-pretty">{children}</div>
     </div>
   );
 }
@@ -35,9 +37,9 @@ export function Badge({
   children: ReactNode;
 }) {
   const tones = {
-    success: "bg-success-soft text-success",
-    warning: "bg-warning-soft text-warning",
-    neutral: "bg-surface-2 text-text-muted",
+    success: "badge badge-success",
+    warning: "badge badge-warning",
+    neutral: "badge",
   } as const;
-  return <span className={`rounded-sm px-1.5 font-mono text-2xs ${tones[tone]}`}>{children}</span>;
+  return <span className={tones[tone]}>{children}</span>;
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { Ban, RefreshCw, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import {
@@ -13,8 +12,7 @@ import {
 import { relativeTime } from "@/lib/studio/labels";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, Eyebrow, useNow } from "../run/primitives";
-import { fieldClass, labelClass } from "../studio-ai/ui";
+import { useNow } from "../run/primitives";
 import { ConfirmAction, RequestError } from "./database-panel";
 import { StudioNotice } from "./notice";
 
@@ -86,9 +84,22 @@ export function UsersPanel({ projectId }: { projectId: string }) {
 
   if (state.kind === "loading")
     return (
-      <p role="status" className="text-sm text-text-muted">
-        {USERS_COPY.loading}
-      </p>
+      <div role="status" aria-busy="true" className="flex flex-col gap-6">
+        <span className="sr-only">{USERS_COPY.loading}</span>
+        <div aria-hidden="true" className="flex flex-col gap-2">
+          <span className="flex justify-between gap-3">
+            <span className="skeleton h-4 w-20" />
+            <span className="skeleton h-4 w-16" />
+          </span>
+          <span className="skeleton h-1 w-full" />
+          <span className="skeleton h-3 w-full" />
+          <span className="skeleton h-3 w-3/4" />
+        </div>
+        <div aria-hidden="true" className="flex flex-col gap-3">
+          <span className="skeleton h-9" />
+          <span className="skeleton h-32 rounded-lg" />
+        </div>
+      </div>
     );
 
   if (state.kind === "error") {
@@ -99,17 +110,16 @@ export function UsersPanel({ projectId }: { projectId: string }) {
         </StudioNotice>
       );
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <RequestError error={state.error} title="App users could not be loaded" />
         <button
           type="button"
-          className={cn(actionButton, "self-start")}
+          className="btn btn-secondary btn-sm self-start"
           onClick={() => {
             setState({ kind: "loading" });
             setAttempt((count) => count + 1);
           }}
         >
-          <RefreshCw className="size-3.5" aria-hidden="true" />
           Try again
         </button>
       </div>
@@ -122,23 +132,23 @@ export function UsersPanel({ projectId }: { projectId: string }) {
   const share = limit <= 0 ? 0 : Math.min(100, (count / limit) * 100);
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-6">
       <section aria-labelledby="users-count" className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-3">
-          <h3 id="users-count">
-            <Eyebrow>App users</Eyebrow>
+          <h3 id="users-count" className="text-sm font-medium text-text">
+            App users
           </h3>
-          <p className="font-mono text-xs text-text tabular">
+          <p className="text-xs text-text tabular">
             {count.toLocaleString("en-GB")} of {limit.toLocaleString("en-GB")}
           </p>
         </div>
-        <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-surface-2">
+        <div aria-hidden="true" className="h-1 overflow-hidden rounded-xs bg-surface-2">
           <div
-            className={cn("h-full rounded-full", share >= 90 ? "bg-warning" : "bg-accent")}
+            className={cn("h-full rounded-xs", share >= 90 ? "bg-warning" : "bg-accent")}
             style={{ width: `${String(share)}%` }}
           />
         </div>
-        <p className="text-xs text-text-muted text-pretty">{USERS_COPY.intro}</p>
+        <p className="mt-1 text-xs text-text-muted text-pretty">{USERS_COPY.intro}</p>
         <p className="text-xs text-text-muted text-pretty">
           {overview.resetAvailable ? USERS_COPY.resetOn : USERS_COPY.resetOff}
         </p>
@@ -147,8 +157,11 @@ export function UsersPanel({ projectId }: { projectId: string }) {
         <RequestError error={state.refreshError} title="The latest list could not be loaded" />
       )}
       {count === 0 ? (
-        <p className="text-sm text-text-muted text-pretty">
-          {USERS_COPY.emptyBefore} <code className="font-mono text-xs text-text">/auth/signup</code>{" "}
+        <p className="rounded-lg border border-dashed border-border p-4 text-sm text-text-muted text-pretty">
+          {USERS_COPY.emptyBefore}{" "}
+          <code className="rounded-xs bg-surface-2 px-1 py-0.5 font-mono text-xs text-text">
+            /auth/signup
+          </code>{" "}
           {USERS_COPY.emptyAfter}
         </p>
       ) : (
@@ -215,14 +228,14 @@ function UserList({
       <h3 id={`${id}-list`} className="sr-only">
         App user accounts
       </h3>
-      <div className="flex min-w-0 flex-col gap-1">
-        <label htmlFor={`${id}-search`} className={labelClass}>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <label htmlFor={`${id}-search`} className="field-label">
           Find by email
         </label>
         <input
           id={`${id}-search`}
           type="search"
-          className={fieldClass}
+          className="field"
           value={search}
           autoComplete="off"
           spellCheck={false}
@@ -232,23 +245,27 @@ function UserList({
         />
       </div>
       {shown.length === 0 ? (
-        <p className="text-sm text-text-muted">{USERS_COPY.noMatch}</p>
+        <p className="rounded-lg border border-dashed border-border p-4 text-sm text-text-muted text-pretty">
+          {USERS_COPY.noMatch}
+        </p>
       ) : (
         <ul
           aria-label="App users"
-          className="flex flex-col divide-y divide-border rounded-lg border border-border"
+          className="card flex min-w-0 flex-col divide-y divide-border overflow-hidden"
         >
           {shown.map((user) => (
-            <li key={user.id} className="flex min-w-0 flex-col gap-2 px-3 py-2.5">
+            <li key={user.id} className="flex min-w-0 flex-col gap-1 px-3 py-2">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="min-w-0 text-sm break-all text-text">{user.email}</span>
+                <span className="min-w-0 text-sm font-medium break-all text-text">
+                  {user.email}
+                </span>
                 {user.disabled ? (
-                  <Chip tone="warning">disabled</Chip>
+                  <span className="badge badge-warning">disabled</span>
                 ) : (
-                  <Chip tone="success">active</Chip>
+                  <span className="badge badge-success">active</span>
                 )}
               </div>
-              <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-2xs text-text-subtle">
+              <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-subtle">
                 <span title={fullDate(user.createdAt)}>joined {shortDate(user.createdAt)}</span>
                 <span title={user.lastSignInAt === null ? undefined : fullDate(user.lastSignInAt)}>
                   {user.lastSignInAt === null
@@ -256,25 +273,21 @@ function UserList({
                     : `last signed in ${relativeTime(user.lastSignInAt, now)}`}
                 </span>
               </p>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="mt-1 flex flex-wrap items-center gap-1">
                 <button
                   type="button"
-                  className={actionButton}
+                  className="btn btn-ghost btn-xs"
                   disabled={busy !== null}
                   aria-describedby={user.disabled ? undefined : `${id}-disable`}
                   onClick={() => {
                     setDisabled(user, !user.disabled);
                   }}
                 >
-                  {user.disabled ? (
-                    <RotateCcw className="size-3.5" aria-hidden="true" />
-                  ) : (
-                    <Ban className="size-3.5" aria-hidden="true" />
-                  )}
                   {busy === user.id ? "Saving…" : user.disabled ? "Enable" : "Disable"}
                   <span className="sr-only"> {user.email}</span>
                 </button>
                 <ConfirmAction
+                  compact
                   label="Delete"
                   prompt={`Delete ${user.email}? Their account and every row and file they own are deleted. This cannot be undone.`}
                   confirmLabel="Delete user"
@@ -288,7 +301,7 @@ function UserList({
           ))}
         </ul>
       )}
-      <p id={`${id}-disable`} className="text-xs text-text-subtle text-pretty">
+      <p id={`${id}-disable`} className="field-hint text-pretty">
         {USERS_COPY.disabledHelp}
       </p>
       <p role="status" aria-live="polite" className="sr-only">

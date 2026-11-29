@@ -11,7 +11,7 @@ import { useMemo } from "react";
 import { z } from "zod";
 
 import type { MissionPanelProps } from "./panels/types";
-import { Chip, Eyebrow } from "./primitives";
+import { Chip, emptyCard, Eyebrow, panelTitle } from "./primitives";
 
 const MessageInputSchema = z.looseObject({ message: z.string().min(1) });
 
@@ -49,12 +49,12 @@ export function AgentReplyPanel({ events, running }: MissionPanelProps) {
   const { message, reply, invalid } = useMemo(() => agentReplyView(events), [events]);
 
   return (
-    <section aria-labelledby="agent-reply-heading" className="flex flex-col gap-5">
-      <h2 id="agent-reply-heading">
-        <Eyebrow>Reply</Eyebrow>
+    <section aria-labelledby="agent-reply-heading" className="flex flex-col gap-4">
+      <h2 id="agent-reply-heading" className={panelTitle}>
+        Reply
       </h2>
       {message === null ? null : (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1.5">
           <Eyebrow>Message</Eyebrow>
           <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm break-words whitespace-pre-wrap text-text">
             {message}
@@ -64,7 +64,7 @@ export function AgentReplyPanel({ events, running }: MissionPanelProps) {
       {invalid ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-danger/40 bg-danger-soft/40 px-3 py-2.5 text-sm"
+          className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm"
         >
           <FileWarning className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
           <p className="text-text">
@@ -74,28 +74,34 @@ export function AgentReplyPanel({ events, running }: MissionPanelProps) {
       ) : null}
       {reply === null ? (
         invalid ? null : (
-          <div className="flex flex-col gap-3 rounded-lg border border-dashed border-border px-4 py-6 text-sm text-text-muted">
-            {running
-              ? "The reply appears here once the agent has answered. Side effects it asks for wait for your approval above."
-              : "This run produced no reply."}
+          <div className={emptyCard}>
+            <p>
+              {running
+                ? "The reply appears here once the agent has answered. Side effects it asks for wait for your approval above."
+                : "This run produced no reply."}
+            </p>
             {running ? (
               <div aria-hidden="true" className="flex flex-col gap-2">
-                <span className="h-20 rounded-lg bg-surface-2 motion-safe:animate-pulse" />
+                <span className="skeleton h-3 w-11/12" />
+                <span className="skeleton h-3 w-4/5" />
+                <span className="skeleton h-3 w-2/3" />
               </div>
             ) : null}
           </div>
         )
       ) : (
-        <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface px-4 py-4">
-          <p className="text-sm break-words whitespace-pre-wrap text-text">{reply.text}</p>
+        <div className="card flex flex-col gap-4 p-4">
+          <p className="text-sm leading-6 break-words whitespace-pre-wrap text-text">
+            {reply.text}
+          </p>
           {reply.citations.length === 0 ? null : (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 border-t border-border pt-4">
               <Eyebrow>Sources</Eyebrow>
-              <ol className="flex flex-col gap-1">
+              <ol className="flex flex-col gap-1.5">
                 {reply.citations.map((citation, index) => (
                   <li
                     key={`${citation.url}-${String(index)}`}
-                    className="font-mono text-2xs break-all text-text-subtle"
+                    className="text-xs break-all text-text-subtle tabular"
                   >
                     {`[${String(index + 1)}] `}
                     {isWebLink(citation.url) ? (
@@ -103,7 +109,7 @@ export function AgentReplyPanel({ events, running }: MissionPanelProps) {
                         href={citation.url}
                         rel="noopener noreferrer nofollow"
                         target="_blank"
-                        className="text-accent hover:underline"
+                        className="link"
                       >
                         {citation.title || citation.url}
                       </a>
@@ -116,7 +122,7 @@ export function AgentReplyPanel({ events, running }: MissionPanelProps) {
             </div>
           )}
           {reply.toolCalls.length === 0 ? null : (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 border-t border-border pt-4">
               <Eyebrow>Tool calls</Eyebrow>
               <ul className="flex flex-wrap gap-2">
                 {reply.toolCalls.map((call, index) => (

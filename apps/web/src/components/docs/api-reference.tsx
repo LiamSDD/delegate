@@ -59,11 +59,11 @@ function Prose({
 }
 
 const METHOD_TONES: Readonly<Record<string, string>> = {
-  GET: "bg-accent-soft text-accent",
-  POST: "bg-success-soft text-success",
-  PUT: "bg-warning-soft text-warning",
-  PATCH: "bg-warning-soft text-warning",
-  DELETE: "bg-danger-soft text-danger",
+  GET: "badge-accent",
+  POST: "badge-success",
+  PUT: "badge-warning",
+  PATCH: "badge-warning",
+  DELETE: "badge-danger",
 };
 
 function TypeLabel({ type, known }: { type: string; known: ReadonlySet<string> }) {
@@ -102,16 +102,12 @@ function PropertyTable({
       tabIndex={0}
       className="overflow-x-auto rounded-lg border border-border bg-surface"
     >
-      <table className="w-full border-collapse text-sm">
+      <table className="table-ui">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
             {["Name", ...(located ? ["In"] : []), "Type", "Description"].map((heading) => (
-              <th
-                key={heading}
-                scope="col"
-                className="border-b border-border bg-surface-2 px-3.5 py-2 text-left font-medium whitespace-nowrap text-text"
-              >
+              <th key={heading} scope="col">
                 {heading}
               </th>
             ))}
@@ -119,25 +115,18 @@ function PropertyTable({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr
-              key={`${row.in ?? ""}:${row.name}`}
-              className="border-b border-border last:border-b-0"
-            >
-              <td className="px-3.5 py-2 align-top whitespace-nowrap">
+            <tr key={`${row.in ?? ""}:${row.name}`}>
+              <td className="whitespace-nowrap">
                 <code className="font-mono text-xs text-text">{row.name}</code>
                 {row.required ? (
-                  <span className="ml-2 font-mono text-2xs text-warning">required</span>
+                  <span className="ml-2 text-2xs font-medium text-warning">required</span>
                 ) : null}
               </td>
-              {located ? (
-                <td className="px-3.5 py-2 align-top font-mono text-xs text-text-muted">
-                  {row.in}
-                </td>
-              ) : null}
-              <td className="px-3.5 py-2 align-top">
+              {located ? <td className="text-xs text-text-muted">{row.in}</td> : null}
+              <td>
                 <TypeLabel type={row.type} known={known} />
               </td>
-              <td className="min-w-40 px-3.5 py-2 align-top text-text-muted">
+              <td className="min-w-40 text-text-muted">
                 {row.description === null ? null : (
                   <Prose text={row.description} context={prose} inline className="text-sm" />
                 )}
@@ -166,7 +155,7 @@ function Contents({
       {contents.map((content) => (
         <div key={content.mediaType} className="flex flex-col gap-2">
           <p className="text-sm text-text-muted">
-            <span className="font-mono text-xs">{content.mediaType}</span>
+            <code className="font-mono text-xs">{content.mediaType}</code>
             {content.schema === null ? null : (
               <>
                 {" · "}
@@ -189,9 +178,7 @@ function Contents({
 }
 
 function Label({ children }: { children: ReactNode }) {
-  return (
-    <h5 className="font-mono text-2xs tracking-label text-text-subtle uppercase">{children}</h5>
-  );
+  return <h5 className="text-sm font-medium text-text">{children}</h5>;
 }
 
 function Operation({
@@ -207,23 +194,14 @@ function Operation({
     <article
       id={operation.id}
       aria-label={`${operation.method} ${operation.path}`}
-      className={cn("flex flex-col gap-4 border-t border-border pt-6", HEADING_SCROLL_MARGIN)}
+      className={cn("flex flex-col gap-3 border-t border-border pt-6", HEADING_SCROLL_MARGIN)}
     >
       <h4 className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span
-          className={cn(
-            "rounded-sm px-1.5 py-0.5 font-mono text-2xs font-medium",
-            METHOD_TONES[operation.method] ?? "bg-surface-2 text-text-muted",
-          )}
-        >
-          {operation.method}
-        </span>
+        <span className={cn("badge", METHOD_TONES[operation.method])}>{operation.method}</span>
         <code className="font-mono text-sm text-text [overflow-wrap:anywhere]">
           {operation.path}
         </code>
-        {operation.deprecated ? (
-          <span className="font-mono text-2xs text-warning">deprecated</span>
-        ) : null}
+        {operation.deprecated ? <span className="badge badge-warning">Deprecated</span> : null}
       </h4>
       {operation.summary === null ? null : (
         <p className="text-base font-medium text-text">{operation.summary}</p>
@@ -278,9 +256,7 @@ function Operation({
           {operation.responses.map((response) => (
             <div key={response.status} className="flex flex-col gap-2">
               <div className="flex items-baseline gap-3 text-sm">
-                <span className="shrink-0 font-mono text-xs font-medium text-text">
-                  {response.status}
-                </span>
+                <span className="badge shrink-0 text-text">{response.status}</span>
                 {response.description === null ? null : (
                   <Prose
                     text={response.description}
@@ -314,10 +290,7 @@ export function ApiReferenceView({
 }) {
   if (state.status === "unavailable")
     return (
-      <div
-        role="note"
-        className="mt-5 flex flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3.5 text-sm"
-      >
+      <div role="note" className="card mt-6 flex flex-col gap-1 px-4 py-3 text-sm">
         <p className="font-medium text-text">
           The REST reference is not available on this deployment.
         </p>
@@ -336,11 +309,11 @@ export function ApiReferenceView({
   const known = new Set(model.schemas.map((schema) => schema.name));
   const prose: ProseContext = { registry, source };
   return (
-    <div className="mt-6 flex flex-col gap-10">
+    <div className="mt-6 flex flex-col gap-12">
       <header className="flex flex-col gap-3">
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-md font-semibold text-text">{model.title}</span>
-          <span className="font-mono text-xs text-text-muted">
+          <span className="text-xs text-text-subtle tabular">
             version {model.version} · OpenAPI {model.specVersion}
           </span>
         </p>
@@ -363,9 +336,9 @@ export function ApiReferenceView({
           <ul className="flex flex-col gap-1 text-sm text-text-muted">
             {model.security.map((scheme) => (
               <li key={scheme.name}>
-                <span className="font-mono text-xs text-text">{scheme.name}</span>
+                <code className="font-mono text-xs text-text">{scheme.name}</code>
                 {" · "}
-                <span className="font-mono text-xs">{scheme.summary}</span>
+                <span>{scheme.summary}</span>
                 {scheme.description === null ? null : (
                   <>
                     {" · "}
@@ -398,13 +371,13 @@ export function ApiReferenceView({
               key={schema.name}
               id={schema.id}
               className={cn(
-                "flex flex-col gap-2 border-t border-border pt-5",
+                "flex flex-col gap-2 border-t border-border pt-6",
                 HEADING_SCROLL_MARGIN,
               )}
             >
               <h4 className="flex flex-wrap items-baseline gap-x-3">
                 <code className="font-mono text-sm text-text">{schema.name}</code>
-                <span className="font-mono text-2xs text-text-subtle">{schema.view.type}</span>
+                <span className="text-xs text-text-subtle">{schema.view.type}</span>
               </h4>
               {schema.view.description === null ? null : (
                 <Prose

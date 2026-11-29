@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { z } from "zod";
 
-import { quietButton, toneClass } from "./fields";
+import { noticeClass, quietButton, toneClass } from "./fields";
 
 const RotatedSchema = z.object({ token: z.string(), hookUrl: z.string() });
 
@@ -37,7 +37,7 @@ export function WebhookToken({
     }
   };
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-4">
+    <div className="card flex min-w-0 flex-col gap-3 p-4">
       {created === null ? (
         <p className="text-sm text-text-muted">
           {tokenPrefix === null
@@ -47,19 +47,19 @@ export function WebhookToken({
       ) : (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-text">Copy this token now. It is not shown again.</p>
-          <code className="rounded-md bg-surface-2 px-3 py-2 font-mono text-xs break-all text-text">
+          <code className="rounded-md bg-surface-2 px-3 py-2 text-xs break-all text-text">
             {created.token}
           </code>
-          <pre className="overflow-x-auto rounded-md bg-surface-2 px-3 py-2 font-mono text-2xs text-text-muted">
+          <pre className="overflow-x-auto rounded-md bg-surface-2 px-3 py-2 text-xs text-text-muted">
             {`curl -X POST ${created.hookUrl} \\\n  -H "Authorization: Bearer <DELEGATE_TRIGGER_TOKEN>" \\\n  -H "Content-Type: application/json" \\\n  -d '{"message":"New order #1042"}'`}
           </pre>
-          <p className="text-xs text-text-subtle">
+          <p className="field-hint">
             Up to 60 runs an hour; each answers 202 with the run&apos;s address.
           </p>
         </div>
       )}
       {error === null ? null : (
-        <p className={`rounded-md border px-3 py-2 text-sm ${toneClass.error}`} role="alert">
+        <p className={`${noticeClass} ${toneClass.error}`} role="alert">
           {error}
         </p>
       )}

@@ -22,10 +22,10 @@ export function SharedShell({ bundle, author, expiresAt }: SharedShellProps) {
       <aside
         aria-label="About this shared page"
         data-testid="shared-bar"
-        className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur"
+        className="sticky top-0 z-20 border-b border-border bg-surface"
       >
-        <div className="mx-auto flex max-w-content flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6">
-          <div className="flex min-w-0 items-start gap-2.5">
+        <div className="page flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="flex min-w-0 items-start gap-2">
             <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
             <div className="min-w-0">
               <p className="text-sm font-medium text-pretty">{STUDIO_COPY.hostedBanner}</p>
@@ -35,7 +35,7 @@ export function SharedShell({ bundle, author, expiresAt }: SharedShellProps) {
                   href={`https://github.com/${author}`}
                   rel="noopener noreferrer nofollow"
                   target="_blank"
-                  className="font-mono text-text underline-offset-4 hover:underline"
+                  className="font-medium text-text underline-offset-4 hover:underline"
                 >
                   {`@${author}`}
                 </a>{" "}

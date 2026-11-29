@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState, type SyntheticEvent } from "react";
 import { z } from "zod";
 
 import { ModelPicker } from "@/components/model-picker/model-picker";
-import { Chip, Eyebrow } from "@/components/run/primitives";
 import { useRunStream } from "@/components/run/use-run-stream";
 import { isByokEnabled } from "@/flags";
 
@@ -134,20 +133,20 @@ export function CodeTierEntry({
     );
 
   return (
-    <section aria-labelledby="code-entry-heading" className="flex flex-col gap-5">
-      <header className="flex flex-col gap-2">
+    <section aria-labelledby="code-entry-heading" className="flex min-w-0 flex-col gap-6">
+      <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="code-entry-heading">
-            <Eyebrow>Build as code</Eyebrow>
+          <h2 id="code-entry-heading" className="text-sm font-medium text-text">
+            Build as code
           </h2>
-          <Chip tone="warning">Experimental</Chip>
+          <span className="badge badge-warning">Experimental</span>
         </div>
-        <p className="max-w-prose text-sm text-text-muted">{STUDIO_CODE_COPY.tierNote}</p>
+        <p className="field-hint max-w-prose text-pretty">{STUDIO_CODE_COPY.tierNote}</p>
       </header>
       <div ref={setPanelHost} className="relative">
         <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="text-text">Describe the app</span>
+          <label className="flex flex-col gap-1.5">
+            <span className="field-label">Describe the app</span>
             <textarea
               value={brief}
               onChange={(event) => {
@@ -157,11 +156,11 @@ export function CodeTierEntry({
               minLength={3}
               maxLength={CODE_LIMITS.briefChars}
               rows={4}
-              className="rounded-md border border-border bg-surface px-3 py-2 text-text focus-visible:outline-2 focus-visible:outline-accent"
+              className="field field-area"
             />
           </label>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm text-text">Template</legend>
+            <legend className="field-label mb-2">Template</legend>
             {TEMPLATES.map((option) => (
               <label key={option.id} className="flex items-start gap-2 text-sm">
                 <input
@@ -172,7 +171,7 @@ export function CodeTierEntry({
                   onChange={() => {
                     setTemplate(option.id);
                   }}
-                  className="mt-1"
+                  className="mt-0.5 size-4 shrink-0 accent-accent"
                 />
                 <span>
                   <span className="text-text">{option.label}</span>{" "}
@@ -181,12 +180,16 @@ export function CodeTierEntry({
               </label>
             ))}
           </fieldset>
-          {quotaNote === null ? null : <p className="text-sm text-warning">{quotaNote}</p>}
+          {quotaNote === null ? null : (
+            <p className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
+              {quotaNote}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="submit"
               disabled={pending || brief.trim().length < 3}
-              className="rounded-md bg-accent px-3 py-1.5 text-sm text-accent-fg disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="btn btn-primary"
             >
               {pending ? "Starting the sandbox build…" : "Write it as code"}
             </button>
@@ -200,7 +203,10 @@ export function CodeTierEntry({
             ) : null}
           </div>
           {modelError === null ? null : (
-            <p role="alert" className="text-sm text-danger">
+            <p
+              role="alert"
+              className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+            >
               {modelError}
             </p>
           )}
@@ -209,15 +215,11 @@ export function CodeTierEntry({
       {refusal === null ? null : (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-md border border-border-strong bg-surface-2 p-4"
+          className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-4"
         >
           <p className="text-sm text-text">{refusal.message}</p>
           {refusal.kit && pickKit !== undefined ? (
-            <button
-              type="button"
-              onClick={pickKit}
-              className="self-start rounded-md border border-border px-3 py-1.5 text-sm text-text hover:bg-surface"
-            >
+            <button type="button" onClick={pickKit} className="btn btn-secondary btn-sm self-start">
               Build it with the kit
             </button>
           ) : null}

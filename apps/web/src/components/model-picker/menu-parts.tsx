@@ -8,7 +8,7 @@ export const ITEM_SELECTOR =
   '[role="menuitem"]:not([aria-disabled="true"]),[role="menuitemradio"]:not([aria-disabled="true"])';
 
 const itemClass =
-  "flex min-h-9 w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-left text-sm text-text outline-none select-none hover:bg-surface-2 focus-visible:bg-surface-2 aria-disabled:cursor-not-allowed aria-disabled:text-text-subtle aria-disabled:hover:bg-transparent";
+  "menu-item min-h-9 gap-3 outline-none select-none focus-visible:bg-surface-2 aria-disabled:hover:bg-transparent";
 
 export function MenuItem({
   children,
@@ -44,7 +44,7 @@ export function MenuItem({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{children}</span>
         {detail === undefined ? null : (
-          <span className="truncate text-xs text-text-muted">{detail}</span>
+          <span className="truncate text-xs text-text-subtle">{detail}</span>
         )}
       </span>
       {shortcut === undefined || shortcut === null ? null : <Shortcut value={shortcut} />}
@@ -90,7 +90,7 @@ export function RadioItem({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{children}</span>
         {detail === undefined ? null : (
-          <span className="truncate text-xs text-text-muted">{detail}</span>
+          <span className="truncate text-xs text-text-subtle">{detail}</span>
         )}
       </span>
       <Check
@@ -131,15 +131,11 @@ export function BackItem({ label, onBack }: { label: string; onBack: () => void 
 }
 
 function Shortcut({ value }: { value: number }) {
-  return (
-    <kbd className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-xs border border-border bg-surface-2 px-1 font-mono text-2xs text-text-subtle">
-      {value}
-    </kbd>
-  );
+  return <kbd className="kbd shrink-0 tabular">{value}</kbd>;
 }
 
 export function Separator() {
-  return <div role="separator" className="-mx-1.5 my-1.5 h-px bg-border" />;
+  return <div role="separator" className="-mx-1 my-1 h-px bg-border" />;
 }
 
 export function Group({
@@ -157,17 +153,13 @@ export function Group({
 }) {
   return (
     <div role="group" aria-labelledby={id}>
-      <div
-        id={id}
-        role="presentation"
-        className="flex items-baseline gap-2 px-2.5 pt-2 pb-1 font-mono text-2xs tracking-label text-text-subtle uppercase"
-      >
+      <div id={id} role="presentation" className="eyebrow flex items-baseline gap-2 px-2 pt-2 pb-1">
         <span className="truncate">{heading}</span>
         {status === undefined || status === null ? null : (
           <span
             className={cn(
-              "shrink-0 tracking-normal normal-case",
-              statusTone === "danger" ? "text-danger" : "text-text-muted",
+              "ml-auto shrink-0 font-normal",
+              statusTone === "danger" ? "text-danger" : "text-text-subtle",
             )}
           >
             {status}
@@ -190,9 +182,9 @@ export function Note({
     <p
       role={tone === "error" ? "alert" : "status"}
       className={cn(
-        "mx-1 mb-1.5 rounded-md px-2.5 py-2 text-xs text-pretty",
+        "mb-1 rounded-md px-2 py-2 text-xs text-pretty",
         tone === "error"
-          ? "border border-danger/40 bg-danger-soft text-danger"
+          ? "border border-danger/30 bg-danger-soft text-danger"
           : "bg-surface-2 text-text-muted",
       )}
     >

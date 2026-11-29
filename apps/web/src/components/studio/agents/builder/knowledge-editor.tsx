@@ -3,7 +3,14 @@
 import { AGENT_SPEC_LIMITS, type KnowledgeSource } from "@delegate/runtime";
 import { useState } from "react";
 
-import { FieldError, inputClass, quietButton, textareaClass } from "./fields";
+import {
+  FieldError,
+  ghostButton,
+  inputClass,
+  quietButton,
+  secondaryButton,
+  textareaClass,
+} from "./fields";
 
 function describe(source: KnowledgeSource): { title: string; detail: string } {
   if (source.kind === "site")
@@ -34,13 +41,13 @@ export function KnowledgeEditor({
   const [body, setBody] = useState("");
   const full = knowledge.length >= AGENT_SPEC_LIMITS.knowledge;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {knowledge.length === 0 ? (
         <p className="text-sm text-text-muted">
           No knowledge yet. The agent answers from its instructions and its tools only.
         </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
+        <ul className="card flex flex-col divide-y divide-border">
           {knowledge.map((source, index) => {
             const { title: name, detail } = describe(source);
             const error = Object.entries(errors).find(([key]) =>
@@ -52,13 +59,13 @@ export function KnowledgeEditor({
                 className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-sm text-text">{name}</span>
-                  <span className="text-xs text-text-subtle">{detail}</span>
+                  <span className="truncate text-sm font-medium text-text">{name}</span>
+                  <span className="text-xs text-pretty text-text-subtle">{detail}</span>
                   <FieldError id={`knowledge-${String(index)}-error`} message={error} />
                 </div>
                 <button
                   type="button"
-                  className={quietButton}
+                  className={`${ghostButton} self-start sm:self-auto`}
                   onClick={() => {
                     onChange(knowledge.filter((_, other) => other !== index));
                   }}
@@ -70,9 +77,9 @@ export function KnowledgeEditor({
           })}
         </ul>
       )}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <form
-          className="flex flex-col gap-2"
+          className="flex min-w-0 flex-col gap-1.5"
           onSubmit={(event) => {
             event.preventDefault();
             const trimmed = url.trim();
@@ -87,10 +94,10 @@ export function KnowledgeEditor({
             setUrl("");
           }}
         >
-          <label htmlFor="knowledge-url" className="text-sm text-text">
+          <label htmlFor="knowledge-url" className="field-label">
             Website
           </label>
-          <div className="flex gap-2">
+          <div className="flex min-w-0 gap-2">
             <input
               id="knowledge-url"
               className={inputClass}
@@ -102,13 +109,13 @@ export function KnowledgeEditor({
                 setUrl(event.target.value);
               }}
             />
-            <button type="submit" className={quietButton} disabled={full || url.trim() === ""}>
+            <button type="submit" className={secondaryButton} disabled={full || url.trim() === ""}>
               Add
             </button>
           </div>
         </form>
         <form
-          className="flex flex-col gap-2"
+          className="flex min-w-0 flex-col gap-1.5"
           onSubmit={(event) => {
             event.preventDefault();
             if (title.trim() === "" || body.trim() === "" || full) return;
@@ -117,7 +124,7 @@ export function KnowledgeEditor({
             setBody("");
           }}
         >
-          <label htmlFor="knowledge-title" className="text-sm text-text">
+          <label htmlFor="knowledge-title" className="field-label">
             Note
           </label>
           <input
@@ -143,7 +150,7 @@ export function KnowledgeEditor({
           />
           <button
             type="submit"
-            className={`${quietButton} self-start`}
+            className={`${quietButton} mt-0.5 self-start`}
             disabled={full || title.trim() === "" || body.trim() === ""}
           >
             Add note
@@ -151,7 +158,7 @@ export function KnowledgeEditor({
         </form>
       </div>
       {full ? (
-        <p className="text-xs text-text-subtle">
+        <p className="field-hint">
           {`An agent holds up to ${String(AGENT_SPEC_LIMITS.knowledge)} knowledge sources.`}
         </p>
       ) : null}

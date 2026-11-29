@@ -31,12 +31,12 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
           () => undefined,
         );
       }}
-      className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-mono text-2xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+      className="btn btn-ghost btn-xs"
     >
       {copied ? (
-        <Check className="size-3.5 text-success" strokeWidth={1.75} aria-hidden="true" />
+        <Check className="text-success" strokeWidth={1.75} aria-hidden="true" />
       ) : (
-        <Copy className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+        <Copy strokeWidth={1.5} aria-hidden="true" />
       )}
       <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
       <span className="sr-only">{label}</span>

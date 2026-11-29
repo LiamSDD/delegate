@@ -12,7 +12,7 @@ import { AutoRefresh } from "./auto-refresh";
 import { plural, utcDateTime } from "./format";
 import { AuditLink, RecentDecisions } from "./recent-decisions";
 import { SafetySwitches } from "./safety-switches";
-import { ControlSection, textLink } from "./section";
+import { ControlSection } from "./section";
 import { UsagePanel } from "./usage-panel";
 
 export const CONTROL_TITLE = "Everything running, and what is waiting on you";
@@ -39,13 +39,11 @@ export function ControlFrame({
   return (
     <div
       aria-busy={busy ? "true" : undefined}
-      className="mx-auto flex max-w-content min-w-0 flex-col gap-10 px-4 pt-16 pb-24 sm:px-6 md:pt-24"
+      className="page flex min-w-0 flex-col gap-8 py-8 sm:py-10"
     >
-      <header className="flex flex-col gap-4">
-        <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-          Mission Control
-        </p>
-        <h1 className="font-serif text-display-sm tracking-display text-balance sm:text-display-md">
+      <header className="flex flex-col gap-3">
+        <p className="eyebrow">Mission Control</p>
+        <h1 className="font-serif text-display-sm tracking-display text-balance">
           {CONTROL_TITLE}
         </h1>
         <p className="max-w-2xl text-md text-text-muted text-pretty">{CONTROL_SUMMARY}</p>
@@ -81,22 +79,24 @@ export function MissionControlView({ control }: { control: MissionControl }) {
       }
     >
       {control.hasWorkspace ? null : (
-        <p
+        <div
           role="status"
-          className="rounded-lg border border-border bg-surface px-4 py-3 text-sm text-text-muted"
+          className="card flex flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
-          This browser has no workspace yet, so every section below is empty. A workspace is created
-          with your first run.{" "}
-          <Link href="/?focus=mission" className={textLink}>
+          <p className="min-w-0 text-sm text-text-muted">
+            This browser has no workspace yet, so every section below is empty. A workspace is
+            created with your first run.
+          </p>
+          <Link href="/?focus=mission" className="btn btn-primary btn-sm">
             Start a run
           </Link>
-        </p>
+        </div>
       )}
       {control.runsPausedAt === null ? null : (
         <p
           role="status"
           data-paused-banner=""
-          className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning"
+          className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning"
         >
           New runs are paused for this workspace since {utcDateTime.format(control.runsPausedAt)}{" "}
           UTC. Nothing new starts until you resume them under{" "}
@@ -109,11 +109,10 @@ export function MissionControlView({ control }: { control: MissionControl }) {
 
       <ControlSection
         id={approvals.id}
-        index="01"
         label={approvals.label}
         title={approvals.title}
         aside={
-          <p className="font-mono text-2xs text-text-subtle tabular">
+          <p className="text-sm text-text-muted tabular">
             {plural(control.inbox.items.length, "request")} pending
           </p>
         }
@@ -128,14 +127,9 @@ export function MissionControlView({ control }: { control: MissionControl }) {
 
       <ControlSection
         id={runs.id}
-        index="02"
         label={runs.label}
         title={runs.title}
-        aside={
-          <p className="font-mono text-2xs text-text-subtle tabular">
-            {plural(active, "run")} active
-          </p>
-        }
+        aside={<p className="text-sm text-text-muted tabular">{plural(active, "run")} active</p>}
       >
         <ActiveRunsList
           active={control.active}
@@ -145,7 +139,7 @@ export function MissionControlView({ control }: { control: MissionControl }) {
         />
       </ControlSection>
 
-      <ControlSection id={safety.id} index="03" label={safety.label} title={safety.title}>
+      <ControlSection id={safety.id} label={safety.label} title={safety.title}>
         <SafetySwitches
           pausedAt={control.runsPausedAt?.toISOString() ?? null}
           activeRuns={active}
@@ -159,13 +153,12 @@ export function MissionControlView({ control }: { control: MissionControl }) {
         />
       </ControlSection>
 
-      <ControlSection id={usage.id} index="04" label={usage.label} title={usage.title}>
+      <ControlSection id={usage.id} label={usage.label} title={usage.title}>
         <UsagePanel usage={control.usage} />
       </ControlSection>
 
       <ControlSection
         id={decisions.id}
-        index="05"
         label={decisions.label}
         title={decisions.title}
         aside={<AuditLink />}
@@ -181,30 +174,26 @@ export function MissionControlLoading() {
     <ControlFrame
       busy
       status={
-        <p role="status" className="font-mono text-2xs text-text-subtle">
+        <p role="status" className="text-xs text-text-subtle">
           Reading the run log…
         </p>
       }
     >
-      {CONTROL_SECTIONS.map((section, index) => (
+      {CONTROL_SECTIONS.map((section) => (
         <ControlSection
           key={section.id}
           id={section.id}
-          index={String(index + 1).padStart(2, "0")}
           label={section.label}
           title={section.title}
         >
-          <div
-            aria-hidden="true"
-            className="flex flex-col rounded-xl border border-border bg-surface"
-          >
+          <div aria-hidden="true" className="card flex flex-col">
             {[0, 1].map((row) => (
               <div
                 key={row}
-                className="flex flex-col gap-2 border-b border-border px-4 py-4 last:border-b-0 motion-safe:animate-pulse"
+                className="flex flex-col gap-2 border-b border-border p-4 last:border-b-0"
               >
-                <span className="h-4 w-32 rounded-sm bg-surface-2" />
-                <span className="h-4 w-2/3 rounded-sm bg-surface-2" />
+                <span className="skeleton h-4 w-32" />
+                <span className="skeleton h-4 w-2/3" />
               </div>
             ))}
           </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import { studioPath } from "@delegate/studio";
-import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { z } from "zod";
@@ -9,7 +8,6 @@ import { z } from "zod";
 import { foldShipRun, type ShipRunView } from "@/lib/studio-ship/run-view";
 
 import type { MissionPanelProps } from "../run/panels/types";
-import { actionButton, Eyebrow } from "../run/primitives";
 import { decideShip, useOrigin } from "./client";
 import { ShipRunCard } from "./ship-run-card";
 
@@ -39,19 +37,16 @@ export function StudioShipRunPanel({ runId, events }: MissionPanelProps) {
   if (view === null)
     return <p className="text-sm text-text-muted">This ship run has no readable input.</p>;
   return (
-    <section aria-labelledby="studio-ship-heading" className="flex flex-col gap-4">
+    <section aria-labelledby="studio-ship-heading" className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 id="studio-ship-heading">
-          <Eyebrow>
-            {view.target === "share" ? "Studio · share link" : "Studio · pull request"}
-          </Eyebrow>
+        <h2 id="studio-ship-heading" className="text-sm font-medium text-text">
+          {view.target === "share" ? "Studio · share link" : "Studio · pull request"}
         </h2>
         <Link
           href={studioPath(view.projectId, view.versionId)}
-          className={`${actionButton} ml-auto`}
+          className="btn btn-secondary btn-sm ml-auto"
         >
           Open in the workbench
-          <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Link>
       </div>
       <ShipRunCard
@@ -72,7 +67,10 @@ export function StudioShipRunPanel({ runId, events }: MissionPanelProps) {
         }}
       />
       {error === null ? null : (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {error}
         </p>
       )}

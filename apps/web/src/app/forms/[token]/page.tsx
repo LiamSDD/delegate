@@ -13,7 +13,7 @@ export default async function FormPage({ params }: { params: Promise<{ token: st
   const form = await publicForm(await getAppDatabase(), token);
   if (form === null) notFound();
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 pt-16 pb-24 sm:px-6 md:pt-24">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-12 sm:px-6 sm:py-16">
       <PublicForm token={token} title={form.title} intro={form.intro} fields={form.fields} />
     </div>
   );

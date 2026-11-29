@@ -105,10 +105,10 @@ export function widgetScript(): string {
   var root = document.createElement("div");
   root.id = "delegate-widget-" + id;
   Object.assign(root.style, {
-    position: "fixed", bottom: "20px", zIndex: "2147483000",
+    position: "fixed", bottom: "16px", zIndex: "2147483000",
     display: "flex", flexDirection: "column", alignItems: left ? "flex-start" : "flex-end", gap: "12px"
   });
-  root.style[left ? "left" : "right"] = "20px";
+  root.style[left ? "left" : "right"] = "16px";
 
   var query = "?widget=1";
   if (theme !== "auto") query += "&theme=" + theme;
@@ -122,9 +122,12 @@ export function widgetScript(): string {
   frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox");
   frame.hidden = true;
   Object.assign(frame.style, {
-    width: "min(380px, calc(100vw - 40px))", height: "min(600px, calc(100vh - 110px))",
-    border: dark ? "1px solid rgba(255,255,255,0.12)" : "1px solid rgba(127,127,127,0.25)", borderRadius: "14px",
-    boxShadow: "0 18px 50px rgba(0,0,0,0.22)", background: dark ? "#151618" : "#fff", colorScheme: "normal"
+    width: "min(380px, calc(100vw - 32px))", height: "min(600px, calc(100vh - 96px))",
+    border: dark ? "1px solid #28282c" : "1px solid #e7e7e4", borderRadius: "12px",
+    boxShadow: dark
+      ? "0 2px 6px rgba(0,0,0,0.4), 0 20px 44px -12px rgba(0,0,0,0.7)"
+      : "0 2px 6px rgba(24,24,27,0.04), 0 16px 36px -12px rgba(24,24,27,0.18)",
+    background: dark ? "#161618" : "#ffffff", colorScheme: "normal"
   });
 
   var button = document.createElement("button");
@@ -132,9 +135,10 @@ export function widgetScript(): string {
   button.setAttribute("aria-label", label ? "Open " + label : "Open assistant");
   button.setAttribute("aria-expanded", "false");
   Object.assign(button.style, {
-    width: "52px", height: "52px", borderRadius: "999px", border: "0", cursor: "pointer",
-    background: accent || "#1f4fd1", color: "#fff", display: "flex", alignItems: "center",
-    justifyContent: "center", boxShadow: "0 8px 24px rgba(0,0,0,0.25)"
+    width: "48px", height: "48px", padding: "0", borderRadius: "999px", border: "0", cursor: "pointer",
+    background: accent || (dark ? "#86a5ff" : "#2f5bd6"), color: dark && !accent ? "#0a1124" : "#ffffff",
+    display: "flex", alignItems: "center", justifyContent: "center",
+    boxShadow: "0 1px 2px rgba(0,0,0,0.12), 0 6px 16px -4px rgba(0,0,0,0.28)"
   });
   if (accent) {
     var rgb = parseInt(accent.slice(1), 16);
@@ -144,8 +148,8 @@ export function widgetScript(): string {
   var ns = "http://www.w3.org/2000/svg";
   var icon = document.createElementNS(ns, "svg");
   icon.setAttribute("viewBox", "0 0 24 24");
-  icon.setAttribute("width", "22");
-  icon.setAttribute("height", "22");
+  icon.setAttribute("width", "20");
+  icon.setAttribute("height", "20");
   icon.setAttribute("aria-hidden", "true");
   var path = document.createElementNS(ns, "path");
   path.setAttribute("fill", "none");

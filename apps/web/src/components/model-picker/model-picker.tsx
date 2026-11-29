@@ -351,7 +351,7 @@ export function ModelPicker({
       onKeyDown={onPanelKey}
       data-placement={placement}
       className={cn(
-        "absolute z-40 overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1.5 text-left shadow-lg",
+        "popover absolute z-40 animate-pop-in overflow-y-auto overscroll-contain text-left",
         placement === "above"
           ? "bottom-full left-0 mb-2 max-h-[min(34rem,calc(100dvh-12rem))] w-[min(22rem,calc(100vw-1.5rem))]"
           : "inset-x-0 top-full mt-2 max-h-[min(34rem,calc(100dvh-10rem))] sm:left-auto sm:w-88",
@@ -387,8 +387,8 @@ export function ModelPicker({
         }}
         onKeyDown={onTriggerKey}
         className={cn(
-          "inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-md px-2 text-sm transition-colors hover:bg-surface-2 hover:text-text focus-visible:bg-surface-2 aria-expanded:bg-surface-2 aria-expanded:text-text",
-          load.status === "loading" ? "text-text-subtle" : "text-text-muted",
+          "btn btn-ghost btn-sm max-w-full min-w-0 aria-expanded:bg-surface-2 aria-expanded:text-text",
+          load.status === "loading" ? "text-text-subtle" : null,
           notice === null ? null : "text-danger",
         )}
       >

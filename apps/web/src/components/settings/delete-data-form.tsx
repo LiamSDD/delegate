@@ -1,13 +1,12 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { type SyntheticEvent, useId, useState } from "react";
 import { z } from "zod";
 
 import { postJson, readError } from "@/components/control/http";
-import { actionButton } from "@/components/run/primitives";
-import { cn } from "@/lib/utils";
+
+import { callout } from "./section";
 
 const receiptSchema = z.object({
   deleted: z.literal(true),
@@ -70,20 +69,17 @@ export function DeleteDataForm({ phrase, disabled }: { phrase: string; disabled:
   if (receipt !== null) {
     const removed = Object.entries(receipt).filter(([, count]) => count > 0);
     return (
-      <div
-        role="status"
-        className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface px-4 py-4"
-      >
-        <p className="text-base font-medium text-text">
+      <div role="status" className="card flex min-w-0 flex-col items-start gap-3 p-4">
+        <p className="text-sm font-medium text-text">
           Your data is deleted and this browser is signed out of the workspace.
         </p>
         {removed.length === 0 ? (
           <p className="text-sm text-text-muted">The workspace held nothing to remove.</p>
         ) : (
-          <ul className="grid grid-cols-1 gap-x-8 gap-y-1 text-sm text-text-muted sm:grid-cols-2">
+          <ul className="grid w-full grid-cols-1 gap-x-8 gap-y-1 text-sm text-text-muted sm:grid-cols-2">
             {removed.map(([name, count]) => (
               <li key={name}>
-                <span className="font-mono text-text tabular">{count}</span>{" "}
+                <span className="font-medium text-text tabular">{count}</span>{" "}
                 {removedLabel(name, count)}
               </li>
             ))}
@@ -93,7 +89,7 @@ export function DeleteDataForm({ phrase, disabled }: { phrase: string; disabled:
           One audit entry recording this deletion, with these counts and no content, is kept until
           the retention period ends.
         </p>
-        <Link href="/" prefetch={false} className={cn(actionButton, "self-start")}>
+        <Link href="/" prefetch={false} className="btn btn-secondary btn-sm">
           Back to the home page
         </Link>
       </div>
@@ -105,41 +101,38 @@ export function DeleteDataForm({ phrase, disabled }: { phrase: string; disabled:
       onSubmit={(event) => {
         void submit(event);
       }}
-      className="flex min-w-0 flex-col gap-3 rounded-xl border border-danger/40 bg-surface px-4 py-4"
+      className="flex min-w-0 flex-col gap-3 rounded-lg border border-danger/30 bg-surface p-4"
     >
-      <label htmlFor={inputId} className="text-sm text-text">
-        Type <span className="font-mono font-medium">{phrase}</span> to confirm
-      </label>
-      <input
-        id={inputId}
-        value={typed}
-        maxLength={100}
-        disabled={disabled || busy}
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        onChange={(event) => {
-          setTyped(event.target.value);
-        }}
-        className="h-9 w-full max-w-sm min-w-0 rounded-md border border-border bg-surface px-3 font-mono text-sm text-text focus-visible:border-danger focus-visible:outline-none"
-      />
+      <div className="flex max-w-sm min-w-0 flex-col gap-1.5">
+        <label htmlFor={inputId} className="field-label">
+          Type <span className="font-mono">{phrase}</span> to confirm
+        </label>
+        <input
+          id={inputId}
+          value={typed}
+          maxLength={100}
+          disabled={disabled || busy}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          onChange={(event) => {
+            setTyped(event.target.value);
+          }}
+          className="field font-mono"
+        />
+      </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          disabled={disabled || busy || !confirmed}
-          className={cn(actionButton, "border-danger/50 text-danger hover:border-danger")}
-        >
-          <Trash2 className="size-3.5" aria-hidden="true" />
+        <button type="submit" disabled={disabled || busy || !confirmed} className="btn btn-danger">
           {busy ? "Deleting…" : "Delete my data permanently"}
         </button>
         {disabled ? (
-          <span className="text-sm text-text-subtle">
+          <span className="field-hint">
             There is no workspace in this browser, so there is nothing to delete.
           </span>
         ) : null}
       </div>
       {error === null ? null : (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className={callout.danger}>
           {error}
         </p>
       )}

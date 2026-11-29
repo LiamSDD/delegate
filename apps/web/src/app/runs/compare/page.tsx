@@ -53,7 +53,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/runs/com
   if (!comparison.ok)
     return (
       <CompareMessage eyebrow="Run compare · error" title="An event log could not be rebuilt">
-        <span className="font-mono text-sm">{comparison.error}</span>
+        <span className="break-words">{comparison.error}</span>
       </CompareMessage>
     );
   return (

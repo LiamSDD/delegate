@@ -1,17 +1,7 @@
 "use client";
 
-import { ATTACHMENT_COPY, type AttachmentKind, type FileUsed } from "@delegate/studio";
-import {
-  File as FileIcon,
-  FileArchive,
-  FileImage,
-  FileSpreadsheet,
-  FileText,
-  Paperclip,
-  Presentation,
-  RefreshCw,
-  X,
-} from "lucide-react";
+import { ATTACHMENT_COPY, type FileUsed } from "@delegate/studio";
+import { Paperclip, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -26,7 +16,6 @@ import {
 import type { StudioClient } from "@/lib/studio/api-client";
 import {
   admissionProblem,
-  attachmentKind,
   attachmentMeta,
   attachmentRefs,
   attachmentStatus,
@@ -37,7 +26,7 @@ import {
 import { formatBytes } from "@/lib/studio/labels";
 import { cn } from "@/lib/utils";
 
-import { Chip } from "../run/primitives";
+import { badgeClass } from "./notice";
 
 export function useAttachments(client: Pick<StudioClient, "uploadAttachment">) {
   const [items, setItems] = useState<AttachmentItem[]>([]);
@@ -180,31 +169,13 @@ export function AttachButton({
         aria-label="Attach files"
         title={ATTACHMENT_COPY.rules}
         onClick={() => inputRef.current?.click()}
-        className={cn(
-          "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-60",
-          compact ? "size-7" : "h-8 px-2 text-sm",
-        )}
+        className={cn("btn btn-ghost btn-sm", compact ? "btn-icon" : "px-2 sm:px-3")}
       >
-        <Paperclip className={compact ? "size-3.5" : "size-4"} aria-hidden="true" />
+        <Paperclip className="size-4" aria-hidden="true" />
         {compact ? null : <span className="hidden sm:inline">Attach</span>}
       </button>
     </>
   );
-}
-
-const KIND_ICON: Record<AttachmentKind, typeof FileIcon> = {
-  text: FileText,
-  document: FileText,
-  spreadsheet: FileSpreadsheet,
-  slides: Presentation,
-  archive: FileArchive,
-  image: FileImage,
-  other: FileIcon,
-};
-
-function KindIcon({ kind }: { kind: AttachmentKind | null }) {
-  const Icon = kind === null ? FileIcon : KIND_ICON[kind];
-  return <Icon className="size-4 shrink-0 text-text-subtle" aria-hidden="true" />;
 }
 
 export function AttachmentChips({
@@ -225,23 +196,28 @@ export function AttachmentChips({
           return (
             <li
               key={item.key}
-              className="flex w-full min-w-0 items-start gap-2 rounded-lg border border-border bg-surface px-2.5 py-2 sm:w-auto sm:max-w-sm"
+              className="card flex w-full min-w-0 items-start gap-2 py-2 pr-2 pl-3 sm:w-auto sm:max-w-sm"
             >
-              <KindIcon kind={attachmentKind(item)} />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="truncate text-sm font-medium text-text" title={item.name}>
                   {item.name}
                 </span>
-                <span className="font-mono text-2xs text-text-subtle tabular">
-                  {attachmentMeta(item)}
-                </span>
+                <span className="text-xs text-text-subtle tabular">{attachmentMeta(item)}</span>
                 <span role="status" aria-live="polite" className="flex min-w-0 flex-col gap-1">
-                  <Chip tone={status.tone} className="self-start whitespace-normal h-auto py-0.5">
+                  <span
+                    className={cn(
+                      badgeClass(status.tone),
+                      "h-auto min-h-5 self-start py-0.5 whitespace-normal",
+                    )}
+                  >
                     {item.state.kind === "reading" ? (
-                      <RefreshCw className="size-3 motion-safe:animate-spin" aria-hidden="true" />
+                      <span
+                        className="size-1.5 shrink-0 rounded-full bg-current motion-safe:animate-pulse"
+                        aria-hidden="true"
+                      />
                     ) : null}
                     {status.label}
-                  </Chip>
+                  </span>
                   {status.detail === undefined ? null : (
                     <span className="text-xs text-text-muted text-pretty">{status.detail}</span>
                   )}
@@ -253,7 +229,7 @@ export function AttachmentChips({
                   onRemove(item.key);
                 }}
                 aria-label={`Remove ${item.name}`}
-                className="-mr-1 inline-flex size-7 shrink-0 items-center justify-center rounded text-text-subtle hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                className="btn btn-ghost btn-xs btn-icon"
               >
                 <X className="size-3.5" aria-hidden="true" />
               </button>
@@ -275,9 +251,8 @@ export function DropOverlay({ active, children }: { active: boolean; children: R
       {active ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl border-2 border-dashed border-accent bg-accent-soft/80 text-sm font-medium text-accent"
+          className="pointer-events-none absolute inset-0 flex animate-fade-in items-center justify-center rounded-xl border-2 border-dashed border-accent bg-accent-soft/90 text-sm font-medium text-accent"
         >
-          <Paperclip className="mr-2 size-4" aria-hidden="true" />
           Drop files to attach them
         </div>
       ) : null}
@@ -288,32 +263,33 @@ export function DropOverlay({ active, children }: { active: boolean; children: R
 export function FilesUsedList({ files }: { files: readonly FileUsed[] }) {
   if (files.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1.5 border-t border-border pt-2">
-      <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">Files used</p>
-      <ul className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2 border-t border-border pt-2">
+      <p className="eyebrow">Files used</p>
+      <ul className="flex flex-col gap-2">
         {files.map((file) => {
           const status = fileUsedStatus(file);
           return (
-            <li key={file.sha256} className="flex min-w-0 flex-col gap-0.5 text-xs">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <KindIcon kind={file.kind} />
+            <li key={file.sha256} className="flex min-w-0 flex-col gap-1 text-xs">
+              <span className="flex min-w-0 items-baseline gap-2">
                 <span className="truncate font-medium text-text" title={file.name}>
                   {file.name}
                 </span>
-                <span className="shrink-0 font-mono text-2xs text-text-subtle tabular">
+                <span className="shrink-0 text-text-subtle tabular">
                   {file.format} · {formatBytes(file.bytes)}
                 </span>
               </span>
-              <span className="flex flex-wrap items-center gap-1.5 pl-5.5">
-                <Chip tone={status.tone} className="h-auto whitespace-normal py-0.5">
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={cn(badgeClass(status.tone), "h-auto min-h-5 py-0.5 whitespace-normal")}
+                >
                   {status.label}
-                </Chip>
+                </span>
                 {file.injectionSuspected ? (
-                  <Chip tone="warning">Instructions to an AI left out</Chip>
+                  <span className={badgeClass("warning")}>Instructions to an AI left out</span>
                 ) : null}
               </span>
               {status.detail === undefined ? null : (
-                <span className="pl-5.5 text-text-muted text-pretty">{status.detail}</span>
+                <span className="text-text-muted text-pretty">{status.detail}</span>
               )}
             </li>
           );

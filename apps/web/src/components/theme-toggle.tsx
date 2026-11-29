@@ -22,7 +22,7 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={label}
       title={label}
-      className="inline-flex size-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+      className="btn btn-ghost btn-sm btn-icon"
     >
       <Moon className="size-4 dark:hidden" strokeWidth={1.5} aria-hidden="true" />
       <Sun className="hidden size-4 dark:block" strokeWidth={1.5} aria-hidden="true" />

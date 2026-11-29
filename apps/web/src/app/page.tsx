@@ -23,14 +23,17 @@ const EXAMPLES: readonly ExampleTarget[] = [
 export default async function HomePage() {
   const autoApprove = (await cookies()).get(AUTO_APPROVE_COOKIE)?.value === "1";
   return (
-    <div className="mx-auto flex max-w-content flex-col px-6">
+    <div className="flex flex-col">
       <section
         aria-labelledby="hero-title"
-        className="flex flex-col gap-10 pt-16 pb-20 md:pt-24 md:pb-28"
+        className="page flex flex-col items-center py-12 sm:py-16"
       >
-        <div className="flex max-w-3xl flex-col gap-5">
-          <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-            Live <span aria-hidden="true">·</span> Custom goals, X-ray, Automation Audit, Build it
+        <div className="flex max-w-3xl flex-col items-center gap-4 text-center">
+          <p className="eyebrow inline-flex items-center gap-2">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
+            <span>
+              Live <span aria-hidden="true">·</span> Custom goals, X-ray, Automation Audit, Build it
+            </span>
           </p>
           <h1
             id="hero-title"
@@ -45,7 +48,7 @@ export default async function HomePage() {
             against policy before it runs.
           </p>
         </div>
-        <div className="flex max-w-3xl flex-col gap-6">
+        <div className="mt-8 flex w-full max-w-3xl flex-col gap-12">
           <MissionInput
             examples={EXAMPLES}
             initialAutoApprove={autoApprove}
@@ -55,31 +58,24 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section
-        aria-labelledby="missions-title"
-        className="flex flex-col gap-10 border-t border-border py-20"
-      >
-        <SectionHeading
-          index="01"
-          label="Missions"
-          title="What you can delegate"
-          id="missions-title"
-        >
-          Each mission is one folder: input schema, allowed tools, policies, deliverable schema and
-          an eval dataset. Rows marked Live run today; the rest say when they arrive.
-        </SectionHeading>
-        <MissionCatalogue />
+      <section aria-labelledby="missions-title" className="border-t border-border">
+        <div className="page flex flex-col gap-8 py-16">
+          <SectionHeading label="Missions" title="What you can delegate" id="missions-title">
+            Each mission is one folder: input schema, allowed tools, policies, deliverable schema
+            and an eval dataset. Rows marked Live run today; the rest say when they arrive.
+          </SectionHeading>
+          <MissionCatalogue />
+        </div>
       </section>
 
-      <section
-        aria-labelledby="trust-title"
-        className="flex flex-col gap-10 border-t border-border py-20"
-      >
-        <SectionHeading index="02" label="Trust" title="How it stays trustworthy" id="trust-title">
-          Controls live in the runtime, not in prompts. Each claim links to the design it is built
-          from.
-        </SectionHeading>
-        <TrustStrip />
+      <section aria-labelledby="trust-title" className="border-t border-border">
+        <div className="page flex flex-col gap-8 py-16">
+          <SectionHeading label="Trust" title="How it stays trustworthy" id="trust-title">
+            Controls live in the runtime, not in prompts. Each claim links to the design it is built
+            from.
+          </SectionHeading>
+          <TrustStrip />
+        </div>
       </section>
     </div>
   );

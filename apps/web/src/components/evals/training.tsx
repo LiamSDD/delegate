@@ -5,7 +5,7 @@ import type {
   TrainingRow,
 } from "@/server/eval-results";
 
-import { Badge, Code, Empty, evalDateFormat } from "./parts";
+import { Badge, Code, Empty, evalDateFormat, rowHeaderTable } from "./parts";
 
 const STATUS: Record<
   TrainingRow["status"],
@@ -126,16 +126,18 @@ function Arm({ arm }: { arm: TrainingArmView }) {
 function Step({ row }: { row: TrainingRow }) {
   const status = STATUS[row.status];
   return (
-    <li className="rounded-xl border border-border bg-surface p-4 shadow-sm">
-      <div className="flex flex-wrap items-center gap-2 font-mono text-2xs text-text-subtle">
+    <li className="card p-4">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-text-subtle">
         <Badge tone={status.tone}>{status.label}</Badge>
         <span>
           {row.title} · round {row.round} · {row.kind}
         </span>
-        <time dateTime={row.finishedAt}>{evalDateFormat.format(new Date(row.finishedAt))}</time>
+        <time dateTime={row.finishedAt} className="tabular">
+          {evalDateFormat.format(new Date(row.finishedAt))}
+        </time>
       </div>
-      <p className="mt-2 font-mono text-xs break-words text-text">{row.change}</p>
-      <p className="mt-1 font-mono text-xs text-text-muted tabular">
+      <p className="mt-2 text-sm font-medium break-words text-text">{row.change}</p>
+      <p className="mt-1 text-xs text-text-muted tabular">
         score <Arm arm={row.baseline} /> <span aria-hidden="true">→</span>
         <span className="sr-only">to</span>{" "}
         {row.candidate === null ? (
@@ -147,7 +149,7 @@ function Step({ row }: { row: TrainingRow }) {
       {row.delta === null ? null : (
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
           <DeltaMark delta={row.delta} />
-          <p className="font-mono text-xs text-text-muted tabular">
+          <p className="text-xs text-text-muted tabular">
             <span className="text-text">Δ {signed(row.delta.value)}</span>{" "}
             {row.delta.lower === null || row.delta.upper === null
               ? ""
@@ -158,25 +160,25 @@ function Step({ row }: { row: TrainingRow }) {
           </p>
         </div>
       )}
-      <ul className="mt-2 list-disc pl-5 text-sm text-text-muted">
+      <ul className="mt-2 list-disc pl-4 text-sm text-text-muted marker:text-text-subtle">
         {row.reasons.map((reason) => (
           <li key={reason}>{reason}</li>
         ))}
       </ul>
-      <p className="mt-2 font-mono text-2xs break-words text-text-subtle tabular">
+      <p className="mt-3 border-t border-border pt-2 text-xs break-words text-text-subtle tabular">
         baseline {SOURCE[row.baseline.source]}
         {row.candidate === null ? "" : ` · candidate ${SOURCE[row.candidate.source]}`} ·{" "}
         {tokenFormat.format(row.tokens)} tokens · {minutes(row.wallMs)}
         {row.redteam === null ? "" : ` · red team ${row.redteam}`}
       </p>
       {row.models.length === 0 ? null : (
-        <p className="mt-1 font-mono text-2xs break-words text-text-subtle">
-          served by {row.models.join(", ")}
+        <p className="mt-1 text-xs break-all text-text-subtle">
+          served by <span className="font-mono">{row.models.join(", ")}</span>
         </p>
       )}
       {row.promotedFile === null ? null : (
-        <p className="mt-2 font-mono text-2xs break-words text-text-subtle">
-          wrote {row.promotedFile}
+        <p className="mt-1 text-xs break-all text-text-subtle">
+          wrote <span className="font-mono">{row.promotedFile}</span>
           {row.apply === null ? "" : ` · ${row.apply}`}
         </p>
       )}
@@ -212,32 +214,24 @@ function Chain({
 
 function Lineage({ lineage }: { lineage: readonly MissionLineage[] }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
-      <table className="w-full min-w-[40rem] text-left text-sm">
+    <div className="card overflow-x-auto">
+      <table className={`${rowHeaderTable} min-w-[40rem]`}>
         <caption className="sr-only">Promoted prompt and playbook versions per mission</caption>
-        <thead className="border-b border-border">
-          <tr className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-            <th scope="col" className="px-4 py-3 font-normal">
-              Mission
-            </th>
-            <th scope="col" className="px-4 py-3 font-normal">
-              Steps
-            </th>
-            <th scope="col" className="px-4 py-3 font-normal">
-              Lineage of promoted versions
-            </th>
+        <thead>
+          <tr>
+            <th scope="col">Mission</th>
+            <th scope="col">Steps</th>
+            <th scope="col">Lineage of promoted versions</th>
           </tr>
         </thead>
         <tbody>
           {lineage.map((entry) => (
-            <tr key={entry.mission} className="border-b border-border align-top last:border-b-0">
-              <th scope="row" className="px-4 py-3 font-medium">
-                {entry.title}
-              </th>
-              <td className="px-4 py-3 font-mono text-xs text-text-muted tabular">
+            <tr key={entry.mission}>
+              <th scope="row">{entry.title}</th>
+              <td className="text-text-muted tabular">
                 {entry.steps === 0 ? "none" : `${entry.promoted} of ${entry.steps} promoted`}
               </td>
-              <td className="px-4 py-3 font-mono text-xs text-text-muted">
+              <td className="text-text-muted">
                 {entry.prompts.length + entry.playbooks.length === 0 ? (
                   <span className="text-text-subtle">
                     {entry.steps === 0
@@ -287,7 +281,7 @@ export function Training({
       </Empty>
     );
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <Lineage lineage={lineage} />
       <ol className="flex flex-col gap-3">
         {rows.map((row) => (

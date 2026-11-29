@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import {
   IntegrationsGrid,
   type SavedAgentOption,
 } from "@/components/integrations/integrations-grid";
+import { SettingsFrame } from "@/components/settings/settings-frame";
 import { INTEROP, type InteropFeature, isInteropEnabled } from "@/flags";
 import { listAgents } from "@/server/agents/api";
 import { currentGuest } from "@/server/page-session";
@@ -43,28 +43,17 @@ export default async function IntegrationsPage() {
     features.map((feature) => [feature, isInteropEnabled(feature, process.env)]),
   );
   return (
-    <div className="mx-auto flex max-w-content min-w-0 flex-col gap-10 px-4 pt-16 pb-24 sm:px-6 md:pt-24">
-      <header className="flex flex-col gap-4">
-        <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-          <Link href="/settings" className="hover:text-text">
-            Settings
-          </Link>{" "}
-          <span aria-hidden="true">/</span> Integrations
-        </p>
-        <h1 className="font-serif text-display-sm tracking-display text-balance sm:text-display-md">
-          Use Delegate from the agent builder you already have
-        </h1>
-        <p className="max-w-2xl text-md text-text-muted text-pretty">
-          Every mission and saved agent is reachable over MCP, A2A, the REST API and webhooks. Pick
-          your tool for its steps and, where it imports a file, a download made for it. Plans and
-          side effects keep their approvals here, whichever tool starts the run.
-        </p>
-      </header>
+    <SettingsFrame
+      current="/settings/integrations"
+      title="Use Delegate from the agent builder you already have"
+      summary="Every mission and saved agent is reachable over MCP, A2A, the REST API and webhooks. Pick your tool for its steps and, where it imports a file, a download made for it. Plans and side effects keep their approvals here, whichever tool starts the run."
+      wide
+    >
       <IntegrationsGrid
         origin={await requestOrigin()}
         enabled={enabled}
         agents={await savedAgents()}
       />
-    </div>
+    </SettingsFrame>
   );
 }

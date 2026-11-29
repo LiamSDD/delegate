@@ -1,7 +1,7 @@
 "use client";
 
 import type { CheckResult, VersionView } from "@delegate/studio";
-import { ArrowUpRight, Check, CircleAlert, CircleDashed, CircleMinus } from "lucide-react";
+import { Check, CircleAlert, CircleDashed, CircleMinus } from "lucide-react";
 import Link from "next/link";
 
 import { checksView, measuredText, resultTarget, STATUS_LABELS } from "@/lib/studio/checks-view";
@@ -9,7 +9,7 @@ import { diffManifests, type FileChange } from "@/lib/studio/compare";
 import { formatBytes, shortHash } from "@/lib/studio/labels";
 import { cn } from "@/lib/utils";
 
-import { Chip, Eyebrow } from "../run/primitives";
+import { badgeClass } from "./notice";
 
 const STATUS_ICON = {
   pass: Check,
@@ -47,19 +47,19 @@ function ResultRow({
         className={cn("mt-0.5 size-4 shrink-0", STATUS_COLOR[result.status])}
         aria-hidden="true"
       />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-baseline gap-2">
-          <span className="text-sm font-medium text-text">{result.title}</span>
+          <span className="text-sm font-medium break-words text-text">{result.title}</span>
           <span className="sr-only">{STATUS_LABELS[result.status]}</span>
         </span>
         {result.evidence === "" ? null : (
-          <span className="text-xs text-text-muted text-pretty">{result.evidence}</span>
+          <span className="text-xs break-words text-text-muted text-pretty">{result.evidence}</span>
         )}
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-2xs text-text-subtle">
-          <span>{result.id}</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-subtle">
+          <span className="font-mono break-all">{result.id}</span>
           {measured === null ? null : <span className="tabular">measured {measured}</span>}
           {target === null ? null : (
-            <span>
+            <span className="font-mono break-all">
               {target.pageId}
               {target.blockId === null ? "" : `/${target.blockId}`}
               {result.slot === undefined ? "" : `.${result.slot}`}
@@ -67,13 +67,15 @@ function ResultRow({
           )}
         </span>
       </span>
-      {result.status === "fail" ? <Chip tone="danger">{STATUS_LABELS.fail}</Chip> : null}
+      {result.status === "fail" ? (
+        <span className={badgeClass("danger")}>{STATUS_LABELS.fail}</span>
+      ) : null}
     </>
   );
   return (
     <li className="border-b border-border last:border-0">
       {target === null ? (
-        <div className="flex gap-2.5 px-1 py-2.5">{body}</div>
+        <div className="flex gap-3 px-2 py-3">{body}</div>
       ) : (
         <button
           type="button"
@@ -83,8 +85,8 @@ function ResultRow({
           aria-pressed={active}
           title="Show this block in the preview"
           className={cn(
-            "flex w-full gap-2.5 rounded-md px-1 py-2.5 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-            active ? "bg-accent-soft" : "",
+            "flex w-full gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-surface-2",
+            active ? "bg-accent-soft hover:bg-accent-soft" : "",
           )}
         >
           {body}
@@ -117,23 +119,23 @@ export function ChecksTab({
     result.pageId === highlight.pageId &&
     (result.blockId ?? null) === highlight.blockId;
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2">
         {view.label === null ? null : (
-          <span className="text-md font-medium tabular">{view.label.text}</span>
+          <span className="text-base font-medium tabular">{view.label.text}</span>
         )}
-        <Chip tone={view.gate === "pass" ? "success" : "danger"}>
+        <span className={badgeClass(view.gate === "pass" ? "success" : "danger")}>
           gate {view.gate === "pass" ? "passes" : "fails"}
-        </Chip>
+        </span>
         {view.round > 0 ? (
-          <Chip>
+          <span className={badgeClass()}>
             after {view.round} fix round{view.round === 1 ? "" : "s"}
-          </Chip>
+          </span>
         ) : null}
       </div>
       <section aria-labelledby="checks-static" className="flex flex-col gap-1">
-        <h3 id="checks-static">
-          <Eyebrow>Checked by Delegate on the exact files</Eyebrow>
+        <h3 id="checks-static" className="eyebrow">
+          Checked by Delegate on the exact files
         </h3>
         <ul>
           {view.staticResults.map((result, index) => (
@@ -147,8 +149,8 @@ export function ChecksTab({
         </ul>
       </section>
       <section aria-labelledby="checks-browser" className="flex flex-col gap-1">
-        <h3 id="checks-browser" className="flex items-center gap-2">
-          <Eyebrow>{view.browser.badge}</Eyebrow>
+        <h3 id="checks-browser" className="eyebrow">
+          {view.browser.badge}
         </h3>
         <p className="text-xs text-text-muted text-pretty">{view.browser.body}</p>
         {view.browserResults.length === 0 ? (
@@ -170,13 +172,13 @@ export function ChecksTab({
           </ul>
         )}
       </section>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-border pt-3 font-mono text-2xs text-text-subtle">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-t border-border pt-3 text-xs text-text-subtle">
         <dt>spec</dt>
-        <dd className="truncate" title={view.hashes.specHash}>
+        <dd className="truncate font-mono" title={view.hashes.specHash}>
           {shortHash(view.hashes.specHash)}
         </dd>
         <dt>output</dt>
-        <dd className="truncate" title={view.hashes.outputHash}>
+        <dd className="truncate font-mono" title={view.hashes.outputHash}>
           {shortHash(view.hashes.outputHash)}
         </dd>
       </dl>
@@ -216,21 +218,17 @@ export function FilesTab({
             : " · loading the parent"
           : ` · compared with v${String(parentNumber)}`}
       </p>
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs">
+      <div className="card overflow-x-auto">
+        <table className="table-ui text-xs">
           <caption className="sr-only">Files served by this version</caption>
           <thead>
-            <tr className="border-b border-border text-text-subtle">
-              <th scope="col" className="py-1.5 pr-2 font-medium">
-                Path
-              </th>
-              <th scope="col" className="py-1.5 pr-2 text-right font-medium">
+            <tr>
+              <th scope="col">Path</th>
+              <th scope="col" className="text-right">
                 Size
               </th>
-              <th scope="col" className="py-1.5 pr-2 font-medium">
-                SHA-256
-              </th>
-              <th scope="col" className="py-1.5 font-medium">
+              <th scope="col">SHA-256</th>
+              <th scope="col">
                 <span className="sr-only">Change</span>
               </th>
             </tr>
@@ -239,28 +237,25 @@ export function FilesTab({
             {changes.map((change) => (
               <tr
                 key={change.path}
-                className={cn(
-                  "border-b border-border last:border-0",
-                  change.kind === "removed" ? "text-text-subtle line-through" : "",
-                )}
+                className={change.kind === "removed" ? "text-text-subtle line-through" : undefined}
               >
-                <td className="max-w-[12rem] truncate py-1.5 pr-2 font-mono" title={change.path}>
+                <td className="max-w-48 truncate py-2 font-mono" title={change.path}>
                   {change.path}
                 </td>
-                <td className="py-1.5 pr-2 text-right font-mono tabular whitespace-nowrap">
+                <td className="py-2 text-right tabular whitespace-nowrap">
                   {change.kind === "removed"
                     ? formatBytes(change.previousBytes ?? 0)
                     : formatBytes(change.bytes)}
                 </td>
                 <td
-                  className="py-1.5 pr-2 font-mono text-text-muted"
+                  className="py-2 font-mono text-text-muted"
                   title={change.sha256 || (change.previousSha256 ?? "")}
                 >
                   {shortHash(change.sha256 || (change.previousSha256 ?? ""))}
                 </td>
-                <td className="py-1.5">
+                <td className="py-2">
                   {change.kind === "same" ? null : (
-                    <Chip tone={CHANGE_TONE[change.kind]}>{change.kind}</Chip>
+                    <span className={badgeClass(CHANGE_TONE[change.kind])}>{change.kind}</span>
                   )}
                 </td>
               </tr>
@@ -268,13 +263,15 @@ export function FilesTab({
           </tbody>
         </table>
       </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-border pt-3 font-mono text-2xs text-text-subtle">
-        <dt>output hash</dt>
-        <dd className="truncate" title={manifest.outputHash}>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs text-text-subtle">
+        <dt>Output hash</dt>
+        <dd className="truncate font-mono" title={manifest.outputHash}>
           {manifest.outputHash}
         </dd>
-        <dt>executable</dt>
-        <dd>{manifest.executable.map((entry) => entry.path).join(", ") || "none"}</dd>
+        <dt>Executable</dt>
+        <dd className="font-mono break-all">
+          {manifest.executable.map((entry) => entry.path).join(", ") || "none"}
+        </dd>
       </dl>
     </div>
   );
@@ -304,26 +301,17 @@ export function TraceTab({
         Every build and change is an ordinary run: its event log is the source of truth, with the
         trace, replay and compare.
       </p>
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-3">
         {runs.map((run) => (
-          <li
-            key={`${run.id}-${run.label}`}
-            className="flex flex-col gap-1.5 rounded-lg border border-border px-3 py-2.5"
-          >
+          <li key={`${run.id}-${run.label}`} className="card flex flex-col gap-1 p-3">
             <span className="text-sm font-medium">{run.label}</span>
-            <span className="font-mono text-2xs text-text-subtle">{run.id}</span>
-            <span className="flex gap-3 text-xs">
-              <Link
-                href={`/runs/${run.id}`}
-                className="inline-flex items-center gap-1 text-text underline-offset-4 hover:underline"
-              >
-                Run page <ArrowUpRight className="size-3" aria-hidden="true" />
+            <span className="font-mono text-xs break-all text-text-subtle">{run.id}</span>
+            <span className="mt-1 flex gap-4 text-sm">
+              <Link href={`/runs/${run.id}`} className="link">
+                Run page
               </Link>
-              <Link
-                href={`/runs/${run.id}/trace`}
-                className="inline-flex items-center gap-1 text-text underline-offset-4 hover:underline"
-              >
-                Trace <ArrowUpRight className="size-3" aria-hidden="true" />
+              <Link href={`/runs/${run.id}/trace`} className="link">
+                Trace
               </Link>
             </span>
           </li>

@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowUpRight, Check, Hammer, Layers, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
 
@@ -14,7 +13,7 @@ import {
   type RowBuild,
 } from "@/lib/runs/build-review";
 
-import { actionButton, Chip, Eyebrow, primaryButton } from "./primitives";
+import { actionButton, Chip, Eyebrow, LiveDot, primaryButton } from "./primitives";
 import { type BuildActions, type BuildRequestBody, useBuilds } from "./use-builds";
 
 export interface ReviewItem {
@@ -46,38 +45,31 @@ export function BuildCell({
               aria-label={`${view.label}: ${label}`}
               className={actionButton}
             >
-              <Hammer className="size-3.5" aria-hidden="true" />
               {view.label}
             </button>
           )}
           {view.href === null ? null : (
             <Link href={view.href} className={actionButton}>
               {BUILD_REVIEW_COPY.open}
-              <ArrowUpRight className="size-3.5" aria-hidden="true" />
             </Link>
           )}
         </div>
       ) : view.href === null ? (
         <span
           role="status"
-          className="inline-flex items-center gap-1.5 font-mono text-2xs text-text-muted"
+          className="inline-flex h-8 items-center gap-1.5 text-xs text-text-muted"
         >
-          {build.state === "starting" ? (
-            <RefreshCw className="size-3 motion-safe:animate-spin" aria-hidden="true" />
-          ) : null}
+          {build.state === "starting" ? <LiveDot className="text-accent" /> : null}
           {view.label}
         </span>
       ) : (
         <Link href={view.href} className={actionButton}>
-          {build.state === "building" ? (
-            <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-          ) : null}
+          {build.state === "building" ? <LiveDot className="text-accent" /> : null}
           {view.label}
-          <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Link>
       )}
       {view.note === null ? null : (
-        <Chip tone={view.tone} className="whitespace-normal">
+        <Chip tone={view.tone} className="h-auto py-0.5 whitespace-normal">
           {view.note}
         </Chip>
       )}
@@ -102,14 +94,11 @@ export function BuildReview({
   const ready = buildableKeys(state, keys);
   const allApproved = keys.every((key) => state.approved[key] === true);
   return (
-    <section
-      aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm print:hidden md:p-5"
-    >
+    <section aria-labelledby={headingId} className="card flex flex-col gap-4 p-4 print:hidden">
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <Eyebrow>Build</Eyebrow>
-          <h3 id={headingId} className="text-md font-medium text-text">
+          <h3 id={headingId} className="text-base font-medium text-text">
             {heading}
           </h3>
           <p className="max-w-prose text-sm text-text-muted">{intro}</p>
@@ -123,7 +112,6 @@ export function BuildReview({
             }}
             className={primaryButton}
           >
-            <Layers className="size-3.5" aria-hidden="true" />
             {BUILD_REVIEW_COPY.buildAll(ready.length)}
           </button>
           <button
@@ -134,7 +122,6 @@ export function BuildReview({
             }}
             className={actionButton}
           >
-            <Check className="size-3.5" aria-hidden="true" />
             {BUILD_REVIEW_COPY.approveAll}
           </button>
         </div>
@@ -142,7 +129,7 @@ export function BuildReview({
       {state.error === null ? null : (
         <p
           role="alert"
-          className="rounded-md border border-danger/40 bg-danger-soft/40 px-3 py-2 text-xs text-danger"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
         >
           {state.error}
         </p>
@@ -154,10 +141,10 @@ export function BuildReview({
             <li
               key={item.key}
               data-build-row={item.key}
-              className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center"
+              className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center"
             >
               <div className="flex min-w-0 flex-1 items-start gap-3">
-                <span className="mt-0.5 w-5 font-mono text-2xs text-text-subtle tabular">
+                <span className="w-5 shrink-0 text-xs leading-5 text-text-subtle tabular">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <div className="flex min-w-0 flex-col gap-1">
@@ -165,17 +152,14 @@ export function BuildReview({
                   <div className="flex flex-wrap items-center gap-1.5">
                     {item.detail === undefined ? null : <Chip>{item.detail}</Chip>}
                     {approved ? (
-                      <Chip tone="success">
-                        <Check className="size-3" aria-hidden="true" />
-                        {BUILD_REVIEW_COPY.approved}
-                      </Chip>
+                      <Chip tone="success">{BUILD_REVIEW_COPY.approved}</Chip>
                     ) : (
                       <button
                         type="button"
                         onClick={() => {
                           dispatch({ type: "approve", key: item.key });
                         }}
-                        className="font-mono text-2xs text-text-muted underline decoration-border-strong underline-offset-4 hover:text-text"
+                        className="btn btn-ghost btn-xs"
                       >
                         {BUILD_REVIEW_COPY.approve}
                       </button>

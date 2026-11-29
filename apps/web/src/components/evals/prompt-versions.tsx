@@ -1,6 +1,6 @@
 import type { LivePrompt, MissionPrompts } from "@/server/eval-results";
 
-import { Badge, Code, Empty } from "./parts";
+import { Badge, Code, Empty, rowHeaderTable } from "./parts";
 
 function Version({ prompt }: { prompt: LivePrompt }) {
   if (prompt.liveVersion === null)
@@ -34,37 +34,25 @@ export function PromptVersions({ missions }: { missions: readonly MissionPrompts
       </Empty>
     );
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
-      <table className="w-full min-w-[44rem] text-left text-sm">
+    <div className="card overflow-x-auto">
+      <table className={`${rowHeaderTable} min-w-[44rem] [&_tbody:last-child_th]:border-b-0`}>
         <caption className="sr-only">Live prompt version per mission prompt</caption>
-        <thead className="border-b border-border">
-          <tr className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-            <th scope="col" className="px-4 py-3 font-normal">
-              Mission
-            </th>
-            <th scope="col" className="px-4 py-3 font-normal">
-              Prompt
-            </th>
-            <th scope="col" className="px-4 py-3 font-normal">
-              Live version
-            </th>
-            <th scope="col" className="px-4 py-3 font-normal">
-              Training
-            </th>
+        <thead>
+          <tr>
+            <th scope="col">Mission</th>
+            <th scope="col">Prompt</th>
+            <th scope="col">Live version</th>
+            <th scope="col">Training</th>
           </tr>
         </thead>
         {missions.map((entry) => (
           <tbody key={entry.mission} className="border-b border-border last:border-b-0">
             {entry.prompts.map((prompt, index) => (
-              <tr key={prompt.key} className="align-top">
+              <tr key={prompt.key}>
                 {index === 0 ? (
-                  <th
-                    scope="rowgroup"
-                    rowSpan={entry.prompts.length}
-                    className="px-4 py-3 font-medium"
-                  >
+                  <th scope="rowgroup" rowSpan={entry.prompts.length} className="w-56">
                     {entry.title}
-                    <p className="mt-1 font-mono text-2xs font-normal text-text-subtle">
+                    <p className="mt-1 text-xs font-normal text-text-subtle">
                       {entry.playbooks.length === 0
                         ? "no house playbook shipped"
                         : entry.playbooks
@@ -76,11 +64,11 @@ export function PromptVersions({ missions }: { missions: readonly MissionPrompts
                     </p>
                   </th>
                 ) : null}
-                <td className="px-4 py-1.5 font-mono text-xs text-text-muted">{prompt.name}</td>
-                <td className="px-4 py-1.5 font-mono text-xs text-text-muted">
+                <td className="font-mono text-xs text-text-muted">{prompt.name}</td>
+                <td className="text-text-muted">
                   <Version prompt={prompt} />
                 </td>
-                <td className="px-4 py-1.5 font-mono text-xs text-text-subtle">
+                <td className="text-xs text-text-subtle">
                   {prompt.awaitingPointer !== null ? (
                     <span className="flex flex-wrap items-center gap-2">
                       <Badge tone="warning">v{prompt.awaitingPointer} promoted</Badge>

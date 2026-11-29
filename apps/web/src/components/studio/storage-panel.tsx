@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, RefreshCw, Upload } from "lucide-react";
+import { RefreshCw, Upload } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
@@ -18,8 +18,7 @@ import {
 import { formatBytes, relativeTime } from "@/lib/studio/labels";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, Eyebrow, primaryButton, useNow } from "../run/primitives";
-import { fieldClass, labelClass } from "../studio-ai/ui";
+import { useNow } from "../run/primitives";
 import { ConfirmAction, CopyButton, localError, RequestError } from "./database-panel";
 import { StudioNotice } from "./notice";
 
@@ -47,6 +46,13 @@ function fullDate(iso: string): string {
     ? iso
     : at.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 }
+
+const sectionTitle = "text-sm font-medium text-text";
+
+const listCard = "card flex min-w-0 flex-col divide-y divide-border overflow-hidden";
+
+const emptyState =
+  "rounded-lg border border-dashed border-border p-4 text-sm text-text-muted text-pretty";
 
 function fileCount(count: number): string {
   return `${count.toLocaleString("en-GB")} ${count === 1 ? "file" : "files"}`;
@@ -87,9 +93,20 @@ export function StoragePanel({ projectId }: { projectId: string }) {
 
   if (state.kind === "loading")
     return (
-      <p role="status" className="text-sm text-text-muted">
-        {STORAGE_COPY.loading}
-      </p>
+      <div role="status" aria-busy="true" className="flex flex-col gap-6">
+        <span className="sr-only">{STORAGE_COPY.loading}</span>
+        <div aria-hidden="true" className="flex flex-col gap-3">
+          <span className="skeleton h-4 w-16" />
+          <span className="skeleton h-3 w-full" />
+          <span className="skeleton h-1 w-full" />
+          <span className="skeleton h-3 w-full" />
+        </div>
+        <div aria-hidden="true" className="flex flex-col gap-3">
+          <span className="skeleton h-4 w-24" />
+          <span className="skeleton h-20 rounded-lg" />
+          <span className="skeleton h-9" />
+        </div>
+      </div>
     );
 
   if (state.kind === "error") {
@@ -100,17 +117,16 @@ export function StoragePanel({ projectId }: { projectId: string }) {
         </StudioNotice>
       );
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <RequestError error={state.error} title="Storage could not be loaded" />
         <button
           type="button"
-          className={cn(actionButton, "self-start")}
+          className="btn btn-secondary btn-sm self-start"
           onClick={() => {
             setState({ kind: "loading" });
             setAttempt((count) => count + 1);
           }}
         >
-          <RefreshCw className="size-3.5" aria-hidden="true" />
           Try again
         </button>
       </div>
@@ -122,20 +138,25 @@ export function StoragePanel({ projectId }: { projectId: string }) {
     overview.buckets.find((bucket) => bucket.name === selected) ?? overview.buckets[0] ?? null;
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-6">
       <UsageSummary usage={overview.usage} />
       {state.refreshError === null ? null : (
         <RequestError error={state.refreshError} title="The latest figures could not be loaded" />
       )}
       <section aria-labelledby="storage-buckets" className="flex min-w-0 flex-col gap-3">
-        <h3 id="storage-buckets">
-          <Eyebrow>Buckets · {overview.buckets.length}</Eyebrow>
-        </h3>
-        <p className="text-xs text-text-muted text-pretty">{STORAGE_COPY.intro}</p>
+        <div className="flex flex-col gap-1">
+          <h3 id="storage-buckets" className={sectionTitle}>
+            Buckets{" "}
+            <span className="font-normal text-text-subtle tabular">
+              · {overview.buckets.length}
+            </span>
+          </h3>
+          <p className="text-xs text-text-muted text-pretty">{STORAGE_COPY.intro}</p>
+        </div>
         {overview.buckets.length === 0 ? (
-          <p className="text-sm text-text-muted">{STORAGE_COPY.noBuckets}</p>
+          <p className={emptyState}>{STORAGE_COPY.noBuckets}</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+          <ul className={listCard}>
             {overview.buckets.map((bucket) => {
               const active = bucket.id === current?.id;
               return (
@@ -147,14 +168,18 @@ export function StoragePanel({ projectId }: { projectId: string }) {
                       setSelected(bucket.name);
                     }}
                     className={cn(
-                      "flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                      "flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-left transition-colors focus-visible:-outline-offset-2",
                       active ? "bg-surface-2" : "hover:bg-surface-2/60",
                     )}
                   >
-                    <span className="font-mono text-sm break-all text-text">{bucket.name}</span>
-                    {bucket.publicRead ? <Chip tone="accent">public read</Chip> : null}
-                    {bucket.ownedFiles ? <Chip>owned files</Chip> : null}
-                    <span className="ml-auto font-mono text-2xs text-text-subtle tabular">
+                    <span className="min-w-0 text-sm font-medium break-all text-text">
+                      {bucket.name}
+                    </span>
+                    {bucket.publicRead ? (
+                      <span className="badge badge-accent">public read</span>
+                    ) : null}
+                    {bucket.ownedFiles ? <span className="badge">owned files</span> : null}
+                    <span className="ml-auto text-xs text-text-subtle tabular">
                       {fileCount(bucket.files)} · {formatBytes(bucket.bytes)}
                     </span>
                   </button>
@@ -194,28 +219,28 @@ export function StoragePanel({ projectId }: { projectId: string }) {
 function UsageSummary({ usage }: { usage: StorageUsage }) {
   const share = usage.limit <= 0 ? 0 : Math.min(100, (usage.bytes / usage.limit) * 100);
   return (
-    <section aria-labelledby="storage-usage" className="flex flex-col gap-2">
-      <h3 id="storage-usage">
-        <Eyebrow>Usage</Eyebrow>
+    <section aria-labelledby="storage-usage" className="flex flex-col gap-3">
+      <h3 id="storage-usage" className={sectionTitle}>
+        Usage
       </h3>
-      <dl className="flex flex-col gap-2">
-        <div className="flex flex-col gap-1">
+      <dl className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-3 text-xs">
             <dt className="text-text-muted">Storage</dt>
-            <dd className="font-mono text-text tabular">
+            <dd className="text-text tabular">
               {formatBytes(usage.bytes)} of {formatBytes(usage.limit)}
             </dd>
           </div>
-          <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-surface-2">
+          <div aria-hidden="true" className="h-1 overflow-hidden rounded-xs bg-surface-2">
             <div
-              className={cn("h-full rounded-full", share >= 90 ? "bg-warning" : "bg-accent")}
+              className={cn("h-full rounded-xs", share >= 90 ? "bg-warning" : "bg-accent")}
               style={{ width: `${String(share)}%` }}
             />
           </div>
         </div>
-        <div className="flex items-baseline justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs">
           <dt className="text-text-muted">Files</dt>
-          <dd className="font-mono text-text tabular">
+          <dd className="text-text tabular">
             {fileCount(usage.files)} · at most {formatBytes(usage.fileLimit)} each
           </dd>
         </div>
@@ -242,7 +267,7 @@ function SettingToggle({
     <label className="flex items-start gap-2 text-sm text-text">
       <input
         type="checkbox"
-        className="mt-0.5"
+        className="mt-0.5 size-4 shrink-0 accent-accent"
         checked={checked}
         disabled={disabled}
         aria-describedby={id}
@@ -250,7 +275,7 @@ function SettingToggle({
           onChange(event.target.checked);
         }}
       />
-      <span className="flex flex-col gap-0.5">
+      <span className="flex min-w-0 flex-col gap-0.5">
         {label}
         <span id={id} className="text-xs text-text-muted text-pretty">
           {help}
@@ -305,19 +330,19 @@ function CreateBucketForm({
   return (
     <form
       aria-label="New bucket"
-      className="flex min-w-0 flex-col gap-2"
+      className="flex min-w-0 flex-col gap-1.5"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <label htmlFor={`${id}-name`} className={labelClass}>
+      <label htmlFor={`${id}-name`} className="field-label">
         New bucket
       </label>
       <div className="flex flex-wrap gap-2">
         <input
           id={`${id}-name`}
-          className={cn(fieldClass, "w-auto min-w-0 flex-1 font-mono")}
+          className="field w-auto min-w-40 flex-1"
           value={name}
           maxLength={48}
           autoComplete="off"
@@ -329,30 +354,29 @@ function CreateBucketForm({
           }}
           placeholder="avatars"
         />
-        <button type="submit" className={primaryButton} disabled={busy || trimmed === ""}>
+        <button type="submit" className="btn btn-secondary" disabled={busy || trimmed === ""}>
           {busy ? "Creating…" : "Create bucket"}
         </button>
       </div>
-      <p
-        id={`${id}-hint`}
-        className={cn("text-xs", nameProblem ? "text-warning" : "text-text-subtle")}
-      >
+      <p id={`${id}-hint`} className={cn("field-hint", nameProblem ? "text-warning" : "")}>
         {STORAGE_COPY.bucketName}
       </p>
-      <SettingToggle
-        label="Public read"
-        help={STORAGE_COPY.publicRead}
-        checked={publicRead}
-        disabled={busy}
-        onChange={setPublicRead}
-      />
-      <SettingToggle
-        label={STORAGE_COPY.ownedFilesLabel}
-        help={STORAGE_COPY.ownedFiles}
-        checked={ownedFiles}
-        disabled={busy}
-        onChange={setOwnedFiles}
-      />
+      <div className="mt-1.5 flex flex-col gap-2">
+        <SettingToggle
+          label="Public read"
+          help={STORAGE_COPY.publicRead}
+          checked={publicRead}
+          disabled={busy}
+          onChange={setPublicRead}
+        />
+        <SettingToggle
+          label={STORAGE_COPY.ownedFilesLabel}
+          help={STORAGE_COPY.ownedFiles}
+          checked={ownedFiles}
+          disabled={busy}
+          onChange={setOwnedFiles}
+        />
+      </div>
       <p role="status" className="sr-only">
         {status}
       </p>
@@ -411,18 +435,18 @@ function BucketDetail({
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className="flex min-w-0 flex-col gap-4 rounded-lg border border-border px-3 py-3"
+      className="card flex min-w-0 flex-col gap-6 p-3 sm:p-4"
     >
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 id={`${id}-title`} className="font-mono text-sm font-medium break-all text-text">
+      <header className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+          <h3 id={`${id}-title`} className="min-w-0 text-sm font-medium break-all text-text">
             {bucket.name}
           </h3>
-          <span className="font-mono text-2xs text-text-subtle tabular">
+          <span className="text-xs text-text-subtle tabular">
             {fileCount(bucket.files)} · {formatBytes(bucket.bytes)}
           </span>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ConfirmAction
             label="Delete bucket"
             prompt={
@@ -596,11 +620,17 @@ function FilesSection({
   const working = uploading !== null || busy;
 
   return (
-    <section aria-labelledby={`${id}-files`} className="flex min-w-0 flex-col gap-2">
+    <section aria-labelledby={`${id}-files`} className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 id={`${id}-files`}>
-          <Eyebrow>Files</Eyebrow>
-        </h4>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h4 id={`${id}-files`} className="text-xs font-medium text-text-muted">
+            Files
+          </h4>
+          <p id={`${id}-limits`} className="text-xs text-text-subtle text-pretty">
+            At most {formatBytes(usage.fileLimit)} a file and {formatBytes(usage.limit)} across the
+            project.
+          </p>
+        </div>
         <input
           ref={inputRef}
           type="file"
@@ -616,23 +646,19 @@ function FilesSection({
         />
         <button
           type="button"
-          className={actionButton}
+          className="btn btn-secondary btn-sm"
           disabled={working}
           aria-describedby={`${id}-limits`}
           onClick={() => inputRef.current?.click()}
         >
           {uploading === null ? (
-            <Upload className="size-3.5" aria-hidden="true" />
+            <Upload aria-hidden="true" />
           ) : (
-            <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+            <RefreshCw className="motion-safe:animate-spin" aria-hidden="true" />
           )}
           {uploading === null ? "Upload files" : "Uploading…"}
         </button>
       </div>
-      <p id={`${id}-limits`} className="text-xs text-text-subtle">
-        At most {formatBytes(usage.fileLimit)} a file and {formatBytes(usage.limit)} across the
-        project.
-      </p>
       <p
         aria-live="polite"
         className={cn(
@@ -645,39 +671,38 @@ function FilesSection({
           : `Uploading ${String(uploading.index)} of ${String(uploading.total)}: ${uploading.name} (${formatBytes(uploading.bytes)})…`}
       </p>
       {state.kind === "loading" ? (
-        <p role="status" className="text-sm text-text-muted">
-          Loading files…
-        </p>
+        <div role="status" aria-busy="true" className="flex flex-col gap-2">
+          <span className="sr-only">Loading files…</span>
+          {[0, 1].map((row) => (
+            <span key={row} aria-hidden="true" className="skeleton h-16 rounded-lg" />
+          ))}
+        </div>
       ) : state.kind === "error" ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           <RequestError error={state.error} title="The files could not be loaded" />
           <button
             type="button"
-            className={cn(actionButton, "self-start")}
+            className="btn btn-secondary btn-sm self-start"
             onClick={() => {
               setState({ kind: "loading" });
               setRefresh((count) => count + 1);
             }}
           >
-            <RefreshCw className="size-3.5" aria-hidden="true" />
             Try again
           </button>
         </div>
       ) : state.files.length === 0 ? (
-        <p className="text-sm text-text-muted">{STORAGE_COPY.noFiles}</p>
+        <p className={emptyState}>{STORAGE_COPY.noFiles}</p>
       ) : (
-        <ul
-          aria-label={`Files in ${bucketName}`}
-          className="flex flex-col divide-y divide-border rounded-lg border border-border"
-        >
+        <ul aria-label={`Files in ${bucketName}`} className={listCard}>
           {state.files.map((file) => {
             const link = bucket.publicRead ? publicFileUrl(publicBase, bucketName, file.id) : null;
             return (
-              <li key={file.id} className="flex min-w-0 flex-col gap-2 px-3 py-2.5">
-                <span className="min-w-0 font-mono text-sm break-all text-text">{file.name}</span>
-                <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-2xs text-text-subtle">
-                  <span className="font-mono break-all">{file.contentType}</span>
-                  <span className="font-mono tabular">{formatBytes(file.bytes)}</span>
+              <li key={file.id} className="flex min-w-0 flex-col gap-1 px-3 py-2">
+                <span className="min-w-0 text-sm font-medium break-all text-text">{file.name}</span>
+                <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-subtle">
+                  <span className="break-all">{file.contentType}</span>
+                  <span className="tabular">{formatBytes(file.bytes)}</span>
                   <span title={fullDate(file.createdAt)}>
                     uploaded {relativeTime(file.createdAt, now)}
                   </span>
@@ -690,24 +715,24 @@ function FilesSection({
                   )}
                 </p>
                 {link === null ? null : (
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <code className="min-w-0 rounded-md border border-border bg-surface-2/60 px-2 py-1 font-mono text-2xs break-all text-text select-all">
+                  <div className="mt-1 flex min-w-0 items-start gap-2">
+                    <code className="min-w-0 flex-1 rounded-md border border-border bg-surface-2 px-2 py-1 font-mono text-xs break-all text-text select-all">
                       {link}
                     </code>
                     <CopyButton text={link} label="Copy public link" />
                   </div>
                 )}
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="mt-1 flex flex-wrap items-center gap-1">
                   <a
                     href={fileDownloadPath(projectId, bucketName, file.id)}
                     download={file.name}
-                    className={actionButton}
+                    className="btn btn-ghost btn-xs"
                   >
-                    <Download className="size-3.5" aria-hidden="true" />
                     Download
                     <span className="sr-only"> {file.name}</span>
                   </a>
                   <ConfirmAction
+                    compact
                     label="Delete"
                     prompt={`Delete ${file.name}? This cannot be undone.`}
                     confirmLabel="Delete file"

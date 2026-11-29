@@ -1,12 +1,12 @@
 "use client";
 
 import { policyLabel } from "@delegate/policy/display";
-import { FlaskConical } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { z } from "zod";
 
 import { postJson, readErrorLines } from "@/components/control/http";
-import { Chip, primaryButton, type Tone } from "@/components/run/primitives";
+
+import { callout, checkboxClass } from "./section";
 
 const decisionSchema = z.object({
   decision: z.enum(["allow", "deny", "require_approval"]),
@@ -32,15 +32,12 @@ const simulationSchema = z.object({
 });
 type SimulationResult = z.infer<typeof simulationSchema>;
 
-const DECISION: Record<SimulationResult["decision"]["decision"], { label: string; tone: Tone }> = {
-  allow: { label: "Allowed", tone: "success" },
-  deny: { label: "Denied", tone: "danger" },
-  require_approval: { label: "Needs approval", tone: "warning" },
-};
-
-const fieldLabel = "font-mono text-2xs tracking-label text-text-subtle uppercase";
-const control =
-  "h-9 w-full min-w-0 rounded-md border border-border bg-surface px-3 text-sm text-text placeholder:text-text-subtle focus-visible:border-accent focus-visible:outline-none";
+const DECISION: Record<SimulationResult["decision"]["decision"], { label: string; badge: string }> =
+  {
+    allow: { label: "Allowed", badge: "badge badge-success" },
+    deny: { label: "Denied", badge: "badge badge-danger" },
+    require_approval: { label: "Needs approval", badge: "badge badge-warning" },
+  };
 
 export interface SimulatorOptions {
   missions: { id: string; label: string }[];
@@ -59,42 +56,52 @@ function Result({ result }: { result: SimulationResult }) {
     <div
       role="status"
       data-simulation={result.decision.decision}
-      className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-2/50 px-4 py-4"
+      className="card flex min-w-0 flex-col gap-4 p-4"
     >
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <Chip tone={verdict.tone}>{verdict.label}</Chip>
-          <span className="font-mono text-sm break-all text-text">
-            rule {policyLabel(result.decision.ruleId)}
+          <span className={verdict.badge}>{verdict.label}</span>
+          <span className="min-w-0 text-sm break-all text-text">
+            rule <code className="font-mono text-xs">{policyLabel(result.decision.ruleId)}</code>
           </span>
-          <span className="font-mono text-2xs break-all text-text-subtle">
-            in policy {policyLabel(result.decision.policyId)}
+          <span className="min-w-0 text-xs break-all text-text-subtle">
+            in policy <code className="font-mono">{policyLabel(result.decision.policyId)}</code>
           </span>
         </div>
         <p className="text-sm break-words text-text">{policyLabel(result.decision.reason)}</p>
       </div>
-      <dl className="grid grid-cols-1 gap-x-8 gap-y-2.5 sm:grid-cols-2">
-        {[
-          ["Tool checked", result.call.tool],
-          ["Capability", result.call.capability],
-          ["Target host", result.call.host ?? "none"],
-          ["Side effect", result.call.sideEffect ? "yes" : "no"],
-          ["Called by", result.call.caller === "system" ? "the runtime" : "an agent"],
+      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 border-t border-border pt-4 sm:grid-cols-2">
+        {(
           [
-            "Model provider",
-            result.call.provider === null
-              ? "none involved"
-              : `${result.call.provider.id} (${policyLabel(result.call.provider.terms)})`,
-          ],
-          ["Mission grants this capability", result.call.granted ? "yes" : "no"],
-          [
-            "Policy set",
-            result.policies.map((policy) => policyLabel(policy.id)).join(", ") || "none",
-          ],
-        ].map(([label, value]) => (
+            ["Tool checked", result.call.tool, true],
+            ["Capability", result.call.capability, true],
+            ["Target host", result.call.host ?? "none", result.call.host !== null],
+            ["Side effect", result.call.sideEffect ? "yes" : "no", false],
+            ["Called by", result.call.caller === "system" ? "the runtime" : "an agent", false],
+            [
+              "Model provider",
+              result.call.provider === null
+                ? "none involved"
+                : `${result.call.provider.id} (${policyLabel(result.call.provider.terms)})`,
+              false,
+            ],
+            ["Mission grants this capability", result.call.granted ? "yes" : "no", false],
+            [
+              "Policy set",
+              result.policies.map((policy) => policyLabel(policy.id)).join(", ") || "none",
+              result.policies.length > 0,
+            ],
+          ] as const
+        ).map(([label, value, code]) => (
           <div key={label} className="flex min-w-0 flex-col gap-0.5">
-            <dt className={fieldLabel}>{label}</dt>
-            <dd className="font-mono text-sm break-all text-text">{value}</dd>
+            <dt className="text-xs text-text-subtle">{label}</dt>
+            <dd
+              className={
+                code ? "font-mono text-xs break-all text-text" : "text-sm break-words text-text"
+              }
+            >
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
@@ -109,15 +116,19 @@ function Result({ result }: { result: SimulationResult }) {
       )}
       {others.length === 0 ? null : (
         <div className="flex min-w-0 flex-col gap-1.5">
-          <p className={fieldLabel}>Other rules that also matched</p>
+          <p className="text-xs text-text-subtle">Other rules that also matched</p>
           <ul className="flex flex-col gap-1.5">
             {others.map((entry) => (
               <li
                 key={`${entry.policyId}:${entry.ruleId}`}
                 className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm"
               >
-                <Chip tone={DECISION[entry.decision].tone}>{DECISION[entry.decision].label}</Chip>
-                <span className="font-mono break-all text-text">{policyLabel(entry.ruleId)}</span>
+                <span className={DECISION[entry.decision].badge}>
+                  {DECISION[entry.decision].label}
+                </span>
+                <code className="font-mono text-xs break-all text-text">
+                  {policyLabel(entry.ruleId)}
+                </code>
                 <span className="min-w-0 break-words text-text-muted">
                   {policyLabel(entry.reason)}
                 </span>
@@ -126,7 +137,7 @@ function Result({ result }: { result: SimulationResult }) {
           </ul>
         </div>
       )}
-      <p className="text-xs text-text-subtle">
+      <p className="field-hint">
         Computed on the server by the policy engine that checks real tool calls. No model was called
         and nothing was written or sent.
       </p>
@@ -179,17 +190,17 @@ export function PolicySimulator({ options }: { options: SimulatorOptions }) {
         onSubmit={(event) => {
           void submit(event);
         }}
-        className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-surface px-4 py-4 shadow-sm"
+        className="card flex min-w-0 flex-col gap-4 p-4"
       >
-        <div className="grid grid-cols-1 min-w-0 gap-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="flex min-w-0 flex-col gap-1.5">
-            <span className={fieldLabel}>Mission</span>
+            <span className="field-label">Mission</span>
             <select
               value={missionId}
               onChange={(event) => {
                 setMissionId(event.target.value);
               }}
-              className={control}
+              className="field"
             >
               {options.missions.map((mission) => (
                 <option key={mission.id} value={mission.id}>
@@ -199,20 +210,20 @@ export function PolicySimulator({ options }: { options: SimulatorOptions }) {
             </select>
           </label>
           <label className="flex min-w-0 flex-col gap-1.5">
-            <span className={fieldLabel}>How the run starts</span>
+            <span className="field-label">How the run starts</span>
             <select
               value={origin}
               onChange={(event) => {
                 setOrigin(event.target.value === "autopilot" ? "autopilot" : "direct");
               }}
-              className={control}
+              className="field"
             >
               <option value="direct">Started by you</option>
               <option value="autopilot">A step of an Autopilot run</option>
             </select>
           </label>
           <label className="flex min-w-0 flex-col gap-1.5">
-            <span className={fieldLabel}>Capability</span>
+            <span className="field-label">Capability</span>
             <select
               value={capability}
               onChange={(event) => {
@@ -220,7 +231,7 @@ export function PolicySimulator({ options }: { options: SimulatorOptions }) {
                 setCapability(next);
                 if (next !== "") setSideEffect(options.sideEffectCapabilities.includes(next));
               }}
-              className={control}
+              className="field"
             >
               <option value="">Work it out from the tool</option>
               {options.capabilities.map((id) => (
@@ -231,7 +242,7 @@ export function PolicySimulator({ options }: { options: SimulatorOptions }) {
             </select>
           </label>
           <label className="flex min-w-0 flex-col gap-1.5">
-            <span className={fieldLabel}>Tool (optional with a capability)</span>
+            <span className="field-label">Tool (optional with a capability)</span>
             <input
               value={tool}
               maxLength={140}
@@ -242,7 +253,7 @@ export function PolicySimulator({ options }: { options: SimulatorOptions }) {
               onChange={(event) => {
                 setTool(event.target.value);
               }}
-              className={`${control} font-mono`}
+              className="field font-mono"
             />
             <datalist id={`${formId}-tools`}>
               {options.knownTools.map((name) => (
@@ -251,7 +262,7 @@ export function PolicySimulator({ options }: { options: SimulatorOptions }) {
             </datalist>
           </label>
           <label className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-            <span className={fieldLabel}>Target host (optional)</span>
+            <span className="field-label">Target host (optional)</span>
             <input
               value={host}
               maxLength={2048}
@@ -262,46 +273,42 @@ export function PolicySimulator({ options }: { options: SimulatorOptions }) {
               onChange={(event) => {
                 setHost(event.target.value);
               }}
-              className={`${control} font-mono`}
+              className="field font-mono"
             />
           </label>
         </div>
-        <label className="inline-flex items-start gap-3 text-sm text-text">
+        <label className="flex items-start gap-3">
           <input
             type="checkbox"
             checked={sideEffect}
             onChange={(event) => {
               setSideEffect(event.target.checked);
             }}
-            className="mt-1"
+            className={`mt-0.5 ${checkboxClass}`}
           />
-          <span>
-            The call has a side effect
-            <span className="block text-text-muted">
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm text-text">The call has a side effect</span>
+            <span className="field-hint">
               It changes something outside the run: opens a pull request, sends a message, writes
               through a connector.
             </span>
           </span>
         </label>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <button
             type="submit"
             disabled={busy || (capability === "" && tool.trim() === "")}
-            className={primaryButton}
+            className="btn btn-primary"
           >
-            <FlaskConical className="size-3.5" aria-hidden="true" />
             {busy ? "Checking…" : "Run the dry run"}
           </button>
           {capability === "" && tool.trim() === "" ? (
-            <span className="text-sm text-text-subtle">Choose a capability or name a tool.</span>
+            <span className="field-hint">Choose a capability or name a tool.</span>
           ) : null}
         </div>
       </form>
       {errors === null ? null : (
-        <ul
-          role="alert"
-          className="flex flex-col gap-1 rounded-md border border-danger/40 bg-danger-soft/40 px-3 py-2 text-sm text-danger"
-        >
+        <ul role="alert" className={`flex flex-col gap-1 ${callout.danger}`}>
           {errors.map((line) => (
             <li key={line} className="break-words">
               {line}
@@ -313,7 +320,7 @@ export function PolicySimulator({ options }: { options: SimulatorOptions }) {
         errors === null ? (
           <div
             data-empty-state=""
-            className="rounded-xl border border-dashed border-border-strong px-5 py-6 text-sm text-text-muted"
+            className="rounded-lg border border-dashed border-border-strong p-4 text-sm text-text-muted"
           >
             The decision will appear here: allowed, denied or needs approval, with the rule that
             produced it and its reason.

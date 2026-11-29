@@ -8,7 +8,7 @@ import { elapsedMs, formatDuration } from "@/lib/runs/run-view";
 import { cn } from "@/lib/utils";
 
 import { ActivityItemCard } from "./activity-lane";
-import { Chip, Eyebrow } from "./primitives";
+import { Chip, emptyCard, panelMeta, panelTitle } from "./primitives";
 
 function LaneCard({
   lane,
@@ -29,8 +29,8 @@ function LaneCard({
   return (
     <li
       className={cn(
-        "overflow-hidden rounded-lg border bg-surface shadow-sm",
-        running ? "border-accent/40" : "border-border",
+        "card overflow-hidden",
+        running && "border-accent/40",
         fresh && "motion-safe:animate-card-in",
       )}
     >
@@ -39,7 +39,7 @@ function LaneCard({
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className="flex w-full flex-wrap items-center gap-2 px-3 py-2.5 text-left hover:bg-surface-2/60"
+        className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-surface-2/60"
       >
         <ChevronRight
           aria-hidden="true"
@@ -51,7 +51,7 @@ function LaneCard({
         {running ? (
           <span
             aria-hidden="true"
-            className="size-2 shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_var(--accent-soft)] motion-safe:animate-pulse"
+            className="size-2 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
           />
         ) : (
           <span
@@ -65,7 +65,7 @@ function LaneCard({
         <span className="text-sm font-medium text-text">
           {lane.id === RUN_LANE ? "Orchestrator" : (lane.role ?? "agent")}
         </span>
-        <span className="min-w-0 truncate font-mono text-2xs text-text-subtle">
+        <span className="min-w-0 truncate font-mono text-xs text-text-subtle">
           {lane.id === RUN_LANE ? "run" : lane.id}
         </span>
         <span className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -80,23 +80,23 @@ function LaneCard({
               <Chip>{lane.modelRole}</Chip>
             )
           ) : (
-            <Chip tone="accent" className="max-w-48">
+            <Chip className="max-w-48">
               <span className="truncate">{lane.model}</span>
             </Chip>
           )}
-          <span className="font-mono text-2xs text-text-subtle tabular">
+          <span className="text-xs text-text-subtle tabular">
             {lane.items.length} · {formatDuration(elapsedMs(lane.startedAt, lane.endedAt, now))}
           </span>
         </span>
       </button>
       {open ? (
-        <div id={bodyId} className="border-t border-border bg-bg/40 px-2 py-2">
+        <div id={bodyId} className="border-t border-border">
           {lane.items.length === 0 ? (
-            <p className="px-2 py-1.5 text-xs text-text-muted">
+            <p className="px-3 py-2 text-xs text-text-muted">
               {running ? "Spawned. Waiting for its first tool call…" : "No activity recorded."}
             </p>
           ) : (
-            <ol role="log" aria-live="off" className="flex flex-col gap-1.5">
+            <ol role="log" aria-live="off" className="flex flex-col divide-y divide-border">
               {lane.items.map((item) => (
                 <ActivityItemCard
                   key={item.key}
@@ -128,10 +128,10 @@ export function AgentLanes({
   const allClosed = lanes.every((lane) => !(overrides[lane.id] ?? lane.status === "running"));
   return (
     <section aria-labelledby="lanes-heading" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="lanes-heading" className="flex items-baseline gap-2">
-          <Eyebrow>Sub-agents</Eyebrow>
-          <span className="font-mono text-2xs text-text-subtle tabular">
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h2 id="lanes-heading" className={cn(panelTitle, "flex items-baseline gap-2")}>
+          Sub-agents
+          <span className={cn(panelMeta, "font-normal")}>
             {lanes.length} lane{lanes.length === 1 ? "" : "s"}
             {running > 0 ? ` · ${running} running` : ""}
           </span>
@@ -142,17 +142,25 @@ export function AgentLanes({
             onClick={() => {
               setOverrides(Object.fromEntries(lanes.map((lane) => [lane.id, allClosed])));
             }}
-            className="font-mono text-2xs text-text-muted hover:text-text"
+            className="btn btn-ghost btn-xs"
           >
             {allClosed ? "Expand all" : "Collapse all"}
           </button>
         ) : null}
       </div>
       {lanes.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-text-muted">
-          {waiting
-            ? "Each sub-agent gets its own lane here once the plan is approved."
-            : "This run recorded no agent activity."}
+        <div className={emptyCard}>
+          <p>
+            {waiting
+              ? "Each sub-agent gets its own lane here once the plan is approved."
+              : "This run recorded no agent activity."}
+          </p>
+          {waiting ? (
+            <div aria-hidden="true" className="flex flex-col gap-2">
+              <span className="skeleton h-10 rounded-lg" />
+              <span className="skeleton h-10 rounded-lg" />
+            </div>
+          ) : null}
         </div>
       ) : (
         <ol className="flex flex-col gap-2">

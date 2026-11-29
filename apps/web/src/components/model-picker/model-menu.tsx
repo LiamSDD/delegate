@@ -11,7 +11,6 @@ import { ChevronLeft } from "lucide-react";
 import { useId, useState, type SyntheticEvent } from "react";
 
 import { CredentialForm, type SavedCredential } from "@/components/settings/models/credential-form";
-import { inputClass, primaryButton } from "@/components/settings/models/shared";
 import {
   credentialForProvider,
   currentChoice,
@@ -302,12 +301,12 @@ function DialogHeader({
   onBack: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 pb-2">
+    <div className="flex items-center gap-2 pb-3">
       <button
         type="button"
         onClick={onBack}
         aria-label="Back"
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 hover:text-text focus-visible:bg-surface-2 focus-visible:outline-none"
+        className="btn btn-ghost btn-sm btn-icon"
       >
         <ChevronLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
       </button>
@@ -337,7 +336,7 @@ function ModelIdView({
     actions.chooseCatalogue(chosen, trimmed);
   };
   return (
-    <div id={`${id}-dialog`} role="dialog" aria-labelledby={titleId} className="p-1.5">
+    <div id={`${id}-dialog`} role="dialog" aria-labelledby={titleId} className="p-2">
       <DialogHeader
         titleId={titleId}
         title={fixed === null ? "Any model id" : `Any ${fixed.name} model id`}
@@ -346,12 +345,12 @@ function ModelIdView({
       <form onSubmit={submit} className="flex flex-col gap-3">
         {fixed === null ? (
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-provider`} className="text-sm text-text">
+            <label htmlFor={`${id}-provider`} className="field-label">
               Provider
             </label>
             <select
               id={`${id}-provider`}
-              className={inputClass}
+              className="field"
               value={chosen}
               onChange={(event) => {
                 setChosen(event.target.value);
@@ -366,12 +365,12 @@ function ModelIdView({
           </div>
         ) : null}
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-model`} className="text-sm text-text">
+          <label htmlFor={`${id}-model`} className="field-label">
             Model id
           </label>
           <input
             id={`${id}-model`}
-            className={`${inputClass} font-mono`}
+            className="field font-mono"
             value={model}
             required
             maxLength={200}
@@ -383,9 +382,9 @@ function ModelIdView({
               setModel(event.target.value);
             }}
           />
-          <p className="text-xs text-text-muted">{MODELS_COPY.anyModel}</p>
+          <p className="field-hint text-pretty">{MODELS_COPY.anyModel}</p>
         </div>
-        <button type="submit" className={primaryButton} disabled={model.trim() === ""}>
+        <button type="submit" className="btn btn-primary" disabled={model.trim() === ""}>
           Use this model
         </button>
       </form>
@@ -403,7 +402,7 @@ function AddKeyView({
   const titleId = useId();
   const provider = catalogProvider(catalog, providerId);
   return (
-    <div id={`${id}-dialog`} role="dialog" aria-labelledby={titleId} className="p-1.5">
+    <div id={`${id}-dialog`} role="dialog" aria-labelledby={titleId} className="p-2">
       <DialogHeader
         titleId={titleId}
         title={`Add your ${provider.name} key`}

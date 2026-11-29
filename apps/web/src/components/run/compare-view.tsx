@@ -101,15 +101,11 @@ function metricRows(a: RunMetrics, b: RunMetrics): MetricRow[] {
 
 function RunHeading({ side, run }: { side: "A" | "B"; run: RunMetrics }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-        Run {side}
-      </span>
-      <Link
-        href={`/runs/${run.runId}`}
-        className="truncate font-mono text-sm text-text underline decoration-border-strong underline-offset-4 hover:text-accent hover:decoration-accent"
-      >
-        {run.target ?? run.runId.slice(0, 8)} · {run.runId.slice(0, 8)}
+    <div className="card flex min-w-0 flex-col gap-2 p-4">
+      <span className="eyebrow">Run {side}</span>
+      <Link href={`/runs/${run.runId}`} className="link truncate text-sm font-medium">
+        {run.target ?? run.runId.slice(0, 8)} ·{" "}
+        <span className="font-mono text-xs">{run.runId.slice(0, 8)}</span>
       </Link>
       <span className="flex flex-wrap gap-1.5">
         <Chip>{missionLabel(run.missionId)}</Chip>
@@ -124,32 +120,33 @@ function RunHeading({ side, run }: { side: "A" | "B"; run: RunMetrics }) {
 
 function MetricsTable({ a, b }: { a: RunMetrics; b: RunMetrics }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
-      <table className="w-full table-fixed text-left text-sm">
+    <div className="card overflow-x-auto">
+      <table className="table-ui table-fixed">
         <caption className="sr-only">Metrics of run A and run B side by side</caption>
-        <thead className="border-b border-border">
-          <tr className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-            <th scope="col" className="w-[28%] px-3 py-3 font-normal md:px-4">
+        <thead>
+          <tr>
+            <th scope="col" className="w-[28%] px-4">
               Metric
             </th>
-            <th scope="col" className="px-3 py-3 font-normal md:px-4">
+            <th scope="col" className="px-4">
               Run A
             </th>
-            <th scope="col" className="px-3 py-3 font-normal md:px-4">
+            <th scope="col" className="px-4">
               Run B
             </th>
           </tr>
         </thead>
         <tbody>
           {metricRows(a, b).map((row) => (
-            <tr key={row.label} className="border-b border-border align-top last:border-b-0">
-              <th scope="row" className="px-3 py-3 font-normal text-text-muted md:px-4">
+            <tr key={row.label}>
+              <th
+                scope="row"
+                className="h-auto px-4 py-3 text-sm font-normal whitespace-normal text-text-muted"
+              >
                 {row.label}
               </th>
-              <td className="px-3 py-3 font-mono text-xs break-words text-text tabular md:px-4 md:text-sm">
-                {row.a}
-              </td>
-              <td className="px-3 py-3 font-mono text-xs break-words text-text tabular md:px-4 md:text-sm">
+              <td className="px-4 py-3 break-words text-text tabular">{row.a}</td>
+              <td className="px-4 py-3 break-words text-text tabular">
                 <span className="flex flex-wrap items-center gap-1.5">
                   {row.b}
                   {row.delta === null ? null : <Chip tone={row.delta.tone}>{row.delta.text}</Chip>}
@@ -182,7 +179,7 @@ function ClaimText({
   return (
     <p className={cn("text-sm text-pretty", muted === true ? "text-text-muted" : "text-text")}>
       {label === undefined || label === null ? null : (
-        <span className="mr-1.5 font-mono text-2xs text-text-subtle">{label}</span>
+        <span className="mr-1.5 text-xs text-text-subtle">{label}</span>
       )}
       {text}
     </p>
@@ -196,7 +193,7 @@ function ClaimRow({ change }: { change: ClaimChange }) {
       <span className="flex items-center gap-2">
         <Chip tone={style.tone}>{style.label}</Chip>
         {change.kind === "changed" ? (
-          <span className="font-mono text-2xs text-text-subtle">
+          <span className="text-xs text-text-subtle tabular">
             {Math.round(change.similarity * 100)}% similar
           </span>
         ) : null}
@@ -208,11 +205,11 @@ function ClaimRow({ change }: { change: ClaimChange }) {
       {change.kind === "changed" ? (
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           <div className="flex flex-col gap-0.5">
-            <span className="font-mono text-2xs text-text-subtle">A</span>
+            <span className="eyebrow">A</span>
             <ClaimText label={change.a.label} text={change.a.text} muted />
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="font-mono text-2xs text-text-subtle">B</span>
+            <span className="eyebrow">B</span>
             <ClaimText label={change.b.label} text={change.b.text} />
           </div>
         </div>
@@ -227,7 +224,7 @@ function ClaimRow({ change }: { change: ClaimChange }) {
 function ClaimDiff({ changes }: { changes: ClaimChange[] | null }) {
   if (changes === null)
     return (
-      <p className="rounded-lg border border-dashed border-border-strong px-4 py-6 text-sm text-text-muted">
+      <p className="card p-4 text-sm text-text-muted">
         One of the runs has no readable brief or audit, so there are no claims to compare.
       </p>
     );
@@ -249,11 +246,7 @@ function ClaimDiff({ changes }: { changes: ClaimChange[] | null }) {
           const differing = inSection.filter((change) => change.kind !== "unchanged");
           const same = inSection.filter((change) => change.kind === "unchanged");
           return (
-            <section
-              key={section}
-              aria-label={section}
-              className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3"
-            >
+            <section key={section} aria-label={section} className="card flex flex-col gap-3 p-4">
               <h3 className="text-sm font-medium text-text">{section}</h3>
               {differing.length === 0 ? (
                 <p className="text-xs text-text-subtle">No differences in this section.</p>
@@ -266,7 +259,7 @@ function ClaimDiff({ changes }: { changes: ClaimChange[] | null }) {
               )}
               {same.length === 0 ? null : (
                 <details className="group">
-                  <summary className="cursor-pointer font-mono text-2xs text-text-subtle hover:text-text">
+                  <summary className="cursor-pointer text-xs text-text-subtle hover:text-text">
                     {same.length} unchanged claim{same.length === 1 ? "" : "s"}
                   </summary>
                   <ul className="mt-1 flex flex-col gap-1">
@@ -285,11 +278,7 @@ function ClaimDiff({ changes }: { changes: ClaimChange[] | null }) {
 }
 
 export function CompareShell({ children }: { children: ReactNode }) {
-  return (
-    <div className="mx-auto flex w-full max-w-content flex-col gap-8 px-4 pt-10 pb-24 md:px-6 md:pt-16">
-      {children}
-    </div>
-  );
+  return <div className="page flex flex-col gap-8 py-8 sm:py-10">{children}</div>;
 }
 
 export function CompareView({
@@ -306,17 +295,22 @@ export function CompareView({
   return (
     <CompareShell>
       <header className="flex flex-col gap-4">
-        <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">Run compare</p>
-        <h1 className="font-serif text-display-sm tracking-display text-balance">
-          {a.target ?? "Run A"} <span className="text-text-subtle">vs</span> {b.target ?? "Run B"}
-        </h1>
-        <p className="max-w-2xl text-md text-text-muted text-pretty">
+        <div className="flex flex-col gap-2">
+          <p className="eyebrow">Run compare</p>
+          <h1 className="font-serif text-display-sm tracking-display text-balance break-words">
+            {a.target ?? "Run A"} <span className="text-text-subtle">vs</span> {b.target ?? "Run B"}
+          </h1>
+        </div>
+        <p className="max-w-2xl text-base text-pretty text-text-muted">
           Both columns are rebuilt from each run’s event log. Claims are matched within a section:
           identical text is the same claim, the closest remaining pair with at least half of its
           words in common is a change, the rest were added or removed.
         </p>
         {sameMission ? null : (
-          <p role="note" className="text-sm text-warning">
+          <p
+            role="note"
+            className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning"
+          >
             These runs are different missions, so the comparison is only indicative.
           </p>
         )}
@@ -327,7 +321,7 @@ export function CompareView({
       </header>
       <MetricsTable a={a} b={b} />
       <section aria-labelledby="claim-diff" className="flex flex-col gap-3">
-        <h2 id="claim-diff" className="text-lg font-medium">
+        <h2 id="claim-diff" className="font-serif text-xl tracking-heading">
           Claim diff, A → B
         </h2>
         <ClaimDiff changes={claims} />
@@ -347,16 +341,15 @@ export function CompareMessage({
 }) {
   return (
     <CompareShell>
-      <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">{eyebrow}</p>
-      <h1 className="font-serif text-display-sm tracking-display">{title}</h1>
-      <div className="max-w-xl text-md text-text-muted">{children}</div>
-      <div className="flex gap-3">
-        <Link
-          href="/runs"
-          className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent/90"
-        >
-          Your runs
-        </Link>
+      <div className="flex flex-col gap-4">
+        <p className="eyebrow">{eyebrow}</p>
+        <h1 className="font-serif text-display-sm tracking-display">{title}</h1>
+        <div className="max-w-xl text-base text-text-muted">{children}</div>
+        <div className="flex gap-2">
+          <Link href="/runs" className="btn btn-primary">
+            Your runs
+          </Link>
+        </div>
       </div>
     </CompareShell>
   );

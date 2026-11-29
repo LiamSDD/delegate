@@ -2,14 +2,11 @@
 
 import { policyLabel } from "@delegate/policy/display";
 import type { TestRunSummary } from "@delegate/runtime";
-import { ArrowRight, Check, GitPullRequest, ListChecks, Plug, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { actionButton, Chip, Eyebrow, primaryButton } from "@/components/run/primitives";
 import { missionLabel } from "@/lib/m2-contract";
-import { cn } from "@/lib/utils";
 import type {
   InboxItem,
   PlanInboxItem,
@@ -21,12 +18,12 @@ import { useClock } from "./clock";
 import { formatSpan, plural, shortId } from "./format";
 import { postJson, readErrorLines } from "./http";
 import { inboxAction, type InboxDecision, runHref, SHIP_NEEDS_THE_DIFF } from "./inbox-actions";
-import { EmptyState, Fact } from "./section";
+import { EmptyState, Fact, textLink, toneBadge } from "./section";
 
 const KIND = {
-  plan: { label: "Plan", icon: ListChecks },
-  ship: { label: "Ship", icon: GitPullRequest },
-  tool: { label: "Connector tool call", icon: Plug },
+  plan: { label: "Plan" },
+  ship: { label: "Ship" },
+  tool: { label: "Connector tool call" },
 } as const;
 
 const URGENT_MS = 2 * 60_000;
@@ -59,26 +56,26 @@ function PlanDetails({ item }: { item: PlanInboxItem }) {
         Approving here approves exactly these steps. To edit, reorder or switch steps off, open the
         run.
       </p>
-      <ol className="flex flex-col rounded-lg border border-border">
+      <ol className="flex flex-col rounded-md border border-border">
         {item.steps.map((step, index) => (
           <li
             key={step.id}
-            className="flex min-w-0 gap-3 border-b border-border px-3 py-2.5 last:border-b-0"
+            className="flex min-w-0 gap-3 border-b border-border px-3 py-2 last:border-b-0"
           >
-            <span className="w-5 shrink-0 font-mono text-2xs leading-5 text-text-subtle tabular">
+            <span className="w-5 shrink-0 text-xs leading-5 text-text-subtle tabular">
               {index + 1}
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <p className="text-sm break-words text-text">{step.objective}</p>
-              <div className="flex flex-wrap items-center gap-1.5 font-mono text-2xs text-text-subtle">
-                <Chip>{step.role}</Chip>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-subtle">
+                <span className="badge">{step.role}</span>
                 {step.capabilities.map((capability) => (
-                  <Chip key={capability} tone="accent">
+                  <span key={capability} className="badge badge-accent">
                     {capability}
-                  </Chip>
+                  </span>
                 ))}
-                <span className="break-all">
-                  {step.id}
+                <span className="min-w-0 break-all tabular">
+                  <span className="font-mono">{step.id}</span>
                   {step.inputs.length === 0 ? "" : ` · after ${step.inputs.join(", ")}`} ·{" "}
                   {Math.round(step.budgetShare * 100)}% of budget
                 </span>
@@ -105,7 +102,7 @@ function ShipDetails({ item }: { item: ShipInboxItem }) {
       {item.reason === null ? null : (
         <p className="text-sm break-words text-text-muted">{policyLabel(item.reason)}</p>
       )}
-      <dl className="grid grid-cols-1 gap-x-8 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-md border border-border px-3 py-3 sm:grid-cols-2 lg:grid-cols-4">
         <Fact label="Repository">{item.repo}</Fact>
         <Fact label={item.mode === "pull_request" ? "Branch → base" : "Branch"}>
           {item.branch === null
@@ -123,7 +120,7 @@ function ShipDetails({ item }: { item: ShipInboxItem }) {
           {testResult(item.baseline)} → {testResult(item.after)}
         </Fact>
       </dl>
-      <p className="rounded-lg border border-border bg-surface-2/60 px-3 py-2 text-sm text-text-muted">
+      <p className="rounded-md bg-surface-2 px-3 py-2 text-sm text-text-muted">
         This is a summary. {SHIP_NEEDS_THE_DIFF} Rejecting needs no diff, so it is offered here.
       </p>
     </div>
@@ -134,20 +131,22 @@ function ToolDetails({ item }: { item: ToolInboxItem }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <Chip tone="warning">side effects</Chip>
-        {item.capability === null ? null : <Chip tone="accent">{item.capability}</Chip>}
-        {item.policyId === null ? null : (
-          <Chip className="h-auto whitespace-normal break-all">
-            policy {policyLabel(item.policyId)}
-          </Chip>
+        <span className="badge badge-warning">side effects</span>
+        {item.capability === null ? null : (
+          <span className="badge badge-accent">{item.capability}</span>
         )}
-        <Chip>full arguments, exactly as they will be sent</Chip>
+        {item.policyId === null ? null : (
+          <span className="badge h-auto min-w-0 py-0.5 whitespace-normal break-all">
+            policy {policyLabel(item.policyId)}
+          </span>
+        )}
+        <span className="badge">full arguments, exactly as they will be sent</span>
       </div>
-      <p className="font-mono text-2xs break-all text-text-subtle">{item.tool}</p>
+      <p className="font-mono text-xs break-all text-text-muted">{item.tool}</p>
       <pre
         tabIndex={0}
         aria-label={`Full arguments for ${item.action}`}
-        className="max-h-80 overflow-auto rounded-md bg-surface-2 p-3 font-mono text-xs break-all whitespace-pre-wrap text-text"
+        className="max-h-80 overflow-auto rounded-md border border-border bg-surface-2 p-3 font-mono text-xs break-all whitespace-pre-wrap text-text"
       >
         {prettyArguments(item.argsJson)}
       </pre>
@@ -177,7 +176,6 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
   const reject = inboxAction(current, "rejected", reason);
   const busy = submission !== "idle";
   const kind = KIND[item.kind];
-  const Icon = kind.icon;
   const name = item.target ?? shortId(item.runId);
 
   const send = async (decision: InboxDecision) => {
@@ -205,35 +203,30 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
     <li
       data-approval={item.kind}
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-col gap-4 border-b border-border px-4 py-4 last:border-b-0"
+      className="flex min-w-0 flex-col gap-4 border-b border-border p-4 last:border-b-0"
     >
-      <div className="flex min-w-0 flex-wrap items-start gap-3">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
-          <Icon className="size-4" aria-hidden="true" />
-        </span>
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
-          <Eyebrow>
+          <span className="eyebrow">
             {kind.label} approval · {missionLabel(item.mission)}
-          </Eyebrow>
+          </span>
           <h3 id={headingId} className="text-base font-medium break-words text-text">
             {question(item)}
           </h3>
           <p className="text-sm text-text-muted">
             For{" "}
-            <Link
-              href={runHref(item.runId)}
-              className="font-mono break-all text-text underline decoration-border-strong underline-offset-4 hover:text-accent hover:decoration-accent"
-            >
+            <Link href={runHref(item.runId)} className={`${textLink} break-all`}>
               {name}
             </Link>
           </p>
         </div>
-        <Chip
-          tone={current.expired ? "danger" : leftMs <= URGENT_MS ? "warning" : "neutral"}
-          className="shrink-0"
+        <span
+          className={`shrink-0 ${toneBadge(
+            current.expired ? "danger" : leftMs <= URGENT_MS ? "warning" : "neutral",
+          )}`}
         >
           {current.expired ? "Past its deadline" : `${formatSpan(leftMs)} left`}
-        </Chip>
+        </span>
       </div>
 
       {item.kind === "plan" ? <PlanDetails item={item} /> : null}
@@ -243,7 +236,7 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
       {errors === null ? null : (
         <ul
           role="alert"
-          className="flex flex-col gap-1 rounded-md border border-danger/40 bg-danger-soft/40 px-3 py-2 text-xs text-danger"
+          className="flex flex-col gap-1 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
         >
           {errors.map((line) => (
             <li key={line} className="break-words">
@@ -255,8 +248,9 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
 
       {rejecting && reject.via === "request" && submission !== "sent" ? (
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${headingId}-reason`} className="text-xs text-text-muted">
-            Reason (optional, recorded in the run log)
+          <label htmlFor={`${headingId}-reason`} className="field-label">
+            Reason{" "}
+            <span className="font-normal text-text-muted">(optional, recorded in the run log)</span>
           </label>
           <input
             id={`${headingId}-reason`}
@@ -266,7 +260,7 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
             onChange={(event) => {
               setReason(event.target.value);
             }}
-            className="h-8 w-full max-w-xl rounded-md border border-border bg-surface px-2 text-sm text-text focus:border-accent focus:outline-none"
+            className="field max-w-xl"
           />
         </div>
       ) : null}
@@ -289,9 +283,8 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
               onClick={() => {
                 void send("rejected");
               }}
-              className={cn(actionButton, "border-danger/50 text-danger hover:border-danger")}
+              className="btn btn-danger btn-sm"
             >
-              <X className="size-3.5" aria-hidden="true" />
               {submission === "rejecting" ? "Rejecting…" : "Confirm rejection"}
             </button>
             <button
@@ -300,7 +293,7 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
               onClick={() => {
                 setRejecting(false);
               }}
-              className={actionButton}
+              className="btn btn-ghost btn-sm"
             >
               Back
             </button>
@@ -314,9 +307,8 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
                 onClick={() => {
                   void send("approved");
                 }}
-                className={primaryButton}
+                className="btn btn-primary btn-sm"
               >
-                <Check className="size-3.5" aria-hidden="true" />
                 {submission === "approving"
                   ? "Approving…"
                   : item.kind === "plan"
@@ -324,9 +316,8 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
                     : "Approve this call"}
               </button>
             ) : (
-              <Link href={approve.href} className={primaryButton}>
+              <Link href={approve.href} className="btn btn-primary btn-sm">
                 Review the full diff
-                <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             )}
             {reject.via === "request" ? (
@@ -336,7 +327,7 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
                 onClick={() => {
                   setRejecting(true);
                 }}
-                className={actionButton}
+                className="btn btn-secondary btn-sm"
               >
                 Reject
               </button>
@@ -345,11 +336,10 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
         )}
         <Link
           href={runHref(item.runId)}
-          className={cn(actionButton, "sm:ml-auto")}
+          className="btn btn-ghost btn-sm sm:ml-auto"
           aria-label={`Open run ${name}`}
         >
           Open run
-          <ArrowRight className="size-3.5" aria-hidden="true" />
         </Link>
       </div>
     </li>
@@ -378,12 +368,12 @@ export function ApprovalsInbox({
     );
   return (
     <div className="flex flex-col gap-3">
-      <ol className="flex flex-col rounded-xl border border-border bg-surface shadow-sm">
+      <ol className="card flex flex-col">
         {items.map((item) => (
           <Item key={item.approvalRowId} item={item} now={now} />
         ))}
       </ol>
-      <p className="text-sm text-text-subtle">
+      <p className="text-xs text-text-subtle">
         Soonest deadline first. A request nobody answers in time is rejected by the run itself.
         {truncated ? ` Showing the ${String(limit)} most recent requests.` : ""}
       </p>

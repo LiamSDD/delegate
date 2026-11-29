@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Hammer, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -47,21 +47,15 @@ export function BuildItButton({
             setError(result.message);
           });
         }}
-        className={cn(
-          primary ? primaryButton : actionButton,
-          primary && "shadow-[0_0_0_3px_var(--color-accent-soft)]",
-        )}
+        className={primary ? primaryButton : actionButton}
       >
         {pending ? (
           <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-        ) : (
-          <Hammer className="size-3.5" aria-hidden="true" />
-        )}
+        ) : null}
         {label}
-        {primary ? <ArrowRight className="size-3.5" aria-hidden="true" /> : null}
       </button>
       {request === null ? (
-        <span className="font-mono text-2xs text-text-subtle">Not buildable from this audit</span>
+        <span className="text-xs text-text-subtle">Not buildable from this audit</span>
       ) : null}
       {error === null ? null : (
         <span role="alert" className="text-xs text-danger">

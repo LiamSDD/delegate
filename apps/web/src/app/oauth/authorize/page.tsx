@@ -38,25 +38,25 @@ interface ConsentDetailsProps {
 
 function ConsentDetails({ view, redirectUri, params }: ConsentDetailsProps) {
   return (
-    <section className="flex flex-col gap-6">
+    <section className="flex min-w-0 flex-col gap-4">
       {view.unverified === null ? null : (
-        <p className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning">
+        <p className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
           {view.unverified}
         </p>
       )}
-      <dl className="flex flex-col gap-3 rounded-lg border border-border px-4 py-4 text-sm">
-        <div className="flex flex-col gap-1">
-          <dt className="text-text-subtle">App</dt>
-          <dd className="break-all">{view.app}</dd>
+      <dl className="card flex min-w-0 flex-col divide-y divide-border text-sm">
+        <div className="flex min-w-0 flex-col gap-1 px-4 py-3">
+          <dt className="text-xs text-text-subtle">App</dt>
+          <dd className="font-medium break-all text-text">{view.app}</dd>
         </div>
-        <div className="flex flex-col gap-1">
-          <dt className="text-text-subtle">Sends you back to</dt>
-          <dd className="font-mono text-xs break-all">{redirectUri}</dd>
+        <div className="flex min-w-0 flex-col gap-1 px-4 py-3">
+          <dt className="text-xs text-text-subtle">Sends you back to</dt>
+          <dd className="font-mono text-xs break-all text-text">{redirectUri}</dd>
         </div>
-        <div className="flex flex-col gap-1">
-          <dt className="text-text-subtle">It may</dt>
-          <dd>
-            <ul className="flex list-disc flex-col gap-1 pl-5">
+        <div className="flex min-w-0 flex-col gap-1 px-4 py-3">
+          <dt className="text-xs text-text-subtle">It may</dt>
+          <dd className="text-text">
+            <ul className="flex list-disc flex-col gap-1 pl-4">
               {view.scopes.map((line) => (
                 <li key={line}>{line}</li>
               ))}
@@ -64,7 +64,7 @@ function ConsentDetails({ view, redirectUri, params }: ConsentDetailsProps) {
           </dd>
         </div>
       </dl>
-      <p className="text-sm text-text-muted">
+      <p className="text-sm text-text-muted text-pretty">
         {view.reach} Side effects such as connector writes and pull requests still wait for your
         approval here. The access appears under Settings → Connections, where you can revoke it.
       </p>
@@ -80,30 +80,30 @@ export default async function AuthorizePage({ searchParams }: AuthorizePageProps
   const origin = await requestOrigin();
   const check = await checkAuthorizationRequest(params, origin, deps);
   return (
-    <div className="mx-auto flex max-w-prose flex-col gap-8 px-4 pt-16 pb-24 sm:px-6 md:pt-24">
-      <header className="flex flex-col gap-3">
-        <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-          Connect an app
-        </p>
-        <h1 className="font-serif text-display-md tracking-display text-balance break-words">
-          {check.kind === "valid"
-            ? consentView(check.request, origin).heading
-            : "This connection request cannot be used"}
-        </h1>
-      </header>
-      {check.kind === "valid" ? (
-        <ConsentDetails
-          view={consentView(check.request, origin)}
-          redirectUri={check.request.redirectUri}
-          params={params}
-        />
-      ) : (
-        <p className="text-sm text-text-muted">
-          {check.kind === "refused"
-            ? check.message
-            : `${check.message} Go back to the app and start again.`}
-        </p>
-      )}
+    <div className="page py-8 sm:py-16">
+      <div className="mx-auto flex w-full max-w-lg min-w-0 flex-col gap-6">
+        <header className="flex flex-col gap-2">
+          <p className="eyebrow">Connect an app</p>
+          <h1 className="font-serif text-display-sm tracking-display text-balance break-words">
+            {check.kind === "valid"
+              ? consentView(check.request, origin).heading
+              : "This connection request cannot be used"}
+          </h1>
+        </header>
+        {check.kind === "valid" ? (
+          <ConsentDetails
+            view={consentView(check.request, origin)}
+            redirectUri={check.request.redirectUri}
+            params={params}
+          />
+        ) : (
+          <p className="card p-4 text-sm text-text-muted text-pretty">
+            {check.kind === "refused"
+              ? check.message
+              : `${check.message} Go back to the app and start again.`}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

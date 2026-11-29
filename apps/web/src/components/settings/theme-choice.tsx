@@ -30,19 +30,17 @@ function serverSnapshot(): null {
 export function ThemeChoice() {
   const preference = useSyncExternalStore(subscribe, currentPreference, serverSnapshot);
   return (
-    <fieldset className="flex min-w-0 flex-col gap-3">
+    <fieldset className="flex min-w-0 flex-col items-start gap-2">
       <legend className="sr-only">Colour theme</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md border border-border bg-surface p-0.5">
         {CHOICES.map((choice) => {
           const selected = preference === choice.value;
           return (
             <label
               key={choice.value}
               className={cn(
-                "inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm has-focus-visible:ring-2 has-focus-visible:ring-focus",
-                selected
-                  ? "border-border-strong bg-surface text-text shadow-sm"
-                  : "border-border text-text-muted hover:border-border-strong hover:text-text",
+                "inline-flex h-8 cursor-pointer items-center rounded-sm px-3 text-sm font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
+                selected ? "bg-surface-2 text-text" : "text-text-muted hover:text-text",
               )}
             >
               <input
@@ -55,19 +53,12 @@ export function ThemeChoice() {
                 }}
                 className="sr-only"
               />
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "size-2 rounded-full border",
-                  selected ? "border-accent bg-accent" : "border-border-strong",
-                )}
-              />
               {choice.label}
             </label>
           );
         })}
       </div>
-      <p className="text-sm text-text-muted">
+      <p className="field-hint">
         Stored in this browser only. It is not part of your workspace data.
       </p>
     </fieldset>

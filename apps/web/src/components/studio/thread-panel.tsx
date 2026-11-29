@@ -7,17 +7,7 @@ import {
   type Skill,
   type StudioPromptMode,
 } from "@delegate/studio";
-import {
-  ArrowUpRight,
-  Bookmark,
-  Columns2,
-  CornerDownLeft,
-  GitBranch,
-  History,
-  RefreshCw,
-  Target,
-  X,
-} from "lucide-react";
+import { CornerDownLeft, RefreshCw, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
@@ -28,7 +18,6 @@ import { fillSummary, relativeTime } from "@/lib/studio/labels";
 import type { ChangeGate, ThreadEntry, VersionAllowance } from "@/lib/studio/workbench-model";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, Eyebrow } from "../run/primitives";
 import {
   AttachButton,
   AttachmentChips,
@@ -36,6 +25,7 @@ import {
   FilesUsedList,
   useFileDrop,
 } from "./attachments";
+import { badgeClass } from "./notice";
 import {
   MODE_COPY,
   ModeSwitch,
@@ -99,11 +89,11 @@ export function ThreadPanel({
   }, [count]);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3">
+      <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
         <h2 className="sr-only">Requests and versions</h2>
         {onBookmark === undefined || marked.size === 0 ? null : (
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="text-text-muted">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-text-subtle tabular">
               {marked.size} {marked.size === 1 ? "bookmark" : "bookmarks"}
             </span>
             <button
@@ -112,19 +102,13 @@ export function ThreadPanel({
               onClick={() => {
                 setOnlyBookmarks((current) => !current);
               }}
-              className={cn(
-                "inline-flex h-7 items-center gap-1 rounded-md border px-2",
-                onlyBookmarks
-                  ? "border-accent/50 bg-accent-soft text-accent"
-                  : "border-border text-text-muted hover:text-text",
-              )}
+              className="chip"
             >
-              <Bookmark className="size-3" aria-hidden="true" />
               {onlyBookmarks ? "Showing bookmarks" : "Bookmarks only"}
             </button>
           </div>
         )}
-        <ol className="flex flex-col gap-3">
+        <ol className="flex flex-col gap-4">
           {shown.map((entry) => (
             <li key={entry.version.id}>
               <VersionCard
@@ -149,7 +133,7 @@ export function ThreadPanel({
         </ol>
         {live}
       </div>
-      <div className="border-t border-border bg-surface px-3 py-3">{children}</div>
+      <div className="border-t border-border bg-surface p-3">{children}</div>
     </div>
   );
 }
@@ -188,13 +172,13 @@ function VersionCard({
       aria-current={selected ? "true" : undefined}
       className="flex flex-col gap-2"
     >
-      <p className="ml-6 self-end rounded-lg rounded-br-sm bg-surface-2 px-3 py-2 text-sm text-text text-pretty">
+      <p className="ml-8 max-w-full self-end rounded-lg bg-surface-2 px-3 py-2 text-sm break-words text-text text-pretty">
         {version.label}
       </p>
       <div
         className={cn(
-          "flex flex-col gap-2 rounded-lg border bg-surface px-3 py-2.5 transition-colors",
-          selected ? "border-accent shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border",
+          "flex flex-col gap-2 rounded-lg border bg-surface p-3 transition-colors",
+          selected ? "border-accent" : "border-border",
         )}
       >
         <button
@@ -203,52 +187,52 @@ function VersionCard({
             onSelect(version.id);
           }}
           aria-pressed={selected}
-          className="flex items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="flex min-w-0 flex-wrap items-center gap-2 text-left"
         >
-          <span className="font-mono text-sm font-medium tabular">v{version.number}</span>
-          {entry.isHead ? <Chip tone="accent">Current</Chip> : null}
+          <span className="text-sm font-semibold text-text tabular">v{version.number}</span>
+          {entry.isHead ? <span className={badgeClass("accent")}>Current</span> : null}
           {bookmark === null ? null : (
-            <Chip tone="accent">
-              <Bookmark className="size-3 fill-current" aria-hidden="true" />
-              <span className="max-w-32 truncate">{bookmark}</span>
-            </Chip>
+            <span className={cn(badgeClass(), "max-w-40")}>
+              <span className="truncate">{bookmark}</span>
+            </span>
           )}
-          {generation === undefined ? null : <Chip tone={generation.tone}>{generation.label}</Chip>}
+          {generation === undefined ? null : (
+            <span className={badgeClass(generation.tone)}>{generation.label}</span>
+          )}
         </button>
         <div className="flex flex-wrap items-center gap-1.5">
           {entry.badges.slice(1).map((badge) => (
-            <Chip key={badge.key} tone={badge.tone}>
+            <span key={badge.key} className={badgeClass(badge.tone)}>
               {badge.label}
-            </Chip>
+            </span>
           ))}
           {entry.checks === null ? (
-            <Chip>Checks not run</Chip>
+            <span className={badgeClass()}>Checks not run</span>
           ) : (
-            <Chip
-              tone={
+            <span
+              className={badgeClass(
                 entry.checks.tone === "success"
                   ? "success"
                   : entry.checks.tone === "warning"
                     ? "warning"
-                    : "neutral"
-              }
+                    : "neutral",
+              )}
             >
               {entry.checks.text}
-            </Chip>
+            </span>
           )}
         </div>
-        <p className="text-xs text-text-muted">
+        <p className="text-xs text-text-subtle">
           {fillSummary(version.blocks)}
           {entry.parentNumber === null ? "" : ` · from v${String(entry.parentNumber)}`} ·{" "}
           {relativeTime(version.createdAt, now)}
         </p>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
           <Link
             href={entry.runHref}
-            className="inline-flex items-center gap-1 text-text-muted underline-offset-4 hover:text-text hover:underline"
+            className="text-text-muted underline-offset-4 hover:text-text hover:underline"
           >
             Run
-            <ArrowUpRight className="size-3" aria-hidden="true" />
           </Link>
           {entry.parentNumber === null ? null : (
             <button
@@ -256,9 +240,8 @@ function VersionCard({
               onClick={() => {
                 onCompare(version.id);
               }}
-              className="inline-flex items-center gap-1 text-text-muted hover:text-text"
+              className="text-text-muted hover:text-text"
             >
-              <Columns2 className="size-3" aria-hidden="true" />
               Compare with v{entry.parentNumber}
             </button>
           )}
@@ -269,12 +252,8 @@ function VersionCard({
                 if (bookmark === null) setNaming(`Version ${String(version.number)}`);
                 else onBookmark(version.id, null);
               }}
-              className="inline-flex items-center gap-1 text-text-muted hover:text-text"
+              className="text-text-muted hover:text-text"
             >
-              <Bookmark
-                className={cn("size-3", bookmark === null ? "" : "fill-current")}
-                aria-hidden="true"
-              />
               {bookmark === null ? "Bookmark" : "Remove bookmark"}
             </button>
           )}
@@ -285,9 +264,8 @@ function VersionCard({
               onClick={() => {
                 onRestore(version.id);
               }}
-              className="inline-flex items-center gap-1 text-text-muted hover:text-text disabled:opacity-60"
+              className="text-text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <History className="size-3" aria-hidden="true" />
               {restoring ? "Restoring…" : "Restore"}
             </button>
           )}
@@ -295,7 +273,7 @@ function VersionCard({
         <FilesUsedList files={files} />
         {naming === null || onBookmark === undefined ? null : (
           <form
-            className="flex items-center gap-1.5"
+            className="flex items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               const name = naming.trim();
@@ -315,9 +293,9 @@ function VersionCard({
               onKeyDown={(event) => {
                 if (event.key === "Escape") setNaming(null);
               }}
-              className="h-7 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 text-xs outline-none focus:border-accent"
+              className="field h-8 min-w-0 flex-1"
             />
-            <button type="submit" className={cn(actionButton, "h-7 px-2 text-xs")}>
+            <button type="submit" className="btn btn-secondary btn-sm">
               Save
             </button>
             <button
@@ -326,9 +304,9 @@ function VersionCard({
               onClick={() => {
                 setNaming(null);
               }}
-              className="inline-flex size-7 items-center justify-center rounded-md text-text-muted hover:bg-surface-2"
+              className="btn btn-ghost btn-sm btn-icon"
             >
-              <X className="size-3" aria-hidden="true" />
+              <X className="size-4" aria-hidden="true" />
             </button>
           </form>
         )}
@@ -397,11 +375,15 @@ export function ChangeComposer({
     onMode === undefined ? null : <ModeSwitch mode={mode} onMode={onMode} size="sm" />;
   if (gate.block === "version_cap" && building)
     return (
-      <div className="flex flex-col gap-2" role="status">
+      <div className="flex flex-col gap-3" role="status">
         {switcher}
         <p className="text-sm text-text text-pretty">{STUDIO_COPY.versionLimit}</p>
-        <button type="button" className={actionButton} onClick={onBranch} disabled={branching}>
-          <GitBranch className="size-3.5" aria-hidden="true" />
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm self-start"
+          onClick={onBranch}
+          disabled={branching}
+        >
           {branching ? "Branching…" : "Branch into a new project"}
         </button>
       </div>
@@ -416,17 +398,15 @@ export function ChangeComposer({
           if (ready) onSubmit();
         }}
       >
-        <div className="flex items-center justify-between gap-2">
-          <label htmlFor={id}>
-            <Eyebrow>
-              {mode === "chat"
-                ? "Ask about the project"
-                : mode === "plan"
-                  ? "Plan a change"
-                  : "Ask for a change"}
-            </Eyebrow>
+        <div className="flex items-baseline justify-between gap-2">
+          <label htmlFor={id} className="field-label">
+            {mode === "chat"
+              ? "Ask about the project"
+              : mode === "plan"
+                ? "Plan a change"
+                : "Ask for a change"}
           </label>
-          <span className="font-mono text-2xs text-text-subtle tabular">
+          <span className="shrink-0 text-xs text-text-subtle tabular">
             {mode === "chat"
               ? "no version used"
               : `${String(allowance.left)} of ${String(allowance.limit)} versions left`}
@@ -434,8 +414,7 @@ export function ChangeComposer({
         </div>
         {switcher}
         {scope === null ? null : (
-          <span className="inline-flex max-w-full items-center gap-1.5 self-start rounded-md border border-accent/40 bg-accent-soft px-2 py-1 text-xs text-accent">
-            <Target className="size-3 shrink-0" aria-hidden="true" />
+          <span className="inline-flex h-7 max-w-full items-center gap-1.5 self-start rounded-md bg-accent-soft pr-1 pl-2 text-xs text-accent">
             <span className="truncate">
               Scoped to <span className="font-mono">{scope.blockId}</span> on {scope.pageTitle}
             </span>
@@ -443,14 +422,14 @@ export function ChangeComposer({
               type="button"
               onClick={onClearScope}
               aria-label="Remove the block scope"
-              className="-mr-1 inline-flex size-5 items-center justify-center rounded hover:bg-accent/10"
+              className="inline-flex size-5 shrink-0 items-center justify-center rounded-xs transition-colors hover:bg-accent/10"
             >
-              <X className="size-3" aria-hidden="true" />
+              <X className="size-3.5" aria-hidden="true" />
             </button>
           </span>
         )}
         <DropOverlay active={drop.dragging}>
-          <div className="rounded-lg border border-border-strong bg-surface focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)]">
+          <div className="rounded-lg border border-border bg-surface transition-colors focus-within:border-accent">
             <textarea
               id={id}
               ref={inputRef}
@@ -484,10 +463,10 @@ export function ChangeComposer({
                       ? "Add a pricing section, warmer copy, a dark theme… Type / for a skill"
                       : "What should change in this block?"
               }
-              className="block w-full resize-none rounded-t-lg bg-transparent px-3 pt-2 text-sm text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
+              className="block w-full resize-none bg-transparent px-3 pt-3 pb-1 text-sm text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
             />
             <SkillMenu matches={menu.matches} active={menu.active} onPick={menu.pick} />
-            <div className="flex items-center gap-2 px-2 pb-2">
+            <div className="flex items-center gap-1 px-2 pb-2">
               {attachments === undefined ? null : (
                 <AttachButton
                   compact
@@ -497,7 +476,7 @@ export function ChangeComposer({
                 />
               )}
               {models ? (
-                <div className="-ml-1 min-w-0 flex-1">
+                <div className="min-w-0 flex-1">
                   <ModelPicker
                     placement="above"
                     onError={setModelError}
@@ -505,7 +484,7 @@ export function ChangeComposer({
                   />
                 </div>
               ) : (
-                <span id={hintId} className="min-w-0 flex-1 truncate text-2xs text-text-subtle">
+                <span id={hintId} className="min-w-0 flex-1 truncate px-1 text-xs text-text-subtle">
                   {busy
                     ? ATTACHMENT_UI_COPY.waiting
                     : "Enter to send · Shift + Enter for a new line"}
@@ -514,18 +493,13 @@ export function ChangeComposer({
               <button
                 type="submit"
                 aria-disabled={!ready}
-                className={cn(
-                  "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium",
-                  !ready
-                    ? "cursor-not-allowed bg-surface-2 text-text-subtle"
-                    : "bg-accent text-accent-fg hover:bg-accent/90",
-                )}
+                className="btn btn-primary btn-sm ml-auto aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed"
               >
                 {sending ? (
-                  <RefreshCw className="size-3 motion-safe:animate-spin" aria-hidden="true" />
+                  <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
                 ) : null}
                 {MODE_COPY[mode].send}
-                <CornerDownLeft className="size-3" aria-hidden="true" />
+                <CornerDownLeft className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -538,7 +512,7 @@ export function ChangeComposer({
           />
         )}
         {models ? (
-          <p id={hintId} className="text-2xs text-text-subtle">
+          <p id={hintId} className="text-xs text-text-subtle">
             {busy ? ATTACHMENT_UI_COPY.waiting : "Enter to send · Shift + Enter for a new line"}
           </p>
         ) : null}

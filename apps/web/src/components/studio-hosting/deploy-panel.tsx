@@ -10,13 +10,12 @@ import {
   type PreviewState,
   type ProjectHosting,
 } from "@delegate/studio";
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 
 import { hostingClient, isActiveDeploy, type HostingResult } from "@/lib/studio/hosting-client";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, primaryButton, type Tone } from "../run/primitives";
 import { ConnectedAccount, ConnectVercelForm } from "./connect-vercel";
 import { HostPanel } from "./host-panel";
 
@@ -58,29 +57,29 @@ export const DEPLOY_PANEL_COPY = {
   advanced: "Advanced: deploy to your own Vercel",
 } as const;
 
-const STATUS_TONE: Record<string, Tone> = {
-  uploading: "accent",
-  building: "accent",
-  starting: "accent",
-  ready: "success",
-  running: "success",
-  valid: "success",
-  failed: "danger",
-  misconfigured: "warning",
-  pending: "warning",
-  canceled: "neutral",
-  stopped: "neutral",
-  live: "success",
-  deploying: "accent",
-  suspended: "danger",
-  claimed: "neutral",
-  blocked: "danger",
+const STATUS_BADGE: Record<string, string> = {
+  uploading: "badge-accent",
+  building: "badge-accent",
+  starting: "badge-accent",
+  ready: "badge-success",
+  running: "badge-success",
+  valid: "badge-success",
+  failed: "badge-danger",
+  misconfigured: "badge-warning",
+  pending: "badge-warning",
+  canceled: "",
+  stopped: "",
+  live: "badge-success",
+  deploying: "badge-accent",
+  suspended: "badge-danger",
+  claimed: "",
+  blocked: "badge-danger",
 };
 
 const POLL_MS = 3_000;
 
 export function StatusChip({ status }: { status: string }) {
-  return <Chip tone={STATUS_TONE[status] ?? "neutral"}>{status}</Chip>;
+  return <span className={cn("badge", STATUS_BADGE[status])}>{status}</span>;
 }
 
 export function Section({
@@ -93,9 +92,9 @@ export function Section({
   aside?: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-2 border-b border-border pb-4 last:border-b-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-text">{title}</h3>
+    <section className="flex min-w-0 flex-col gap-3 border-b border-border pb-4 last:border-b-0 last:pb-0">
+      <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-medium text-text">{title}</h3>
         {aside}
       </div>
       {children}
@@ -106,9 +105,32 @@ export function Section({
 export function Problem({ message }: { message: string | null }) {
   if (message === null) return null;
   return (
-    <p role="alert" className="text-sm text-danger">
+    <p
+      role="alert"
+      className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+    >
       {message}
     </p>
+  );
+}
+
+export function CodeLine({ children, copy }: { children: React.ReactNode; copy?: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
+      <div className="min-w-0 flex-1 truncate py-0.5 font-mono text-xs text-text">{children}</div>
+      {copy === undefined ? null : <CopyButton value={copy} />}
+    </div>
+  );
+}
+
+export function PanelSkeleton({ label }: { label: string }) {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-3">
+      <p className="sr-only">{label}</p>
+      <div className="skeleton h-5 w-28" />
+      <div className="skeleton h-4 w-3/4" />
+      <div className="skeleton h-9 w-40" />
+    </div>
   );
 }
 
@@ -116,7 +138,7 @@ export function LogView({ lines, label }: { lines: readonly LogLine[]; label: st
   return (
     <pre
       aria-label={label}
-      className="max-h-64 overflow-auto rounded-md border border-border bg-surface-2 p-2 font-mono text-2xs leading-relaxed text-text-muted"
+      className="max-h-64 overflow-auto rounded-md border border-border bg-surface-2 p-3 font-mono text-2xs text-text-muted"
     >
       {lines.length === 0
         ? DEPLOY_PANEL_COPY.noLogs
@@ -140,7 +162,7 @@ export function CopyButton({ value }: { value: string }) {
   return (
     <button
       type="button"
-      className={cn(actionButton, "h-7 px-2")}
+      className="btn btn-ghost btn-xs"
       aria-label={`${DEPLOY_PANEL_COPY.copy} ${value}`}
       onClick={() => {
         void navigator.clipboard.writeText(value).then(() => {
@@ -151,11 +173,7 @@ export function CopyButton({ value }: { value: string }) {
         });
       }}
     >
-      {copied ? (
-        <Check aria-hidden className="size-3.5" />
-      ) : (
-        <Copy aria-hidden className="size-3.5" />
-      )}
+      {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
       <span className="sr-only sm:not-sr-only">
         {copied ? DEPLOY_PANEL_COPY.copied : DEPLOY_PANEL_COPY.copy}
       </span>
@@ -195,18 +213,13 @@ function PreviewSection({ tier, projectId }: { tier: HostingTier; projectId: str
       title={DEPLOY_PANEL_COPY.preview}
       aside={status === null ? null : <StatusChip status={status} />}
     >
-      <p className="text-2xs text-text-subtle">{HOSTING_COPY.previewLimits}</p>
+      <p className="field-hint">{HOSTING_COPY.previewLimits}</p>
       {previewUrl !== null && status === "running" ? (
         <p className="text-sm">
-          <a
-            href={previewUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-text underline underline-offset-4"
-          >
-            {DEPLOY_PANEL_COPY.openPreview} <ExternalLink aria-hidden className="size-3.5" />
+          <a href={previewUrl} target="_blank" rel="noopener noreferrer" className="link">
+            {DEPLOY_PANEL_COPY.openPreview}
           </a>{" "}
-          <span className="text-2xs text-text-subtle">
+          <span className="field-hint">
             {HOSTING_COPY.previewPublic} Stops at{" "}
             {expiresAt === null ? null : new Date(expiresAt).toLocaleTimeString()}.
           </span>
@@ -218,7 +231,7 @@ function PreviewSection({ tier, projectId }: { tier: HostingTier; projectId: str
         {live ? (
           <button
             type="button"
-            className={actionButton}
+            className="btn btn-secondary btn-sm"
             disabled={busy}
             onClick={() => {
               setBusy(true);
@@ -234,7 +247,7 @@ function PreviewSection({ tier, projectId }: { tier: HostingTier; projectId: str
         ) : (
           <button
             type="button"
-            className={primaryButton}
+            className="btn btn-secondary btn-sm"
             disabled={busy}
             onClick={() => {
               setBusy(true);
@@ -289,19 +302,15 @@ function DeployLogs({
   useEffect(load, [load]);
   usePoll(kind === "build" && isActiveDeploy(current), load);
   return (
-    <div className="flex flex-col gap-2">
-      <div role="tablist" aria-label={DEPLOY_PANEL_COPY.logs} className="flex gap-1">
+    <div className="flex min-w-0 flex-col gap-2">
+      <div role="tablist" aria-label={DEPLOY_PANEL_COPY.logs} className="flex items-center gap-1">
         {(["build", "runtime"] as const).map((entry) => (
           <button
             key={entry}
             type="button"
             role="tab"
             aria-selected={kind === entry}
-            className={cn(
-              actionButton,
-              "h-7 px-2 text-xs",
-              kind === entry && "border-border-strong bg-surface-2",
-            )}
+            className="tab"
             onClick={() => {
               setLines([]);
               setKind(entry);
@@ -311,14 +320,12 @@ function DeployLogs({
           </button>
         ))}
         {kind === "runtime" ? (
-          <button type="button" className={cn(actionButton, "h-7 px-2 text-xs")} onClick={load}>
+          <button type="button" className="btn btn-ghost btn-sm ml-auto" onClick={load}>
             {DEPLOY_PANEL_COPY.recheck}
           </button>
         ) : null}
       </div>
-      {kind === "runtime" ? (
-        <p className="text-2xs text-text-subtle">{HOSTING_COPY.runtimeLogs}</p>
-      ) : null}
+      {kind === "runtime" ? <p className="field-hint">{HOSTING_COPY.runtimeLogs}</p> : null}
       <Problem message={error} />
       <LogView
         lines={lines}
@@ -338,20 +345,20 @@ function DomainRow({
   busy: boolean;
 }) {
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-border p-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="min-w-0 truncate font-mono text-sm text-text">{domain.name}</span>
+    <li className="card flex min-w-0 flex-col gap-3 p-3">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <span className="min-w-0 truncate font-mono text-xs text-text">{domain.name}</span>
         <StatusChip status={domain.status} />
       </div>
       {domain.records.length === 0 ? null : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[28rem] text-left text-2xs">
-            <thead className="text-text-subtle">
+        <div className="overflow-x-auto rounded-md border border-border bg-surface-2">
+          <table className="table-ui">
+            <thead>
               <tr>
-                <th className="py-1 pr-2 font-medium">Type</th>
-                <th className="py-1 pr-2 font-medium">Name</th>
-                <th className="py-1 pr-2 font-medium">Value</th>
-                <th className="py-1 font-medium">
+                <th>Type</th>
+                <th>Name</th>
+                <th>Value</th>
+                <th>
                   <span className="sr-only">{DEPLOY_PANEL_COPY.copy}</span>
                 </th>
               </tr>
@@ -360,12 +367,12 @@ function DomainRow({
               {domain.records.map((record) => (
                 <tr
                   key={`${record.type}-${record.name}-${record.value}`}
-                  className="border-t border-border align-middle"
+                  className="font-mono text-xs text-text"
                 >
-                  <td className="py-1 pr-2 font-mono text-text">{record.type}</td>
-                  <td className="py-1 pr-2 font-mono break-all text-text">{record.name}</td>
-                  <td className="py-1 pr-2 font-mono break-all text-text">{record.value}</td>
-                  <td className="py-1">
+                  <td className="py-1.5 align-middle whitespace-nowrap">{record.type}</td>
+                  <td className="py-1.5 align-middle break-all">{record.name}</td>
+                  <td className="py-1.5 align-middle break-all">{record.value}</td>
+                  <td className="w-0 py-1 pr-1 pl-0 align-middle">
                     <CopyButton value={record.value} />
                   </td>
                 </tr>
@@ -377,7 +384,7 @@ function DomainRow({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className={cn(actionButton, "h-7 px-2 text-xs")}
+          className="btn btn-secondary btn-sm"
           disabled={busy}
           onClick={() => {
             onAction("verify");
@@ -387,7 +394,7 @@ function DomainRow({
         </button>
         <button
           type="button"
-          className={cn(actionButton, "h-7 px-2 text-xs")}
+          className="btn btn-danger-ghost btn-sm"
           disabled={busy}
           onClick={() => {
             onAction("remove");
@@ -453,17 +460,19 @@ export function DomainsSection({
   return (
     <Section title={DEPLOY_PANEL_COPY.domains}>
       {defaultUrl === null ? null : (
-        <p className="text-sm text-text-muted">
-          {DEPLOY_PANEL_COPY.defaultUrl}:{" "}
-          <a
-            href={defaultUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-mono text-text underline underline-offset-4"
-          >
-            {defaultUrl.replace(/^https:\/\//, "")}
-          </a>
-        </p>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="text-xs text-text-muted">{DEPLOY_PANEL_COPY.defaultUrl}:</p>
+          <CodeLine copy={defaultUrl}>
+            <a
+              href={defaultUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-4 hover:underline"
+            >
+              {defaultUrl.replace(/^https:\/\//, "")}
+            </a>
+          </CodeLine>
+        </div>
       )}
       <form
         className="flex flex-col gap-2 sm:flex-row sm:items-end"
@@ -477,8 +486,8 @@ export function DomainsSection({
           });
         }}
       >
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <label htmlFor={id} className="text-xs text-text-muted">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <label htmlFor={id} className="field-label">
             {DEPLOY_PANEL_COPY.domainLabel}
           </label>
           <input
@@ -488,16 +497,20 @@ export function DomainsSection({
             onChange={(event) => {
               setName(event.target.value);
             }}
-            className="h-8 w-full min-w-0 rounded-md border border-border bg-surface px-2 font-mono text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="field font-mono"
           />
         </div>
-        <button type="submit" className={actionButton} disabled={busy || name.trim() === ""}>
+        <button
+          type="submit"
+          className="btn btn-secondary self-start sm:self-auto"
+          disabled={busy || name.trim() === ""}
+        >
           {DEPLOY_PANEL_COPY.addDomain}
         </button>
       </form>
       <Problem message={error} />
       {list === null ? null : list.domains.length === 0 ? (
-        <p className="text-sm text-text-muted">{DEPLOY_PANEL_COPY.noDomains}</p>
+        <p className="text-sm text-text-subtle">{DEPLOY_PANEL_COPY.noDomains}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {list.domains.map((domain) => (
@@ -557,43 +570,37 @@ function HistorySection({
     <Section title={DEPLOY_PANEL_COPY.history}>
       <Problem message={error} />
       {deploys.length === 0 ? (
-        <p className="text-sm text-text-muted">{DEPLOY_PANEL_COPY.noHistory}</p>
+        <p className="text-sm text-text-subtle">{DEPLOY_PANEL_COPY.noHistory}</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[30rem] text-left text-xs">
-            <thead className="text-text-subtle">
+        <div className="overflow-x-auto rounded-md border border-border">
+          <table className="table-ui min-w-[30rem]">
+            <thead>
               <tr>
-                <th className="py-1 pr-2 font-medium">Version</th>
-                <th className="py-1 pr-2 font-medium">Status</th>
-                <th className="py-1 pr-2 font-medium">Address</th>
-                <th className="py-1 pr-2 font-medium">When</th>
-                <th className="py-1 font-medium">
+                <th>Version</th>
+                <th>Status</th>
+                <th>Address</th>
+                <th>When</th>
+                <th>
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
             <tbody>
               {deploys.map((deploy) => (
-                <tr
-                  key={deploy.id}
-                  className={cn(
-                    "border-t border-border align-top",
-                    open === deploy.id && "bg-surface-2",
-                  )}
-                >
-                  <td className="py-1.5 pr-2 tabular text-text">
+                <tr key={deploy.id} className={cn(open === deploy.id && "bg-surface-2")}>
+                  <td className="tabular text-text">
                     v{deploy.versionNumber}
                     <span className="block text-2xs text-text-subtle">{deploy.trigger}</span>
                   </td>
-                  <td className="py-1.5 pr-2">
+                  <td>
                     <StatusChip status={deploy.status} />
                     {deploy.error === null ? null : (
-                      <span className="mt-1 block max-w-[16rem] text-2xs text-danger">
+                      <span className="mt-1 block max-w-64 text-2xs text-danger">
                         {deploy.error}
                       </span>
                     )}
                   </td>
-                  <td className="py-1.5 pr-2">
+                  <td>
                     {deploy.url === null ? (
                       <span className="text-text-subtle">–</span>
                     ) : (
@@ -601,20 +608,20 @@ function HistorySection({
                         href={deploy.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-mono break-all text-text underline underline-offset-4"
+                        className="font-mono text-xs break-all text-text underline-offset-4 hover:underline"
                       >
                         {deploy.url.replace(/^https:\/\//, "")}
                       </a>
                     )}
                   </td>
-                  <td className="py-1.5 pr-2 whitespace-nowrap text-text-muted">
+                  <td className="text-xs whitespace-nowrap text-text-muted tabular">
                     {new Date(deploy.createdAt).toLocaleString()}
                   </td>
-                  <td className="py-1.5">
-                    <div className="flex flex-wrap gap-1">
+                  <td>
+                    <div className="flex flex-wrap justify-end gap-1">
                       <button
                         type="button"
-                        className={cn(actionButton, "h-7 px-2 text-xs")}
+                        className="btn btn-ghost btn-xs"
                         onClick={() => {
                           setOpen(deploy.id);
                         }}
@@ -624,7 +631,7 @@ function HistorySection({
                       {deploy.deploymentId === null ? null : (
                         <button
                           type="button"
-                          className={cn(actionButton, "h-7 px-2 text-xs")}
+                          className="btn btn-secondary btn-xs"
                           disabled={busy}
                           onClick={() => {
                             act("redeploy", deploy);
@@ -636,7 +643,7 @@ function HistorySection({
                       {deploy.status === "ready" && deploy.deploymentId !== liveId ? (
                         <button
                           type="button"
-                          className={cn(actionButton, "h-7 px-2 text-xs")}
+                          className="btn btn-secondary btn-xs"
                           disabled={busy}
                           onClick={() => {
                             act("rollback", deploy);
@@ -654,7 +661,7 @@ function HistorySection({
         </div>
       )}
       {deploys.some((deploy) => deploy.status === "ready") ? (
-        <p className="text-2xs text-text-subtle">{HOSTING_COPY.rollbackNote}</p>
+        <p className="field-hint">{HOSTING_COPY.rollbackNote}</p>
       ) : null}
       {selected === null ? null : (
         <DeployLogs key={selected.id} tier={tier} projectId={projectId} deploy={selected} />
@@ -665,11 +672,11 @@ function HistorySection({
 
 function AdvancedHosting({ open, children }: { open: boolean; children: React.ReactNode }) {
   return (
-    <details className="group flex flex-col gap-4" open={open}>
-      <summary className="cursor-pointer text-sm font-semibold text-text">
+    <details className="group" open={open}>
+      <summary className="cursor-pointer rounded-md text-sm font-medium text-text-muted transition-colors hover:text-text">
         {DEPLOY_PANEL_COPY.advanced}
       </summary>
-      <div className="mt-3 flex flex-col gap-4">{children}</div>
+      <div className="mt-4 flex flex-col gap-4">{children}</div>
     </details>
   );
 }
@@ -698,7 +705,7 @@ export function DeployPanel({
   usePoll(state?.deploys.some(isActiveDeploy) === true, load);
   if (state === null)
     return error === null ? (
-      <p className="text-sm text-text-muted">{DEPLOY_PANEL_COPY.loading}</p>
+      <PanelSkeleton label={DEPLOY_PANEL_COPY.loading} />
     ) : (
       <Problem message={error} />
     );
@@ -707,7 +714,7 @@ export function DeployPanel({
   const head = state.head;
   const linked = state.target !== null && state.target.providerProjectId !== null;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       {hostedApps ? <HostPanel tier={tier} projectId={projectId} /> : null}
       {state.previewKind === "sandbox" ? (
         <PreviewSection tier={tier} projectId={projectId} />
@@ -738,7 +745,7 @@ export function DeployPanel({
                     role="switch"
                     checked={state.target?.autoDeploy === true}
                     disabled={busy}
-                    className="size-4 accent-[var(--color-accent)]"
+                    className="size-4 accent-accent"
                     onChange={(event) => {
                       setBusy(true);
                       void hostingClient
@@ -754,7 +761,7 @@ export function DeployPanel({
                 </label>
               }
             >
-              <p className="text-2xs text-text-subtle">{HOSTING_COPY.autoDeploy}</p>
+              <p className="field-hint">{HOSTING_COPY.autoDeploy}</p>
               {head === null ? (
                 <p className="text-sm text-text-muted">{DEPLOY_PANEL_COPY.noHead}</p>
               ) : !head.approved ? (
@@ -762,7 +769,7 @@ export function DeployPanel({
               ) : null}
               <button
                 type="button"
-                className={cn(primaryButton, "self-start")}
+                className="btn btn-primary btn-sm self-start"
                 disabled={busy || !(head?.approved ?? false)}
                 onClick={() => {
                   if (head === null) return;
@@ -780,20 +787,23 @@ export function DeployPanel({
                   : DEPLOY_PANEL_COPY.deployVersion(head?.number ?? 0)}
               </button>
               <Problem message={error} />
-              <div className="flex flex-col gap-1">
-                <h4 className="text-xs font-medium text-text-muted">{DEPLOY_PANEL_COPY.env}</h4>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <h4 className="text-xs font-medium text-text">{DEPLOY_PANEL_COPY.env}</h4>
                 {state.envNames.length === 0 ? (
-                  <p className="text-2xs text-text-subtle">{DEPLOY_PANEL_COPY.noEnv}</p>
+                  <p className="text-xs text-text-subtle">{DEPLOY_PANEL_COPY.noEnv}</p>
                 ) : (
-                  <ul className="flex flex-wrap gap-1">
+                  <ul className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface-2">
                     {state.envNames.map((name) => (
-                      <li key={name}>
-                        <Chip>{name}</Chip>
+                      <li
+                        key={name}
+                        className="min-w-0 px-3 py-1.5 font-mono text-xs break-all text-text"
+                      >
+                        {name}
                       </li>
                     ))}
                   </ul>
                 )}
-                <p className="text-2xs text-text-subtle">{HOSTING_COPY.envNote}</p>
+                <p className="field-hint">{HOSTING_COPY.envNote}</p>
               </div>
             </Section>
             <HistorySection

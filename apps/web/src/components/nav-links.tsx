@@ -6,9 +6,9 @@ import { usePathname } from "next/navigation";
 import { NAV_ITEMS } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-const INDICATOR = {
-  header: "after:-bottom-[13px]",
-  row: "after:-bottom-[6px]",
+const PLACEMENT = {
+  header: "gap-0.5",
+  row: "gap-0.5",
 } as const;
 
 export function NavLinks({
@@ -17,26 +17,20 @@ export function NavLinks({
   items = NAV_ITEMS,
 }: {
   className?: string;
-  placement?: keyof typeof INDICATOR;
+  placement?: keyof typeof PLACEMENT;
   items?: readonly { href: string; label: string }[];
 }) {
   const pathname = usePathname();
   return (
-    <ul className={cn("flex items-center gap-1", className)}>
+    <ul className={cn("flex items-center", PLACEMENT[placement], className)}>
       {items.map((item) => {
         const current = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
-          <li key={item.href}>
+          <li key={item.href} className="shrink-0">
             <Link
               href={item.href}
               aria-current={current ? "page" : undefined}
-              className={cn(
-                "relative inline-flex h-8 items-center rounded-md px-2.5 text-sm text-text-muted transition-colors hover:text-text",
-                current && [
-                  "text-text after:absolute after:inset-x-2.5 after:h-px after:bg-text",
-                  INDICATOR[placement],
-                ],
-              )}
+              className="tab font-normal"
             >
               {item.label}
             </Link>

@@ -5,21 +5,17 @@ import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <span className={cn("font-mono text-2xs tracking-label text-text-subtle uppercase", className)}>
-      {children}
-    </span>
-  );
+  return <span className={cn("eyebrow", className)}>{children}</span>;
 }
 
 export type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
 
 const TONES: Record<Tone, string> = {
-  neutral: "border-border bg-surface-2 text-text-muted",
-  accent: "border-transparent bg-accent-soft text-accent",
-  success: "border-transparent bg-success-soft text-success",
-  warning: "border-transparent bg-warning-soft text-warning",
-  danger: "border-transparent bg-danger-soft text-danger",
+  neutral: "",
+  accent: "badge-accent",
+  success: "badge-success",
+  warning: "badge-warning",
+  danger: "badge-danger",
 };
 
 export function Chip({
@@ -31,17 +27,7 @@ export function Chip({
   children: ReactNode;
   className?: string;
 }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-5 max-w-full items-center gap-1 rounded-sm border px-1.5 font-mono text-2xs whitespace-nowrap tabular",
-        TONES[tone],
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
+  return <span className={cn("badge max-w-full", TONES[tone], className)}>{children}</span>;
 }
 
 export function useNow(active: boolean, intervalMs = 1000): number {
@@ -58,8 +44,27 @@ export function useNow(active: boolean, intervalMs = 1000): number {
   return now;
 }
 
-export const actionButton =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-3 text-sm font-medium text-text shadow-sm transition-colors hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-60";
+export const actionButton = "btn btn-secondary btn-sm";
 
-export const primaryButton =
-  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-sm font-medium text-accent-fg transition-colors hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-60";
+export const primaryButton = "btn btn-primary btn-sm";
+
+export const panelTitle = "text-sm font-medium text-text";
+
+export const panelMeta = "text-xs text-text-subtle tabular";
+
+export const emptyCard = "card flex flex-col gap-3 p-4 text-sm text-text-muted";
+
+export const errorCard =
+  "flex flex-col gap-2 rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm";
+
+export function LiveDot({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "size-1.5 shrink-0 rounded-full bg-current motion-safe:animate-pulse",
+        className,
+      )}
+    />
+  );
+}

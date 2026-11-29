@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, GitPullRequest, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -56,19 +56,14 @@ export function ShipItButton({
             );
           });
         }}
-        className={cn(primary ? primaryButton : actionButton)}
+        className={primary ? primaryButton : actionButton}
       >
         {pending ? (
           <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-        ) : (
-          <GitPullRequest className="size-3.5" aria-hidden="true" />
-        )}
+        ) : null}
         {pending ? "Starting…" : "Ship it"}
-        {primary && !pending ? <ArrowRight className="size-3.5" aria-hidden="true" /> : null}
       </button>
-      {disabled ? (
-        <span className="font-mono text-2xs text-text-subtle">{disabledLabel}</span>
-      ) : null}
+      {disabled ? <span className="text-xs text-text-subtle">{disabledLabel}</span> : null}
       {error === null ? null : (
         <span id={errorId} role="alert" className="text-xs text-danger">
           {error}

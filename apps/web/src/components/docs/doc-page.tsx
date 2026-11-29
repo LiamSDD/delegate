@@ -39,16 +39,16 @@ function PagerLink({ entry, direction }: { entry: DocEntry; direction: "previous
     <Link
       href={entry.route}
       rel={next ? "next" : "prev"}
-      className={`group flex flex-col gap-1 rounded-lg border border-border px-4 py-3 transition-colors hover:border-border-strong ${
+      className={`group card card-interactive flex flex-col gap-1 px-4 py-3 ${
         next ? "items-end text-right sm:col-start-2" : "items-start"
       }`}
     >
-      <span className="inline-flex items-center gap-1.5 font-mono text-2xs tracking-label text-text-subtle uppercase">
+      <span className="eyebrow inline-flex items-center gap-1.5">
         {next ? null : <ArrowLeft className="size-3" strokeWidth={1.5} aria-hidden="true" />}
         {next ? "Next" : "Previous"}
         {next ? <ArrowRight className="size-3" strokeWidth={1.5} aria-hidden="true" /> : null}
       </span>
-      <span className="text-sm font-medium text-text group-hover:text-accent">
+      <span className="text-sm font-medium text-text transition-colors group-hover:text-accent">
         {entry.adr === null ? entry.label : `ADR ${entry.adr.number}: ${entry.adr.title}`}
       </span>
     </Link>
@@ -67,25 +67,20 @@ export function DocPage({ doc, registry }: { doc: LoadedDoc; registry: DocsRegis
     if (isLiveDirective(name)) directives[name] = renderDirective(name, registry, entry.source);
 
   return (
-    <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_13.5rem] xl:gap-12">
-      <article className="min-w-0 max-w-[45rem]">
-        <header className="flex flex-col gap-4">
-          <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">
-            {kicker(entry)}
-          </p>
+    <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_13rem] xl:gap-12">
+      <article className="min-w-0 max-w-prose">
+        <header className="flex flex-col gap-2">
+          <p className="eyebrow">{kicker(entry)}</p>
           <h1
             id={markdown.titleId ?? undefined}
-            className={`font-serif text-display-sm tracking-display text-balance text-text sm:text-display-md ${HEADING_SCROLL_MARGIN}`}
+            className={`font-serif text-display-sm tracking-display text-balance text-text ${HEADING_SCROLL_MARGIN}`}
           >
             {doc.title}
           </h1>
         </header>
         {hasToc ? (
-          <details
-            data-print="hide"
-            className="group mt-6 rounded-lg border border-border bg-surface xl:hidden"
-          >
-            <summary className="flex h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 text-sm text-text [&::-webkit-details-marker]:hidden">
+          <details data-print="hide" className="group card mt-6 xl:hidden">
+            <summary className="flex h-9 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 text-sm font-medium text-text [&::-webkit-details-marker]:hidden">
               On this page
               <ChevronDown
                 className="size-4 text-text-subtle transition-transform group-open:rotate-180"
@@ -93,12 +88,12 @@ export function DocPage({ doc, registry }: { doc: LoadedDoc; registry: DocsRegis
                 aria-hidden="true"
               />
             </summary>
-            <ul className="border-t border-border px-4 py-2.5">
+            <ul className="border-t border-border px-4 py-2">
               {toc.map((heading) => (
                 <li key={heading.id}>
                   <a
                     href={`#${encodeURIComponent(heading.id)}`}
-                    className={`block py-1 text-sm text-text-muted hover:text-text ${
+                    className={`block py-1 text-sm text-text-muted transition-colors hover:text-text ${
                       heading.depth > 2 ? "pl-4" : ""
                     }`}
                   >
@@ -117,7 +112,7 @@ export function DocPage({ doc, registry }: { doc: LoadedDoc; registry: DocsRegis
             directives={directives}
           />
         </div>
-        <footer className="mt-14 flex flex-col gap-6 border-t border-border pt-5">
+        <footer className="mt-12 flex flex-col gap-4 border-t border-border pt-6">
           <p className="font-mono text-2xs text-text-subtle [overflow-wrap:anywhere]">
             <span className="sr-only">Source file: </span>
             {entry.source}
@@ -137,7 +132,7 @@ export function DocPage({ doc, registry }: { doc: LoadedDoc; registry: DocsRegis
       {hasToc ? (
         <aside
           data-print="hide"
-          className="sticky top-[var(--docs-top)] hidden max-h-[calc(100dvh-var(--docs-top))] self-start overflow-y-auto overscroll-contain pt-2 pb-10 xl:block"
+          className="sticky top-[var(--docs-top)] hidden max-h-[calc(100dvh-var(--docs-top))] self-start overflow-y-auto overscroll-contain pt-1 pb-8 xl:block"
         >
           <DocsToc headings={toc} />
         </aside>

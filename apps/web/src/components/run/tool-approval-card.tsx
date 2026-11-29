@@ -2,7 +2,6 @@
 
 import { policyLabel } from "@delegate/policy/display";
 import type { RunEvent } from "@delegate/runtime";
-import { Plug } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { z } from "zod";
 
@@ -112,27 +111,22 @@ function Card({ runId, call }: { runId: string; call: PendingToolCall }) {
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-xl border border-accent/40 bg-surface p-4 shadow-md motion-safe:animate-card-in"
+      className="card flex flex-col gap-4 border-accent/40 p-4 motion-safe:animate-card-in"
     >
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
-          <Plug className="size-4" aria-hidden="true" />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <Eyebrow>Approval needed · connector tool</Eyebrow>
-          <h2 id={headingId} className="text-lg font-medium break-words text-text">
-            Run <span className="font-mono">{call.action}</span>
-            {call.server === null ? null : (
-              <>
-                {" "}
-                on <span className="font-mono">{call.server}</span>?
-              </>
-            )}
-          </h2>
-          <p className="text-sm text-text-muted">{policyLabel(call.reason)}</p>
-        </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <Eyebrow>Approval needed · connector tool</Eyebrow>
+        <h2 id={headingId} className="font-serif text-lg tracking-heading break-words text-text">
+          Run <span className="font-mono text-base">{call.action}</span>
+          {call.server === null ? null : (
+            <>
+              {" "}
+              on <span className="font-mono text-base">{call.server}</span>?
+            </>
+          )}
+        </h2>
+        <p className="text-sm text-text-muted">{policyLabel(call.reason)}</p>
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Chip tone="warning">side effects</Chip>
           <Chip>full arguments, exactly as they will be sent</Chip>
@@ -140,13 +134,22 @@ function Card({ runId, call }: { runId: string; call: PendingToolCall }) {
         <pre
           tabIndex={0}
           aria-label="Full tool arguments"
-          className="max-h-80 overflow-auto rounded-md bg-surface-2 p-3 font-mono text-xs break-all whitespace-pre-wrap text-text"
+          className="max-h-80 overflow-auto rounded-md border border-border bg-surface-2 p-3 font-mono text-xs break-all whitespace-pre-wrap text-text"
         >
-          {args !== null
-            ? args.text
-            : failed
-              ? "The full arguments could not be loaded, so this call cannot be approved here."
-              : "Loading the full arguments…"}
+          {args !== null ? (
+            args.text
+          ) : failed ? (
+            "The full arguments could not be loaded, so this call cannot be approved here."
+          ) : (
+            <>
+              <span className="sr-only">Loading the full arguments…</span>
+              <span aria-hidden="true" className="flex flex-col gap-2">
+                <span className="skeleton block h-3 w-2/3" />
+                <span className="skeleton block h-3 w-1/2" />
+                <span className="skeleton block h-3 w-3/5" />
+              </span>
+            </>
+          )}
         </pre>
         {args === null ? null : (
           <p className="font-mono text-2xs break-all text-text-subtle">sha256 {args.sha256}</p>
@@ -157,7 +160,10 @@ function Card({ runId, call }: { runId: string; call: PendingToolCall }) {
         </p>
       </div>
       {error === null ? null : (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {error}
         </p>
       )}

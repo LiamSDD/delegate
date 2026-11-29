@@ -104,7 +104,7 @@ export function DocsSearchButton({ compact = false }: { compact?: boolean }) {
         type="button"
         onClick={context.open}
         aria-label="Search the docs"
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+        className="btn btn-ghost btn-icon size-8"
       >
         <Search className="size-4" strokeWidth={1.5} aria-hidden="true" />
       </button>
@@ -114,9 +114,9 @@ export function DocsSearchButton({ compact = false }: { compact?: boolean }) {
       type="button"
       onClick={context.open}
       aria-keyshortcuts="/"
-      className="flex h-9 w-full items-center gap-2.5 rounded-md border border-border bg-surface pr-2 pl-3 text-sm text-text-muted shadow-sm transition-colors hover:border-border-strong hover:text-text"
+      className="btn btn-secondary w-full justify-start gap-2 pr-2 pl-3 font-normal text-text-muted hover:text-text"
     >
-      <Search className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+      <Search strokeWidth={1.5} aria-hidden="true" />
       <span className="flex-1 text-left">Search the docs</span>
       <span aria-hidden="true" className="inline-flex">
         <Kbd>/</Kbd>
@@ -202,15 +202,16 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   };
 
   const trimmed = query.trim();
+  const loading = index.status === "loading" && trimmed !== "";
   let status: ReactNode = null;
   if (index.status === "failed")
     status = "The search index could not be loaded. Use the sidebar to browse the docs.";
-  else if (index.status === "loading" && trimmed !== "") status = "Loading the index…";
+  else if (loading) status = "Loading the index…";
   else if (trimmed === "") status = "Search page titles and section headings.";
   else if (hits.length === 0)
     status = (
       <>
-        Nothing matches <span className="font-mono text-text">{trimmed}</span>
+        Nothing matches <span className="font-medium text-text">{trimmed}</span>
       </>
     );
 
@@ -225,7 +226,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="fixed inset-x-0 top-[10vh] bottom-auto m-0 mx-auto h-fit w-[min(38rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-xl border border-border bg-surface p-0 text-text shadow-lg backdrop:bg-overlay"
+      className="dialog fixed inset-x-0 top-[12vh] bottom-auto m-0 mx-auto h-fit w-[min(38rem,calc(100vw-2rem))] max-w-none overflow-hidden p-0 text-text backdrop:bg-overlay open:animate-pop-in"
     >
       <h2 id={titleId} className="sr-only">
         Search the docs
@@ -258,7 +259,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
         id={listId}
         role="listbox"
         aria-label="Results"
-        className="max-h-[min(24rem,60vh)] overflow-y-auto p-2 empty:hidden"
+        className="max-h-[min(24rem,60vh)] overflow-y-auto p-1.5 empty:hidden"
       >
         {hits.map((hit, position) => {
           const selected = position === activeIndex;
@@ -275,10 +276,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
               onClick={() => {
                 go(hit.href);
               }}
-              className={cn(
-                "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm text-text-muted",
-                selected && "bg-surface-2 text-text",
-              )}
+              className={cn("menu-item gap-3 py-2", selected ? null : "text-text-muted")}
             >
               <Icon
                 className="size-4 shrink-0 text-text-subtle"
@@ -287,7 +285,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
               />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-text">{hit.heading ?? hit.title}</span>
-                <span className="truncate font-mono text-2xs text-text-subtle">
+                <span className="truncate text-xs text-text-subtle">
                   {hit.heading === null ? hit.section : `${hit.section} / ${hit.title}`}
                 </span>
               </span>
@@ -302,12 +300,25 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
           );
         })}
       </ul>
-      {status === null ? null : (
-        <p role="status" className="px-5 py-6 text-center text-sm text-text-muted">
+      {status === null ? null : loading ? (
+        <div role="status" className="flex flex-col gap-1 p-1.5">
+          <span className="sr-only">{status}</span>
+          {[0, 1, 2].map((row) => (
+            <div key={row} aria-hidden="true" className="flex items-center gap-3 px-2 py-2">
+              <span className="skeleton size-4 shrink-0" />
+              <span className="flex flex-1 flex-col gap-1.5">
+                <span className="skeleton h-3.5 w-2/5" />
+                <span className="skeleton h-3 w-1/4" />
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p role="status" className="px-4 py-8 text-center text-sm text-text-muted">
           {status}
         </p>
       )}
-      <div className="flex h-9 items-center gap-4 border-t border-border bg-surface-2 px-4 text-xs text-text-subtle">
+      <div className="flex h-9 items-center gap-4 border-t border-border px-4 text-xs text-text-subtle">
         <span className="flex items-center gap-1.5">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd>

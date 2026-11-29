@@ -6,7 +6,6 @@ import {
   type AiGatewayResponse,
   type AiOutput,
 } from "@delegate/studio";
-import { Quote } from "lucide-react";
 
 import { answerParts, retryLabel } from "./client";
 import { Notice, quietClass } from "./ui";
@@ -29,19 +28,18 @@ function Citations({
         <li
           key={`${citation.pageId}/${citation.blockId}/${String(index)}`}
           id={`ai-citation-${String(index + 1)}`}
-          className="flex gap-2.5 rounded-md border border-border bg-surface px-2.5 py-2"
+          className="card flex gap-3 p-3"
         >
-          <span className="mt-0.5 font-mono text-2xs text-text-subtle tabular">{index + 1}</span>
+          <span className="text-xs font-medium text-text-subtle tabular">{index + 1}</span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <p className="text-xs font-medium text-text">{citation.title}</p>
-            <blockquote className="flex gap-1.5 text-xs text-text-muted text-pretty">
-              <Quote className="mt-0.5 size-3 shrink-0 text-text-subtle" aria-hidden="true" />
+            <blockquote className="border-l-2 border-border pl-2 text-xs text-text-muted text-pretty">
               <span>{citation.quote}</span>
             </blockquote>
             {onHighlight === undefined ? null : (
               <button
                 type="button"
-                className={`${quietClass} self-start`}
+                className={`${quietClass} -ml-2 self-start`}
                 onClick={() => {
                   onHighlight({ pageId: citation.pageId, blockId: citation.blockId });
                 }}
@@ -79,7 +77,7 @@ function Answer({
             <a
               key={index}
               href={`#ai-citation-${String(part.citation)}`}
-              className="mx-0.5 align-super font-mono text-2xs text-accent hover:underline"
+              className="mx-0.5 align-super text-2xs font-medium text-accent tabular hover:underline"
               aria-label={`Source ${String(part.citation)}`}
               onClick={(event) => {
                 const citation = output.citations[(part.citation ?? 0) - 1];
@@ -109,9 +107,7 @@ function Output({ output }: { output: Exclude<AiOutput, { kind: "answer" }> }) {
     case "classify":
       return (
         <p className="flex flex-wrap items-center gap-2 text-sm text-text">
-          <span className="rounded-full border border-border bg-surface-2 px-2 py-0.5 font-medium">
-            {output.label}
-          </span>
+          <span className="badge badge-accent h-6 px-2 text-sm">{output.label}</span>
           <span className="text-xs text-text-muted">{output.confidence} confidence</span>
         </p>
       );
@@ -120,7 +116,7 @@ function Output({ output }: { output: Exclude<AiOutput, { kind: "answer" }> }) {
         <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
           {Object.entries(output.fields).map(([field, value]) => (
             <div key={field} className="contents">
-              <dt className="font-mono text-xs text-text-subtle">{field}</dt>
+              <dt className="text-xs text-text-subtle">{field}</dt>
               <dd className={value === null ? "text-text-subtle" : "text-text"}>
                 {value ?? "Not in the text"}
               </dd>
@@ -174,7 +170,7 @@ export function AiResult({
       ) : (
         <Output output={result.output} />
       )}
-      <p className="font-mono text-2xs text-text-subtle">
+      <p className="text-xs text-text-subtle">
         {result.servedBy.provider === "code"
           ? "Answered by code: no model was asked."
           : `Written by ${result.servedBy.model} via ${result.servedBy.provider}.`}{" "}

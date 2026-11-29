@@ -1,14 +1,14 @@
 "use client";
 
 import { STUDIO_COPY } from "@delegate/studio";
-import { FileSpreadsheet, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import { readCsvFile, type CsvPreview } from "@/lib/studio/csv";
 import { formatBytes } from "@/lib/studio/labels";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip } from "../run/primitives";
+import { badgeClass } from "./notice";
 
 export type CsvPickState =
   | { kind: "idle" }
@@ -65,11 +65,10 @@ export function CsvButton({
       />
       <button
         type="button"
-        className={actionButton}
+        className="btn btn-ghost btn-sm"
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
       >
-        <FileSpreadsheet className="size-3.5" aria-hidden="true" />
         {label}
       </button>
     </>
@@ -103,42 +102,39 @@ export function CsvPreviewCard({
     return (
       <div
         role="alert"
-        className="flex flex-col gap-1 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm"
+        className="flex flex-col gap-1 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm"
       >
-        <p className="font-medium text-text">
+        <p className="font-medium break-words text-danger">
           {state.name} cannot be used: {state.message}
         </p>
-        <p className="text-text-muted">{STUDIO_COPY.datasetRules}</p>
-        <button
-          type="button"
-          onClick={onClear}
-          className="self-start text-xs text-text underline underline-offset-4"
-        >
+        <p className="text-text-muted text-pretty">{STUDIO_COPY.datasetRules}</p>
+        <button type="button" onClick={onClear} className="link mt-1 self-start text-sm">
           Choose another file
         </button>
       </div>
     );
   const { preview } = state;
   return (
-    <figure className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3 py-2.5">
-      <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <FileSpreadsheet className="size-4 text-text-subtle" aria-hidden="true" />
-        <span className="font-medium">{preview.upload.name}</span>
-        <span className="font-mono text-2xs text-text-subtle tabular">
-          {preview.rows.toLocaleString("en-GB")} rows · {preview.columns.length} columns ·{" "}
-          {formatBytes(preview.bytes)}
+    <figure className="card flex min-w-0 flex-col gap-3 p-3">
+      <figcaption className="flex items-center gap-3 text-sm">
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <span className="min-w-0 truncate font-medium">{preview.upload.name}</span>
+          <span className="text-xs text-text-subtle tabular">
+            {preview.rows.toLocaleString("en-GB")} rows · {preview.columns.length} columns ·{" "}
+            {formatBytes(preview.bytes)}
+          </span>
         </span>
         <button
           type="button"
           onClick={onClear}
-          className="ml-auto inline-flex size-7 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 hover:text-text"
+          className="btn btn-ghost btn-xs btn-icon"
           aria-label={`Remove ${preview.upload.name}`}
         >
           <X className="size-3.5" aria-hidden="true" />
         </button>
       </figcaption>
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs">
+      <div className="-mx-3 overflow-x-auto border-y border-border">
+        <table className="table-ui text-xs">
           <caption className="sr-only">
             First rows of {preview.upload.name}, as typed by the preview
           </caption>
@@ -148,13 +144,13 @@ export function CsvPreviewCard({
                 <th
                   key={`${column.label}-${String(index)}`}
                   scope="col"
-                  className="border-b border-border px-2 py-1.5 align-bottom font-medium whitespace-nowrap"
+                  className="py-2 align-bottom"
                 >
                   <span className="flex flex-col gap-1">
-                    <span className="truncate">{column.label}</span>
-                    <Chip tone={TYPE_TONE[column.type]} className="self-start">
+                    <span className="truncate text-text">{column.label}</span>
+                    <span className={cn(badgeClass(TYPE_TONE[column.type]), "self-start")}>
                       {column.type}
-                    </Chip>
+                    </span>
                   </span>
                 </th>
               ))}
@@ -162,12 +158,12 @@ export function CsvPreviewCard({
           </thead>
           <tbody>
             {preview.sample.map((row, rowIndex) => (
-              <tr key={rowIndex} className="border-b border-border last:border-0">
+              <tr key={rowIndex}>
                 {row.map((cell, cellIndex) => (
                   <td
                     key={cellIndex}
                     className={cn(
-                      "max-w-[12rem] truncate px-2 py-1 font-mono text-2xs",
+                      "max-w-48 truncate py-1.5 text-xs",
                       preview.columns[cellIndex]?.type === "number" ? "text-right tabular" : "",
                     )}
                   >
@@ -179,7 +175,7 @@ export function CsvPreviewCard({
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-text-subtle">
+      <p className="text-xs text-text-subtle text-pretty">
         Typed in your browser for this preview. The server parses the file again and decides; no
         formula is ever run and a model never sees a label or a cell.
       </p>

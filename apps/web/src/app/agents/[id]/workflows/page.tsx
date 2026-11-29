@@ -25,7 +25,7 @@ export default async function AgentWorkflowsPage({ params }: { params: Promise<{
     (workflow) => WorkflowViewSchema.parse(workflowResource(workflow, origin)),
   );
   return (
-    <div className="mx-auto flex max-w-content flex-col gap-8 px-4 pt-16 pb-24 sm:px-6 md:pt-24">
+    <div className="page flex flex-col gap-8 py-8 sm:py-10">
       <AgentFlowsHeader agentId={agent.id} agentName={agent.spec.name} current="workflows" />
       <WorkflowsView agentId={agent.id} agentName={agent.spec.name} workflows={workflows} />
     </div>

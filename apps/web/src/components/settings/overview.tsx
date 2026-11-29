@@ -1,8 +1,7 @@
-import { ArrowRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Chip } from "@/components/run/primitives";
 import type { WorkspaceOverview } from "@/server/control/workspace";
 
 import { SettingsFrame, SettingsSection, visibleSettingsPages } from "./settings-frame";
@@ -20,10 +19,8 @@ const createdFormat = new Intl.DateTimeFormat("en-GB", {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 gap-1 border-b border-border px-4 py-3 last:border-b-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
-      <dt className="font-mono text-2xs tracking-label text-text-subtle uppercase sm:pt-0.5">
-        {label}
-      </dt>
+    <div className="grid grid-cols-1 gap-1 border-b border-border px-4 py-3 last:border-b-0 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
+      <dt className="text-sm text-text-muted">{label}</dt>
       <dd className="min-w-0 text-sm text-text">{children}</dd>
     </div>
   );
@@ -41,32 +38,31 @@ function retention(workspace: WorkspaceOverview): string {
 function WorkspaceFacts({ workspace }: { workspace: WorkspaceOverview | null }) {
   if (workspace === null)
     return (
-      <div
-        data-empty-state=""
-        className="flex flex-col gap-1.5 rounded-xl border border-dashed border-border-strong px-5 py-6"
-      >
-        <p className="text-sm font-medium text-text">No workspace yet</p>
-        <p className="max-w-2xl text-sm text-text-muted text-pretty">
-          Delegate creates a workspace with your first run, kept in this browser by a cookie. No
-          account is needed. Its id, kind, creation date and retention period will be listed here.{" "}
-          <Link href="/?focus=mission" className="text-text underline underline-offset-4">
-            Start a run
-          </Link>
-        </p>
+      <div data-empty-state="" className="card flex flex-col items-start gap-3 p-4">
+        <div className="flex max-w-2xl flex-col gap-1">
+          <p className="text-sm font-medium text-text">No workspace yet</p>
+          <p className="text-sm text-text-muted text-pretty">
+            Delegate creates a workspace with your first run, kept in this browser by a cookie. No
+            account is needed. Its id, kind, creation date and retention period will be listed here.
+          </p>
+        </div>
+        <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
+          Start a run
+        </Link>
       </div>
     );
   const connected = workspace.tier === "connected";
   return (
-    <dl className="flex flex-col rounded-xl border border-border bg-surface shadow-sm">
+    <dl className="card flex flex-col">
       <Row label="Workspace id">
-        <span className="font-mono break-all">{workspace.id}</span>
+        <span className="font-mono text-xs break-all">{workspace.id}</span>
       </Row>
       <Row label="Kind">
-        <span className="flex flex-wrap items-center gap-2">
-          <Chip tone={connected ? "accent" : "neutral"}>
+        <span className="flex flex-col items-start gap-1.5">
+          <span className={connected ? "badge badge-accent" : "badge"}>
             {connected ? "Connected" : "This browser"}
-          </Chip>
-          <span className="text-text-muted">
+          </span>
+          <span className="text-text-muted text-pretty">
             {connected
               ? `Anonymous, with ${String(workspace.connectors)} MCP ${workspace.connectors === 1 ? "connector" : "connectors"} and ${String(workspace.githubInstallations)} GitHub ${workspace.githubInstallations === 1 ? "installation" : "installations"} linked.`
               : "Anonymous, identified by a cookie in this browser. Nothing is linked yet; it becomes connected when you add an MCP server or GitHub."}
@@ -74,14 +70,14 @@ function WorkspaceFacts({ workspace }: { workspace: WorkspaceOverview | null }) 
         </span>
       </Row>
       <Row label="Created">
-        <time dateTime={workspace.createdAt.toISOString()} className="font-mono tabular">
+        <time dateTime={workspace.createdAt.toISOString()} className="tabular">
           {createdFormat.format(workspace.createdAt)} UTC
         </time>
       </Row>
-      <Row label="Retention">{retention(workspace)}</Row>
-      <Row label="Your role">
-        <span className="font-mono">{workspace.role ?? "none"}</span>
+      <Row label="Retention">
+        <span className="text-pretty">{retention(workspace)}</span>
       </Row>
+      <Row label="Your role">{workspace.role ?? "none"}</Row>
     </dl>
   );
 }
@@ -100,21 +96,21 @@ export function SettingsOverview({
       </SettingsSection>
 
       <SettingsSection id="sections" title="Settings pages">
-        <ul className="flex flex-col rounded-xl border border-border bg-surface shadow-sm">
+        <ul className="card flex flex-col overflow-hidden">
           {visibleSettingsPages()
             .filter((page) => page.href !== "/settings")
             .map((page) => (
               <li key={page.href} className="border-b border-border last:border-b-0">
                 <Link
                   href={page.href}
-                  className="group flex items-center justify-between gap-4 px-4 py-3.5 hover:bg-surface-2/60"
+                  className="group flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-surface-2"
                 >
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-base font-medium text-text">{page.label}</span>
+                    <span className="text-sm font-medium text-text">{page.label}</span>
                     <span className="text-sm text-text-muted text-pretty">{page.summary}</span>
                   </span>
-                  <ArrowRight
-                    className="size-4 shrink-0 text-text-subtle group-hover:text-accent"
+                  <ChevronRight
+                    className="size-4 shrink-0 text-text-subtle group-hover:text-text"
                     aria-hidden="true"
                   />
                 </Link>
@@ -128,7 +124,7 @@ export function SettingsOverview({
       </SettingsSection>
 
       {deployment === undefined ? null : (
-        <div className="flex min-w-0 flex-col border-t border-border pt-8">{deployment}</div>
+        <div className="flex min-w-0 flex-col border-t border-border pt-6">{deployment}</div>
       )}
     </SettingsFrame>
   );

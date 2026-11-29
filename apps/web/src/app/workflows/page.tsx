@@ -27,10 +27,10 @@ export default async function WorkflowsPage() {
   const agents = guest === null ? [] : await listAgents(guest.app, guest.session);
   const names = new Map(agents.map((agent) => [agent.id, agent.spec.name]));
   return (
-    <div className="mx-auto flex max-w-content flex-col gap-8 px-4 pt-16 pb-24 sm:px-6 md:pt-24">
-      <header className="flex flex-col gap-4">
-        <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">Workflows</p>
-        <h1 className="font-serif text-display-md tracking-display text-balance">
+    <div className="page flex flex-col gap-8 py-8 sm:py-10">
+      <header className="flex max-w-3xl flex-col gap-2">
+        <p className="eyebrow">Workflows</p>
+        <h1 className="font-serif text-display-sm tracking-display text-balance">
           Every workflow in this workspace
         </h1>
         <p className="max-w-xl text-md text-pretty text-text-muted">
@@ -39,13 +39,14 @@ export default async function WorkflowsPage() {
         </p>
       </header>
       {workflows.length === 0 ? (
-        <p className="text-sm text-text-muted">
-          No workflows yet. Open an agent from{" "}
-          <Link href="/agents" className="text-accent underline-offset-4 hover:underline">
+        <div className="card flex flex-col items-start gap-3 p-4">
+          <p className="text-sm text-pretty text-text-muted">
+            No workflows yet. Open an agent from Agents and add one from its Workflows tab.
+          </p>
+          <Link href="/agents" className="btn btn-secondary btn-sm">
             Agents
-          </Link>{" "}
-          and add one from its Workflows tab.
-        </p>
+          </Link>
+        </div>
       ) : (
         <WorkflowList workflows={workflows} agentNames={names} />
       )}

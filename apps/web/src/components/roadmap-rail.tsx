@@ -4,9 +4,9 @@ import { cn } from "@/lib/utils";
 export function RoadmapRail({ target }: { target: MilestoneId }) {
   const currentIndex = MILESTONES.findIndex((milestone) => milestone.id === CURRENT_MILESTONE);
   return (
-    <nav aria-label="Roadmap" className="flex flex-col gap-4">
-      <p className="font-mono text-2xs tracking-label text-text-subtle uppercase">Roadmap</p>
-      <ol className="relative flex flex-col before:absolute before:top-2 before:bottom-2 before:left-[3.5px] before:w-px before:bg-border">
+    <nav aria-label="Roadmap" className="flex flex-col gap-3">
+      <p className="text-sm font-medium text-text">Roadmap</p>
+      <ol className="relative flex flex-col before:absolute before:top-3 before:bottom-3 before:left-[3.5px] before:w-px before:bg-border">
         {MILESTONES.map((milestone, index) => {
           const isCurrent = milestone.id === CURRENT_MILESTONE;
           const isTarget = milestone.id === target;
@@ -15,12 +15,12 @@ export function RoadmapRail({ target }: { target: MilestoneId }) {
             <li
               key={milestone.id}
               aria-current={isCurrent ? "step" : undefined}
-              className="relative flex items-baseline gap-4 py-1.5 text-sm"
+              className="relative flex min-h-8 items-center gap-3 text-sm"
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  "relative top-[-1px] size-2 shrink-0 self-center rounded-full border",
+                  "size-2 shrink-0 rounded-full border",
                   isTarget
                     ? "border-accent bg-accent"
                     : isCurrent
@@ -32,20 +32,25 @@ export function RoadmapRail({ target }: { target: MilestoneId }) {
               />
               <span
                 className={cn(
-                  "w-7 font-mono text-xs tabular",
+                  "w-6 shrink-0 text-xs font-medium tabular",
                   isTarget ? "text-accent" : "text-text-subtle",
                 )}
               >
                 {milestone.id}
               </span>
-              <span className={cn(isTarget || isCurrent ? "text-text" : "text-text-muted")}>
+              <span
+                className={cn(
+                  "min-w-0 truncate",
+                  isTarget || isCurrent ? "text-text" : "text-text-muted",
+                )}
+              >
                 {milestone.title}
               </span>
-              {isCurrent ? (
-                <span className="ml-auto font-mono text-2xs text-text-subtle">in progress</span>
-              ) : null}
-              {isTarget ? (
-                <span className="ml-auto font-mono text-2xs text-accent">this page</span>
+              {isCurrent || isTarget ? (
+                <span className="ml-auto flex shrink-0 gap-1">
+                  {isCurrent ? <span className="badge">In progress</span> : null}
+                  {isTarget ? <span className="badge badge-accent">This page</span> : null}
+                </span>
               ) : null}
             </li>
           );

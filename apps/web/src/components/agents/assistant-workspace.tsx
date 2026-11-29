@@ -8,9 +8,7 @@ import { embedSnippet } from "@/lib/agents/embed";
 import { AGENT_COMMAND_EVENT } from "@/lib/commands";
 import type { AssistantArtifact, AssistantEvals, GapsReport } from "@/lib/m3-contract";
 import { hostOf, passRateLabel } from "@/lib/runs/build-agent";
-import { cn } from "@/lib/utils";
-
-import { Chip, Eyebrow } from "../run/primitives";
+import { Eyebrow } from "../run/primitives";
 import { AssistantChat } from "./assistant-chat";
 import { corpusSummary, EvalResults, GapsList } from "./deliverables";
 
@@ -63,11 +61,11 @@ function EmbedPanel({ assistant, origin }: { assistant: AssistantArtifact; origi
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-text-muted">
-        Paste before <code className="font-mono text-xs text-text">&lt;/body&gt;</code> on any page.
-        It adds a launcher in the corner that opens this assistant in an isolated frame.
+        Paste before <code className="text-xs text-text">&lt;/body&gt;</code> on any page. It adds a
+        launcher in the corner that opens this assistant in an isolated frame.
       </p>
       <div className="relative rounded-lg border border-border bg-bg">
-        <pre className="overflow-x-auto p-3 pr-12 font-mono text-xs leading-5 text-text">
+        <pre className="overflow-x-auto p-3 pr-12 text-xs leading-5 text-text">
           <code>{snippet}</code>
         </pre>
         <button
@@ -76,7 +74,7 @@ function EmbedPanel({ assistant, origin }: { assistant: AssistantArtifact; origi
             copy(snippet);
           }}
           aria-label="Copy embed snippet"
-          className="absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded-md border border-border bg-surface text-text-muted hover:text-text"
+          className="absolute top-2 right-2 inline-flex size-8 items-center justify-center rounded-md border border-border bg-surface text-text-muted transition-colors hover:border-border-strong hover:text-text"
         >
           {copied ? (
             <Check className="size-3.5 text-success" aria-hidden="true" />
@@ -88,7 +86,7 @@ function EmbedPanel({ assistant, origin }: { assistant: AssistantArtifact; origi
           {copied ? "Snippet copied" : ""}
         </span>
       </div>
-      <ul className="flex flex-col gap-1 font-mono text-2xs text-text-subtle">
+      <ul className="flex flex-col gap-1 text-xs text-pretty text-text-subtle">
         <li>Public chat: 20 questions per hour per visitor IP, 500 characters each.</li>
         <li>The frame only talks to {hostOf(origin)}; no cookies from the host page.</li>
       </ul>
@@ -99,18 +97,18 @@ function EmbedPanel({ assistant, origin }: { assistant: AssistantArtifact; origi
             href={`/embed/${assistant.id}`}
             target="_blank"
             rel="noopener"
-            className="inline-flex items-center gap-1 font-mono text-2xs text-text-muted hover:text-accent"
+            className="inline-flex items-center gap-1 text-xs font-medium text-text-muted transition-colors hover:text-accent"
           >
             Open frame
             <ArrowUpRight className="size-3" aria-hidden="true" />
           </a>
         </div>
-        <div className="relative h-[26rem] overflow-hidden rounded-xl border border-border bg-[repeating-linear-gradient(135deg,var(--color-surface-2)_0_1px,transparent_1px_12px)]">
+        <div className="relative h-[26rem] overflow-hidden rounded-lg border border-border bg-surface-2">
           <iframe
             src={`/embed/${assistant.id}`}
             title={`${assistant.name} widget preview`}
             loading="lazy"
-            className="absolute right-3 bottom-3 h-[23rem] w-[min(22rem,calc(100%-1.5rem))] rounded-xl border border-border bg-surface shadow-lg"
+            className="absolute right-3 bottom-3 h-[23rem] w-[min(22rem,calc(100%-1.5rem))] rounded-lg border border-border bg-surface shadow-lg"
           />
         </div>
       </div>
@@ -120,7 +118,7 @@ function EmbedPanel({ assistant, origin }: { assistant: AssistantArtifact; origi
 
 function SettingsPanel({ assistant }: { assistant: AssistantArtifact }) {
   return (
-    <dl className="flex flex-col gap-5 text-sm">
+    <dl className="flex flex-col gap-4 text-sm">
       <div className="flex flex-col gap-1.5">
         <dt>
           <Eyebrow>Scope</Eyebrow>
@@ -150,29 +148,32 @@ function SettingsPanel({ assistant }: { assistant: AssistantArtifact }) {
             ] as const
           ).map(([role, chain]) => (
             <div key={role} className="flex flex-wrap items-center gap-1.5">
-              <span className="w-14 font-mono text-2xs text-text-subtle">{role}</span>
+              <span className="w-14 shrink-0 text-xs text-text-subtle">{role}</span>
               {chain.length === 0 ? (
-                <span className="font-mono text-2xs text-text-subtle">none</span>
+                <span className="text-xs text-text-subtle">none</span>
               ) : (
                 chain.map((entry, index) => (
-                  <Chip key={`${entry.provider}-${entry.model}`}>
+                  <span
+                    key={`${entry.provider}-${entry.model}`}
+                    className="badge h-auto min-h-5 max-w-full py-0.5 break-all whitespace-normal"
+                  >
                     {index + 1}. {entry.model} · {entry.provider}
-                  </Chip>
+                  </span>
                 ))
               )}
             </div>
           ))}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="w-14 font-mono text-2xs text-text-subtle">embed</span>
+            <span className="w-14 shrink-0 text-xs text-text-subtle">embed</span>
             {assistant.modelChain.embeddings === undefined ? (
-              <span className="font-mono text-2xs text-text-subtle">
+              <span className="text-xs text-text-subtle">
                 none · {assistant.retrieval.mode} retrieval
               </span>
             ) : (
-              <Chip>
+              <span className="badge h-auto min-h-5 max-w-full py-0.5 break-all whitespace-normal">
                 {assistant.modelChain.embeddings.model} · {assistant.modelChain.embeddings.provider}{" "}
                 · {assistant.modelChain.embeddings.dimensions}d
-              </Chip>
+              </span>
             )}
           </div>
         </dd>
@@ -183,9 +184,9 @@ function SettingsPanel({ assistant }: { assistant: AssistantArtifact }) {
         </dt>
         <dd className="flex flex-wrap gap-1.5">
           {Object.entries(assistant.prompts).map(([name, version]) => (
-            <Chip key={name}>
+            <span key={name} className="badge">
               {name} v{version}
-            </Chip>
+            </span>
           ))}
         </dd>
       </div>
@@ -194,7 +195,7 @@ function SettingsPanel({ assistant }: { assistant: AssistantArtifact }) {
           <Eyebrow>System prompt · read-only</Eyebrow>
         </dt>
         <dd>
-          <pre className="max-h-80 overflow-auto rounded-lg border border-border bg-bg p-3 font-mono text-xs leading-5 whitespace-pre-wrap text-text-muted">
+          <pre className="max-h-80 overflow-auto rounded-lg border border-border bg-bg p-3 text-xs leading-5 whitespace-pre-wrap text-text-muted">
             {assistant.systemPrompt}
           </pre>
         </dd>
@@ -244,58 +245,60 @@ export function AssistantWorkspace({
   return (
     <div className="flex flex-col">
       <header className="border-b border-border">
-        <div className="mx-auto flex max-w-[96rem] flex-col gap-4 px-4 py-5 md:px-6">
-          <div className="flex flex-wrap items-center gap-2 font-mono text-2xs text-text-subtle">
-            <Link href="/agents" className="hover:text-text">
+        <div className="page flex flex-col gap-4 py-6">
+          <div className="eyebrow flex flex-wrap items-center gap-2">
+            <Link href="/agents" className="transition-colors hover:text-text">
               Agents
             </Link>
             <span aria-hidden="true">/</span>
-            <span>{hostOf(assistant.url)}</span>
+            <span className="min-w-0 break-all">{hostOf(assistant.url)}</span>
           </div>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="flex min-w-0 flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-serif text-display-sm tracking-display text-balance text-text">
+                <h1 className="font-serif text-display-sm tracking-display break-words text-balance text-text">
                   {assistant.name}
                 </h1>
-                <Chip
-                  tone={passRate === null ? "neutral" : passRate >= 0.85 ? "success" : "warning"}
+                <span
+                  className={`badge ${
+                    passRate === null ? "" : passRate >= 0.85 ? "badge-success" : "badge-warning"
+                  }`}
                 >
                   evals {passRateLabel(passRate)}
-                </Chip>
-                {assistant.status === "ready" ? null : <Chip tone="warning">draft</Chip>}
+                </span>
+                {assistant.status === "ready" ? null : (
+                  <span className="badge badge-warning">draft</span>
+                )}
               </div>
               <p className="max-w-2xl text-sm text-pretty text-text-muted">{assistant.goal}</p>
             </div>
-            <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
               {corpusSummary(assistant.corpusStats).map((item) => (
                 <div key={item.label} className="flex flex-col">
-                  <span className="font-mono text-md font-medium text-text tabular">
-                    {item.value}
-                  </span>
-                  <span className="font-mono text-2xs text-text-subtle">{item.label}</span>
+                  <span className="text-md font-medium text-text tabular">{item.value}</span>
+                  <span className="text-xs text-text-subtle">{item.label}</span>
                 </div>
               ))}
-              <div className="flex flex-col">
+              <div className="flex min-w-0 flex-col">
                 <a
                   href={assistant.url}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1 font-mono text-md text-text hover:text-accent"
+                  className="inline-flex min-w-0 items-center gap-1 text-md font-medium text-text transition-colors hover:text-accent"
                 >
-                  {hostOf(assistant.url)}
-                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                  <span className="truncate">{hostOf(assistant.url)}</span>
+                  <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
                 </a>
-                <span className="font-mono text-2xs text-text-subtle">company</span>
+                <span className="text-xs text-text-subtle">company</span>
               </div>
               <div className="flex flex-col">
                 <Link
                   href={`/runs/${runId}`}
-                  className="font-mono text-md text-text underline decoration-border-strong underline-offset-4 hover:text-accent"
+                  className="font-mono text-md text-text underline decoration-border-strong underline-offset-4 transition-colors hover:text-accent"
                 >
                   {runId.slice(0, 8)}
                 </Link>
-                <span className="font-mono text-2xs text-text-subtle">
+                <span className="text-xs text-text-subtle">
                   built from run{runFinished ? "" : " · still running"}
                 </span>
               </div>
@@ -304,7 +307,7 @@ export function AssistantWorkspace({
         </div>
       </header>
 
-      <div className="mx-auto grid w-full max-w-[96rem] grid-cols-1 gap-6 px-4 py-5 md:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] xl:gap-8">
+      <div className="page grid grid-cols-1 gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] xl:gap-8">
         <section
           aria-label="Chat"
           className="flex h-[min(44rem,calc(100dvh-14rem))] min-h-[28rem] flex-col"
@@ -322,7 +325,7 @@ export function AssistantWorkspace({
           <div
             role="tablist"
             aria-label="Assistant details"
-            className="flex rounded-lg border border-border bg-surface-2 p-1"
+            className="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-border py-1.5"
           >
             {PANELS.map((item, index) => (
               <button
@@ -342,18 +345,11 @@ export function AssistantWorkspace({
                 onKeyDown={(event) => {
                   onTabKey(event, index);
                 }}
-                className={cn(
-                  "h-8 flex-1 rounded-md text-sm font-medium transition-colors",
-                  panel === item.id
-                    ? "bg-surface text-text shadow-sm"
-                    : "text-text-muted hover:text-text",
-                )}
+                className="tab shrink-0 focus-visible:-outline-offset-2"
               >
                 {item.label}
                 {item.id === "gaps" && gaps !== null && gaps.gaps.length > 0 ? (
-                  <span className="ml-1 font-mono text-2xs text-text-subtle">
-                    {gaps.gaps.length}
-                  </span>
+                  <span className="badge">{gaps.gaps.length}</span>
                 ) : null}
               </button>
             ))}

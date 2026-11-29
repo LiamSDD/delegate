@@ -9,14 +9,13 @@ import {
   type ProjectSettings,
   type ProjectSettingsUpdate,
 } from "@delegate/studio";
-import { Copy, Download, Link2Off, RefreshCw, Trash2 } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 
 import { settingsClient, type Unpublished } from "@/lib/studio/settings-client";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Eyebrow, primaryButton } from "../run/primitives";
 import { StudioNotice } from "./notice";
 
 export const CATEGORY_LABELS: Readonly<Record<ProjectCategory, string>> = {
@@ -29,9 +28,6 @@ export const CATEGORY_LABELS: Readonly<Record<ProjectCategory, string>> = {
   events: "Events",
   other: "Other",
 };
-
-const field =
-  "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-text outline-none placeholder:text-text-subtle focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)] disabled:opacity-60";
 
 type Loaded =
   | { kind: "loading" }
@@ -91,8 +87,7 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
         tone="danger"
         title="Settings did not load"
         action={
-          <button type="button" className={actionButton} onClick={load}>
-            <RefreshCw className="size-3.5" aria-hidden="true" />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={load}>
             Try again
           </button>
         }
@@ -100,9 +95,12 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
         {loaded.message}
       </StudioNotice>
     ) : (
-      <div aria-busy="true" className="flex flex-col gap-3">
+      <div aria-busy="true" className="flex flex-col gap-6">
         {[0, 1, 2].map((row) => (
-          <span key={row} className="h-14 rounded-md bg-surface-2 motion-safe:animate-pulse" />
+          <div key={row} className="flex flex-col gap-2">
+            <span className="skeleton h-4 w-24" />
+            <span className="skeleton h-9" />
+          </div>
         ))}
       </div>
     );
@@ -193,82 +191,90 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
       }}
     >
       <Section title="Project">
-        <label htmlFor={ids.name} className="text-xs text-text-muted">
-          Name
-        </label>
-        <input
-          id={ids.name}
-          className={field}
-          value={draft.name}
-          maxLength={80}
-          disabled={isKit && kit !== undefined && kit.canChange !== null}
-          onChange={(event) => {
-            update({ name: event.target.value });
-          }}
-        />
-        {isKit ? (
-          <p className="text-2xs text-text-subtle">
-            {kit?.canChange ?? "A new name is saved as a direct edit, so it becomes a version."}
-          </p>
-        ) : null}
-        <label htmlFor={ids.description} className="mt-2 text-xs text-text-muted">
-          Description
-        </label>
-        <textarea
-          id={ids.description}
-          className={cn(field, "resize-y")}
-          rows={2}
-          maxLength={GUIDANCE_LIMITS.descriptionChars}
-          value={draft.description}
-          placeholder="What this project is for, in a sentence"
-          onChange={(event) => {
-            update({ description: event.target.value });
-          }}
-        />
-        <label htmlFor={ids.category} className="mt-2 text-xs text-text-muted">
-          Category
-        </label>
-        <select
-          id={ids.category}
-          className={field}
-          value={draft.category}
-          onChange={(event) => {
-            const category = PROJECT_CATEGORIES.find((entry) => entry === event.target.value);
-            if (category !== undefined) update({ category });
-          }}
-        >
-          {PROJECT_CATEGORIES.map((category) => (
-            <option key={category} value={category}>
-              {CATEGORY_LABELS[category]}
-            </option>
-          ))}
-        </select>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={ids.name} className="field-label">
+            Name
+          </label>
+          <input
+            id={ids.name}
+            className="field"
+            value={draft.name}
+            maxLength={80}
+            disabled={isKit && kit !== undefined && kit.canChange !== null}
+            onChange={(event) => {
+              update({ name: event.target.value });
+            }}
+          />
+          {isKit ? (
+            <p className="field-hint">
+              {kit?.canChange ?? "A new name is saved as a direct edit, so it becomes a version."}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={ids.description} className="field-label">
+            Description
+          </label>
+          <textarea
+            id={ids.description}
+            className="field field-area"
+            rows={2}
+            maxLength={GUIDANCE_LIMITS.descriptionChars}
+            value={draft.description}
+            placeholder="What this project is for, in a sentence"
+            onChange={(event) => {
+              update({ description: event.target.value });
+            }}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={ids.category} className="field-label">
+            Category
+          </label>
+          <select
+            id={ids.category}
+            className="field"
+            value={draft.category}
+            onChange={(event) => {
+              const category = PROJECT_CATEGORIES.find((entry) => entry === event.target.value);
+              if (category !== undefined) update({ category });
+            }}
+          >
+            {PROJECT_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {CATEGORY_LABELS[category]}
+              </option>
+            ))}
+          </select>
+        </div>
       </Section>
 
       <Section title="Project instructions">
-        <label htmlFor={ids.instructions} className="text-xs text-text-muted text-pretty">
-          Applied to every build, change, chat and plan of this project. They win over the
-          workspace&apos;s instructions where the two disagree.
-        </label>
-        <textarea
-          id={ids.instructions}
-          className={cn(field, "min-h-28 resize-y font-mono text-xs")}
-          maxLength={GUIDANCE_LIMITS.instructionsChars}
-          value={draft.instructions}
-          placeholder="Always write in British English. The audience is first-time dog owners."
-          onChange={(event) => {
-            update({ instructions: event.target.value });
-          }}
-        />
-        <span className="self-end font-mono text-2xs text-text-subtle tabular">
-          {draft.instructions.length}/{GUIDANCE_LIMITS.instructionsChars}
-        </span>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <label htmlFor={ids.instructions} className="field-hint text-pretty">
+            Applied to every build, change, chat and plan of this project. They win over the
+            workspace&apos;s instructions where the two disagree.
+          </label>
+          <textarea
+            id={ids.instructions}
+            className="field field-area min-h-28"
+            maxLength={GUIDANCE_LIMITS.instructionsChars}
+            value={draft.instructions}
+            placeholder="Always write in British English. The audience is first-time dog owners."
+            onChange={(event) => {
+              update({ instructions: event.target.value });
+            }}
+          />
+          <span className="self-end text-2xs text-text-subtle tabular">
+            {draft.instructions.length}/{GUIDANCE_LIMITS.instructionsChars}
+          </span>
+        </div>
       </Section>
 
       {isKit ? (
         <Section title="Links">
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-xs text-text-muted">Share and public links</legend>
+            <legend className="field-label mb-2">Share and public links</legend>
             {(
               [
                 ["anyone", "Anyone with the link can open them"],
@@ -279,7 +285,7 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
                 <input
                   type="radio"
                   name={`visibility-${projectId}`}
-                  className="mt-1 accent-[var(--accent)]"
+                  className="mt-0.5 size-4 shrink-0 accent-accent"
                   checked={draft.linkVisibility === value}
                   onChange={() => {
                     update({ linkVisibility: value });
@@ -289,57 +295,58 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
               </label>
             ))}
           </fieldset>
-          <label className="mt-3 flex items-start gap-2 text-sm text-text">
+          <label className="flex items-start gap-2 text-sm text-text">
             <input
               type="checkbox"
-              className="mt-1 accent-[var(--accent)]"
+              className="mt-0.5 size-4 shrink-0 accent-accent"
               checked={draft.analytics}
               onChange={(event) => {
                 update({ analytics: event.target.checked });
               }}
             />
-            <span className="flex flex-col">
+            <span className="flex flex-col gap-0.5">
               Count visits to share and public links
-              <span className="text-2xs text-text-subtle">
+              <span className="field-hint">
                 One counter per day. No cookies, no addresses, nothing about the visitor is kept.
               </span>
             </span>
           </label>
           {analyticsOn && views !== null ? <ViewsChart views={views} /> : null}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {confirmUnpublish ? (
-              <>
-                <span className="text-xs text-text-muted">
+              <div className="flex w-full flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3">
+                <span className="text-sm text-text">
                   Revoke every share link, public page and embed of this project?
                 </span>
-                <button
-                  type="button"
-                  className={actionButton}
-                  disabled={unpublishing}
-                  onClick={unpublish}
-                >
-                  {unpublishing ? "Unpublishing…" : "Unpublish all"}
-                </button>
-                <button
-                  type="button"
-                  className={actionButton}
-                  onClick={() => {
-                    setConfirmUnpublish(false);
-                  }}
-                >
-                  Cancel
-                </button>
-              </>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    disabled={unpublishing}
+                    onClick={unpublish}
+                  >
+                    {unpublishing ? "Unpublishing…" : "Unpublish all"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      setConfirmUnpublish(false);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
             ) : (
               <button
                 type="button"
-                className={actionButton}
+                className="btn btn-secondary btn-sm"
                 onClick={() => {
                   setConfirmUnpublish(true);
                   setUnpublished(null);
                 }}
               >
-                <Link2Off className="size-3.5" aria-hidden="true" />
                 Unpublish all links
               </button>
             )}
@@ -354,16 +361,14 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
       ) : null}
 
       <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-3">
-        <button type="submit" className={primaryButton} disabled={!dirty || saving}>
-          {saving ? (
-            <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-          ) : null}
+        <button type="submit" className="btn btn-primary btn-sm" disabled={!dirty || saving}>
+          {saving ? <RefreshCw className="motion-safe:animate-spin" aria-hidden="true" /> : null}
           {saving ? "Saving…" : "Save settings"}
         </button>
         {dirty && !saving ? (
           <button
             type="button"
-            className={actionButton}
+            className="btn btn-ghost btn-sm"
             onClick={() => {
               setDraft(current);
               setNotice(null);
@@ -383,45 +388,48 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
       </div>
 
       <Section title="Project data">
-        <div className="flex flex-wrap gap-2">
-          {kit === undefined ? null : (
-            <button
-              type="button"
-              className={actionButton}
-              disabled={kit.duplicating}
-              onClick={kit.duplicate}
-            >
-              <Copy className="size-3.5" aria-hidden="true" />
-              {kit.duplicating ? "Duplicating…" : "Duplicate"}
-            </button>
-          )}
-          {isKit ? (
-            <a href={STUDIO_API.export(projectId)} className={actionButton} download>
-              <Download className="size-3.5" aria-hidden="true" />
-              Export as a zip
-            </a>
-          ) : null}
-        </div>
-        <div className="mt-3 flex flex-col gap-2 rounded-md border border-danger/40 p-3">
-          <p className="text-sm text-text">Delete this project</p>
-          <p className="text-xs text-text-muted text-pretty">
-            Removes every version, its share links, public pages, embeds and uploaded data. This
-            cannot be undone.
-          </p>
+        {kit === undefined && !isKit ? null : (
+          <div className="flex flex-wrap gap-2">
+            {kit === undefined ? null : (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={kit.duplicating}
+                onClick={kit.duplicate}
+              >
+                {kit.duplicating ? "Duplicating…" : "Duplicate"}
+              </button>
+            )}
+            {isKit ? (
+              <a href={STUDIO_API.export(projectId)} className="btn btn-secondary btn-sm" download>
+                Export as a zip
+              </a>
+            ) : null}
+          </div>
+        )}
+        <div className="flex flex-col gap-3 rounded-lg border border-danger/30 p-4">
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium text-text">Delete this project</p>
+            <p className="field-hint text-pretty">
+              Removes every version, its share links, public pages, embeds and uploaded data. This
+              cannot be undone.
+            </p>
+          </div>
           {confirmDelete ? (
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={deleting}
                 onClick={remove}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-danger bg-danger-soft px-3 text-sm font-medium text-danger hover:bg-danger-soft/70 disabled:opacity-60"
+                className="btn btn-danger btn-sm max-w-full"
               >
-                <Trash2 className="size-3.5" aria-hidden="true" />
-                {deleting ? "Deleting…" : `Delete “${current.name}” for good`}
+                <span className="truncate">
+                  {deleting ? "Deleting…" : `Delete “${current.name}” for good`}
+                </span>
               </button>
               <button
                 type="button"
-                className={actionButton}
+                className="btn btn-ghost btn-sm"
                 onClick={() => {
                   setConfirmDelete(false);
                 }}
@@ -432,12 +440,11 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
           ) : (
             <button
               type="button"
-              className={cn(actionButton, "self-start text-danger")}
+              className="btn btn-secondary btn-sm self-start"
               onClick={() => {
                 setConfirmDelete(true);
               }}
             >
-              <Trash2 className="size-3.5" aria-hidden="true" />
               Delete project…
             </button>
           )}
@@ -449,8 +456,8 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-1.5">
-      <Eyebrow className="mb-1">{title}</Eyebrow>
+    <section className="flex min-w-0 flex-col gap-4">
+      <h3 className="text-sm font-medium text-text">{title}</h3>
       {children}
     </section>
   );
@@ -462,10 +469,10 @@ function ViewsChart({ views }: { views: PageViews }) {
   const max = Math.max(1, ...days.map((day) => day.views));
   const focused = hover === null ? null : days[hover];
   return (
-    <figure className="mt-3 flex flex-col gap-2" aria-label="Visits per day, last 30 days">
+    <figure className="flex flex-col gap-2" aria-label="Visits per day, last 30 days">
       <figcaption className="flex items-baseline justify-between gap-2 text-xs text-text-muted">
         <span>Visits per day, last 30 days</span>
-        <span className="font-mono text-text tabular">
+        <span className="text-text tabular">
           {focused === null || focused === undefined
             ? `${String(views.total)} in total`
             : `${focused.day}: ${String(focused.views)}`}
@@ -495,8 +502,8 @@ function ViewsChart({ views }: { views: PageViews }) {
           >
             <span
               className={cn(
-                "w-full rounded-t-[4px] transition-colors",
-                hover === index ? "bg-accent" : "bg-accent/70",
+                "w-full rounded-t-xs transition-colors",
+                hover === index ? "bg-accent" : "bg-accent/60",
               )}
               style={{
                 height: day.views === 0 ? 1 : `${String(Math.max(4, (day.views / max) * 100))}%`,
@@ -505,7 +512,7 @@ function ViewsChart({ views }: { views: PageViews }) {
           </button>
         ))}
       </div>
-      <div className="flex justify-between font-mono text-2xs text-text-subtle">
+      <div className="flex justify-between text-2xs text-text-subtle tabular">
         <span>{days[0]?.day}</span>
         <span>{days.at(-1)?.day}</span>
       </div>

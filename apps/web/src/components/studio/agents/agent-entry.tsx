@@ -1,14 +1,13 @@
 "use client";
 
 import { AgentListSchema } from "@delegate/sdk/contract";
-import { ArrowRight, Bot, FileUp } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { agentApi } from "./agent-client";
 import { AgentBuilder } from "./builder/agent-builder";
-import { quietButton, toneClass } from "./builder/fields";
+import { noticeClass, toneClass } from "./builder/fields";
 import { type ConnectorOption } from "./builder/tool-picker";
 
 export interface AgentRow {
@@ -26,27 +25,22 @@ export function agentPath(id: string): string {
 
 export function AgentRows({ agents }: { agents: readonly AgentRow[] }) {
   return (
-    <ul className="flex flex-col">
+    <ul className="card flex flex-col divide-y divide-border overflow-hidden">
       {agents.map((agent) => (
         <li key={agent.id}>
           <Link
             href={agentPath(agent.id)}
-            className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-border py-4 transition-colors hover:bg-surface-2/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="flex min-w-0 items-center gap-4 px-4 py-3 transition-colors -outline-offset-2 hover:bg-surface-2"
           >
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="truncate text-base font-medium text-text">{agent.name}</span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="truncate text-sm font-medium text-text">{agent.name}</span>
               <span className="truncate text-xs text-text-muted">
                 {agent.description === "" ? agent.slug : agent.description}
               </span>
             </span>
-            <span className="flex items-center gap-3">
-              <span className="hidden font-mono text-2xs text-text-subtle sm:inline">
-                {`v${String(agent.version)}${agent.shared ? " · public" : ""}`}
-              </span>
-              <ArrowRight
-                className="size-4 text-text-subtle transition-transform group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
+            <span className="flex shrink-0 items-center gap-1.5">
+              {agent.shared ? <span className="badge badge-success">Public</span> : null}
+              <span className="badge">{`v${String(agent.version)}`}</span>
             </span>
           </Link>
         </li>
@@ -94,33 +88,40 @@ export function StudioAgentsSection() {
       aria-busy={loaded.kind === "loading"}
       className="flex flex-col gap-4"
     >
-      <div className="flex items-baseline justify-between gap-4 border-b border-border pb-3">
-        <h2
-          id="studio-agents"
-          className="font-mono text-2xs tracking-label text-text-subtle uppercase"
-        >
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="studio-agents" className="font-serif text-xl tracking-heading text-text">
           Your agents
         </h2>
-        <Link href="/studio/agents" className="text-xs text-text-muted hover:text-text">
+        <Link href="/studio/agents" className="btn btn-ghost btn-sm">
           Manage agents
         </Link>
       </div>
       {loaded.kind === "loading" ? (
-        <span
-          aria-hidden="true"
-          className="h-4 w-48 rounded bg-surface-2 motion-safe:animate-pulse"
-        />
+        <ul aria-hidden="true" className="card flex flex-col divide-y divide-border">
+          {[0, 1].map((row) => (
+            <li key={row} className="flex items-center gap-4 px-4 py-3">
+              <span className="flex flex-1 flex-col gap-1.5">
+                <span className="skeleton h-4 w-40" />
+                <span className="skeleton h-3 w-64 max-w-full" />
+              </span>
+              <span className="skeleton h-5 w-8" />
+            </li>
+          ))}
+        </ul>
       ) : loaded.kind === "error" ? (
-        <p className="text-sm text-text-muted">Your agents could not be loaded.</p>
+        <p className={`${noticeClass} ${toneClass.error}`} role="alert">
+          Your agents could not be loaded.
+        </p>
       ) : loaded.agents.length === 0 ? (
-        <p className="max-w-xl text-sm text-text-muted">
-          No agents yet. An agent answers on your site, in an app or over the API with its own
-          identity, knowledge and memory.{" "}
-          <Link href="/studio/agents/new" className="text-accent hover:underline">
+        <div className="card flex flex-col items-start gap-3 p-4">
+          <p className="max-w-xl text-sm text-pretty text-text-muted">
+            No agents yet. An agent answers on your site, in an app or over the API with its own
+            identity, knowledge and memory.
+          </p>
+          <Link href="/studio/agents/new" className="btn btn-secondary btn-sm">
             Build one
           </Link>
-          .
-        </p>
+        </div>
       ) : (
         <AgentRows agents={loaded.agents.slice(0, 6)} />
       )}
@@ -130,11 +131,7 @@ export function StudioAgentsSection() {
 
 export function BuildAgentLink() {
   return (
-    <Link
-      href="/studio/agents/new"
-      className="inline-flex h-8 items-center gap-2 self-start rounded-md border border-border px-3 text-sm text-text-muted transition-colors hover:border-border-strong hover:text-text"
-    >
-      <Bot className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+    <Link href="/studio/agents/new" className="btn btn-secondary btn-sm self-start">
       Or build an agent
     </Link>
   );
@@ -146,7 +143,7 @@ export function ImportAgent() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: keyof typeof toneClass; text: string } | null>(null);
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col items-start gap-2">
       <input
         ref={input}
         id="agent-import-file"
@@ -190,18 +187,14 @@ export function ImportAgent() {
       />
       <button
         type="button"
-        className={`${quietButton} gap-2 self-start`}
+        className="btn btn-secondary"
         disabled={busy}
         onClick={() => input.current?.click()}
       >
-        <FileUp className="size-3.5" aria-hidden="true" />
         {busy ? "Importing…" : "Import an agent file"}
       </button>
       {notice === null ? null : (
-        <p
-          className={`rounded-md border px-3 py-2 text-sm ${toneClass[notice.tone]}`}
-          role="status"
-        >
+        <p className={`${noticeClass} ${toneClass[notice.tone]}`} role="status">
           {notice.text}
         </p>
       )}

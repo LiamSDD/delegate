@@ -26,7 +26,6 @@ describe("RunPipeline", () => {
     expect(html).toContain(
       `${String(committed.attacks - committed.successes)}/${String(committed.attacks)}`,
     );
-    expect(html).toContain("motion-safe:animate-pipeline-step");
     expect(html).not.toMatch(/model|provider|models\.json|keyless/i);
   });
 

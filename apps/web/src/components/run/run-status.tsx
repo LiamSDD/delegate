@@ -27,7 +27,7 @@ import type { StreamState } from "@/lib/runs/stream-state";
 import { MAX_AUTO_RETRIES } from "@/lib/runs/stream-state";
 import { cn } from "@/lib/utils";
 
-import { actionButton, primaryButton } from "./primitives";
+import { actionButton, LiveDot, primaryButton } from "./primitives";
 
 export function Banner({
   tone,
@@ -47,17 +47,17 @@ export function Banner({
       className={cn(
         "flex flex-col gap-3 rounded-lg border px-4 py-3 sm:flex-row sm:items-center",
         tone === "neutral" && "border-border bg-surface",
-        tone === "accent" && "border-accent/30 bg-accent-soft/60",
-        tone === "success" && "border-success/30 bg-success-soft/60",
-        tone === "warning" && "border-warning/40 bg-warning-soft/60",
-        tone === "danger" && "border-danger/40 bg-danger-soft/60",
+        tone === "accent" && "border-accent/30 bg-accent-soft",
+        tone === "success" && "border-success/30 bg-success-soft",
+        tone === "warning" && "border-warning/30 bg-warning-soft",
+        tone === "danger" && "border-danger/30 bg-danger-soft",
       )}
     >
       <div className="flex min-w-0 flex-1 gap-3">
         <span
           aria-hidden="true"
           className={cn(
-            "mt-0.5 shrink-0",
+            "flex h-5 shrink-0 items-center",
             tone === "neutral" && "text-text-muted",
             tone === "accent" && "text-accent",
             tone === "success" && "text-success",
@@ -94,7 +94,7 @@ export function ResumedBanner({ events }: { events: readonly RunEvent[] }) {
       }
     >
       {last.reason}{" "}
-      <span className="font-mono text-2xs text-text-subtle">
+      <span className="text-xs text-text-subtle tabular">
         {new Date(last.at).toLocaleTimeString()}
       </span>
     </Banner>
@@ -137,10 +137,9 @@ export function RunAgainButton({
           });
         }}
       >
-        <RefreshCw
-          className={cn("size-3.5", pending && "motion-safe:animate-spin")}
-          aria-hidden="true"
-        />
+        {pending ? (
+          <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+        ) : null}
         {pending ? "Starting…" : label}
       </button>
       {error === null ? null : (
@@ -161,7 +160,6 @@ export function StreamBanner({
 }) {
   const reconnect = (
     <button type="button" className={actionButton} onClick={onReconnect}>
-      <RefreshCw className="size-3.5" aria-hidden="true" />
       Reconnect
     </button>
   );
@@ -170,7 +168,7 @@ export function StreamBanner({
       return (
         <Banner
           tone="neutral"
-          icon={<RefreshCw className="size-4 motion-safe:animate-spin" />}
+          icon={<LiveDot className="size-2" />}
           title="Connecting to the run…"
         />
       );
@@ -178,7 +176,7 @@ export function StreamBanner({
       return (
         <Banner
           tone="accent"
-          icon={<RefreshCw className="size-4 motion-safe:animate-spin" />}
+          icon={<LiveDot className="size-2" />}
           title={`Replaying ${String(stream.replayCount ?? 0)} event${stream.replayCount === 1 ? "" : "s"}…`}
         >
           Rebuilding the view from the run’s event log.
@@ -284,7 +282,7 @@ export function OutcomeBanner({
         title="Run completed"
         action={<RunAgainButton input={input} />}
       >
-        <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs text-text-muted tabular">
+        <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted tabular">
           <div className="flex gap-1.5">
             <dt>duration</dt>
             <dd className="text-text">{formatDuration(durationMs)}</dd>
@@ -329,10 +327,10 @@ export function OutcomeBanner({
       <p>
         {outcome.message}
         {outcome.code === null ? null : (
-          <span className="ml-1.5 font-mono text-2xs text-text-subtle">{outcome.code}</span>
+          <span className="ml-1.5 font-mono text-xs text-text-subtle">{outcome.code}</span>
         )}
       </p>
-      <p className="font-mono text-2xs text-text-subtle">after {formatDuration(durationMs)}</p>
+      <p className="text-xs text-text-subtle tabular">after {formatDuration(durationMs)}</p>
     </Banner>
   );
 }

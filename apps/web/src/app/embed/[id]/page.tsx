@@ -49,9 +49,9 @@ export default async function EmbedPage({ params, searchParams }: PageProps<"/em
   const record = UUID.test(id) ? await loadAssistant(id) : null;
   if (record === null) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+      <div className="flex h-full min-h-48 flex-col items-center justify-center gap-1 px-4 py-8 text-center">
         <p className="text-sm font-medium text-text">This assistant is offline</p>
-        <p className="text-xs text-text-muted">
+        <p className="max-w-xs text-xs text-text-muted text-pretty">
           It may have been deleted, or the server restarted and its index is being rebuilt.
         </p>
       </div>

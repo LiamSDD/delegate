@@ -8,7 +8,7 @@ import { type PlanDiffRow, planDiffRows, type PlanVersion, stepDepths } from "@/
 import { formatDuration, type PlanApprovalView, type StepView } from "@/lib/runs/run-view";
 import { cn } from "@/lib/utils";
 
-import { Chip, Eyebrow } from "./primitives";
+import { Chip, emptyCard, panelMeta, panelTitle } from "./primitives";
 
 function StepMarker({ status }: { status: StepView["status"] }) {
   if (status === "done") {
@@ -28,7 +28,7 @@ function StepMarker({ status }: { status: StepView["status"] }) {
   if (status === "running") {
     return (
       <span className="flex size-4 items-center justify-center">
-        <span className="size-2 rounded-full bg-accent shadow-[0_0_0_3px_var(--accent-soft)] motion-safe:animate-pulse" />
+        <span className="size-2 rounded-full bg-accent motion-safe:animate-pulse" />
       </span>
     );
   }
@@ -47,9 +47,9 @@ const STATUS_TEXT: Record<StepView["status"], string> = {
 };
 
 const CHANGE_STYLE: Record<PlanDiffRow["change"], string> = {
-  added: "border-l-success bg-success-soft/50",
-  removed: "border-l-danger bg-danger-soft/40",
-  changed: "border-l-warning bg-warning-soft/50",
+  added: "border-l-success bg-success-soft",
+  removed: "border-l-danger bg-danger-soft",
+  changed: "border-l-warning bg-warning-soft",
   same: "border-l-transparent",
 };
 
@@ -83,7 +83,7 @@ function PlanRow({
   return (
     <li
       className={cn(
-        "relative flex gap-2.5 rounded-md border-l-2 py-2 pr-2",
+        "relative flex gap-2 rounded-md border-l-2 py-2 pr-3",
         diff === null ? "border-l-transparent" : CHANGE_STYLE[diff.change],
       )}
       style={{ paddingLeft: `${0.5 + Math.min(depth, 4) * 0.875}rem` }}
@@ -108,7 +108,7 @@ function PlanRow({
         >
           {step.objective}
         </p>
-        <p className="flex flex-wrap items-center gap-1.5 font-mono text-2xs text-text-subtle tabular">
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-text-subtle tabular">
           <span className="sr-only">Status:</span>
           <span
             className={cn(
@@ -136,9 +136,7 @@ function PlanRow({
           ) : null}
         </p>
         {step.inputs.length === 0 ? null : (
-          <p className="truncate font-mono text-2xs text-text-subtle">
-            after {step.inputs.join(", ")}
-          </p>
+          <p className="truncate text-xs text-text-subtle">after {step.inputs.join(", ")}</p>
         )}
         {view?.summary === null || view?.summary === undefined ? null : (
           <p className="text-xs break-words text-text-muted">{view.summary}</p>
@@ -180,15 +178,15 @@ export function PlanPanel({
 
   return (
     <section aria-labelledby="plan-heading" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="plan-heading">
-          <Eyebrow>Plan</Eyebrow>
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h2 id="plan-heading" className={panelTitle}>
+          Plan
         </h2>
         {versions.length > 1 ? (
           <div
             role="group"
             aria-label="Plan version"
-            className="flex rounded-md border border-border bg-surface-2 p-0.5"
+            className="flex gap-0.5 rounded-md border border-border bg-surface p-0.5"
           >
             {versions.map((version) => (
               <button
@@ -199,9 +197,9 @@ export function PlanPanel({
                   setChosen(version.version);
                 }}
                 className={cn(
-                  "h-6 rounded-sm px-1.5 font-mono text-2xs tabular transition-colors",
+                  "h-6 rounded-sm px-2 text-xs tabular transition-colors",
                   version === selected
-                    ? "bg-surface text-text shadow-sm"
+                    ? "bg-surface-2 font-medium text-text"
                     : "text-text-muted hover:text-text",
                 )}
               >
@@ -210,27 +208,37 @@ export function PlanPanel({
             ))}
           </div>
         ) : latest === null ? null : (
-          <span className="font-mono text-2xs text-text-subtle">v{latest.version}</span>
+          <span className={panelMeta}>v{latest.version}</span>
         )}
       </div>
       {selected === null ? (
-        <div className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-text-muted">
-          {waiting ? "Waiting for the planner to propose steps…" : "This run has no plan."}
+        <div className={emptyCard}>
+          <p>{waiting ? "Waiting for the planner to propose steps…" : "This run has no plan."}</p>
+          {waiting ? (
+            <div aria-hidden="true" className="flex flex-col gap-3">
+              {["w-11/12", "w-3/4", "w-5/6"].map((width) => (
+                <div key={width} className="flex items-center gap-2">
+                  <span className="skeleton size-4 shrink-0 rounded-full" />
+                  <span className={cn("skeleton h-4", width)} />
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : (
         <>
           {selected.reason === null ? null : (
-            <p className="rounded-md border border-border bg-surface-2/60 px-2.5 py-2 text-xs text-text-muted">
+            <p className="rounded-md bg-surface-2 px-3 py-2 text-xs text-text-muted">
               <span className="font-medium text-text">v{selected.version} · </span>
               {selected.reason}
             </p>
           )}
           {selected !== latest ? (
-            <p className="font-mono text-2xs text-text-subtle">
+            <p className="text-xs text-text-subtle">
               Viewing an earlier version. Live status shows on v{latest?.version}.
             </p>
           ) : null}
-          <ol className="flex flex-col gap-0.5">
+          <ol className="card flex flex-col gap-0.5 p-1.5">
             {rows.map(({ step, diff }) => (
               <PlanRow
                 key={`${diff?.change ?? "row"}-${step.id}`}
@@ -243,7 +251,7 @@ export function PlanPanel({
             ))}
           </ol>
           {approval === null ? null : (
-            <p className="font-mono text-2xs text-text-subtle">
+            <p className="text-xs text-text-subtle tabular">
               v{approval.version} {approval.auto ? "auto-approved" : "approved"} ·{" "}
               {new Date(approval.at).toLocaleTimeString()}
             </p>

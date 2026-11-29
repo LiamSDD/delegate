@@ -29,18 +29,22 @@ export default async function WorkflowPage({
   const options = await pickerOptions(guest.app, guest.session);
   const view = WorkflowViewSchema.parse(workflowResource(workflow, requestOrigin(await headers())));
   return (
-    <div className="mx-auto flex max-w-[90rem] flex-col gap-8 px-4 pt-16 pb-24 sm:px-6 md:pt-24">
-      <header className="flex flex-col gap-3">
+    <div className="page flex max-w-[90rem] flex-col gap-6 py-8 sm:py-10">
+      <header className="flex min-w-0 flex-col gap-2">
         <Link
           href={`/agents/${agent.id}/workflows`}
-          className="self-start text-sm text-text-muted hover:text-text"
+          className="eyebrow self-start break-words transition-colors hover:text-text"
         >
           {agent.spec.name} · Workflows
         </Link>
         <h1 className="font-serif text-display-sm tracking-display break-words text-balance">
           {workflow.name}
         </h1>
-        <p className="font-mono text-2xs text-text-subtle">{`version ${String(workflow.version)} · ${workflow.id}`}</p>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-subtle">
+          <span className="tabular">{`version ${String(workflow.version)}`}</span>
+          <span aria-hidden="true">·</span>
+          <code className="break-all">{workflow.id}</code>
+        </p>
       </header>
       <WorkflowBuilder
         key={`${workflow.id}-${String(workflow.version)}`}

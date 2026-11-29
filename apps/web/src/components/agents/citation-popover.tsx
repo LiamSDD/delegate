@@ -56,7 +56,7 @@ export function CitationPopover({ citation }: { citation: IndexedCitation }) {
           if (!wrapper.current?.contains(event.relatedTarget)) setOpen(false);
         }}
         className={cn(
-          "mx-0.5 inline-flex h-4 min-w-4 -translate-y-1 items-center justify-center rounded-sm px-1 align-baseline font-mono text-[10px] leading-none font-medium tabular transition-colors",
+          "mx-0.5 inline-flex h-4 min-w-4 -translate-y-1 items-center justify-center rounded-xs px-1 align-baseline text-2xs leading-none font-medium tabular transition-colors",
           open
             ? "bg-accent text-accent-fg"
             : "bg-accent-soft text-accent hover:bg-accent hover:text-accent-fg",
@@ -71,7 +71,7 @@ export function CitationPopover({ citation }: { citation: IndexedCitation }) {
         hidden={!open}
         style={placement.style}
         className={cn(
-          "absolute left-1/2 z-30 w-72 max-w-[calc(100vw-1rem)] -translate-x-1/2 rounded-lg border border-border bg-surface p-3 text-left shadow-lg",
+          "absolute left-1/2 z-30 w-72 max-w-[calc(100vw-1rem)] -translate-x-1/2 animate-pop-in rounded-lg border border-border bg-surface p-3 text-left shadow-lg",
           placement.side === "top" ? "bottom-full mb-1.5" : "top-full mt-1.5",
         )}
       >
@@ -82,13 +82,13 @@ export function CitationPopover({ citation }: { citation: IndexedCitation }) {
           href={citation.url}
           target="_blank"
           rel="noopener noreferrer nofollow"
-          className="mt-0.5 flex items-center gap-1 truncate font-mono text-2xs text-text-muted hover:text-accent"
+          className="mt-0.5 flex items-center gap-1 truncate text-2xs text-text-muted transition-colors hover:text-accent"
         >
           <span className="truncate">{citation.url.replace(/^https?:\/\//, "")}</span>
           <ArrowUpRight className="size-3 shrink-0" aria-hidden="true" />
         </a>
         {citation.quote === undefined || citation.quote === "" ? null : (
-          <span className="mt-2 block border-l-2 border-accent/50 pl-2 text-xs leading-5 text-text-muted">
+          <span className="mt-2 block border-l-2 border-border-strong pl-2 text-xs text-pretty text-text-muted">
             “{citation.quote}”
           </span>
         )}

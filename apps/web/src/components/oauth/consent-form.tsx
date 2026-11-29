@@ -48,8 +48,8 @@ export function ConsentForm({ params }: ConsentFormProps) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-3">
+    <div className="flex flex-col gap-2 border-t border-border pt-4">
+      <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           disabled={phase.kind === "sending"}
@@ -70,7 +70,14 @@ export function ConsentForm({ params }: ConsentFormProps) {
           Decline
         </Button>
       </div>
-      <p aria-live="polite" className="min-h-5 text-sm text-text-muted">
+      <p
+        aria-live="polite"
+        className={
+          phase.kind === "failed"
+            ? "min-h-5 text-sm text-danger"
+            : "min-h-5 text-sm text-text-muted"
+        }
+      >
         {phase.kind === "sending" ? "Recording your decision…" : null}
         {phase.kind === "failed" ? phase.message : null}
       </p>

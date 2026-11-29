@@ -7,6 +7,7 @@ import {
   inputClass,
   quietButton,
   textareaClass,
+  toneClass,
 } from "@/components/studio/agents/builder/fields";
 import { expressionProblem } from "@/lib/flows/expression";
 import {
@@ -53,13 +54,10 @@ function Field({
   hint?: string;
 }) {
   return (
-    <label
-      htmlFor={htmlFor}
-      className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-text-muted"
-    >
-      {label}
+    <label htmlFor={htmlFor} className="flex min-w-0 flex-col gap-1.5">
+      <span className="field-label">{label}</span>
       {children}
-      {hint === undefined ? null : <span className="font-normal text-text-subtle">{hint}</span>}
+      {hint === undefined ? null : <span className="field-hint text-pretty">{hint}</span>}
     </label>
   );
 }
@@ -182,8 +180,11 @@ function FormFieldsEditor({
   return (
     <div className="flex flex-col gap-2">
       {fields.map((field, index) => (
-        <div key={index} className="flex flex-col gap-2 rounded-md border border-border p-2">
-          <div className="flex gap-2">
+        <div
+          key={index}
+          className="flex min-w-0 flex-col gap-2 rounded-md border border-border p-3"
+        >
+          <div className="flex min-w-0 gap-2">
             <input
               aria-label="Field label"
               className={inputClass}
@@ -198,7 +199,7 @@ function FormFieldsEditor({
             />
             <input
               aria-label="Field name"
-              className={`${inputClass} w-28 font-mono`}
+              className={`${inputClass} w-28 shrink-0 font-mono text-xs`}
               value={field.name}
               onChange={(event) => {
                 onChange(
@@ -227,9 +228,10 @@ function FormFieldsEditor({
               <option value="textarea">Long text</option>
               <option value="number">Number</option>
             </select>
-            <label className="flex items-center gap-2 text-xs text-text">
+            <label className="flex items-center gap-2 text-sm text-text">
               <input
                 type="checkbox"
+                className="size-4 shrink-0 accent-accent"
                 checked={field.required}
                 onChange={(event) => {
                   onChange(
@@ -243,7 +245,7 @@ function FormFieldsEditor({
             </label>
             <button
               type="button"
-              className={quietButton}
+              className="btn btn-ghost ml-auto"
               disabled={fields.length === 1}
               onClick={() => {
                 onChange(fields.filter((_entry, at) => at !== index));
@@ -312,12 +314,12 @@ function TriggerEditor({
         />
       </Field>
       {trigger.kind === "manual" ? (
-        <p className="text-xs text-text-subtle">
+        <p className="field-hint text-pretty">
           Runs when you press Run. The input you give is {"{{trigger.body}}"}.
         </p>
       ) : null}
       {trigger.kind === "webhook" ? (
-        <p className="text-xs text-text-subtle">
+        <p className="field-hint text-pretty">
           Save, then create the signed address below. POST JSON to it; the body is{" "}
           {"{{trigger.body}}"} and query parameters are {"{{trigger.query}}"}.
         </p>
@@ -359,18 +361,19 @@ function TriggerEditor({
               onChange({ ...trigger, fields });
             }}
           />
-          <p className="text-xs text-text-subtle">Each answer is {"{{trigger.body.<name>}}"}.</p>
+          <p className="field-hint">
+            Each answer is <code>{"{{trigger.body.<name>}}"}</code>.
+          </p>
         </>
       ) : null}
       {trigger.kind === "message" ? (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-xs font-medium text-text-muted">
-            Messages that start it
-          </legend>
+          <legend className="field-label mb-1.5">Messages that start it</legend>
           {WIRED_SOURCES.map(([source, label]) => (
             <label key={source} className="flex items-center gap-2 text-sm text-text">
               <input
                 type="checkbox"
+                className="size-4 shrink-0 accent-accent"
                 checked={trigger.sources.includes(source)}
                 onChange={(event) => {
                   const sources = event.target.checked
@@ -382,9 +385,9 @@ function TriggerEditor({
               {label}
             </label>
           ))}
-          <p className="text-xs text-text-subtle">
-            The message is {"{{trigger.message}}"}; the agent's own reply run is{" "}
-            {"{{trigger.runId}}"}.
+          <p className="field-hint text-pretty">
+            The message is <code>{"{{trigger.message}}"}</code>; the agent's own reply run is{" "}
+            <code>{"{{trigger.runId}}"}</code>.
           </p>
         </fieldset>
       ) : null}
@@ -448,7 +451,7 @@ function TriggerEditor({
               }}
             />
           </Field>
-          <p className="text-xs text-text-subtle">
+          <p className="field-hint text-pretty">
             Runs that a workflow started do not fire events, so workflows cannot loop.
           </p>
         </>
@@ -458,7 +461,7 @@ function TriggerEditor({
           <Field label="Project id" htmlFor="data-project">
             <input
               id="data-project"
-              className={`${inputClass} font-mono`}
+              className={`${inputClass} font-mono text-xs`}
               value={trigger.projectId}
               onChange={(event) => {
                 onChange({ ...trigger, projectId: event.target.value });
@@ -468,7 +471,7 @@ function TriggerEditor({
           <Field label="Table" htmlFor="data-table">
             <input
               id="data-table"
-              className={`${inputClass} font-mono`}
+              className={`${inputClass} font-mono text-xs`}
               value={trigger.table}
               onChange={(event) => {
                 onChange({ ...trigger, table: event.target.value });
@@ -491,10 +494,10 @@ function HeadersEditor({
   return (
     <div className="flex flex-col gap-2">
       {headers.map((header, index) => (
-        <div key={index} className="flex gap-2">
+        <div key={index} className="flex min-w-0 gap-2">
           <input
             aria-label="Header name"
-            className={`${inputClass} w-32 font-mono`}
+            className={`${inputClass} w-32 shrink-0 font-mono text-xs`}
             value={header.name}
             onChange={(event) => {
               onChange(
@@ -518,7 +521,7 @@ function HeadersEditor({
           />
           <button
             type="button"
-            className={quietButton}
+            className="btn btn-ghost"
             onClick={() => {
               onChange(headers.filter((_entry, at) => at !== index));
             }}
@@ -622,7 +625,7 @@ function StepEditor({
     case "http":
       return (
         <>
-          <div className="flex gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <Field label="Method" htmlFor={id("method")}>
               <Select
                 id={id("method")}
@@ -660,7 +663,7 @@ function StepEditor({
           >
             <input
               id={id("url")}
-              className={`${inputClass} font-mono`}
+              className={`${inputClass} font-mono text-xs`}
               value={config.url}
               onChange={(event) => {
                 onChange({ ...config, url: event.target.value });
@@ -668,7 +671,7 @@ function StepEditor({
             />
           </Field>
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-text-muted">Headers</span>
+            <span className="field-label">Headers</span>
             <HeadersEditor
               headers={config.headers}
               onChange={(headers) => {
@@ -677,14 +680,14 @@ function StepEditor({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-medium text-text-muted">
+            <span className="field-label">
               Secret headers (stored encrypted, never shown again)
             </span>
             {config.secretHeaders.map((name, index) => (
-              <div key={index} className="flex gap-2">
+              <div key={index} className="flex min-w-0 gap-2">
                 <input
                   aria-label="Secret header name"
-                  className={`${inputClass} w-32 font-mono`}
+                  className={`${inputClass} w-32 shrink-0 font-mono text-xs`}
                   value={name}
                   onChange={(event) => {
                     onChange({
@@ -713,7 +716,7 @@ function StepEditor({
                 />
                 <button
                   type="button"
-                  className={quietButton}
+                  className="btn btn-ghost"
                   onClick={() => {
                     onChange({
                       ...config,
@@ -743,7 +746,7 @@ function StepEditor({
             >
               <textarea
                 id={id("body")}
-                className={`${textareaClass} font-mono`}
+                className={`${textareaClass} font-mono text-xs`}
                 value={config.body}
                 onChange={(event) => {
                   onChange({ ...config, body: event.target.value });
@@ -807,7 +810,7 @@ function StepEditor({
                 id={id("url")}
                 type="password"
                 autoComplete="off"
-                className={`${inputClass} font-mono`}
+                className={`${inputClass} font-mono text-xs`}
                 placeholder={
                   hints?.url === undefined ? "https://hooks.slack.com/services/…" : "Saved"
                 }
@@ -843,7 +846,7 @@ function StepEditor({
         >
           <input
             id={id("expression")}
-            className={`${inputClass} font-mono`}
+            className={`${inputClass} font-mono text-xs`}
             aria-invalid={problem !== null}
             value={config.expression}
             onChange={(event) => {
@@ -864,7 +867,7 @@ function StepEditor({
           >
             <input
               id={id("items")}
-              className={`${inputClass} font-mono`}
+              className={`${inputClass} font-mono text-xs`}
               value={config.items}
               onChange={(event) => {
                 onChange({ ...config, items: event.target.value });
@@ -908,7 +911,7 @@ function StepEditor({
               }}
             />
           </Field>
-          <div className="flex flex-col gap-4 border-l-2 border-border pl-3">
+          <div className="flex flex-col gap-4 border-l-2 border-border pl-4">
             <StepEditor
               nodeId={`${nodeId}-body`}
               config={config.body}
@@ -928,14 +931,14 @@ function StepEditor({
     case "transform":
       return (
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-medium text-text-muted">
-            Fields (each is {"{{steps.<id>.output.<name>}}"})
+          <span className="field-label">
+            Fields (each is <code className="font-normal">{"{{steps.<id>.output.<name>}}"}</code>)
           </span>
           {config.fields.map((field, index) => (
-            <div key={index} className="flex gap-2">
+            <div key={index} className="flex min-w-0 gap-2">
               <input
                 aria-label="Field name"
-                className={`${inputClass} w-28 font-mono`}
+                className={`${inputClass} w-28 shrink-0 font-mono text-xs`}
                 value={field.name}
                 onChange={(event) => {
                   onChange({
@@ -948,7 +951,7 @@ function StepEditor({
               />
               <input
                 aria-label="Field value"
-                className={`${inputClass} font-mono`}
+                className={`${inputClass} font-mono text-xs`}
                 value={field.value}
                 onChange={(event) => {
                   onChange({
@@ -961,7 +964,7 @@ function StepEditor({
               />
               <button
                 type="button"
-                className={quietButton}
+                className="btn btn-ghost"
                 disabled={config.fields.length === 1}
                 onClick={() => {
                   onChange({
@@ -1013,11 +1016,7 @@ function StepEditor({
         </Field>
       );
     case "data":
-      return (
-        <p className="text-xs text-text-subtle">
-          Project data steps run through the project's own tables.
-        </p>
-      );
+      return <p className="field-hint">Project data steps run through the project's own tables.</p>;
   }
 }
 
@@ -1074,28 +1073,31 @@ export function NodePanel({
   const issues = nodeIssues(node);
   const references = upstreamIds(graph, node.id);
   return (
-    <aside
-      aria-label="Node settings"
-      className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface p-4"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <Field label="Label" htmlFor="node-label">
-          <input
-            id="node-label"
-            className={inputClass}
-            value={node.label}
-            onChange={(event) => {
-              onChange({ ...node, label: event.target.value });
-            }}
-          />
-        </Field>
-        {node.kind === "step" ? (
-          <button type="button" className={`${quietButton} mt-5`} onClick={onDelete}>
-            Delete
-          </button>
-        ) : null}
+    <aside aria-label="Node settings" className="card flex min-w-0 flex-col gap-4 self-start p-4">
+      <div className="flex flex-col gap-1.5 border-b border-border pb-4">
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <Field label="Label" htmlFor="node-label">
+              <input
+                id="node-label"
+                className={inputClass}
+                value={node.label}
+                onChange={(event) => {
+                  onChange({ ...node, label: event.target.value });
+                }}
+              />
+            </Field>
+          </div>
+          {node.kind === "step" ? (
+            <button type="button" className="btn btn-danger-ghost" onClick={onDelete}>
+              Delete
+            </button>
+          ) : null}
+        </div>
+        <p className="text-xs break-all text-text-subtle">
+          id: <code>{node.id}</code>
+        </p>
       </div>
-      <p className="font-mono text-2xs text-text-subtle">id: {node.id}</p>
       {node.kind === "trigger" ? (
         <TriggerEditor
           trigger={node.trigger}
@@ -1146,12 +1148,12 @@ export function NodePanel({
             />
           </Field>
           {references.length === 0 ? null : (
-            <p className="text-xs text-pretty text-text-subtle">
+            <p className="text-xs leading-6 text-pretty text-text-subtle">
               Data from earlier steps:{" "}
               {references.map((id) => (
                 <code
                   key={id}
-                  className="mr-1 font-mono text-2xs text-text-muted"
+                  className="mr-1 rounded-xs bg-surface-2 px-1 py-0.5 text-2xs break-all text-text-muted"
                 >{`{{steps.${id}.output}}`}</code>
               ))}
             </p>
@@ -1159,7 +1161,10 @@ export function NodePanel({
         </>
       )}
       {issues.length === 0 ? null : (
-        <ul className="flex flex-col gap-1 text-xs text-danger" role="alert">
+        <ul
+          className={`flex flex-col gap-1 rounded-lg border px-3 py-2 text-xs break-words ${toneClass.error}`}
+          role="alert"
+        >
           {issues.map((issue) => (
             <li key={issue}>{issue}</li>
           ))}

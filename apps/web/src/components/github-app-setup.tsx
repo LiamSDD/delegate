@@ -7,17 +7,7 @@ export interface GitHubAppStatus {
 }
 
 function Status({ ok, children }: { ok: boolean; children: string }) {
-  return (
-    <span
-      className={
-        ok
-          ? "rounded-sm bg-success-soft px-1.5 font-mono text-2xs text-success"
-          : "rounded-sm bg-surface-2 px-1.5 font-mono text-2xs text-text-muted"
-      }
-    >
-      {children}
-    </span>
-  );
+  return <span className={ok ? "badge badge-success" : "badge"}>{children}</span>;
 }
 
 export function GitHubAppSetup({ status }: { status: GitHubAppStatus }) {
@@ -26,17 +16,17 @@ export function GitHubAppSetup({ status }: { status: GitHubAppStatus }) {
       ? null
       : `https://github.com/apps/${encodeURIComponent(status.slug)}/installations/new`;
   return (
-    <section aria-labelledby="github-app" className="flex flex-col gap-4">
-      <h2 id="github-app" className="font-mono text-2xs tracking-label text-text-subtle uppercase">
+    <section aria-labelledby="github-app" className="flex max-w-2xl flex-col gap-4">
+      <h2 id="github-app" className="font-serif text-xl tracking-heading text-text">
         Available now · Ship-a-PR authorisation
       </h2>
-      <p className="text-base text-text">
+      <p className="text-sm text-text-muted text-pretty">
         Ship-a-PR opens pull requests only through a GitHub App that you create and install on the
         repositories you choose. A visitor gets pull requests only on repositories their own
         connected installation covers; every other repository gets a downloadable patch and test
         report instead.
       </p>
-      <ul className="flex flex-wrap gap-2">
+      <ul className="flex flex-wrap gap-1.5">
         <li>
           <Status ok={status.shipEnabled}>
             {status.shipEnabled ? "Ship-a-PR on" : "Ship-a-PR off (DELEGATE_SHIP_A_PR)"}
@@ -49,25 +39,34 @@ export function GitHubAppSetup({ status }: { status: GitHubAppStatus }) {
         </li>
         <li>
           <Status ok={status.ownerMode}>
-            {status.ownerMode ? "owner mode: owner install usable" : "owner mode off"}
+            {status.ownerMode ? "Owner mode: owner install usable" : "Owner mode off"}
           </Status>
         </li>
         <li>
-          <Status ok={status.sandbox !== "invalid"}>{`sandbox: ${status.sandbox}`}</Status>
+          <Status ok={status.sandbox !== "invalid"}>{`Sandbox: ${status.sandbox}`}</Status>
         </li>
       </ul>
-      <ol className="flex flex-col gap-2 text-sm text-text-muted">
-        <li>
+      <ol className="card flex flex-col divide-y divide-border text-sm text-text-muted">
+        <li className="px-4 py-3">
           1. Create a GitHub App (Settings → Developer settings → GitHub Apps → New): permissions
           Contents read &amp; write, Pull requests read &amp; write, Metadata read; webhook off.
         </li>
-        <li>
-          2. Generate a private key and set <code className="font-mono text-xs">GITHUB_APP_ID</code>
-          , <code className="font-mono text-xs">GITHUB_APP_PRIVATE_KEY</code> and{" "}
-          <code className="font-mono text-xs">GITHUB_APP_SLUG</code> in the environment (never in
-          the repository).
+        <li className="px-4 py-3">
+          2. Generate a private key and set{" "}
+          <code className="rounded-xs bg-surface-2 px-1 font-mono text-xs text-text">
+            GITHUB_APP_ID
+          </code>
+          ,{" "}
+          <code className="rounded-xs bg-surface-2 px-1 font-mono text-xs text-text">
+            GITHUB_APP_PRIVATE_KEY
+          </code>{" "}
+          and{" "}
+          <code className="rounded-xs bg-surface-2 px-1 font-mono text-xs text-text">
+            GITHUB_APP_SLUG
+          </code>{" "}
+          in the environment (never in the repository).
         </li>
-        <li>
+        <li className="px-4 py-3">
           3. Install the App on <span className="text-text">only the repositories</span> Delegate
           may open pull requests on
           {installUrl === null ? (
@@ -75,22 +74,20 @@ export function GitHubAppSetup({ status }: { status: GitHubAppStatus }) {
           ) : (
             <>
               :{" "}
-              <a
-                href={installUrl}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="text-text underline underline-offset-4 hover:text-accent"
-              >
+              <a href={installUrl} target="_blank" rel="noreferrer noopener" className="link">
                 install {status.slug}
               </a>
               .
             </>
           )}
         </li>
-        <li>
+        <li className="px-4 py-3">
           4. Pull requests also need owner mode and passing tests, and every one waits for your
           approval of the exact diff. Step-by-step:{" "}
-          <code className="font-mono text-xs">docs/DEPLOY.md</code>.
+          <code className="rounded-xs bg-surface-2 px-1 font-mono text-xs text-text">
+            docs/DEPLOY.md
+          </code>
+          .
         </li>
       </ol>
     </section>

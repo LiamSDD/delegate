@@ -16,34 +16,28 @@ export function SiteFooter() {
   const milestone = milestoneById(CURRENT_MILESTONE);
   return (
     <footer data-print="hide" className="border-t border-border">
-      <div className="mx-auto grid grid-cols-1 max-w-content gap-6 px-6 py-8 text-sm text-text-muted md:grid-cols-[1fr_auto_1fr] md:items-center">
-        <div className="flex items-center gap-2">
+      <div className="page grid grid-cols-1 gap-4 py-6 text-sm text-text-muted md:grid-cols-[1fr_auto_1fr] md:items-center">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Monogram className="size-4" />
-          <span className="font-serif text-md leading-none text-text">Delegate</span>
-          <span className="font-mono text-xs text-text-subtle tabular">
+          <span className="font-serif text-base leading-none font-medium text-text">Delegate</span>
+          <span className="text-xs text-text-subtle tabular">
             v{APP_VERSION} · {milestone.id} {milestone.title}
           </span>
         </div>
-        <p className="font-mono text-xs">
-          <span className="text-text">$0</span> · keyless by default
+        <p className="text-xs">
+          <span className="font-medium text-text">$0</span> · keyless by default
         </p>
-        <ul className="flex flex-wrap gap-x-5 gap-y-2 md:justify-end">
+        <ul className="flex flex-wrap gap-x-4 gap-y-2 md:justify-end">
           {isHealthEnabled(process.env, "statusPage") ? (
             <li>
-              <Link
-                href="/status"
-                className="underline-offset-4 transition-colors hover:text-text hover:underline"
-              >
+              <Link href="/status" className="transition-colors hover:text-text">
                 Model status
               </Link>
             </li>
           ) : null}
           {FOOTER_LINKS.map((link) => (
             <li key={link.label}>
-              <Link
-                href={link.href}
-                className="underline-offset-4 transition-colors hover:text-text hover:underline"
-              >
+              <Link href={link.href} className="transition-colors hover:text-text">
                 {link.label}
               </Link>
             </li>

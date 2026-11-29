@@ -17,27 +17,14 @@ export function MilestoneBadge({
 }) {
   if (live || isShipped(id)) {
     return (
-      <span
-        className={cn(
-          "inline-flex h-5 items-center gap-1 rounded-sm border border-border px-1.5 font-mono text-2xs whitespace-nowrap text-success",
-          className,
-        )}
-      >
+      <span className={cn("badge badge-success", className)}>
         <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
         Live
       </span>
     );
   }
   return (
-    <span
-      className={cn(
-        "inline-flex h-5 items-center gap-1 rounded-sm border px-1.5 font-mono text-2xs whitespace-nowrap tabular",
-        isNext(id)
-          ? "border-transparent bg-accent-soft text-accent"
-          : "border-border bg-transparent text-text-muted",
-        className,
-      )}
-    >
+    <span className={cn("badge", isNext(id) ? "badge-accent" : null, className)}>
       <span className="sr-only">Available in</span>
       <span aria-hidden="true">In</span>
       {id}

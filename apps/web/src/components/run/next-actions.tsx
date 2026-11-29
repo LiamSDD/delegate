@@ -1,7 +1,7 @@
 "use client";
 
 import { studioPath } from "@delegate/studio";
-import { ArrowRight, LayoutTemplate, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -11,7 +11,7 @@ import { startRun } from "@/lib/runs/start-run";
 import { createStudioClient } from "@/lib/studio/api-client";
 
 import { BuildItButton } from "./build-it-button";
-import { Eyebrow, primaryButton } from "./primitives";
+import { actionButton, panelTitle, primaryButton } from "./primitives";
 
 function isRunnable(id: string): id is RunnableMissionId {
   return id !== "build-agent" && (RUNNABLE_MISSION_IDS as readonly string[]).includes(id);
@@ -85,13 +85,10 @@ export function NextActions({ runId, actions }: { runId: string; actions: readon
   if (runnable.length === 0 && builds.length === 0 && studioBuild === undefined) return null;
 
   return (
-    <div
-      data-print="hide"
-      className="flex flex-col gap-3 rounded-xl border border-border bg-surface-2/50 px-4 py-3"
-    >
-      <Eyebrow>Next actions</Eyebrow>
+    <div data-print="hide" className="card flex flex-col gap-3 p-4">
+      <p className={panelTitle}>Next actions</p>
       <div className="flex flex-wrap items-center gap-2">
-        {runnable.map((action) => {
+        {runnable.map((action, index) => {
           const url = typeof action.input.url === "string" ? action.input.url : null;
           const key = action.id;
           return (
@@ -117,13 +114,12 @@ export function NextActions({ runId, actions }: { runId: string; actions: readon
                   setError(result.message);
                 });
               }}
-              className={primaryButton}
+              className={index === 0 && topBuild === undefined ? primaryButton : actionButton}
             >
               {pending === key ? (
                 <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
               ) : null}
               {action.label}
-              <ArrowRight className="size-3.5" aria-hidden="true" />
             </button>
           );
         })}
@@ -148,13 +144,13 @@ export function NextActions({ runId, actions }: { runId: string; actions: readon
                   setError(result.error.message);
                 });
             }}
-            className={primaryButton}
+            className={
+              runnable.length === 0 && topBuild === undefined ? primaryButton : actionButton
+            }
           >
             {pending === studioBuild.id ? (
               <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-            ) : (
-              <LayoutTemplate className="size-3.5" aria-hidden="true" />
-            )}
+            ) : null}
             {studioBuild.label}
           </button>
         )}
@@ -167,7 +163,7 @@ export function NextActions({ runId, actions }: { runId: string; actions: readon
               label={`Build it: ${typeof topBuild.input.name === "string" ? topBuild.input.name : "top opportunity"}`}
             />
             {builds.length > 1 ? (
-              <span className="font-mono text-2xs text-text-subtle">
+              <span className="text-xs text-text-subtle">
                 +{builds.length - 1} more on the opportunity cards
               </span>
             ) : null}
@@ -175,7 +171,10 @@ export function NextActions({ runId, actions }: { runId: string; actions: readon
         )}
       </div>
       {error === null ? null : (
-        <p role="alert" className="text-xs text-danger">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           {error}
         </p>
       )}
