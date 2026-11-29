@@ -195,17 +195,22 @@ function outcome(
   };
 }
 
+export async function clearHostedEnv(client: VercelClient, projectId: string): Promise<number> {
+  const envs = await client.listEnv(projectId);
+  await inBatches(envs, UPLOAD_CONCURRENCY, (env) => client.removeEnv(projectId, env.id));
+  return envs.length;
+}
+
 export async function deployHostedApp(
   client: VercelClient,
   input: {
     project: { id: string; name: string };
     bundle: DeployBundle;
-    env: Readonly<Record<string, string>>;
     meta: Record<string, string>;
   },
   waits: HostedWaits,
 ): Promise<HostedDeployOutcome> {
-  await client.upsertEnv(input.project.id, input.env);
+  await clearHostedEnv(client, input.project.id);
   await inBatches(input.bundle.files, UPLOAD_CONCURRENCY, (file) =>
     client.uploadFile(file.bytes, file.sha1),
   );

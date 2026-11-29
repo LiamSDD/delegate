@@ -68,7 +68,7 @@ const OPTIONS = {
 const instant = { sleep: () => Promise.resolve(), now: () => 0, pollMs: 1, timeoutMs: 10 };
 
 describe("one-click hosting on the Delegate hosting account", () => {
-  it("passes the scan, names the project dlg- with a suffix on conflict, sets env, uploads and goes live", async () => {
+  it("passes the scan, names the project dlg- with a suffix on conflict, clears env, uploads and goes live", async () => {
     expect(scanHostedFiles(SITE).verdict).toBe("publish");
     let polled = 0;
     const fake = recording((request) => {
@@ -83,8 +83,15 @@ describe("one-click hosting on the Delegate hosting account", () => {
           apexName: "vercel.app",
           verified: true,
         });
-      if (request.method === "POST" && path === "/v10/projects/prj_new/env")
-        return Response.json({ created: [] });
+      if (request.method === "GET" && path === "/v10/projects/prj_new/env")
+        return Response.json({
+          envs: [
+            { id: "env_1", key: "STRIPE_SECRET_KEY" },
+            { id: "env_2", key: "DELEGATE_DATA_KEY" },
+          ],
+        });
+      if (request.method === "DELETE" && path.startsWith("/v9/projects/prj_new/env/"))
+        return new Response(null, { status: 204 });
       if (request.method === "POST" && path === "/v2/files") return Response.json({});
       if (request.method === "POST" && path === "/v13/deployments")
         return Response.json({
@@ -114,16 +121,7 @@ describe("one-click hosting on the Delegate hosting account", () => {
     expect(project).toEqual({ id: "prj_new", name: "dlg-todos-k3x9" });
     expect(reserved).toEqual(["dlg-todos", "dlg-todos-k3x9"]);
     const bundle = hostedBundle(SITE, OPTIONS);
-    const outcome = await deployHostedApp(
-      fake.client,
-      {
-        project,
-        bundle,
-        env: { DELEGATE_DATA_URL: "https://trydelegate.app/api/data/x" },
-        meta: {},
-      },
-      instant,
-    );
+    const outcome = await deployHostedApp(fake.client, { project, bundle, meta: {} }, instant);
     expect(outcome).toEqual({
       deploymentId: "dpl_1",
       status: "ready",
@@ -133,10 +131,15 @@ describe("one-click hosting on the Delegate hosting account", () => {
     expect(polled).toBe(1);
     const created = fake.requests.find((r) => r.url.pathname === "/v11/projects");
     expect(JSON.parse(String(created?.body))).toEqual({ name: "dlg-todos-k3x9", framework: null });
-    const env = fake.requests.find((r) => r.url.pathname === "/v10/projects/prj_new/env");
-    expect(JSON.parse(String(env?.body))).toEqual([
-      expect.objectContaining({ key: "DELEGATE_DATA_URL", type: "encrypted" }),
-    ]);
+    expect(fake.requests.some((r) => r.method === "POST" && r.url.pathname.endsWith("/env"))).toBe(
+      false,
+    );
+    expect(
+      fake.requests
+        .filter((r) => r.method === "DELETE")
+        .map((r) => r.url.pathname)
+        .sort(),
+    ).toEqual(["/v9/projects/prj_new/env/env_1", "/v9/projects/prj_new/env/env_2"]);
     expect(fake.requests.every((r) => r.url.searchParams.get("teamId") === "team_h")).toBe(true);
     const uploads = fake.requests.filter((r) => r.url.pathname === "/v2/files");
     expect(uploads).toHaveLength(bundle.files.length);

@@ -111,7 +111,10 @@ function hostingFake(options: { taken?: readonly string[] } = {}) {
       });
     if (method === "DELETE" && path.includes("/domains/"))
       return Promise.resolve(new Response(null, { status: 204 }));
-    if (method === "POST" && /^\/v10\/projects\/[^/]+\/env$/.test(path)) return reply({});
+    if (method === "GET" && /^\/v10\/projects\/[^/]+\/env$/.test(path))
+      return reply({ envs: [{ id: "env_old", key: "STRIPE_SECRET_KEY" }] });
+    if (method === "DELETE" && /^\/v9\/projects\/[^/]+\/env\/[^/]+$/.test(path))
+      return Promise.resolve(new Response(null, { status: 204 }));
     if (method === "POST" && path === "/v2/files") return reply({});
     if (method === "POST" && path === "/v13/deployments") {
       deployments += 1;
@@ -258,7 +261,7 @@ async function state(owner: Guest, projectId: string, hosting: HostingDeps) {
 }
 
 describe("one-click hosting", () => {
-  it("scans, names the project dlg- with a suffix on conflict, sets env, uploads, goes live and stores the URL", async () => {
+  it("scans, names the project dlg- with a suffix on conflict, sends no project secrets, uploads, goes live and stores the URL", async () => {
     const owner = await guest();
     const fake = hostingFake({ taken: ["dlg-todos"] });
     const hosting = deps(fake.fetchImpl);
@@ -277,15 +280,15 @@ describe("one-click hosting", () => {
     const paths = fake.requests.map((entry) => `${entry.method} ${entry.url.pathname}`);
     expect(paths).toContain("POST /v11/projects");
     expect(paths).toContain("POST /v10/projects/prj_h1/domains");
-    expect(paths).toContain("POST /v10/projects/prj_h1/env");
+    expect(paths).toContain("GET /v10/projects/prj_h1/env");
+    expect(paths).toContain("DELETE /v9/projects/prj_h1/env/env_old");
+    expect(paths.some((path) => path.startsWith("POST") && path.endsWith("/env"))).toBe(false);
     expect(paths.filter((path) => path === "POST /v2/files")).toHaveLength(4);
     expect(
       fake.requests.every((entry) => entry.url.searchParams.get("teamId") === "team_hosting"),
     ).toBe(true);
     const created = fake.requests.find((entry) => entry.url.pathname === "/v11/projects");
     expect(JSON.parse(created?.body ?? "{}")).toMatchObject({ name: "dlg-todos-ab12" });
-    const env = fake.requests.find((entry) => entry.url.pathname === "/v10/projects/prj_h1/env");
-    expect(env?.body).toContain("DELEGATE_DATA_URL");
     const domain = fake.requests.find(
       (entry) => entry.url.pathname === "/v10/projects/prj_h1/domains",
     );

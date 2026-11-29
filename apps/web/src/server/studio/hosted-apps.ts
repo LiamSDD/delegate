@@ -49,7 +49,6 @@ import {
   type HostedDeployTrigger,
   type HostingTier,
   type LogLine,
-  type ProjectEnvSource,
 } from "@delegate/studio";
 import { createKitCompiler } from "@delegate/studio-kit";
 import { z } from "zod";
@@ -76,16 +75,12 @@ type Env = Record<string, string | undefined>;
 export interface HostedAppDeps {
   api: Pick<ApiDeps, "app" | "secret" | "production" | "schedule">;
   env: Env;
-  projectEnv: ProjectEnvSource;
   fetchImpl?: typeof fetch;
   hostedWaits?: HostedWaits;
   nameSuffix?: () => string;
 }
 
-export type HostedRuntime = Pick<
-  HostedAppDeps,
-  "env" | "projectEnv" | "fetchImpl" | "hostedWaits" | "nameSuffix"
->;
+export type HostedRuntime = Pick<HostedAppDeps, "env" | "fetchImpl" | "hostedWaits" | "nameSuffix">;
 
 const PRIVATE = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" };
 const CLAIM_CONTEXT = "hosted-claim:";
@@ -242,19 +237,6 @@ async function buildFiles(
   return result.ok ? result.files : null;
 }
 
-async function projectEnvVars(
-  deps: Pick<HostedRuntime, "projectEnv">,
-  projectId: string,
-  userId: string,
-): Promise<Record<string, string>> {
-  const raw = await deps.projectEnv(projectId, userId);
-  return Object.fromEntries(
-    Object.entries(raw).filter(
-      ([key, value]) => /^[A-Za-z_][A-Za-z0-9_]{0,199}$/.test(key) && typeof value === "string",
-    ),
-  );
-}
-
 interface Refusal {
   ok: false;
   status: number;
@@ -408,7 +390,6 @@ async function deployVersion(
             homeUrl: origin(runtime.env),
             connectOrigins: [origin(runtime.env)],
           }),
-          env: await projectEnvVars(runtime, source.projectId, studio.session.userId),
           meta: {
             delegateProjectId: source.projectId,
             delegateVersionId: version.id,
