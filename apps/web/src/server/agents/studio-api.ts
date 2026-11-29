@@ -311,7 +311,7 @@ export async function agentActivity(app: AppDatabase, session: GuestSession, age
         message: sql<string | null>`left(${runs.input}->>'message', 160)`,
         createdAt: runs.createdAt,
         finishedAt: runs.finishedAt,
-        events: sql<number>`(select count(*)::int from run_events e where e.run_id = ${runs.id})`,
+        events: sql<number>`(select count(*)::int from run_events e where e.run_id = runs.id)`,
         totals: runs.totals,
       })
       .from(runs)

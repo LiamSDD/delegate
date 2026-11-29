@@ -73,7 +73,7 @@ function agentBackend(
     },
     async runAgent(slug, request) {
       try {
-        const started = await runAgent(app, session, slug, request, deps);
+        const started = await runAgent(app, session, slug, request, deps, {}, { channel: "api" });
         if (!started.ok) {
           const body = (await started.response.json()) as { error?: { message?: string } };
           throw new BackendError(body.error?.message ?? "The agent could not be started.");

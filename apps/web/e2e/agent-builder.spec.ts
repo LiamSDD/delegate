@@ -11,14 +11,18 @@ test("creates an agent from support-triage, saves it and gets a reply in the tes
   page,
 }) => {
   await page.goto("/agents/new");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("New agent");
+  await expect(page).toHaveURL(/\/studio\/agents\/new$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Build an agent");
   await page.getByLabel("Support triage").check();
   await page.getByLabel("Name", { exact: true }).first().fill("Ticket sorter");
   await page.getByRole("button", { name: "Start from this template" }).click();
-  await expect(page.getByLabel("Instructions")).toHaveValue(/urgency/);
+  await expect(page.getByRole("textbox", { name: "Instructions" })).toHaveValue(/urgency/);
   await page.getByRole("button", { name: "Save agent" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved as version 1.");
-  await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}\/edit$/);
+  await expect(page).toHaveURL(/\/studio\/agents\/[0-9a-f-]{36}\?tab=chat$/, { timeout: 30_000 });
+  await expect(page.getByRole("tab", { name: "Test chat" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await page.getByLabel("Message").fill("Sort today's tickets");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText(/Simulated reply from Ticket sorter/)).toBeVisible({
@@ -28,7 +32,7 @@ test("creates an agent from support-triage, saves it and gets a reply in the tes
 });
 
 test("refuses to save while the definition does not parse", async ({ page }) => {
-  await page.goto("/agents/new");
+  await page.goto("/studio/agents/new");
   const save = page.getByRole("button", { name: "Save agent" });
   await expect(save).toBeDisabled();
   await page.getByLabel("Blank agent").check();

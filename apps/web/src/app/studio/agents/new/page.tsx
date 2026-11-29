@@ -13,7 +13,7 @@ export default async function NewStudioAgentPage() {
   const guest = await currentGuest();
   const connectors = guest === null ? [] : await builderConnectors(guest.app, guest.session);
   return (
-    <div className="mx-auto flex w-full max-w-content flex-col gap-8 px-4 pt-12 pb-24 sm:px-6 md:pt-20">
+    <div className="mx-auto flex w-full max-w-content flex-col gap-8 px-6 pt-12 pb-24 md:pt-20">
       <header className="flex flex-col gap-4">
         <Link href="/studio/agents" className="self-start text-sm text-text-muted hover:text-text">
           Agents

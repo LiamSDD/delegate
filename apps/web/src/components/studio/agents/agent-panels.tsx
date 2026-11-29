@@ -51,13 +51,17 @@ function useLoaded<T>(load: () => Promise<T>) {
   const [state, setState] = useState<
     { kind: "loading" } | { kind: "error"; text: string } | { kind: "ready"; value: T }
   >({ kind: "loading" });
+  const latest = useRef(0);
   const refresh = useCallback(() => {
+    latest.current += 1;
+    const ticket = latest.current;
     load().then(
       (value) => {
-        setState({ kind: "ready", value });
+        if (ticket === latest.current) setState({ kind: "ready", value });
       },
       (error: unknown) => {
-        setState({ kind: "error", text: message(error, "This could not be loaded.") });
+        if (ticket === latest.current)
+          setState({ kind: "error", text: message(error, "This could not be loaded.") });
       },
     );
   }, [load]);

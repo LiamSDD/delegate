@@ -3,8 +3,9 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { AgentManager, isAgentTab } from "@/components/studio/agents/agent-manager";
+import { AgentManager } from "@/components/studio/agents/agent-manager";
 import { requestOrigin } from "@/lib/agents/embed";
+import { isAgentTab } from "@/lib/agents/tabs";
 import { AgentApiError, readAgent } from "@/server/agents/api";
 import { builderConnectors, isAgentStudioOn, isAgentTriggersOn } from "@/server/agents/builder";
 import { currentGuest } from "@/server/page-session";
@@ -28,7 +29,7 @@ export default async function StudioAgentPage({
   const connectors = await builderConnectors(guest.app, guest.session);
   const tab = Array.isArray(query.tab) ? query.tab[0] : query.tab;
   return (
-    <div className="mx-auto flex w-full max-w-content flex-col gap-8 px-4 pt-12 pb-24 sm:px-6 md:pt-20">
+    <div className="mx-auto flex w-full max-w-content flex-col gap-8 px-6 pt-12 pb-24 md:pt-20">
       <header className="flex flex-col gap-3">
         <Link href="/studio/agents" className="self-start text-sm text-text-muted hover:text-text">
           Agents

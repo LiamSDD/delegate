@@ -4,6 +4,8 @@ import { type AgentSpec } from "@delegate/runtime";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { AGENT_TAB_LABELS, AGENT_TABS, type AgentTab } from "@/lib/agents/tabs";
+
 import { StudioTabPanel, StudioTabs, type TabItem } from "../tabs";
 import { agentApi } from "./agent-client";
 import {
@@ -18,33 +20,6 @@ import { AgentBuilder } from "./builder/agent-builder";
 import { saveAgent } from "./builder/client";
 import { TestChat } from "./builder/test-chat";
 import { type ConnectorOption } from "./builder/tool-picker";
-
-export const AGENT_TABS = [
-  "edit",
-  "chat",
-  "knowledge",
-  "memory",
-  "usage",
-  "settings",
-  "share",
-  "export",
-] as const;
-export type AgentTab = (typeof AGENT_TABS)[number];
-
-const TAB_LABELS: Record<AgentTab, string> = {
-  edit: "Edit",
-  chat: "Test chat",
-  knowledge: "Knowledge",
-  memory: "Memory",
-  usage: "Usage and logs",
-  settings: "Settings",
-  share: "Share and embed",
-  export: "Export",
-};
-
-export function isAgentTab(value: string | undefined): value is AgentTab {
-  return AGENT_TABS.some((tab) => tab === value);
-}
 
 export interface ManagedAgent {
   id: string;
@@ -70,7 +45,7 @@ export function AgentManager({
   const router = useRouter();
   const [agent, setAgent] = useState(initial);
   const [tab, setTab] = useState<AgentTab>(initialTab);
-  const items: TabItem<AgentTab>[] = AGENT_TABS.map((id) => ({ id, label: TAB_LABELS[id] }));
+  const items: TabItem<AgentTab>[] = AGENT_TABS.map((id) => ({ id, label: AGENT_TAB_LABELS[id] }));
 
   const choose = (next: AgentTab) => {
     setTab(next);

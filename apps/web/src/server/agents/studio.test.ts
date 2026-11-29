@@ -41,6 +41,7 @@ import { registerAgentBundleSection, unregisterAgentBundleSection } from "./bund
 import {
   type AgentStudioDeps,
   handleAddKnowledge,
+  handleAgentActivity,
   handleCreateKey,
   handleDeleteMemory,
   handleEmbedMessage,
@@ -266,6 +267,22 @@ describe("the assigned model runs the agent everywhere", () => {
 
     const tested = await chat(owner, agent.id, "When do you bake?");
     expect(tested.reply?.text).toBe("Fresh bread every morning.");
+    const activity = z
+      .object({
+        data: z.array(z.object({ runId: z.uuid(), channel: z.string(), events: z.number() })),
+      })
+      .parse(
+        await (
+          await handleAgentActivity(
+            browser("GET", `/api/agents/${agent.id}/activity`, owner),
+            agent.id,
+            deps(),
+          )
+        ).json(),
+      );
+    expect(activity.data.map(({ runId, channel, events }) => ({ runId, channel, events }))).toEqual(
+      [{ runId: tested.runId, channel: "chat", events: tested.events.length }],
+    );
     expect(sent.length).toBeGreaterThan(0);
     for (const call of sent) expect(call.body.model).toBe(MODEL);
 
