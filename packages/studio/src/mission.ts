@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { StudioAttachmentsSchema } from "./attachments";
+import { StudioGuidanceSchema, StudioPlanSchema } from "./guidance";
 import { ArchetypeSchema, SlugSchema, StudioStepIdSchema } from "./ids";
 import { STUDIO_LIMITS } from "./limits";
 import { SpecOpSchema } from "./ops";
@@ -32,6 +33,8 @@ export const StudioCreateInputSchema = z.strictObject({
   content: ContentPackSchema.optional(),
   datasets: z.array(DatasetSchema).max(STUDIO_LIMITS.datasets).optional(),
   attachments: StudioAttachmentsSchema.optional(),
+  guidance: StudioGuidanceSchema.optional(),
+  plan: StudioPlanSchema.optional(),
 });
 export type StudioCreateInput = z.infer<typeof StudioCreateInputSchema>;
 
@@ -45,6 +48,8 @@ export const ChangeRequestSchema = z
     restoreVersionId: z.uuid().optional(),
     target: BlockTargetSchema.optional(),
     attachments: StudioAttachmentsSchema.optional(),
+    guidance: StudioGuidanceSchema.optional(),
+    plan: StudioPlanSchema.optional(),
   })
   .refine(exactlyOneChange, { error: CHANGE_KIND_ERROR })
   .refine((change) => change.attachments === undefined || change.request !== undefined, {

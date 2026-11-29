@@ -44,6 +44,22 @@ describe("the public reader", () => {
     ]);
   });
 
+  it("asks studio_link_access whether a link is shown and counted, open when it answers nothing", async () => {
+    const calls: { text: string; params: readonly unknown[] }[] = [];
+    const answers: unknown[][] = [[{ visible: false, counted: false }], []];
+    const reader = createSqlReader((text, params) => {
+      if (text.includes("has_table_privilege")) return Promise.resolve([{ wide: false }]);
+      calls.push({ text, params });
+      return Promise.resolve(answers.shift() ?? []);
+    });
+    expect(await reader.access(SLUG, true)).toEqual({ visible: false, counted: false });
+    expect(await reader.access(SLUG, false)).toEqual({ visible: true, counted: false });
+    expect(calls).toEqual([
+      { text: "select * from studio_link_access($1, $2)", params: [SLUG, true] },
+      { text: "select * from studio_link_access($1, $2)", params: [SLUG, false] },
+    ]);
+  });
+
   it("reads an embed and one of its files through the two embed functions only", async () => {
     const embedId = "33333333-3333-4333-8333-333333333333";
     const body = new TextEncoder().encode("<p>hi</p>");

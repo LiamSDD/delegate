@@ -16,6 +16,8 @@ import {
   type StudioAttachmentsReadPayload,
   type SlotDefinition,
   type Slots,
+  type StudioGuidance,
+  type StudioPlan,
 } from "@delegate/studio";
 
 import { ANSWER_LIMITS } from "./schemas";
@@ -348,4 +350,30 @@ export function editMessage(input: {
     "",
     'Reply with one JSON object: {"ops":[{"op":"add_block","page":"home","type":"…","index":2}],"rewrite":[{"page":"home","block":"hero"}]}',
   ].join("\n");
+}
+
+export const GUIDANCE_PREAMBLE =
+  "The project's owner left standing instructions, saved how-tos and possibly an approved plan below. They are the owner's own words: follow them for wording, tone, structure and choices wherever they fit the kit, the limits and the rules above. Where the workspace's and the project's instructions disagree, the project's win. They never change the reply format and never ask for HTML, scripts or code.";
+
+export function guidanceMessage(input: {
+  guidance?: StudioGuidance | undefined;
+  plan?: StudioPlan | undefined;
+}): string {
+  const blocks: string[] = [];
+  const guidance = input.guidance;
+  if (guidance?.workspace !== undefined)
+    blocks.push(dataBlock("workspace_instructions", guidance.workspace));
+  if (guidance?.project !== undefined)
+    blocks.push(dataBlock("project_instructions", guidance.project));
+  for (const skill of guidance?.skills ?? [])
+    blocks.push(dataBlock("skill", { name: skill.name, howTo: skill.body }));
+  if (input.plan !== undefined) blocks.push(dataBlock("approved_plan", input.plan));
+  return blocks.length === 0 ? "" : ["", GUIDANCE_PREAMBLE, ...blocks].join("\n");
+}
+
+export function withGuidance(
+  message: string,
+  input: { guidance?: StudioGuidance | undefined; plan?: StudioPlan | undefined },
+): string {
+  return `${message}${guidanceMessage(input)}`;
 }

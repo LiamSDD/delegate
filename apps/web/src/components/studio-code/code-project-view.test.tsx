@@ -1,10 +1,14 @@
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { CodeProjectPage } from "@/server/studio/code-project-page";
 
 import { EMBED_PANEL_COPY } from "../studio/embed-panel";
 import { CODE_PROJECT_COPY, CodeProjectView } from "./code-project-view";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => undefined, refresh: () => undefined }),
+}));
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
 const VERSION = "44444444-4444-4444-8444-444444444444";

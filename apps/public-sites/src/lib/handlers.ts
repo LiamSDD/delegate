@@ -70,11 +70,13 @@ export function handleShell(request: Request, slug: string, deps: SiteDeps): Pro
       return htmlResponse(goneHtml(), { status: 404, cache: CDN_CACHE });
     const page = await deps.reader().resolve(slug);
     if (page === null) return htmlResponse(goneHtml(), { status: 404, cache: CDN_CACHE });
+    const access = await deps.reader().access(slug, true);
+    if (!access.visible) return htmlResponse(goneHtml(), { status: 404, cache: "no-store" });
     const requested = new URL(request.url).searchParams.get("report") as ReportNotice | null;
     const notice = requested !== null && NOTICES.has(requested) ? requested : null;
     return htmlResponse(
       shellHtml({ slug, expiresAt: page.expiresAt, now: deps.now?.() ?? new Date(), notice }),
-      { cache: notice === null ? CDN_CACHE : "no-store" },
+      { cache: notice === null && !access.counted ? CDN_CACHE : "no-store" },
     );
   });
 }
@@ -104,6 +106,8 @@ export function handleContent(
       return textResponse("Not found.\n", 404);
     const page = await deps.reader().resolve(slug);
     if (page === null) return textResponse("This page is not available.\n", 404, CDN_CACHE);
+    const access = await deps.reader().access(slug, false);
+    if (!access.visible) return textResponse("This page is not available.\n", 404, "no-store");
     const kit = deps.kit();
     const compiled = kit.compiler.compile(page.spec, "preview", { datasets: page.datasets });
     if (!compiled.ok) return textResponse("This page is not available.\n", 404, CDN_CACHE);

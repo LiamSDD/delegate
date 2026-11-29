@@ -1,6 +1,13 @@
 "use client";
 
-import { STUDIO_COPY, STUDIO_LIMITS, studioPath, type ProjectList } from "@delegate/studio";
+import {
+  STUDIO_COPY,
+  STUDIO_LIMITS,
+  studioPath,
+  type ProjectList,
+  type StudioPlan,
+  type StudioPromptMode,
+} from "@delegate/studio";
 import { ArrowRight, CornerDownLeft, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,6 +20,7 @@ import { ATTACHMENT_UI_COPY } from "@/lib/studio/attachments";
 import { archetypeLabel, expiryLabel, relativeTime } from "@/lib/studio/labels";
 import { errorNotice, WORKBENCH_COPY, type Notice } from "@/lib/studio/notices";
 import { listState } from "@/lib/studio/workbench-model";
+import { STUDIO_SETTINGS } from "@/flags";
 import { cn } from "@/lib/utils";
 
 import { actionButton, Chip, Eyebrow, useNow } from "../run/primitives";
@@ -25,6 +33,18 @@ import {
 } from "./attachments";
 import { CsvButton, CsvPreviewCard, useCsvPick } from "./csv-preview";
 import { StudioNotice } from "./notice";
+import {
+  ChatTurns,
+  MODE_COPY,
+  ModeSwitch,
+  PlanCard,
+  SkillMenu,
+  usePromptModeShortcut,
+  useSkillMenu,
+  useStudioChat,
+  useStudioPlan,
+  useWorkspaceSkills,
+} from "./prompt-modes";
 
 export const STUDIO_EXAMPLES: readonly string[] = [
   "A landing page for a dog-walking business in Leeds with booking requests",
@@ -51,6 +71,12 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
   const hintId = useId();
   const rulesId = useId();
   const now = useNow(true, 30_000);
+  const [mode, setMode] = useState<StudioPromptMode>("build");
+  const chat = useStudioChat(null);
+  const plan = useStudioPlan(null);
+  const skills = useWorkspaceSkills();
+  const shortcut = usePromptModeShortcut(mode, setMode);
+  const menu = useSkillMenu(brief, setBrief, inputRef, skills);
 
   const fetchList = useCallback(
     () =>
@@ -78,25 +104,24 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
   const drop = useFileDrop(files.add, blocked);
   const trimmed = brief.trim();
   const canSubmit =
-    trimmed.length >= 3 &&
-    !starting &&
-    !blocked &&
-    !files.busy &&
-    csv.state.kind !== "reading" &&
-    csv.state.kind !== "invalid";
+    mode === "chat"
+      ? trimmed.length >= 1 && !chat.busy
+      : trimmed.length >= 3 &&
+        !starting &&
+        (mode === "plan" || !blocked) &&
+        !files.busy &&
+        csv.state.kind !== "reading" &&
+        csv.state.kind !== "invalid";
 
-  const submit = () => {
-    if (!canSubmit) {
-      inputRef.current?.focus();
-      return;
-    }
+  const build = (text: string, approved?: StudioPlan) => {
     setStarting(true);
     setStartError(null);
     void client
       .createProject({
-        brief: trimmed,
+        brief: text,
         ...(csv.state.kind === "ready" ? { csv: csv.state.preview.upload } : {}),
         ...(files.refs.length === 0 ? {} : { attachments: files.refs }),
+        ...(approved === undefined ? {} : { plan: approved }),
       })
       .then((result) => {
         if (result.ok) {
@@ -106,6 +131,23 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
         setStarting(false);
         setStartError(errorNotice(result.error, csv.state.kind === "ready" ? "dataset" : "create"));
       });
+  };
+
+  const submit = () => {
+    if (!canSubmit) {
+      inputRef.current?.focus();
+      return;
+    }
+    if (mode === "chat") {
+      chat.ask(trimmed);
+      setBrief("");
+      return;
+    }
+    if (mode === "plan") {
+      plan.draft(trimmed);
+      return;
+    }
+    build(trimmed);
   };
 
   return (
@@ -145,19 +187,34 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                 onChange={(event) => {
                   setBrief(event.target.value);
                   setStartError(null);
+                  menu.track(event.target);
+                }}
+                onSelect={(event) => {
+                  menu.track(event.currentTarget);
                 }}
                 onKeyDown={(event) => {
+                  if (shortcut(event) || menu.onKeyDown(event)) return;
                   if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
                     event.preventDefault();
                     submit();
                   }
                 }}
-                placeholder="A site or a browser-only app, in your own words"
+                placeholder={
+                  mode === "chat"
+                    ? "Ask how Studio works, what it can build, how to do something…"
+                    : mode === "plan"
+                      ? "Describe it, and get a plan to review before anything is built"
+                      : "A site or a browser-only app, in your own words. Type / for a skill"
+                }
                 aria-describedby={hintId}
-                disabled={blocked}
+                disabled={blocked && mode === "build"}
                 className="block min-h-28 w-full resize-y rounded-t-xl bg-transparent px-5 pt-4 pb-2 text-lg text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
               />
+              <SkillMenu matches={menu.matches} active={menu.active} onPick={menu.pick} />
               <div className="flex min-h-12 flex-wrap items-center gap-2 border-t border-border py-2 pr-2 pl-3">
+                {STUDIO_SETTINGS.modes ? (
+                  <ModeSwitch mode={mode} onMode={setMode} showHint={false} />
+                ) : null}
                 <AttachButton
                   disabled={blocked}
                   onFiles={files.add}
@@ -169,12 +226,15 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                     void csv.pick(file);
                   }}
                 />
-                <span id={hintId} className="min-w-0 flex-1 truncate text-xs text-text-subtle">
-                  {blocked
+                <span
+                  id={hintId}
+                  className="order-last min-w-0 basis-full text-xs text-text-subtle sm:order-none sm:flex-1 sm:basis-auto sm:truncate"
+                >
+                  {blocked && mode === "build"
                     ? "New projects are paused"
                     : files.busy
                       ? ATTACHMENT_UI_COPY.waiting
-                      : "Ctrl + Enter to build"}
+                      : `${MODE_COPY[mode].hint} Ctrl + Enter to ${MODE_COPY[mode].send.toLowerCase()}`}
                   <span className="font-mono tabular">
                     {" "}
                     · {brief.length}/{STUDIO_LIMITS.briefChars}
@@ -209,7 +269,7 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                       </>
                     ) : (
                       <>
-                        Build
+                        {MODE_COPY[mode].send}
                         <CornerDownLeft
                           className="size-3.5"
                           strokeWidth={1.75}
@@ -228,6 +288,19 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
         {modelError === null ? null : (
           <StudioNotice role="alert" tone="danger" title={modelError} />
         )}
+        <ChatTurns entries={chat.entries} />
+        <PlanCard
+          state={plan.state}
+          onEdit={plan.edit}
+          onDiscard={plan.discard}
+          onRetry={plan.draft}
+          approving={starting}
+          approveDisabled={blocked ? "New projects are paused" : null}
+          approveLabel="Approve and build"
+          onApprove={(approved, text) => {
+            build(text, approved);
+          }}
+        />
         {startError === null ? null : (
           <StudioNotice role="alert" tone={startError.tone} title={startError.title}>
             {startError.body}

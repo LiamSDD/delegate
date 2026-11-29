@@ -40,6 +40,7 @@ describe("migration journal", () => {
       "0032_public_reader_login",
       "0036_project_deploys",
       "0037_studio_attachments",
+      "0039_studio_settings",
     ]);
     const whens = entries.map((e) => e.when);
     expect([...whens].sort((a, b) => a - b)).toEqual(whens);

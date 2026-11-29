@@ -139,7 +139,7 @@ function citationOf(chunk: RetrievedChunk, index: number): CitationRef & { index
   };
 }
 
-class Channel<T> {
+export class Channel<T> {
   private readonly items: T[] = [];
   private wake: (() => void) | undefined;
   private closed = false;

@@ -28,6 +28,8 @@ import {
   type StudioApiErrorCode,
   type StudioAttachmentInput,
   type StudioCreateInput,
+  type StudioGuidance,
+  type StudioPlan,
   type StudioMissionDeps,
   type StudioTier,
   type Version,
@@ -77,6 +79,8 @@ export interface StudioCreateRequest {
   content?: ContentPack;
   csv?: CsvUpload;
   attachments?: StudioAttachmentInput[];
+  guidance?: StudioGuidance;
+  plan?: StudioPlan;
 }
 
 export interface StudioCreateOptions {
@@ -317,6 +321,8 @@ export async function createStudioProject(
       ...(request.attachments === undefined || request.attachments.length === 0
         ? {}
         : { attachments: request.attachments }),
+      ...(request.guidance === undefined ? {} : { guidance: request.guidance }),
+      ...(request.plan === undefined ? {} : { plan: request.plan }),
     });
     let created: Awaited<ReturnType<typeof createStudioRun>>;
     try {

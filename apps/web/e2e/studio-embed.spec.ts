@@ -58,6 +58,7 @@ function deps(state: Origin) {
     reader: () => ({
       resolve: () => Promise.resolve(null),
       report: () => Promise.resolve({ recorded: false, suspended: false, limited: false }),
+      access: () => Promise.resolve({ visible: true, counted: false }),
       resolveEmbed: (id: string) => Promise.resolve(live()?.embedId === id ? ACTIVE : null),
       readEmbedFile: (id: string, path: string) =>
         Promise.resolve(

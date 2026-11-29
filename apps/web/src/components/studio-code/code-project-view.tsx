@@ -2,12 +2,14 @@ import type { CodeTemplateId } from "@delegate/studio";
 import { Code2, Rocket } from "lucide-react";
 import Link from "next/link";
 
+import { STUDIO_SETTINGS } from "@/flags";
 import type { CodeHead, CodeProjectPage } from "@/server/studio/code-project-page";
 
 import { actionButton } from "../run/primitives";
 import { EMBED_PANEL_COPY, EmbedPanel } from "../studio/embed-panel";
 import { DeployPanel } from "../studio-hosting/deploy-panel";
 import { AutoDeployNotes } from "../studio-hosting/thread-notes";
+import { ProjectSettingsPanel } from "../studio/project-settings-tab";
 
 export const CODE_TEMPLATE_LABELS: Readonly<Record<CodeTemplateId, string>> = {
   "vite-react": "Vite and React",
@@ -81,6 +83,14 @@ export function CodeProjectView({
             {EMBED_PANEL_COPY.title}
           </h2>
           <EmbedPanel projectId={project.id} versionId={embed.versionId} kind={embed.kind} />
+        </section>
+      ) : null}
+      {STUDIO_SETTINGS.projectSettings ? (
+        <section aria-labelledby="code-settings-heading" className="flex max-w-2xl flex-col gap-4">
+          <h2 id="code-settings-heading" className="text-sm text-text">
+            Settings
+          </h2>
+          <ProjectSettingsPanel projectId={project.id} />
         </section>
       ) : null}
     </div>

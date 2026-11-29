@@ -1,8 +1,15 @@
 "use client";
 
-import { STUDIO_COPY, STUDIO_LIMITS, type FileUsed } from "@delegate/studio";
+import {
+  STUDIO_COPY,
+  STUDIO_LIMITS,
+  type FileUsed,
+  type Skill,
+  type StudioPromptMode,
+} from "@delegate/studio";
 import {
   ArrowUpRight,
+  Bookmark,
   Columns2,
   CornerDownLeft,
   GitBranch,
@@ -29,6 +36,13 @@ import {
   FilesUsedList,
   useFileDrop,
 } from "./attachments";
+import {
+  MODE_COPY,
+  ModeSwitch,
+  SkillMenu,
+  usePromptModeShortcut,
+  useSkillMenu,
+} from "./prompt-modes";
 
 export interface BlockScope {
   pageId: string;
@@ -48,6 +62,8 @@ export function ThreadPanel({
   live,
   children,
   filesUsed,
+  bookmarks,
+  onBookmark,
 }: {
   entries: ThreadEntry[];
   selectedId: string | null;
@@ -60,6 +76,8 @@ export function ThreadPanel({
   live: ReactNode;
   children: ReactNode;
   filesUsed?: ReadonlyMap<string, readonly FileUsed[]>;
+  bookmarks?: ReadonlyMap<string, string>;
+  onBookmark?: (versionId: string, name: string | null) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const lastOfRun = new Map<string, string>();
@@ -68,6 +86,12 @@ export function ThreadPanel({
     if (known === undefined || known.version.number < entry.version.number)
       lastOfRun.set(entry.version.runId, entry.version.id);
   }
+  const [onlyBookmarks, setOnlyBookmarks] = useState(false);
+  const marked = bookmarks ?? new Map<string, string>();
+  const shown =
+    onlyBookmarks && marked.size > 0
+      ? entries.filter((entry) => marked.has(entry.version.id))
+      : entries;
   const count = entries.length;
   useEffect(() => {
     const node = scrollRef.current;
@@ -77,10 +101,35 @@ export function ThreadPanel({
     <div className="flex h-full min-h-0 flex-col">
       <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3">
         <h2 className="sr-only">Requests and versions</h2>
+        {onBookmark === undefined || marked.size === 0 ? null : (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-text-muted">
+              {marked.size} {marked.size === 1 ? "bookmark" : "bookmarks"}
+            </span>
+            <button
+              type="button"
+              aria-pressed={onlyBookmarks}
+              onClick={() => {
+                setOnlyBookmarks((current) => !current);
+              }}
+              className={cn(
+                "inline-flex h-7 items-center gap-1 rounded-md border px-2",
+                onlyBookmarks
+                  ? "border-accent/50 bg-accent-soft text-accent"
+                  : "border-border text-text-muted hover:text-text",
+              )}
+            >
+              <Bookmark className="size-3" aria-hidden="true" />
+              {onlyBookmarks ? "Showing bookmarks" : "Bookmarks only"}
+            </button>
+          </div>
+        )}
         <ol className="flex flex-col gap-3">
-          {entries.map((entry) => (
+          {shown.map((entry) => (
             <li key={entry.version.id}>
               <VersionCard
+                bookmark={marked.get(entry.version.id) ?? null}
+                {...(onBookmark === undefined ? {} : { onBookmark })}
                 entry={entry}
                 selected={entry.version.id === selectedId}
                 now={now}
@@ -115,6 +164,8 @@ function VersionCard({
   restoring,
   canRestore,
   files,
+  bookmark,
+  onBookmark,
 }: {
   entry: ThreadEntry;
   selected: boolean;
@@ -125,9 +176,12 @@ function VersionCard({
   restoring: boolean;
   canRestore: boolean;
   files: readonly FileUsed[];
+  bookmark: string | null;
+  onBookmark?: (versionId: string, name: string | null) => void;
 }) {
   const { version } = entry;
   const generation = entry.badges[0];
+  const [naming, setNaming] = useState<string | null>(null);
   return (
     <article
       aria-label={`Version ${String(version.number)}`}
@@ -153,6 +207,12 @@ function VersionCard({
         >
           <span className="font-mono text-sm font-medium tabular">v{version.number}</span>
           {entry.isHead ? <Chip tone="accent">Current</Chip> : null}
+          {bookmark === null ? null : (
+            <Chip tone="accent">
+              <Bookmark className="size-3 fill-current" aria-hidden="true" />
+              <span className="max-w-32 truncate">{bookmark}</span>
+            </Chip>
+          )}
           {generation === undefined ? null : <Chip tone={generation.tone}>{generation.label}</Chip>}
         </button>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -202,6 +262,22 @@ function VersionCard({
               Compare with v{entry.parentNumber}
             </button>
           )}
+          {onBookmark === undefined ? null : (
+            <button
+              type="button"
+              onClick={() => {
+                if (bookmark === null) setNaming(`Version ${String(version.number)}`);
+                else onBookmark(version.id, null);
+              }}
+              className="inline-flex items-center gap-1 text-text-muted hover:text-text"
+            >
+              <Bookmark
+                className={cn("size-3", bookmark === null ? "" : "fill-current")}
+                aria-hidden="true"
+              />
+              {bookmark === null ? "Bookmark" : "Remove bookmark"}
+            </button>
+          )}
           {entry.isHead || !canRestore ? null : (
             <button
               type="button"
@@ -217,6 +293,45 @@ function VersionCard({
           )}
         </div>
         <FilesUsedList files={files} />
+        {naming === null || onBookmark === undefined ? null : (
+          <form
+            className="flex items-center gap-1.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const name = naming.trim();
+              if (name === "") return;
+              onBookmark(version.id, name);
+              setNaming(null);
+            }}
+          >
+            <input
+              aria-label={`Bookmark name for version ${String(version.number)}`}
+              value={naming}
+              maxLength={60}
+              autoFocus
+              onChange={(event) => {
+                setNaming(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setNaming(null);
+              }}
+              className="h-7 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 text-xs outline-none focus:border-accent"
+            />
+            <button type="submit" className={cn(actionButton, "h-7 px-2 text-xs")}>
+              Save
+            </button>
+            <button
+              type="button"
+              aria-label="Cancel"
+              onClick={() => {
+                setNaming(null);
+              }}
+              className="inline-flex size-7 items-center justify-center rounded-md text-text-muted hover:bg-surface-2"
+            >
+              <X className="size-3" aria-hidden="true" />
+            </button>
+          </form>
+        )}
       </div>
     </article>
   );
@@ -236,6 +351,9 @@ export function ChangeComposer({
   inputRef,
   models = isByokEnabled({}),
   attachments,
+  mode = "build",
+  onMode,
+  skills = [],
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -255,6 +373,9 @@ export function ChangeComposer({
     remove: (key: string) => void;
     busy: boolean;
   };
+  mode?: StudioPromptMode;
+  onMode?: (mode: StudioPromptMode) => void;
+  skills?: readonly Skill[];
 }) {
   const id = useId();
   const reasonId = useId();
@@ -262,16 +383,22 @@ export function ChangeComposer({
   const rulesId = useId();
   const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null);
   const [modelError, setModelError] = useState<string | null>(null);
-  const disabled = !gate.allowed || sending;
+  const building = mode === "build";
+  const disabled = (building && !gate.allowed) || sending;
   const busy = attachments?.busy === true;
   const drop = useFileDrop(
     attachments?.add ?? (() => undefined),
     disabled || attachments === undefined,
   );
   const ready = !disabled && !busy && value.trim() !== "";
-  if (gate.block === "version_cap")
+  const shortcut = usePromptModeShortcut(mode, onMode ?? (() => undefined));
+  const menu = useSkillMenu(value, onChange, inputRef, skills);
+  const switcher =
+    onMode === undefined ? null : <ModeSwitch mode={mode} onMode={onMode} size="sm" />;
+  if (gate.block === "version_cap" && building)
     return (
       <div className="flex flex-col gap-2" role="status">
+        {switcher}
         <p className="text-sm text-text text-pretty">{STUDIO_COPY.versionLimit}</p>
         <button type="button" className={actionButton} onClick={onBranch} disabled={branching}>
           <GitBranch className="size-3.5" aria-hidden="true" />
@@ -291,12 +418,21 @@ export function ChangeComposer({
       >
         <div className="flex items-center justify-between gap-2">
           <label htmlFor={id}>
-            <Eyebrow>Ask for a change</Eyebrow>
+            <Eyebrow>
+              {mode === "chat"
+                ? "Ask about the project"
+                : mode === "plan"
+                  ? "Plan a change"
+                  : "Ask for a change"}
+            </Eyebrow>
           </label>
           <span className="font-mono text-2xs text-text-subtle tabular">
-            {allowance.left} of {allowance.limit} versions left
+            {mode === "chat"
+              ? "no version used"
+              : `${String(allowance.left)} of ${String(allowance.limit)} versions left`}
           </span>
         </div>
+        {switcher}
         {scope === null ? null : (
           <span className="inline-flex max-w-full items-center gap-1.5 self-start rounded-md border border-accent/40 bg-accent-soft px-2 py-1 text-xs text-accent">
             <Target className="size-3 shrink-0" aria-hidden="true" />
@@ -322,23 +458,35 @@ export function ChangeComposer({
               rows={2}
               maxLength={STUDIO_LIMITS.changeRequestChars}
               disabled={disabled}
-              aria-describedby={gate.reason === null ? hintId : `${hintId} ${reasonId}`}
+              aria-describedby={
+                gate.reason === null || !building ? hintId : `${hintId} ${reasonId}`
+              }
               onChange={(event) => {
                 onChange(event.target.value);
+                menu.track(event.target);
+              }}
+              onSelect={(event) => {
+                menu.track(event.currentTarget);
               }}
               onKeyDown={(event) => {
+                if (shortcut(event) || menu.onKeyDown(event)) return;
                 if (event.key === "Enter" && !event.shiftKey) {
                   event.preventDefault();
                   if (ready) onSubmit();
                 }
               }}
               placeholder={
-                scope === null
-                  ? "Add a pricing section, warmer copy, a dark theme…"
-                  : "What should change in this block?"
+                mode === "chat"
+                  ? "Which pages link to pricing? How do I add a form?"
+                  : mode === "plan"
+                    ? "Plan a booking page with a FAQ…"
+                    : scope === null
+                      ? "Add a pricing section, warmer copy, a dark theme… Type / for a skill"
+                      : "What should change in this block?"
               }
               className="block w-full resize-none rounded-t-lg bg-transparent px-3 pt-2 text-sm text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
             />
+            <SkillMenu matches={menu.matches} active={menu.active} onPick={menu.pick} />
             <div className="flex items-center gap-2 px-2 pb-2">
               {attachments === undefined ? null : (
                 <AttachButton
@@ -376,7 +524,7 @@ export function ChangeComposer({
                 {sending ? (
                   <RefreshCw className="size-3 motion-safe:animate-spin" aria-hidden="true" />
                 ) : null}
-                Send
+                {MODE_COPY[mode].send}
                 <CornerDownLeft className="size-3" aria-hidden="true" />
               </button>
             </div>
@@ -399,7 +547,7 @@ export function ChangeComposer({
             {modelError}
           </p>
         )}
-        {gate.reason === null ? null : (
+        {gate.reason === null || !building ? null : (
           <p id={reasonId} className="text-xs text-text-muted">
             {gate.reason}
           </p>

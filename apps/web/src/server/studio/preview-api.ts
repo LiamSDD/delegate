@@ -1,4 +1,6 @@
+import { recordLinkAccess } from "@delegate/db/studio-settings";
 import {
+  PublicationSlugSchema,
   type ProjectCompiler,
   type PublicStudioReader,
   type PublishGate,
@@ -37,6 +39,7 @@ export interface StudioContentParts {
   checker: (compiler: ProjectCompiler) => SpecChecker;
   gate: () => PublishGate;
   now: () => Date;
+  linkAccess?: (app: AppDatabase, slug: string) => Promise<{ visible: boolean }>;
 }
 
 export const STUDIO_CONTENT_PARTS: StudioContentParts = {
@@ -47,6 +50,7 @@ export const STUDIO_CONTENT_PARTS: StudioContentParts = {
   checker: (compiler) => createSpecChecker(compiler.catalogue(), compiler.appRuntime()),
   gate: createPublishGate,
   now: () => new Date(),
+  linkAccess: (app, slug) => recordLinkAccess(app.db, slug, false),
 };
 
 function contentRequest(request: Request, segments: readonly string[] | undefined): ContentRequest {
@@ -151,6 +155,22 @@ export async function handleHostedContent(
   env: Env = process.env,
   parts: StudioContentParts = STUDIO_CONTENT_PARTS,
 ): Promise<Response> {
+  if (
+    parts.linkAccess !== undefined &&
+    isStudioEnabled(env, "sharing") &&
+    PublicationSlugSchema.safeParse(slug).success
+  ) {
+    const access = await parts.linkAccess(await deps.app(), slug);
+    if (!access.visible)
+      return new Response("This page is not available.\n", {
+        status: 404,
+        headers: {
+          "Cache-Control": "no-store",
+          "Content-Type": "text/plain; charset=utf-8",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+  }
   const outcome = await hostedContentOutcome(request, slug, path, deps, env, parts);
   return contentResponse(outcome, {
     origin: originOf(request),

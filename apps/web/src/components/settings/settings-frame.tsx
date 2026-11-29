@@ -7,6 +7,7 @@ import {
   isByokEnabled,
   isInteropEnabled,
   isStudioEnabled,
+  isStudioSettingsEnabled,
   type ByokEnv,
   type InteropEnv,
   type StudioEnv,
@@ -52,6 +53,12 @@ export const MODELS_SETTINGS_PAGE = {
   summary: "Your own API keys for any provider, which model each role uses, and spend limits.",
 } as const;
 
+export const WORKSPACE_SETTINGS_PAGE = {
+  href: "/settings/workspace",
+  label: "Workspace",
+  summary: "The workspace's name and instructions, skills for Studio prompts, and your data.",
+} as const;
+
 export const INTEGRATIONS_SETTINGS_PAGE = {
   href: "/settings/integrations",
   label: "Integrations",
@@ -75,6 +82,7 @@ export function visibleSettingsPages(
   return [
     overview,
     ...(isByokEnabled(env) ? [MODELS_SETTINGS_PAGE] : []),
+    ...(isStudioSettingsEnabled(env, "workspaceSettings") ? [WORKSPACE_SETTINGS_PAGE] : []),
     connections,
     ...(isStudioEnabled(env, "hosting") ? [HOSTING_SETTINGS_PAGE] : []),
     ...integrations,

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AttachmentRefsSchema, RunFilesUsedSchema } from "./attachments";
 import { VerificationReportSchema } from "./checks";
 import { CSV_UPLOAD_LIMITS } from "./datasets";
+import { StudioPlanSchema } from "./guidance";
 import { ArchetypeSchema, Sha256Schema, SlugSchema } from "./ids";
 import { STUDIO_LIMITS, STUDIO_RETENTION } from "./limits";
 import { ATTACHMENTS_NEED_REQUEST, CHANGE_KIND_ERROR, exactlyOneChange } from "./mission";
@@ -90,6 +91,7 @@ export const CreateProjectRequestSchema = z.strictObject({
   fromRunId: z.uuid().optional(),
   csv: CsvUploadSchema.optional(),
   attachments: AttachmentRefsSchema.optional(),
+  plan: StudioPlanSchema.optional(),
 });
 export type CreateProjectRequest = z.infer<typeof CreateProjectRequestSchema>;
 
@@ -101,6 +103,7 @@ export const CreateChangeRequestSchema = z
     restoreVersionId: z.uuid().optional(),
     target: z.strictObject({ pageId: SlugSchema, blockId: SlugSchema.optional() }).optional(),
     attachments: AttachmentRefsSchema.optional(),
+    plan: StudioPlanSchema.optional(),
   })
   .refine(exactlyOneChange, { error: CHANGE_KIND_ERROR })
   .refine((change) => change.attachments === undefined || change.request !== undefined, {

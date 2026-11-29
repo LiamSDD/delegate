@@ -40,12 +40,16 @@ import {
   studioAiKeys,
   studioBlobs,
   studioEmbeds,
+  studioPageViews,
   studioProjects,
+  studioProjectSettings,
   studioPublications,
   studioReports,
+  studioVersionBookmarks,
   studioVersions,
   users,
   workspaceSettings,
+  workspaceSkills,
   workspaces,
 } from "./schema";
 import { seedMember, seedUser, seedWorkspaceContent } from "./testing/fixtures";
@@ -104,6 +108,10 @@ const ERASED_BY_CASCADE = [
   "studio_public_reports",
   "model_role_assignments",
   "a2a_push_configs",
+  "workspace_skills",
+  "studio_project_settings",
+  "studio_version_bookmarks",
+  "studio_page_views",
 ] as const;
 
 const KEPT = ["members", "studio_sandbox_cpu"] as const;
@@ -169,6 +177,10 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["a2a_push_configs", a2aPushConfigs, a2aPushConfigs.workspaceId],
   ["build_batch_items", buildBatchItems, buildBatchItems.workspaceId],
   ["build_sources", buildSources, buildSources.workspaceId],
+  ["workspace_skills", workspaceSkills, workspaceSkills.workspaceId],
+  ["studio_project_settings", studioProjectSettings, studioProjectSettings.workspaceId],
+  ["studio_version_bookmarks", studioVersionBookmarks, studioVersionBookmarks.workspaceId],
+  ["studio_page_views", studioPageViews, studioPageViews.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {
@@ -263,6 +275,9 @@ describe("delete_workspace_data", () => {
     await db
       .insert(workspaceSettings)
       .values({ workspaceId, autoApprovePlans: true, runsPausedAt: new Date() });
+    await db
+      .insert(workspaceSkills)
+      .values({ workspaceId, name: `skill-${label}`, body: `How we work in ${label}` });
     await db.insert(playbooks).values({
       workspaceId,
       scope: "workspace",

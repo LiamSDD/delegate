@@ -10,6 +10,7 @@ export * from "./datasets";
 export * from "./attachments";
 export * from "./budget";
 export * from "./ops";
+export * from "./guidance";
 export * from "./mission";
 export * from "./version";
 export * from "./checks";

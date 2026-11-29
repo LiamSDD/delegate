@@ -25,6 +25,7 @@ import {
   threadEntries,
   versionAllowance,
 } from "@/lib/studio/workbench-model";
+import { STUDIO_SETTINGS } from "@/flags";
 import { cn } from "@/lib/utils";
 
 import { actionButton, Chip, useNow } from "../run/primitives";
@@ -39,10 +40,13 @@ import { ChecksTab, FilesTab, TraceTab, type Highlight } from "./inspect-tabs";
 import { LiveBuildPanel } from "./live-build-panel";
 import { StudioNotice } from "./notice";
 import { PreviewPane, type DeviceWidth } from "./preview-pane";
+import { ProjectSettingsPanel } from "./project-settings-tab";
+import { ChatTurns, PlanCard } from "./prompt-modes";
 import { StudioTabPanel, StudioTabs, type TabItem } from "./tabs";
 import { useAttachments } from "./attachments";
 import { ChangeComposer, ThreadPanel, type BlockScope } from "./thread-panel";
 import { VersionStates } from "./version-states";
+import { useWorkbenchExtras } from "./workbench-extras";
 
 export interface WorkbenchFeatures {
   ai: boolean;
@@ -53,7 +57,7 @@ export interface WorkbenchFeatures {
   hosting?: boolean;
 }
 
-type RightTab = "checks" | "ai" | "ship" | "deploy" | "files" | "data" | "trace";
+type RightTab = "checks" | "ai" | "ship" | "deploy" | "files" | "data" | "trace" | "settings";
 type Area = "thread" | "preview" | "panel";
 type Loaded =
   { kind: "loading" } | { kind: "error"; notice: Notice } | { kind: "ready"; view: ProjectView };
@@ -110,6 +114,8 @@ export function Workbench({
   );
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const files = useAttachments(client);
+  const extras = useWorkbenchExtras(projectId);
+  const [approving, setApproving] = useState(false);
 
   const view = loaded.kind === "ready" ? loaded.view : null;
   const head = view?.head ?? null;
@@ -256,6 +262,16 @@ export function Workbench({
   const sendRequest = () => {
     const text = request.trim();
     if (text === "") return;
+    if (extras.mode === "chat") {
+      extras.chat.ask(text, selectedId ?? undefined);
+      setRequest("");
+      return;
+    }
+    if (extras.mode === "plan") {
+      extras.plan.draft(text);
+      setRequest("");
+      return;
+    }
     setSending(true);
     void startChange({
       request: text,
@@ -420,6 +436,7 @@ export function Workbench({
     { id: "files", label: "Files" },
     { id: "data", label: "Data" },
     { id: "trace", label: "Trace" },
+    ...(STUDIO_SETTINGS.projectSettings ? [{ id: "settings" as const, label: "Settings" }] : []),
   ];
 
   const draftBar = (
@@ -609,6 +626,8 @@ export function Workbench({
               restoring={restoring}
               canRestore={gate.allowed}
               filesUsed={filesUsed}
+              bookmarks={extras.bookmarks.bookmarks}
+              {...(STUDIO_SETTINGS.bookmarks ? { onBookmark: extras.bookmarks.onBookmark } : {})}
               live={
                 <>
                   {live}
@@ -620,6 +639,25 @@ export function Workbench({
                       refreshKey={head?.id ?? null}
                     />
                   ) : null}
+                  <ChatTurns entries={extras.chat.entries} />
+                  <PlanCard
+                    state={extras.plan.state}
+                    onEdit={extras.plan.edit}
+                    onDiscard={extras.plan.discard}
+                    onRetry={extras.plan.draft}
+                    approving={approving}
+                    approveDisabled={gate.allowed ? null : gate.reason}
+                    approveLabel="Approve and build"
+                    onApprove={(plan, text) => {
+                      setApproving(true);
+                      void startChange({ request: text, plan }).then((ok) => {
+                        setApproving(false);
+                        if (!ok) return;
+                        extras.plan.discard();
+                        extras.setMode("build");
+                      });
+                    }}
+                  />
                 </>
               }
             >
@@ -638,6 +676,9 @@ export function Workbench({
                 branching={branching}
                 inputRef={composerRef}
                 attachments={files}
+                mode={extras.mode}
+                {...(STUDIO_SETTINGS.modes ? { onMode: extras.setMode } : {})}
+                skills={extras.skills}
               />
             </ThreadPanel>
           )}
@@ -750,6 +791,26 @@ export function Workbench({
                     onBind={(dataset) => {
                       dispatch({ type: "set_dataset", dataset });
                       setEditing(true);
+                    }}
+                  />
+                ) : tab === "settings" ? (
+                  <ProjectSettingsPanel
+                    projectId={projectId}
+                    kit={{
+                      rename: async (name) => {
+                        if (head === null) return "There is no version to rename yet.";
+                        const result = await client.createChange(projectId, {
+                          parentVersionId: head.id,
+                          ops: [{ op: "set_meta", name }],
+                        });
+                        if (!result.ok) return errorNotice(result.error, "change").body;
+                        setRequested(null);
+                        void refresh();
+                        return null;
+                      },
+                      duplicate: branch,
+                      duplicating: branching,
+                      canChange: gate.allowed ? null : gate.reason,
                     }}
                   />
                 ) : (

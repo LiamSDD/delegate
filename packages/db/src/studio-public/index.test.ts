@@ -8,6 +8,7 @@ import { z } from "zod";
 import { appendRunEvent, createGuestWorkspace, withTenant, type TenantTx } from "../client";
 import { approvals, runs, studioProjects, studioVersions } from "../schema";
 import { EMBED_READER_FUNCTIONS } from "../studio-embeds";
+import { LINK_ACCESS_FUNCTIONS } from "../studio-settings";
 import {
   asAppLogin,
   asSessionRole,
@@ -501,7 +502,7 @@ describe("migration 0017: public links for guests", () => {
       ),
     );
     expect(definers.map((row) => row.signature).sort()).toEqual(
-      [...PUBLIC_READER_FUNCTIONS, ...EMBED_READER_FUNCTIONS]
+      [...PUBLIC_READER_FUNCTIONS, ...EMBED_READER_FUNCTIONS, ...LINK_ACCESS_FUNCTIONS]
         .map((name) => name.replace(/, /g, ","))
         .sort(),
     );
