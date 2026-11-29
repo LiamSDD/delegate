@@ -6,6 +6,8 @@ import {
   CODE_LIMITS,
   CODE_PREVIEW_KINDS,
   CodeVersionArtifactSchema,
+  DATA_CLIENT_TEMPLATES,
+  describeProjectServices,
   SANDBOX_CPU,
   STUDIO_ARTIFACT_KINDS,
   STUDIO_CODE_COPY,
@@ -19,6 +21,8 @@ import {
   type CodeTemplateManifest,
   type CodeVersion,
   type Diagnostic,
+  type PlannedDataTable,
+  type ProjectServicesContext,
   type SandboxJobReport,
   type SandboxJobStep,
   type SandboxReservation,
@@ -46,6 +50,7 @@ import {
   priorUnits,
   relatedFiles,
   sanitisePlan,
+  sanitiseTables,
   settledUnit,
   unitId,
   writeOrder,
@@ -169,6 +174,17 @@ export function createStudioCodeMission(
   let claimed = false;
   let reservation: Extract<SandboxReservation, { granted: true }> | undefined;
   let chargedMs = 0;
+  let services: ProjectServicesContext | null = null;
+  let servicesText = "";
+  let plannedTables: PlannedDataTable[] = [];
+  let sandboxEnv: Promise<Readonly<Record<string, string>>> | undefined;
+
+  const projectEnv = (): Promise<Readonly<Record<string, string>>> => {
+    const port = mission.projectServices;
+    if (port === undefined) return Promise.resolve({});
+    sandboxEnv ??= port.env(input.projectId).catch(() => ({}));
+    return sandboxEnv;
+  };
 
   const template = (): CodeTemplateManifest => {
     if (manifest === undefined) throw new FatalStepError("plan_missing", "No template was chosen");
@@ -233,6 +249,8 @@ export function createStudioCodeMission(
         current: current?.sha256 ?? null,
         diagnostics: options.diagnostics,
         plan: plan?.files.map((file) => file.path) ?? [],
+        ...(servicesText === "" ? {} : { services: servicesText }),
+        ...(plannedTables.length === 0 ? {} : { tables: plannedTables }),
       }),
     );
     const id = unitId({
@@ -257,6 +275,8 @@ export function createStudioCodeMission(
       `Template: ${manifestNow.id} ${manifestNow.version}. Write the complete file ${options.path}.`,
       untrusted("visitor_request", request),
       untrusted("plan", plan?.files ?? []),
+      servicesText === "" ? "" : untrusted("project_services", servicesText),
+      plannedTables.length === 0 ? "" : untrusted("planned_tables", plannedTables),
       untrusted("file", { path: options.path, purpose: options.purpose }),
       current === undefined ? "" : untrusted("current_content", current.content),
       untrusted("related_files", relatedFiles(files, options.path, RELATED_CHARS)),
@@ -360,6 +380,7 @@ export function createStudioCodeMission(
         reservedMs: reservation.reservedMs,
         preview,
         smoke: manifestNow.smoke,
+        env: await projectEnv(),
       });
     } catch (error) {
       if (error instanceof RunAbortedError) throw error;
@@ -441,6 +462,10 @@ export function createStudioCodeMission(
               asCodeFile(file.path, file.content, sources.get(file.path) ?? "template"),
             );
       for (const file of base) files.set(file.path, file);
+      if (mission.projectServices !== undefined && DATA_CLIENT_TEMPLATES.includes(found.id)) {
+        services = await mission.projectServices.context(input.projectId).catch(() => null);
+        servicesText = services === null ? "" : describeProjectServices(services);
+      }
 
       const system = fill(prompts.planner.body, {
         template: found.id,
@@ -458,6 +483,7 @@ export function createStudioCodeMission(
               base.map((file) => file.path),
             )
           : "",
+        services === null ? "" : untrusted("project_services", servicesText),
       ]
         .filter((part) => part !== "")
         .join("\n\n");
@@ -490,6 +516,32 @@ export function createStudioCodeMission(
             : [{ path: base[0]?.path ?? "src/App.tsx", purpose: "Apply the requested change" }],
       });
       plan = sanitised.plan;
+      if (services !== null) {
+        const proposed = sanitiseTables(
+          answer.value?.tables ?? [],
+          services.tables.map((table) => table.name),
+        );
+        const existing = new Set(services.tables.map((table) => table.name));
+        plannedTables = proposed.tables.filter((table) => !existing.has(table.name));
+        if (plannedTables.length > 0)
+          await emit({
+            runId,
+            type: "agent.message",
+            stepId: "plan",
+            agentId: "planner",
+            payload: {
+              text: cut(
+                `Planned tables for the project database, created when the build is accepted: ${plannedTables
+                  .map(
+                    (table) =>
+                      `${table.name} (${table.columns.map((column) => column.name).join(", ")})`,
+                  )
+                  .join("; ")}.`,
+                1500,
+              ),
+            },
+          });
+      }
       const notes = [
         answer.value === null
           ? "No model produced a usable plan; the template's own file list is used."
@@ -704,6 +756,42 @@ export function createStudioCodeMission(
           content,
         },
       });
+      if (
+        plannedTables.length > 0 &&
+        status !== "failed" &&
+        mission.projectServices !== undefined
+      ) {
+        const provisioned = await mission.projectServices
+          .provisionTables(input.projectId, plannedTables)
+          .catch(() => null);
+        await emit({
+          runId,
+          type: "agent.message",
+          stepId: "finalise",
+          agentId: "editor",
+          payload: {
+            text:
+              provisioned === null
+                ? "The planned tables could not be created in the project database; add them in the Database tab."
+                : cut(
+                    [
+                      provisioned.created.length > 0
+                        ? `Created in the project database: ${provisioned.created.join(", ")}.`
+                        : "",
+                      provisioned.existing.length > 0
+                        ? `Already there: ${provisioned.existing.join(", ")}.`
+                        : "",
+                      provisioned.refused.length > 0
+                        ? `Not created: ${provisioned.refused.map((entry) => `${entry.name} (${entry.reason})`).join("; ")}.`
+                        : "",
+                    ]
+                      .filter((part) => part !== "")
+                      .join(" "),
+                    1500,
+                  ),
+          },
+        });
+      }
       if (status !== "verified")
         await emit({
           runId,

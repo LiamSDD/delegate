@@ -150,6 +150,8 @@ describe("full-stack template", () => {
       "DATABASE_URL",
       "STRIPE_SECRET_KEY",
       "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
+      "DELEGATE_DATA_URL",
+      "DELEGATE_DATA_KEY",
     ]);
     expect(plan.steps.map((step) => step.kind)).toEqual(["visit", "sign-in", "api", "checkout"]);
   });

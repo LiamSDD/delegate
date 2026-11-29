@@ -10,5 +10,7 @@ export function workbenchFeatures(env: Env = process.env): Required<WorkbenchFea
     pullRequests: isStudioEnabled(env, "pullRequests"),
     embeds: isStudioEnabled(env, "embeds"),
     publicLinks: isStudioEnabled(env, "publicLinks"),
+    projectData: isStudioEnabled(env, "projectData"),
+    integrations: isStudioEnabled(env, "integrations"),
   };
 }

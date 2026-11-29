@@ -31,6 +31,8 @@ describe("isStudioEnabled", () => {
     publicLinks: true,
     embeds: true,
     ownSandbox: true,
+    projectData: true,
+    integrations: true,
   };
 
   it("is off in production until the code constant is turned on, whatever the environment says", () => {
@@ -164,6 +166,8 @@ describe("what Studio ships", () => {
       publicLinks: true,
       embeds: true,
       ownSandbox: true,
+      projectData: true,
+      integrations: true,
     });
   });
 });

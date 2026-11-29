@@ -28,3 +28,4 @@ export * from "./public";
 export * from "./embed";
 export * from "./ports";
 export * from "./api";
+export * from "./project-data";

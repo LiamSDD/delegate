@@ -29,6 +29,9 @@ export const QUOTA_SCOPES = [
   "public.publish.global.day",
   "public.report.reporter.day",
   "public.view.link.day",
+  "data.owner.minute",
+  "data.key.minute",
+  "data.public.minute",
 ] as const;
 export const QuotaScopeSchema = z.enum(QUOTA_SCOPES);
 export type QuotaScope = z.infer<typeof QuotaScopeSchema>;
@@ -64,6 +67,9 @@ export const STUDIO_QUOTAS: Record<QuotaScope, QuotaRule> = {
   "public.publish.global.day": { windowSeconds: DAY, limit: 150 },
   "public.report.reporter.day": { windowSeconds: DAY, limit: 5 },
   "public.view.link.day": { windowSeconds: DAY, limit: 5_000 },
+  "data.owner.minute": { windowSeconds: MINUTE, limit: 300 },
+  "data.key.minute": { windowSeconds: MINUTE, limit: 240 },
+  "data.public.minute": { windowSeconds: MINUTE, limit: 120 },
 };
 
 export const AI_GATEWAY_QUOTA_ORDER = [

@@ -431,7 +431,7 @@ export function createCodeSandboxRunner(
         } else {
           await sandbox.setNetwork("offline");
         }
-        const env = previewEnv(job.template, entry.seed);
+        const env = { ...job.env, ...previewEnv(job.template, entry.seed) };
         if (entry.installed) {
           for (const name of ["typecheck", "build", "test"] as const) {
             if (!job.steps.includes(name)) continue;

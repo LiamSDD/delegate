@@ -34,6 +34,7 @@ import { CompareView } from "./compare-view";
 import { DataTab } from "./data-tab";
 import { DraftBar, EditPanel } from "./edit-panel";
 import { ChecksTab, FilesTab, TraceTab, type Highlight } from "./inspect-tabs";
+import { IntegrationsPanel } from "./integrations-panel";
 import { LiveBuildPanel } from "./live-build-panel";
 import { StudioNotice } from "./notice";
 import { PreviewPane, type DeviceWidth } from "./preview-pane";
@@ -47,9 +48,11 @@ export interface WorkbenchFeatures {
   pullRequests: boolean;
   embeds?: boolean;
   publicLinks?: boolean;
+  projectData?: boolean;
+  integrations?: boolean;
 }
 
-type RightTab = "checks" | "ai" | "ship" | "files" | "data" | "trace";
+type RightTab = "checks" | "ai" | "ship" | "files" | "data" | "integrations" | "trace";
 type Area = "thread" | "preview" | "panel";
 type Loaded =
   { kind: "loading" } | { kind: "error"; notice: Notice } | { kind: "ready"; view: ProjectView };
@@ -410,6 +413,9 @@ export function Workbench({
     { id: "ship", label: "Ship" },
     { id: "files", label: "Files" },
     { id: "data", label: "Data" },
+    ...(features.integrations === true
+      ? [{ id: "integrations", label: "Integrations" } satisfies TabItem<RightTab>]
+      : []),
     { id: "trace", label: "Trace" },
   ];
 
@@ -699,7 +705,7 @@ export function Workbench({
             />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-            {(["checks", "ai", "ship", "files", "data", "trace"] as const).map((tab) => (
+            {rightTabs.map(({ id: tab }) => (
               <StudioTabPanel key={tab} group="studio-inspect" id={tab} active={rightTab === tab}>
                 {tab === "checks" ? (
                   <ChecksTab
@@ -731,7 +737,10 @@ export function Workbench({
                       dispatch({ type: "set_dataset", dataset });
                       setEditing(true);
                     }}
+                    database={features.projectData === true}
                   />
+                ) : tab === "integrations" ? (
+                  <IntegrationsPanel projectId={projectId} />
                 ) : (
                   <TraceTab version={selectedView} activeRunId={activeRunId} />
                 )}

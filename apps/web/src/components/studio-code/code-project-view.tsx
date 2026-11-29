@@ -1,11 +1,17 @@
+"use client";
+
 import type { CodeTemplateId } from "@delegate/studio";
-import { Code2 } from "lucide-react";
+import { Code2, Database, Plug } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 import type { CodeHead, CodeProjectPage } from "@/server/studio/code-project-page";
 
 import { actionButton } from "../run/primitives";
+import { DatabasePanel } from "../studio/database-panel";
 import { EMBED_PANEL_COPY, EmbedPanel } from "../studio/embed-panel";
+import { IntegrationsPanel } from "../studio/integrations-panel";
+import { StudioTabPanel, StudioTabs, type TabItem } from "../studio/tabs";
 
 export const CODE_TEMPLATE_LABELS: Readonly<Record<CodeTemplateId, string>> = {
   "vite-react": "Vite and React",
@@ -21,7 +27,16 @@ export const CODE_PROJECT_COPY = {
   noVersion: "No version yet.",
   followBuild: "Follow the build",
   allProjects: "All projects",
+  tabsLabel: "Project tools",
+  database: "Database",
+  databaseIntro:
+    "Tables hosted by Delegate for this project. The app reaches them through the Data API with a project key.",
+  integrations: "Integrations",
+  integrationsIntro:
+    "Services the app calls on the server. Their keys are saved for this project's builds and deploys.",
 } as const;
+
+type CodeTab = "database" | "integrations" | "embed";
 
 function headLine(head: CodeHead | null): string {
   if (head === null) return CODE_PROJECT_COPY.noVersion;
@@ -32,8 +47,27 @@ function headLine(head: CodeHead | null): string {
   return `${label}: the starting template, not built yet.`;
 }
 
-export function CodeProjectView({ page, embeds }: { page: CodeProjectPage; embeds: boolean }) {
+export function CodeProjectView({
+  page,
+  embeds,
+  data = false,
+  integrations = false,
+}: {
+  page: CodeProjectPage;
+  embeds: boolean;
+  data?: boolean;
+  integrations?: boolean;
+}) {
   const { project, head, embed } = page;
+  const tabs: TabItem<CodeTab>[] = [
+    ...(data ? [{ id: "database", label: CODE_PROJECT_COPY.database } as const] : []),
+    ...(integrations
+      ? [{ id: "integrations", label: CODE_PROJECT_COPY.integrations } as const]
+      : []),
+    ...(embeds ? [{ id: "embed", label: EMBED_PANEL_COPY.title } as const] : []),
+  ];
+  const [chosen, setChosen] = useState<CodeTab | null>(null);
+  const active = tabs.find((tab) => tab.id === chosen)?.id ?? tabs[0]?.id ?? null;
   return (
     <div className="mx-auto flex max-w-content flex-col gap-10 px-4 pt-10 pb-24 md:px-6 md:pt-16">
       <header className="flex flex-col gap-3">
@@ -53,15 +87,64 @@ export function CodeProjectView({ page, embeds }: { page: CodeProjectPage; embed
           </Link>
         </div>
       </header>
-      {embeds ? (
-        <section aria-labelledby="code-embed-heading" className="flex max-w-2xl flex-col gap-4">
-          <h2 id="code-embed-heading" className="flex items-center gap-2 text-sm text-text">
-            <Code2 className="size-4 text-text-subtle" aria-hidden="true" />
-            {EMBED_PANEL_COPY.title}
-          </h2>
-          <EmbedPanel projectId={project.id} versionId={embed.versionId} kind={embed.kind} />
+      {active === null ? null : (
+        <section aria-label={CODE_PROJECT_COPY.tabsLabel} className="flex min-w-0 flex-col gap-5">
+          <div className="border-b border-border">
+            <StudioTabs
+              group="code-project"
+              label={CODE_PROJECT_COPY.tabsLabel}
+              items={tabs}
+              active={active}
+              onChange={setChosen}
+            />
+          </div>
+          {tabs.map((tab) => (
+            <StudioTabPanel
+              key={tab.id}
+              group="code-project"
+              id={tab.id}
+              active={active === tab.id}
+              className="flex min-w-0 max-w-3xl flex-col gap-4"
+            >
+              {tab.id === "database" ? (
+                <>
+                  <h2 className="flex items-center gap-2 text-sm text-text">
+                    <Database className="size-4 text-text-subtle" aria-hidden="true" />
+                    {CODE_PROJECT_COPY.database}
+                  </h2>
+                  <p className="text-sm text-text-muted text-pretty">
+                    {CODE_PROJECT_COPY.databaseIntro}
+                  </p>
+                  <DatabasePanel projectId={project.id} />
+                </>
+              ) : tab.id === "integrations" ? (
+                <>
+                  <h2 className="flex items-center gap-2 text-sm text-text">
+                    <Plug className="size-4 text-text-subtle" aria-hidden="true" />
+                    {CODE_PROJECT_COPY.integrations}
+                  </h2>
+                  <p className="text-sm text-text-muted text-pretty">
+                    {CODE_PROJECT_COPY.integrationsIntro}
+                  </p>
+                  <IntegrationsPanel projectId={project.id} />
+                </>
+              ) : (
+                <>
+                  <h2 className="flex items-center gap-2 text-sm text-text">
+                    <Code2 className="size-4 text-text-subtle" aria-hidden="true" />
+                    {EMBED_PANEL_COPY.title}
+                  </h2>
+                  <EmbedPanel
+                    projectId={project.id}
+                    versionId={embed.versionId}
+                    kind={embed.kind}
+                  />
+                </>
+              )}
+            </StudioTabPanel>
+          ))}
         </section>
-      ) : null}
+      )}
     </div>
   );
 }

@@ -1,0 +1,412 @@
+import { createDbProjectDataStore, type ProjectDataStore } from "@delegate/db/studio-data";
+import {
+  CsvUploadSchema,
+  DATA_ENV,
+  DataColumnSchema,
+  DataTableNameSchema,
+  parseDataQuery,
+  PROJECT_DATA_LIMITS,
+  STUDIO_QUOTAS,
+  type DataColumn,
+  type DataRow,
+  type DataValue,
+  type QuotaStore,
+} from "@delegate/studio";
+import { z } from "zod";
+
+import type { ApiDeps } from "../../api";
+import type { AppDatabase } from "../../db";
+import { boxFromEnvironment } from "../../webhooks/runtime";
+import type { SecretBox } from "../../secrets";
+import { isFormulaLike, parseCsv } from "../csv";
+import { guardStudio, requestOrigin, studioSession } from "../http";
+import { studioQuotas } from "../store";
+import { emitDataChange } from "./events";
+import { dataError, NO_STORE, readBody, refusalResponse } from "./http";
+import { newDataKey } from "./keys";
+import { dataApiUrl, sealSecrets } from "./secrets";
+
+type Env = Record<string, string | undefined>;
+
+export interface OwnerDataParts {
+  box: () => SecretBox | null;
+  quotas: (app: AppDatabase) => QuotaStore;
+}
+
+export const OWNER_DATA_PARTS: OwnerDataParts = { box: boxFromEnvironment, quotas: studioQuotas };
+
+const MAX_JSON_BYTES = 262_144;
+
+const CreateTableSchema = z.strictObject({
+  name: DataTableNameSchema,
+  columns: z.array(z.unknown()).max(PROJECT_DATA_LIMITS.columns).default([]),
+  publicRead: z.boolean().optional(),
+});
+
+const UpdateTableSchema = z
+  .strictObject({ name: DataTableNameSchema.optional(), publicRead: z.boolean().optional() })
+  .refine((value) => value.name !== undefined || value.publicRead !== undefined, {
+    error: "Change the name or the public setting",
+  });
+
+const RowBodySchema = z.strictObject({ row: z.record(z.string(), z.unknown()) });
+const ImportSchema = CsvUploadSchema;
+const CreateKeySchema = z.strictObject({
+  name: z.string().trim().min(1).max(60),
+  saveForBuilds: z.boolean().default(true),
+});
+
+function snakeName(label: string): string {
+  const name = label
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((part) => part !== "")
+    .join("_")
+    .slice(0, 48);
+  const safe = /^[a-z]/.test(name) ? name : `col_${name}`.slice(0, 48);
+  return ["id", "created_at", "updated_at", "owner_id"].includes(safe) ? `${safe}_value` : safe;
+}
+
+function coerceCell(column: DataColumn, cell: string | number | boolean | null): DataValue {
+  if (cell === null || cell === "") return null;
+  const text = String(cell);
+  switch (column.type) {
+    case "text":
+    case "datetime":
+    case "reference":
+      return text;
+    case "number":
+    case "integer":
+      return typeof cell === "number" ? cell : Number.isFinite(Number(text)) ? Number(text) : text;
+    case "boolean":
+      if (typeof cell === "boolean") return cell;
+      return /^(true|yes|1)$/i.test(text) ? true : /^(false|no|0)$/i.test(text) ? false : text;
+    case "json":
+      try {
+        return JSON.parse(text) as DataValue;
+      } catch {
+        return text;
+      }
+  }
+}
+
+function csvCell(value: DataValue | undefined): string {
+  if (value === null || value === undefined) return "";
+  const text = typeof value === "object" ? JSON.stringify(value) : String(value);
+  const safe = typeof value === "string" && isFormulaLike(text) ? `'${text}` : text;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+export function rowsToCsv(columns: readonly DataColumn[], rows: readonly DataRow[]): string {
+  const names = ["id", ...columns.map((column) => column.name), "created_at", "updated_at"];
+  return (
+    [names.join(","), ...rows.map((row) => names.map((name) => csvCell(row[name])).join(","))].join(
+      "\r\n",
+    ) + "\r\n"
+  );
+}
+
+const CSV_TYPES: Readonly<Record<string, DataColumn["type"]>> = {
+  text: "text",
+  number: "number",
+  boolean: "boolean",
+  date: "datetime",
+};
+
+async function exportAll(store: ProjectDataStore, projectId: string, table: string) {
+  const rows: DataRow[] = [];
+  for (let offset = 0; offset < PROJECT_DATA_LIMITS.rows; offset += PROJECT_DATA_LIMITS.pageMax) {
+    const page = await store.listRows(projectId, table, {
+      filters: [],
+      sort: { column: "created_at", desc: false },
+      limit: PROJECT_DATA_LIMITS.pageMax,
+      offset,
+    });
+    if (!page.ok) return page;
+    rows.push(...page.value.rows);
+    if (page.value.rows.length < PROJECT_DATA_LIMITS.pageMax) break;
+  }
+  const { columns } = await store.table(projectId, table);
+  return { ok: true as const, value: { rows, columns } };
+}
+
+export async function serveProjectData(
+  request: Request,
+  projectId: string,
+  path: readonly string[],
+  deps: ApiDeps,
+  env: Env = process.env,
+  parts: OwnerDataParts = OWNER_DATA_PARTS,
+): Promise<Response> {
+  const off = guardStudio(env, "projectData");
+  if (off !== null) return off;
+  if (!z.uuid().safeParse(projectId).success)
+    return dataError(404, "not_found", "There is no such project.");
+  const method = request.method.toUpperCase();
+  const auth = await studioSession(request, deps, { write: method !== "GET" });
+  if (auth instanceof Response) return auth;
+  const headers = { ...NO_STORE, ...auth.headers };
+  const limited = await parts.quotas(auth.app).take({
+    scope: "data.owner.minute",
+    subject: auth.session.userId,
+    limit: STUDIO_QUOTAS["data.owner.minute"].limit,
+    windowSeconds: 60,
+  });
+  if (!limited.allowed)
+    return dataError(429, "rate_limited", "Too many changes in a minute; wait a moment.", {
+      headers: { ...headers, "Retry-After": "60" },
+    });
+  const store = createDbProjectDataStore(auth.app.db, { userId: auth.session.userId });
+  const json = (body: unknown, status = 200) => Response.json(body, { status, headers });
+  const [first, second, third] = path;
+
+  if (first === undefined) {
+    if (method === "GET") {
+      const [usage, tables, keys] = [
+        await store.usage(projectId),
+        await store.listTables(projectId),
+        await store.listKeys(projectId),
+      ];
+      if (usage === null || tables === null || keys === null)
+        return dataError(404, "not_found", "There is no such project.", { headers });
+      return json({
+        usage,
+        tables,
+        keys,
+        dataUrl: dataApiUrl(requestOrigin(request), projectId),
+        encryption: parts.box() !== null,
+        limits: PROJECT_DATA_LIMITS,
+      });
+    }
+    if (method === "POST") {
+      const body = await readBody(request, CreateTableSchema, MAX_JSON_BYTES, headers);
+      if (!body.ok) return body.response;
+      const columns = z.array(DataColumnSchema).safeParse(body.value.columns);
+      if (!columns.success)
+        return dataError(400, "invalid", "A column is not valid.", {
+          issues: columns.error.issues
+            .slice(0, 6)
+            .map((issue) => `${issue.path.join(".")}: ${issue.message}`),
+          headers,
+        });
+      const created = await store.createTable(projectId, {
+        name: body.value.name,
+        columns: columns.data,
+        ...(body.value.publicRead === undefined ? {} : { publicRead: body.value.publicRead }),
+      });
+      return created.ok ? json({ table: created.value }, 201) : refusalResponse(created, headers);
+    }
+    return dataError(405, "method_not_allowed", "Use GET or POST.", { headers });
+  }
+
+  if (first === "_keys") {
+    if (method === "POST" && second === undefined) {
+      const body = await readBody(request, CreateKeySchema, 4_096, headers);
+      if (!body.ok) return body.response;
+      const fresh = newDataKey();
+      const created = await store.createKey(projectId, {
+        name: body.value.name,
+        prefix: fresh.prefix,
+        keyHash: fresh.keyHash,
+      });
+      if (!created.ok) return refusalResponse(created, headers);
+      const box = parts.box();
+      const dataUrl = dataApiUrl(requestOrigin(request), projectId);
+      let savedForBuilds = false;
+      if (body.value.saveForBuilds && box !== null) {
+        const saved = await store.putSecrets(
+          projectId,
+          sealSecrets(box, projectId, { [DATA_ENV.key]: fresh.key, [DATA_ENV.url]: dataUrl }, null),
+        );
+        savedForBuilds = saved.ok;
+      }
+      return json({ key: created.value, secret: fresh.key, dataUrl, savedForBuilds }, 201);
+    }
+    if (method === "DELETE" && second !== undefined) {
+      const revoked = await store.revokeKey(projectId, second);
+      return revoked.ok ? json({ revoked: second }) : refusalResponse(revoked, headers);
+    }
+    return dataError(
+      405,
+      "method_not_allowed",
+      "Create a key with POST or revoke one with DELETE.",
+      { headers },
+    );
+  }
+
+  const name = DataTableNameSchema.safeParse(first);
+  if (!name.success) return dataError(404, "not_found", "There is no such table.", { headers });
+  const table = name.data;
+
+  if (second === undefined) {
+    if (method === "PATCH") {
+      const body = await readBody(request, UpdateTableSchema, 4_096, headers);
+      if (!body.ok) return body.response;
+      const updated = await store.updateTable(projectId, table, {
+        ...(body.value.name === undefined ? {} : { name: body.value.name }),
+        ...(body.value.publicRead === undefined ? {} : { publicRead: body.value.publicRead }),
+      });
+      return updated.ok ? json({ table: updated.value }) : refusalResponse(updated, headers);
+    }
+    if (method === "DELETE") {
+      const deleted = await store.deleteTable(projectId, table);
+      return deleted.ok ? json({ deleted: table }) : refusalResponse(deleted, headers);
+    }
+    return dataError(405, "method_not_allowed", "Use PATCH or DELETE.", { headers });
+  }
+
+  if (second === "columns") {
+    if (method === "POST" && third === undefined) {
+      const body = await readBody(request, z.unknown(), 8_192, headers);
+      if (!body.ok) return body.response;
+      const column = DataColumnSchema.safeParse(body.value);
+      if (!column.success)
+        return dataError(400, "invalid", "The column is not valid.", {
+          issues: column.error.issues
+            .slice(0, 6)
+            .map((issue) => `${issue.path.join(".") || "column"}: ${issue.message}`),
+          headers,
+        });
+      const added = await store.addColumn(projectId, table, column.data);
+      return added.ok ? json({ columns: added.value }, 201) : refusalResponse(added, headers);
+    }
+    if (third === undefined)
+      return dataError(405, "method_not_allowed", "Add a column with POST.", { headers });
+    if (method === "PATCH") {
+      const body = await readBody(request, z.unknown(), 8_192, headers);
+      if (!body.ok) return body.response;
+      const column = DataColumnSchema.safeParse(body.value);
+      if (!column.success)
+        return dataError(400, "invalid", "The column is not valid.", {
+          issues: column.error.issues
+            .slice(0, 6)
+            .map((issue) => `${issue.path.join(".") || "column"}: ${issue.message}`),
+          headers,
+        });
+      const updated = await store.updateColumn(projectId, table, third, column.data);
+      return updated.ok ? json({ columns: updated.value }) : refusalResponse(updated, headers);
+    }
+    if (method === "DELETE") {
+      const removed = await store.removeColumn(projectId, table, third);
+      return removed.ok ? json({ columns: removed.value }) : refusalResponse(removed, headers);
+    }
+    return dataError(405, "method_not_allowed", "Use PATCH or DELETE.", { headers });
+  }
+
+  if (second === "rows") {
+    if (method === "GET" && third === undefined) {
+      const current = await store.table(projectId, table).catch(() => null);
+      if (current === null)
+        return dataError(404, "not_found", "There is no such table.", { headers });
+      const query = parseDataQuery(current.columns, new URL(request.url).searchParams);
+      if (!query.ok)
+        return dataError(400, "invalid_request", "The query is not valid.", {
+          issues: query.issues,
+          headers,
+        });
+      const page = await store.listRows(projectId, table, query.query);
+      return page.ok
+        ? json({ ...page.value, limit: query.query.limit, offset: query.query.offset })
+        : refusalResponse(page, headers);
+    }
+    if (method === "POST" && third === undefined) {
+      const body = await readBody(request, RowBodySchema, MAX_JSON_BYTES, headers);
+      if (!body.ok) return body.response;
+      const inserted = await store.insertRows(projectId, table, [body.value.row]);
+      if (!inserted.ok) return refusalResponse(inserted, headers);
+      for (const row of inserted.value.rows) emitDataChange(projectId, table, "insert", row);
+      return json({ row: inserted.value.rows[0] }, 201);
+    }
+    if (third === undefined)
+      return dataError(405, "method_not_allowed", "Use GET or POST.", { headers });
+    if (method === "PATCH") {
+      const body = await readBody(request, RowBodySchema, MAX_JSON_BYTES, headers);
+      if (!body.ok) return body.response;
+      const updated = await store.updateRow(projectId, table, third, body.value.row);
+      if (!updated.ok) return refusalResponse(updated, headers);
+      emitDataChange(projectId, table, "update", updated.value.row);
+      return json({ row: updated.value.row });
+    }
+    if (method === "DELETE") {
+      const deleted = await store.deleteRow(projectId, table, third);
+      if (!deleted.ok) return refusalResponse(deleted, headers);
+      emitDataChange(projectId, table, "delete", deleted.value.row);
+      return json({ row: deleted.value.row });
+    }
+    return dataError(405, "method_not_allowed", "Use PATCH or DELETE.", { headers });
+  }
+
+  if (second === "import" && method === "POST") {
+    const body = await readBody(request, ImportSchema, PROJECT_DATA_LIMITS.rowBytes * 8, headers);
+    if (!body.ok) return body.response;
+    const parsed = parseCsv(body.value.name, body.value.text);
+    if (!parsed.ok) return dataError(400, "invalid", parsed.message, { headers });
+    const current = await store.table(projectId, table).catch(() => null);
+    if (current === null)
+      return dataError(404, "not_found", "There is no such table.", { headers });
+    const csvColumns = parsed.value.table.columns.map((column) => ({
+      ...column,
+      name: snakeName(column.label),
+    }));
+    let columns = current.columns;
+    if (columns.length === 0) {
+      for (const column of csvColumns) {
+        const added = await store.addColumn(projectId, table, {
+          name: column.name,
+          type: CSV_TYPES[column.type] ?? "text",
+        });
+        if (!added.ok) return refusalResponse(added, headers);
+        columns = added.value;
+      }
+    }
+    const byName = new Map(columns.map((column) => [column.name, column]));
+    const mapped = csvColumns.map((column) => byName.get(column.name) ?? null);
+    if (mapped.every((column) => column === null))
+      return dataError(
+        400,
+        "invalid",
+        `None of the CSV columns match this table. Its columns are ${columns.map((column) => column.name).join(", ")}.`,
+        { headers },
+      );
+    const rows = parsed.value.table.rows.slice(0, PROJECT_DATA_LIMITS.importRows).map((cells) => {
+      const row: Record<string, DataValue> = {};
+      cells.forEach((cell, index) => {
+        const column = mapped[index];
+        if (column !== null && column !== undefined) row[column.name] = coerceCell(column, cell);
+      });
+      return row;
+    });
+    const inserted = await store.insertRows(projectId, table, rows);
+    if (!inserted.ok) return refusalResponse(inserted, headers);
+    for (const row of inserted.value.rows) emitDataChange(projectId, table, "insert", row);
+    return json(
+      {
+        imported: inserted.value.rows.length,
+        skippedColumns: csvColumns
+          .filter((_, index) => mapped[index] === null)
+          .map((column) => column.label),
+      },
+      201,
+    );
+  }
+
+  if (second === "export" && method === "GET") {
+    const exported = await exportAll(store, projectId, table).catch(() => null);
+    if (exported === null)
+      return dataError(404, "not_found", "There is no such table.", { headers });
+    if (!exported.ok) return refusalResponse(exported, headers);
+    return new Response(rowsToCsv(exported.value.columns, exported.value.rows), {
+      status: 200,
+      headers: {
+        ...headers,
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${table}.csv"`,
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
+  return dataError(404, "not_found", "There is no such data resource.", { headers });
+}

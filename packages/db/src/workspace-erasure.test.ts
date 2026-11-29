@@ -103,6 +103,12 @@ const ERASED_BY_CASCADE = [
   "studio_public_reports",
   "model_role_assignments",
   "a2a_push_configs",
+  "studio_project_services",
+  "studio_data_tables",
+  "studio_data_rows",
+  "studio_data_keys",
+  "studio_project_secrets",
+  "studio_project_integrations",
 ] as const;
 
 const KEPT = ["members", "studio_sandbox_cpu"] as const;
@@ -115,6 +121,12 @@ const studioPublicLinksTable = workspaceOnly("studio_public_links");
 const studioPublicReportsTable = workspaceOnly("studio_public_reports");
 const studioSandboxCpuTable = workspaceOnly("studio_sandbox_cpu");
 const studioEmbedSnapshotsTable = workspaceOnly("studio_embed_snapshots");
+const studioProjectServicesTable = workspaceOnly("studio_project_services");
+const studioDataTablesTable = workspaceOnly("studio_data_tables");
+const studioDataRowsTable = workspaceOnly("studio_data_rows");
+const studioDataKeysTable = workspaceOnly("studio_data_keys");
+const studioProjectSecretsTable = workspaceOnly("studio_project_secrets");
+const studioProjectIntegrationsTable = workspaceOnly("studio_project_integrations");
 
 const receiptSchema = z.object({
   receipt: z.number().int().positive(),
@@ -166,6 +178,16 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["a2a_push_configs", a2aPushConfigs, a2aPushConfigs.workspaceId],
   ["build_batch_items", buildBatchItems, buildBatchItems.workspaceId],
   ["build_sources", buildSources, buildSources.workspaceId],
+  ["studio_project_services", studioProjectServicesTable, studioProjectServicesTable.workspaceId],
+  ["studio_data_tables", studioDataTablesTable, studioDataTablesTable.workspaceId],
+  ["studio_data_rows", studioDataRowsTable, studioDataRowsTable.workspaceId],
+  ["studio_data_keys", studioDataKeysTable, studioDataKeysTable.workspaceId],
+  ["studio_project_secrets", studioProjectSecretsTable, studioProjectSecretsTable.workspaceId],
+  [
+    "studio_project_integrations",
+    studioProjectIntegrationsTable,
+    studioProjectIntegrationsTable.workspaceId,
+  ],
 ];
 
 describe("delete_workspace_data", () => {

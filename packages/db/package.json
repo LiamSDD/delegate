@@ -32,6 +32,10 @@
     "./custom-agents": {
       "types": "./src/custom-agents/index.ts",
       "default": "./src/custom-agents/index.ts"
+    },
+    "./studio-data": {
+      "types": "./src/studio-data/index.ts",
+      "default": "./src/studio-data/index.ts"
     }
   },
   "scripts": {

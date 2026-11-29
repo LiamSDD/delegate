@@ -84,6 +84,22 @@
         "feature": "payments",
         "whereToGet": "https://dashboard.stripe.com/test/apikeys",
         "requiredForDeploy": false
+      },
+      {
+        "name": "DELEGATE_DATA_URL",
+        "kind": "url",
+        "purpose": "Address of this project's database API on Delegate, from the Database tab",
+        "feature": "database",
+        "whereToGet": "https://trydelegate.app/studio",
+        "requiredForDeploy": false
+      },
+      {
+        "name": "DELEGATE_DATA_KEY",
+        "kind": "secret",
+        "purpose": "Data key of this project, created in the Database tab and shown once",
+        "feature": "database",
+        "whereToGet": "https://trydelegate.app/studio",
+        "requiredForDeploy": false
       }
     ]
   },

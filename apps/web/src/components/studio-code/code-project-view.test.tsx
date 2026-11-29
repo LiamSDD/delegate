@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CodeProjectPage } from "@/server/studio/code-project-page";
 
+import { DATABASE_COPY } from "../studio/database-panel";
 import { EMBED_PANEL_COPY } from "../studio/embed-panel";
 import { CODE_PROJECT_COPY, CodeProjectView } from "./code-project-view";
 
@@ -68,9 +69,24 @@ describe("the code project view", () => {
     expect(html).toContain(EMBED_PANEL_COPY.noVersion);
   });
 
+  it("puts the project database first, then integrations and the embed, as tabs", () => {
+    const html = markup(<CodeProjectView page={page()} embeds data integrations />);
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain(CODE_PROJECT_COPY.database);
+    expect(html).toContain(CODE_PROJECT_COPY.integrations);
+    expect(html).toContain(EMBED_PANEL_COPY.title);
+    expect(html).toContain(CODE_PROJECT_COPY.databaseIntro);
+    expect(html).toContain(DATABASE_COPY.loading);
+    expect(html).not.toContain(EMBED_PANEL_COPY.intro);
+    expect(html.indexOf(CODE_PROJECT_COPY.database)).toBeLessThan(
+      html.indexOf(CODE_PROJECT_COPY.integrations),
+    );
+  });
+
   it("shows no embed section while embeds are switched off", () => {
     const html = markup(<CodeProjectView page={page()} embeds={false} />);
     expect(html).toContain("Todos");
     expect(html).not.toContain(EMBED_PANEL_COPY.title);
+    expect(html).not.toContain('role="tablist"');
   });
 });
