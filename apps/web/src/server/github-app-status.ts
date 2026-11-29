@@ -12,13 +12,14 @@ export type GithubAppVariable = (typeof GITHUB_APP_VARIABLES)[number]["name"];
 
 export const GITHUB_CALLBACK_PATH = "/api/github/callback";
 export const GITHUB_SETUP_PATH = "/api/github/setup";
+export const GITHUB_CONNECT_PATH = "/api/github/connect";
 
 const SLUG = /^[a-z0-9-]{1,100}$/i;
 
 const envSchema = z.object(
-  Object.fromEntries(GITHUB_APP_VARIABLES.map(({ name }) => [name, z.string().optional()])) as {
-    [K in GithubAppVariable]: z.ZodOptional<z.ZodString>;
-  },
+  Object.fromEntries(
+    GITHUB_APP_VARIABLES.map(({ name }) => [name, z.string().optional()]),
+  ) as Record<GithubAppVariable, z.ZodOptional<z.ZodString>>,
 );
 
 export interface GithubAppStatus {

@@ -2,9 +2,16 @@
 
 import { type ReactNode, useState, type SyntheticEvent } from "react";
 
+import { errorText, NoContent, sendJson as send } from "@/lib/client-request";
 import { clientSnippets, type ClientSnippet } from "@/lib/connection-snippets";
-import type { ConnectionsOverview } from "@/server/connections-api";
+import {
+  ConnectionsOverviewSchema,
+  type ConnectionsOverviewView,
+  CreatedTokenSchema,
+} from "@/lib/connections-schema";
+import { GITHUB_CONNECT_PATH } from "@/server/github-app-status";
 
+import { ConfirmStrip } from "./confirm-strip";
 import {
   callout,
   checkboxClass,
@@ -18,36 +25,30 @@ import {
   SettingsSection as Section,
 } from "./section";
 
-type Connector = ConnectionsOverview["connectors"][number];
-type Token = ConnectionsOverview["tokens"][number];
+type Connector = ConnectionsOverviewView["connectors"][number];
+type Token = ConnectionsOverviewView["tokens"][number];
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 
-async function send(path: string, method: string, body?: unknown): Promise<unknown> {
-  const response = await fetch(path, {
-    method,
-    headers: body === undefined ? {} : { "content-type": "application/json" },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  const json: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message =
-      typeof json === "object" &&
-      json !== null &&
-      "error" in json &&
-      typeof json.error === "object" &&
-      json.error !== null &&
-      "message" in json.error &&
-      typeof json.error.message === "string"
-        ? json.error.message
-        : `Request failed (${response.status})`;
-    throw new Error(message);
-  }
-  return json;
+export const TOKEN_LIFETIMES = [
+  { days: 7, label: "7 days" },
+  { days: 30, label: "30 days" },
+  { days: 90, label: "90 days" },
+] as const;
+
+export const REFRESH_FAILED =
+  "The change was saved, but this page could not be refreshed. Reload to see it.";
+
+export function revokeTokenWarning(token: Pick<Token, "name">): string {
+  return `Revoke ${token.name}? Every client using it, such as Claude Code or Codex, stops working at once. This cannot be undone.`;
 }
 
-async function reload(): Promise<ConnectionsOverview> {
-  return (await send("/api/settings/connections", "GET")) as ConnectionsOverview;
+export function removeConnectorWarning(connector: Pick<Connector, "name">): string {
+  return `Remove ${connector.name}? Its tools disappear from runs, and pre-approvals for them are dropped. You can add the server again later.`;
+}
+
+function reload(): Promise<ConnectionsOverviewView> {
+  return send("/api/settings/connections", "GET", ConnectionsOverviewSchema);
 }
 
 function ErrorLine({ message }: { message: string | null }) {
@@ -59,21 +60,31 @@ function ErrorLine({ message }: { message: string | null }) {
 }
 
 function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   return (
     <button
       type="button"
       className="btn btn-secondary btn-sm"
+      aria-live="polite"
       onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => {
-          setCopied(true);
-          setTimeout(() => {
-            setCopied(false);
-          }, 1500);
-        });
+        navigator.clipboard.writeText(text).then(
+          () => {
+            setState("copied");
+            setTimeout(() => {
+              setState("idle");
+            }, 1500);
+          },
+          () => {
+            setState("failed");
+          },
+        );
       }}
     >
-      {copied ? "Copied" : label}
+      {state === "copied"
+        ? "Copied"
+        : state === "failed"
+          ? "Copy blocked: select the text and copy it"
+          : label}
     </button>
   );
 }
@@ -112,38 +123,72 @@ function Snippets({ snippets }: { snippets: ClientSnippet[] }) {
   );
 }
 
-function TokenRow({ token, onRevoke }: { token: Token; onRevoke: (id: string) => void }) {
+export function tokenLifetimeText(token: Pick<Token, "expiresAt" | "revokedAt">): string {
+  if (token.revokedAt !== null) return `revoked ${dateFormat.format(new Date(token.revokedAt))}`;
+  return token.expiresAt === null
+    ? "no expiry"
+    : `expires ${dateFormat.format(new Date(token.expiresAt))}`;
+}
+
+function TokenRow({
+  token,
+  busy,
+  onRevoke,
+}: {
+  token: Token;
+  busy: boolean;
+  onRevoke: (id: string) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
   return (
-    <li className="flex min-w-0 flex-col gap-2 px-4 py-3 @md:flex-row @md:items-center @md:justify-between @md:gap-4 @lg:px-5">
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <p className="min-w-0 text-sm font-medium break-words text-text">{token.name}</p>
-          <code className="rounded-xs bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-text-muted">
-            {token.prefix}…
-          </code>
-          {token.revokedAt === null ? (
-            <span className="badge badge-success">active</span>
-          ) : (
-            <span className="badge badge-danger">revoked</span>
-          )}
+    <li className="flex min-w-0 flex-col gap-3 px-4 py-3 @lg:px-5">
+      <div className="flex min-w-0 flex-col gap-2 @md:flex-row @md:items-center @md:justify-between @md:gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <p className="min-w-0 text-sm font-medium break-words text-text">{token.name}</p>
+            <code className="rounded-xs bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-text-muted">
+              {token.prefix}…
+            </code>
+            {token.revokedAt === null ? (
+              <span className="badge badge-success">active</span>
+            ) : (
+              <span className="badge badge-danger">revoked</span>
+            )}
+            <span className="badge">{token.access === "read" ? "read-only" : "full access"}</span>
+          </div>
+          <p className="text-xs text-text-subtle tabular">
+            created {dateFormat.format(new Date(token.createdAt))} · {tokenLifetimeText(token)} ·{" "}
+            {token.lastUsedAt === null
+              ? "never used"
+              : `last used ${dateFormat.format(new Date(token.lastUsedAt))}`}
+          </p>
         </div>
-        <p className="text-xs text-text-subtle tabular">
-          created {dateFormat.format(new Date(token.createdAt))} ·{" "}
-          {token.lastUsedAt === null
-            ? "never used"
-            : `last used ${dateFormat.format(new Date(token.lastUsedAt))}`}
-        </p>
+        {token.revokedAt === null ? (
+          <button
+            type="button"
+            className="btn btn-danger-ghost btn-sm self-start @md:self-auto"
+            aria-expanded={confirming}
+            disabled={busy}
+            onClick={() => {
+              setConfirming(true);
+            }}
+          >
+            Revoke
+          </button>
+        ) : null}
       </div>
-      {token.revokedAt === null ? (
-        <button
-          type="button"
-          className="btn btn-danger-ghost btn-sm self-start @md:self-auto"
-          onClick={() => {
+      {confirming && token.revokedAt === null ? (
+        <ConfirmStrip
+          message={revokeTokenWarning(token)}
+          confirmLabel="Revoke token"
+          busy={busy}
+          onCancel={() => {
+            setConfirming(false);
+          }}
+          onConfirm={() => {
             onRevoke(token.id);
           }}
-        >
-          Revoke
-        </button>
+        />
       ) : null}
     </li>
   );
@@ -166,6 +211,7 @@ function ConnectorCard({
   onDelete: () => void;
   busy: boolean;
 }) {
+  const [confirming, setConfirming] = useState(false);
   return (
     <li className="flex min-w-0 flex-col gap-3 px-4 py-4 @lg:px-5">
       <div className="flex min-w-0 flex-col gap-3 @lg:flex-row @lg:items-start @lg:justify-between">
@@ -197,13 +243,27 @@ function ConnectorCard({
           <button
             type="button"
             className="btn btn-danger-ghost btn-sm"
-            onClick={onDelete}
+            aria-expanded={confirming}
+            onClick={() => {
+              setConfirming(true);
+            }}
             disabled={busy}
           >
             Remove
           </button>
         </div>
       </div>
+      {confirming ? (
+        <ConfirmStrip
+          message={removeConnectorWarning(connector)}
+          confirmLabel="Remove server"
+          busy={busy}
+          onCancel={() => {
+            setConfirming(false);
+          }}
+          onConfirm={onDelete}
+        />
+      ) : null}
       <ul className={innerList}>
         {connector.tools.map((tool) => {
           const fullName = `mcp__${connector.name}__${tool.name.replace(/[^A-Za-z0-9_-]/g, "_")}`;
@@ -259,13 +319,15 @@ export function ConnectionsPanel({
   origin,
   githubSetup = null,
 }: {
-  initial: ConnectionsOverview;
+  initial: ConnectionsOverviewView;
   origin: string;
   githubSetup?: ReactNode;
 }) {
   const [overview, setOverview] = useState(initial);
   const [freshToken, setFreshToken] = useState<string | null>(null);
   const [tokenName, setTokenName] = useState("");
+  const [tokenDays, setTokenDays] = useState<(typeof TOKEN_LIFETIMES)[number]["days"]>(90);
+  const [tokenAccess, setTokenAccess] = useState<Token["access"]>("full");
   const [error, setError] = useState<{ section: string; message: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [connectorForm, setConnectorForm] = useState({
@@ -281,12 +343,17 @@ export function ConnectionsPanel({
     setError(null);
     try {
       await action();
-      setOverview(await reload());
     } catch (failure) {
-      setError({ section, message: failure instanceof Error ? failure.message : "Failed" });
-    } finally {
+      setError({ section, message: errorText(failure, "That did not work. Try again.") });
       setBusy(null);
+      return;
     }
+    try {
+      setOverview(await reload());
+    } catch {
+      setError({ section, message: REFRESH_FAILED });
+    }
+    setBusy(null);
   };
 
   const errorFor = (section: string) => (error?.section === section ? error.message : null);
@@ -294,9 +361,11 @@ export function ConnectionsPanel({
   const createToken = (event: SyntheticEvent) => {
     event.preventDefault();
     void run("tokens", async () => {
-      const created = (await send("/api/settings/tokens", "POST", {
+      const created = await send("/api/settings/tokens", "POST", CreatedTokenSchema, {
         name: tokenName.trim() || "MCP client",
-      })) as { token: string };
+        lifetimeDays: tokenDays,
+        access: tokenAccess,
+      });
       setFreshToken(created.token);
       setTokenName("");
     });
@@ -306,7 +375,7 @@ export function ConnectionsPanel({
     event.preventDefault();
     const { name, url, authType, headerName, secret } = connectorForm;
     void run("connectors", async () => {
-      await send("/api/settings/connectors", "POST", {
+      await send("/api/settings/connectors", "POST", NoContent, {
         name,
         url,
         ...(authType === "bearer" ? { auth: { type: "bearer", token: secret } } : {}),
@@ -322,7 +391,7 @@ export function ConnectionsPanel({
     const current = overview.automation.preapprovedTools;
     const next = on ? [...new Set([...current, tool])] : current.filter((name) => name !== tool);
     void run("connectors", async () => {
-      await send("/api/settings/automation", "PUT", { preapprovedTools: next });
+      await send("/api/settings/automation", "PUT", NoContent, { preapprovedTools: next });
     });
   };
 
@@ -331,7 +400,7 @@ export function ConnectionsPanel({
       <Section
         id="mcp-server"
         title="Use Delegate from Claude Code, Codex or any MCP client"
-        lede="Create an API token for this workspace, then add Delegate as a remote MCP server. Runs started from your terminal appear live here. Tokens are shown once, stored only as a SHA-256 hash, and can be revoked at any time."
+        lede="Create an API token for this workspace, then add Delegate as a remote MCP server. Runs started from your terminal appear live here. Tokens are shown once, stored only as a SHA-256 hash, expire after the period you choose, and can be revoked at any time."
       >
         <SettingsBody>
           <Snippets snippets={clientSnippets(origin, freshToken ?? undefined)} />
@@ -342,9 +411,10 @@ export function ConnectionsPanel({
               <TokenRow
                 key={token.id}
                 token={token}
+                busy={busy === "tokens"}
                 onRevoke={(id) => {
                   void run("tokens", async () => {
-                    await send(`/api/settings/tokens/${id}`, "DELETE");
+                    await send(`/api/settings/tokens/${id}`, "DELETE", NoContent);
                   });
                 }}
               />
@@ -366,6 +436,64 @@ export function ConnectionsPanel({
                   }}
                 />
               </label>
+              <label className={fieldStack}>
+                <span className="field-label">Expires after</span>
+                <select
+                  className="field"
+                  value={tokenDays}
+                  onChange={(event) => {
+                    const chosen = TOKEN_LIFETIMES.find(
+                      (option) => String(option.days) === event.target.value,
+                    );
+                    if (chosen !== undefined) setTokenDays(chosen.days);
+                  }}
+                >
+                  {TOKEN_LIFETIMES.map((option) => (
+                    <option key={option.days} value={option.days}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className={`${fieldStack} @md:col-span-2`}>
+                <span id="token-access-label" className="field-label">
+                  Access
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="token-access-label"
+                  className="segmented w-fit"
+                >
+                  {(
+                    [
+                      { value: "full", label: "Full access" },
+                      { value: "read", label: "Read-only" },
+                    ] as const
+                  ).map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={tokenAccess === option.value}
+                      onClick={() => {
+                        setTokenAccess(option.value);
+                      }}
+                      className={
+                        tokenAccess === option.value
+                          ? "inline-flex h-7 items-center rounded-md bg-surface px-3 text-xs font-medium text-text shadow-xs ring-1 ring-border transition-colors"
+                          : "inline-flex h-7 items-center rounded-md px-3 text-xs font-medium text-text-muted transition-colors hover:text-text"
+                      }
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="field-hint text-pretty">
+                  {tokenAccess === "read"
+                    ? "Lists and reads runs, their events and artifacts over the REST API and MCP. It cannot start, approve, cancel or change anything."
+                    : "Starts and approves runs and uses this workspace's saved model keys, like the web app."}
+                </span>
+              </div>
             </div>
             <ErrorLine message={errorFor("tokens")} />
             {freshToken === null ? null : (
@@ -512,12 +640,12 @@ export function ConnectionsPanel({
                 onTogglePreapproval={setPreapproval}
                 onRefresh={() => {
                   void run("connectors", async () => {
-                    await send(`/api/settings/connectors/${connector.id}`, "POST");
+                    await send(`/api/settings/connectors/${connector.id}`, "POST", NoContent);
                   });
                 }}
                 onDelete={() => {
                   void run("connectors", async () => {
-                    await send(`/api/settings/connectors/${connector.id}`, "DELETE");
+                    await send(`/api/settings/connectors/${connector.id}`, "DELETE", NoContent);
                   });
                 }}
               />
@@ -572,7 +700,7 @@ export function ConnectionsPanel({
                   className="btn btn-danger-ghost btn-sm self-start @md:self-auto"
                   onClick={() => {
                     void run("github", async () => {
-                      await send(`/api/settings/github/${installation.id}`, "DELETE");
+                      await send(`/api/settings/github/${installation.id}`, "DELETE", NoContent);
                     });
                   }}
                 >
@@ -589,7 +717,7 @@ export function ConnectionsPanel({
                 Install on repositories
               </a>
             )}
-            <a href="/api/github/connect" className="btn btn-primary">
+            <a href={GITHUB_CONNECT_PATH} className="btn btn-primary">
               Connect GitHub
             </a>
           </SettingsFooter>
@@ -611,7 +739,7 @@ export function ConnectionsPanel({
               onChange={(event) => {
                 const autoApprovePlans = event.target.checked;
                 void run("automation", async () => {
-                  await send("/api/settings/automation", "PUT", { autoApprovePlans });
+                  await send("/api/settings/automation", "PUT", NoContent, { autoApprovePlans });
                 });
               }}
             />

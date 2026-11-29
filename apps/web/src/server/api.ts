@@ -26,7 +26,7 @@ import { validatePlanEdit } from "@/lib/runs/plan";
 import { runTarget } from "@/lib/runs/target";
 
 import type { AgentLimits } from "./agents/limits";
-import { authenticateBearer, hasBearer } from "./api-tokens";
+import { authenticateBearer, hasBearer, UNAUTHORIZED_MESSAGE } from "./api-tokens";
 import { autopilotGraph, cancelAutopilotChildren, createAutopilotRun } from "./autopilot";
 import { isRunsPausedError, RUNS_PAUSED_MESSAGE } from "./control/pause";
 import type { AppDatabase } from "./db";
@@ -362,7 +362,7 @@ function allowedOrigin(request: Request): boolean {
 }
 
 export function unauthorized(): Response {
-  return apiError(401, "unauthorized", "The API token is missing, invalid or revoked.", {
+  return apiError(401, "unauthorized", UNAUTHORIZED_MESSAGE, {
     headers: { "WWW-Authenticate": 'Bearer realm="delegate"' },
   });
 }

@@ -8,8 +8,9 @@ Open https://trydelegate.app/settings/connections and choose **Create token**. G
 
 - The token is `dlg_` followed by 32 random bytes. It is shown once. Delegate stores a SHA-256 hash and a 12-character lookup prefix, so it cannot show the token again.
 - A token acts for one workspace, with the rights of the member who created it.
-- A workspace can have at most 10 active tokens. **Revoke** is immediate and permanent, because every request resolves the token in the database.
-- A token can start and read runs and decide on plans. It cannot change settings: tokens, connectors, GitHub and automation defaults need the browser session.
+- A workspace can have at most 10 active tokens. **Revoke** asks once, then is immediate and permanent, because every request resolves the token in the database.
+- Every token expires: choose 7, 30 or 90 days (90 by default). An expired token is refused and leaves the list; create a new one.
+- **Full access** tokens start and read runs and decide on plans. **Read-only** tokens list and read runs, their events and artifacts (REST `GET` requests, and the MCP `get_run`, `list_runs` and `get_artifact` tools); anything that would start, decide, cancel or change something is refused. No token can change settings: tokens, connectors, GitHub and automation defaults need the browser session.
 
 ## 2. Add Delegate to your client
 
@@ -102,18 +103,18 @@ The stdio server offers the same tools. Its `start_mission` starts `company-xray
 
 ## 3. Use it
 
-| Tool | What it does |
-|---|---|
-| `start_mission` | Starts `company-xray`, `automation-audit`, `build-agent`, `custom-goal` or `repo-xray`. Returns the run id and the web URL where the run streams live. |
-| `start_autopilot` | Starts an Autopilot run from a goal and an optional company URL. |
-| `get_run` | Status, step summary and, when finished, the deliverable. For an Autopilot run it lists the children with their status. |
-| `wait_for_run` | Long-polls until the run finishes, needs a plan decision, or the timeout passes: 25 seconds by default, 120 at most. Call it again while the run is still working. |
-| `approve_plan` | Approves the plan a run is waiting on. |
-| `reject_plan` | Rejects it, with an optional reason. The run stops. |
-| `list_runs` | The most recent runs in the workspace, 50 at most. |
-| `get_artifact` | Reads one artifact of a run: a deliverable, a source snapshot or a connector output. |
-| `cancel_run` | Cancels a run that has not finished. A run that already finished stays as it is. |
-| `agent_<slug>` | One tool per saved agent of the token's workspace, with `message` and an optional `contextId`. It starts a run of the agent's saved definition; its deliverable is the reply. Listed only where saved agents are switched on. |
+| Tool              | What it does                                                                                                                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start_mission`   | Starts `company-xray`, `automation-audit`, `build-agent`, `custom-goal` or `repo-xray`. Returns the run id and the web URL where the run streams live.                                                                        |
+| `start_autopilot` | Starts an Autopilot run from a goal and an optional company URL.                                                                                                                                                              |
+| `get_run`         | Status, step summary and, when finished, the deliverable. For an Autopilot run it lists the children with their status.                                                                                                       |
+| `wait_for_run`    | Long-polls until the run finishes, needs a plan decision, or the timeout passes: 25 seconds by default, 120 at most. Call it again while the run is still working.                                                            |
+| `approve_plan`    | Approves the plan a run is waiting on.                                                                                                                                                                                        |
+| `reject_plan`     | Rejects it, with an optional reason. The run stops.                                                                                                                                                                           |
+| `list_runs`       | The most recent runs in the workspace, 50 at most.                                                                                                                                                                            |
+| `get_artifact`    | Reads one artifact of a run: a deliverable, a source snapshot or a connector output.                                                                                                                                          |
+| `cancel_run`      | Cancels a run that has not finished. A run that already finished stays as it is.                                                                                                                                              |
+| `agent_<slug>`    | One tool per saved agent of the token's workspace, with `message` and an optional `contextId`. It starts a run of the agent's saved definition; its deliverable is the reply. Listed only where saved agents are switched on. |
 
 Finished deliverables are also MCP resources at `delegate://runs/{runId}/deliverable`.
 

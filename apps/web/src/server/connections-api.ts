@@ -188,7 +188,8 @@ export async function handleCreateToken(request: Request, deps: ConnectionsDeps)
   if (opened instanceof Response) return opened;
   const { app, session, headers } = opened;
   try {
-    const created = await createApiToken(app, session, parsed.data.name);
+    const { name, ...options } = parsed.data;
+    const created = await createApiToken(app, session, name, options);
     return Response.json(created, { status: 201, headers: { ...NO_STORE, ...headers } });
   } catch (failure) {
     if (failure instanceof TokenLimitError)
