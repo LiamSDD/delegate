@@ -13,7 +13,8 @@ import { fontVariables } from "@/fonts";
 import { MotionProvider } from "@/components/motion-provider";
 import { EMBED_REQUEST_HEADER } from "@/lib/security-headers";
 import { navItems } from "@/lib/nav";
-import { APP_VERSION } from "@/lib/site";
+import { APP_VERSION, displayVersion } from "@/lib/site";
+import { shellWorkspaceName } from "@/server/shell";
 import { isHealthEnabled, isStudioEnabled } from "@/flags";
 
 export const metadata: Metadata = {
@@ -53,7 +54,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const shell = {
     items: navItems({ studio: isStudioEnabled(process.env) }),
     statusPage: isHealthEnabled(process.env, "statusPage"),
-    version: APP_VERSION,
+    version: displayVersion(APP_VERSION),
+    workspaceName: await shellWorkspaceName(),
   };
   return (
     <html lang="en" className={fontVariables} suppressHydrationWarning>

@@ -2,10 +2,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { COMMANDS } from "@/lib/commands";
+import { displayVersion } from "@/lib/site";
 import { docsRegistry } from "@/lib/docs/registry";
 import { WEBHOOK_USER_AGENT } from "@/server/webhooks/dispatch";
 
-import { RoadmapRail } from "./roadmap-rail";
 import { FOOTER_LINKS, SiteFooter } from "./site-footer";
 
 const registry = docsRegistry();
@@ -33,10 +33,6 @@ describe("links to the private repository are gone", () => {
     expect(FOOTER_LINKS.every((link) => isDocsPage(link.href))).toBe(true);
   });
 
-  it("the roadmap rail no longer links to SPEC.md on GitHub", () => {
-    expect(renderToStaticMarkup(<RoadmapRail target="M4" />)).not.toContain("github.com");
-  });
-
   it("the command palette opens the in-app docs", () => {
     const docs = COMMANDS.find((command) => command.id === "open-docs");
     expect(docs?.href).toBe("/docs");
@@ -45,5 +41,16 @@ describe("links to the private repository are gone", () => {
 
   it("webhooks name the live site, not the repository", () => {
     expect(WEBHOOK_USER_AGENT).toBe("Delegate-Webhooks/1.0 (+https://trydelegate.app)");
+  });
+});
+
+describe("version and status line", () => {
+  it("shows no version while the package is unreleased, and no hard-coded milestone", () => {
+    expect(displayVersion("0.0.0")).toBeNull();
+    expect(displayVersion("0.0.0-dev")).toBeNull();
+    expect(displayVersion("0.7.0")).toBe("0.7.0");
+    const html = renderToStaticMarkup(<SiteFooter version={null} />);
+    expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(/v0\.0\.0|\bM[0-9]\b|milestone/i);
+    expect(renderToStaticMarkup(<SiteFooter version="1.2.0" />)).toContain("v1.2.0");
   });
 });

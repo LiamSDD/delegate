@@ -96,8 +96,19 @@ function WorkspaceFacts({ workspace }: { workspace: WorkspaceOverview | null }) 
       </SettingsBody>
     );
   const connected = workspace.tier === "connected";
+  const renamable = visibleSettingsPages().some((page) => page.href === "/settings/workspace");
   return (
     <dl className={settingsList}>
+      <Row label="Name">
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="min-w-0 font-medium break-words">{workspace.name}</span>
+          {renamable ? (
+            <Link href="/settings/workspace" className="link text-xs">
+              Rename
+            </Link>
+          ) : null}
+        </span>
+      </Row>
       <Row label="Workspace id">
         <span className="font-mono text-xs break-all">{workspace.id}</span>
       </Row>

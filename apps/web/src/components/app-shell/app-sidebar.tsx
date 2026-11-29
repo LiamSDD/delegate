@@ -20,7 +20,8 @@ import { SidebarRecents } from "./sidebar-recents";
 interface ShellNavProps {
   items: readonly NavItem[];
   statusPage: boolean;
-  version: string;
+  version: string | null;
+  workspaceName: string | null;
 }
 
 function subscribeToSidebar(onChange: () => void): () => void {
@@ -133,10 +134,40 @@ function NavLink({
   );
 }
 
+function WorkspaceLine({
+  name,
+  version,
+  onNavigate,
+}: {
+  name: string | null;
+  version: string | null;
+  onNavigate?: (() => void) | undefined;
+}) {
+  const tagline = version === null ? "$0, keyless" : `v${version} · $0, keyless`;
+  if (name === null)
+    return (
+      <span className="truncate pl-1 text-2xs text-text-subtle tabular collapsed:lg:hidden">
+        {tagline}
+      </span>
+    );
+  return (
+    <Link
+      href="/settings/workspace"
+      {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
+      title={`Workspace: ${name}. ${tagline}`}
+      className="flex min-w-0 flex-col rounded-md px-1 py-0.5 transition-colors hover:bg-surface-3/60 collapsed:lg:hidden"
+    >
+      <span className="truncate text-xs font-medium text-text">{name}</span>
+      <span className="truncate text-2xs text-text-subtle tabular">{tagline}</span>
+    </Link>
+  );
+}
+
 function ShellNav({
   items,
   statusPage,
   version,
+  workspaceName,
   onNavigate,
   pathname,
 }: ShellNavProps & { onNavigate?: (() => void) | undefined; pathname: string }) {
@@ -161,9 +192,7 @@ function ShellNav({
         </ul>
       </nav>
       <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2.5 collapsed:lg:flex-col">
-        <span className="truncate pl-1 text-2xs text-text-subtle tabular collapsed:lg:hidden">
-          v{version} · $0, keyless
-        </span>
+        <WorkspaceLine name={workspaceName} version={version} onNavigate={onNavigate} />
         <ThemeToggle />
       </div>
     </>

@@ -3,6 +3,7 @@
 import { GUIDANCE_LIMITS, STUDIO_SETTINGS_API, type Skill } from "@delegate/studio";
 import { ChevronRight, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useId, useState, type ReactNode } from "react";
 
 import { settingsClient, type WorkspaceView } from "@/lib/studio/settings-client";
@@ -61,6 +62,7 @@ export function WorkspaceSettings({
   initial: WorkspaceView;
   deleteForm: ReactNode;
 }) {
+  const router = useRouter();
   const [view, setView] = useState(initial);
   const [name, setName] = useState(initial.profile.name);
   const [instructions, setInstructions] = useState(initial.profile.instructions);
@@ -95,6 +97,7 @@ export function WorkspaceSettings({
         setName(result.data.profile.name);
         setInstructions(result.data.profile.instructions);
         setSaved({ tone: "ok", text: "Saved." });
+        router.refresh();
       });
   };
 
