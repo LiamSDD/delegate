@@ -1,10 +1,11 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { createGuestWorkspace, withTenant, workspaces } from "@delegate/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { AppDatabase } from "./db";
+import { msUntil, takeGlobalQuota } from "./quota";
 import {
   type GuestSession,
   MIN_SECRET_LENGTH,
@@ -157,17 +158,52 @@ export async function isLiveSession(app: AppDatabase, session: GuestSession): Pr
   return rows.length === 1;
 }
 
+export class GuestLimitError extends Error {
+  constructor(readonly retryAfterMs: number) {
+    super("too many new workspaces from this address");
+    this.name = "GuestLimitError";
+  }
+}
+
+export interface ResolveGuestOptions {
+  now?: Date;
+  address?: string;
+}
+
+export interface ResolvedGuest {
+  session: GuestSession;
+  issued: boolean;
+}
+
+export async function peekGuest(
+  app: AppDatabase,
+  cookieValue: string | undefined,
+  secret: string,
+  now: Date = new Date(),
+): Promise<ResolvedGuest | null> {
+  const claims = readSessionClaims(cookieValue, secret);
+  if (claims === null || !(await isLiveSession(app, claims.session))) return null;
+  return { session: claims.session, issued: needsRefresh(claims, now) };
+}
+
 export async function resolveGuest(
   app: AppDatabase,
   cookieValue: string | undefined,
   secret: string,
-  now = new Date(),
-): Promise<{ session: GuestSession; issued: boolean }> {
-  const claims = readSessionClaims(cookieValue, secret);
-  if (claims !== null && (await isLiveSession(app, claims.session))) {
-    return { session: claims.session, issued: needsRefresh(claims, now) };
+  options: ResolveGuestOptions = {},
+): Promise<ResolvedGuest> {
+  const now = options.now ?? new Date();
+  const existing = await peekGuest(app, cookieValue, secret, now);
+  if (existing !== null) return existing;
+  if (options.address !== undefined) {
+    const quota = await takeGlobalQuota(app, "workspace.ip.day", options.address);
+    if (!quota.allowed) throw new GuestLimitError(msUntil(quota.resetsAt, now));
   }
   return { session: await createGuest(app), issued: true };
+}
+
+export function unsavedGuest(): GuestSession {
+  return { userId: randomUUID(), workspaceId: randomUUID() };
 }
 
 export async function readGuest(

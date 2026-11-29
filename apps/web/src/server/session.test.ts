@@ -174,14 +174,14 @@ describe("session cookie refresh", () => {
       const guest = await createGuest(app);
       const now = new Date("2026-11-28T12:00:00Z");
       const old = signSession(guest, secret, new Date(now.getTime() - 3 * 86_400_000));
-      const refreshed = await resolveGuest(app, old, secret, now);
+      const refreshed = await resolveGuest(app, old, secret, { now });
       expect(refreshed).toEqual({ session: guest, issued: true });
       const header = serializeSessionCookie(signSession(refreshed.session, secret, now), true);
       expect(header).toContain(`Max-Age=${String(SESSION_MAX_AGE_SECONDS)}`);
       expect(SESSION_MAX_AGE_SECONDS).toBe(90 * 86_400);
 
       const recent = signSession(guest, secret, new Date(now.getTime() - 3_600_000));
-      expect(await resolveGuest(app, recent, secret, now)).toEqual({
+      expect(await resolveGuest(app, recent, secret, { now })).toEqual({
         session: guest,
         issued: false,
       });

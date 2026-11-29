@@ -10,6 +10,12 @@ describe("busyMessage", () => {
     expect(busyMessage(42 * 60_000)).toBe("Busy right now. Try again in 42 minutes.");
   });
 
+  it("names long waits in whole hours", () => {
+    expect(busyMessage(89 * 60_000)).toBe("Busy right now. Try again in 89 minutes.");
+    expect(busyMessage(90 * 60_000)).toBe("Busy right now. Try again in 2 hours.");
+    expect(busyMessage(23 * 3_600_000 + 1)).toBe("Busy right now. Try again in 24 hours.");
+  });
+
   it("falls back to a minute when the wait is unknown", () => {
     expect(busyMessage(undefined)).toBe("Busy right now. Try again in a minute.");
     expect(busyMessage(Number.NaN)).toBe("Busy right now. Try again in a minute.");

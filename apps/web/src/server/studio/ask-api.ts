@@ -19,6 +19,7 @@ import {
 import { z } from "zod";
 
 import { isByokEnabled, isOwnerModeEnabled, isStudioSettingsEnabled } from "@/flags";
+import { busyMessage } from "@/lib/busy";
 
 import type { ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
@@ -31,7 +32,14 @@ import { secretBoxFromEnv } from "../secrets";
 import { createRateLimiter, type GuestSession, type RateLimiter } from "../session";
 import { SSE_HEADERS } from "../sse";
 import { resolveGuidance } from "./guidance";
-import { guardStudio, studioError, studioSession, studioUnavailable } from "./http";
+import { msUntil, takeQuotasInOrder } from "../quota";
+import {
+  guardStudio,
+  studioClientAddress,
+  studioError,
+  studioSession,
+  studioUnavailable,
+} from "./http";
 import { compileVersion, studioParts } from "./projects-api";
 
 type Env = Record<string, string | undefined>;
@@ -241,7 +249,7 @@ async function openAsk(
   const guarded = guardStudio(env);
   if (guarded !== null) return guarded;
   if (!isStudioSettingsEnabled(env, "modes")) return studioUnavailable();
-  const studio = await studioSession(request, deps, { write: true });
+  const studio = await studioSession(request, deps, { write: true, mint: false });
   if (studio instanceof Response) return studio;
   const body = await readJson(request);
   if (body === undefined)
@@ -254,6 +262,16 @@ async function openAsk(
         "Retry-After": String(Math.max(1, Math.ceil(quota.retryAfterMs / 1000))),
       },
     });
+  const shared = await takeQuotasInOrder(studio.app, [
+    { scope: "ask.ip.hour", subject: studioClientAddress(request) },
+    { scope: "ask.global.minute", subject: "all" },
+  ]);
+  if (!shared.allowed) {
+    const waitMs = msUntil(shared.resetsAt);
+    return studioError(429, "rate_limited", busyMessage(waitMs), {
+      headers: { ...studio.headers, "Retry-After": String(Math.ceil(waitMs / 1000)) },
+    });
+  }
   const parts = await studioParts(studio.app, studio.session, deps);
   if (parts === undefined)
     return studioError(503, "not_available", ASK_COPY.notReady, { headers: studio.headers });

@@ -131,7 +131,9 @@ export async function handleSaveCredential(request: Request, deps: ModelSettings
     return apiError(400, "invalid_request", "The key is not valid.", {
       issues: issues(parsed.error),
     });
-  const { app, session, headers } = await ensuredSession(request, deps);
+  const opened = await ensuredSession(request, deps);
+  if (opened instanceof Response) return opened;
+  const { app, session, headers } = opened;
   try {
     const values = Object.fromEntries(
       Object.entries(parsed.data.values).filter(
@@ -201,7 +203,9 @@ export async function handleSetRoles(request: Request, deps: ModelSettingsDeps) 
     return apiError(400, "invalid_request", "The model settings are not valid.", {
       issues: issues(parsed.error),
     });
-  const { app, session, headers } = await ensuredSession(request, deps);
+  const opened = await ensuredSession(request, deps);
+  if (opened instanceof Response) return opened;
+  const { app, session, headers } = opened;
   const store = deps.store(app);
   try {
     await saveModelSettings(store, session, parsed.data);
