@@ -62,25 +62,62 @@ export interface RateLimiter {
   take(key: string): { ok: true; remaining: number } | { ok: false; retryAfterMs: number };
 }
 
+export const RATE_LIMITER_MAX_KEYS = 10_000;
+
+export interface InspectableRateLimiter extends RateLimiter {
+  size(): number;
+}
+
 export function createRateLimiter(options: {
   limit: number;
   windowMs: number;
   now?: () => number;
-}): RateLimiter {
+  maxKeys?: number;
+}): InspectableRateLimiter {
   const now = options.now ?? Date.now;
+  const maxKeys = options.maxKeys ?? RATE_LIMITER_MAX_KEYS;
   const hits = new Map<string, number[]>();
+  let lastSweep = now();
+  const live = (times: readonly number[], at: number) =>
+    times.filter((time) => at - time < options.windowMs);
+
+  const sweep = (at: number) => {
+    lastSweep = at;
+    for (const [key, times] of hits) {
+      const recent = live(times, at);
+      if (recent.length === 0) hits.delete(key);
+      else hits.set(key, recent);
+    }
+  };
+
+  const makeRoom = (at: number) => {
+    sweep(at);
+    while (hits.size >= maxKeys) {
+      const oldest = hits.keys().next();
+      if (oldest.done === true) return;
+      hits.delete(oldest.value);
+    }
+  };
+
   return {
     take(key) {
       const at = now();
-      const recent = (hits.get(key) ?? []).filter((time) => at - time < options.windowMs);
+      if (at - lastSweep >= options.windowMs) sweep(at);
+      const stored = hits.get(key);
+      const recent = live(stored ?? [], at);
       if (recent.length >= options.limit) {
         hits.set(key, recent);
         const oldest = recent[0] ?? at;
         return { ok: false, retryAfterMs: oldest + options.windowMs - at };
       }
+      if (stored === undefined && hits.size >= maxKeys) makeRoom(at);
       recent.push(at);
+      hits.delete(key);
       hits.set(key, recent);
       return { ok: true, remaining: options.limit - recent.length };
+    },
+    size() {
+      return hits.size;
     },
   };
 }

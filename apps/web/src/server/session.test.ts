@@ -113,6 +113,30 @@ describe("createRateLimiter", () => {
     now = 1001;
     expect(limiter.take("guest")).toEqual({ ok: true, remaining: 0 });
   });
+
+  it("forgets keys whose window has passed", () => {
+    let now = 0;
+    const limiter = createRateLimiter({ limit: 3, windowMs: 1000, now: () => now });
+    for (let i = 0; i < 50; i++) limiter.take(`ip-${String(i)}`);
+    expect(limiter.size()).toBe(50);
+    now = 1500;
+    limiter.take("late");
+    expect(limiter.size()).toBe(1);
+  });
+
+  it("never holds more than its key cap, evicting the least recently used first", () => {
+    let now = 0;
+    const limiter = createRateLimiter({ limit: 2, windowMs: 60_000, now: () => now, maxKeys: 3 });
+    for (const key of ["a", "b", "c"]) {
+      limiter.take(key);
+      now += 1;
+    }
+    limiter.take("a");
+    limiter.take("d");
+    expect(limiter.size()).toBe(3);
+    expect(limiter.take("a")).toEqual({ ok: false, retryAfterMs: 60_000 - 3 });
+    expect(limiter.take("b")).toEqual({ ok: true, remaining: 1 });
+  });
 });
 
 describe("guest provisioning", () => {
