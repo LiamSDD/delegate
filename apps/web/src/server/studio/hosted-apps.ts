@@ -11,6 +11,7 @@ import {
   type HostedAppRecord,
 } from "@delegate/db/hosted-apps";
 import { isDbCodeStoreReady } from "@delegate/db/studio-code";
+import { createDbProjectDataStore } from "@delegate/db/studio-data";
 import { createDbDeployStore } from "@delegate/db/studio-deploys";
 import { collectStaticBuild } from "@delegate/runtime";
 import {
@@ -643,6 +644,11 @@ export async function handleHostedApp(
       if (record.app.status !== "claimed" && record.vercelProjectId !== null)
         await client.deleteProject(record.vercelProjectId);
       await store.unhost(record.app.id);
+      await createDbProjectDataStore(studio.app.db, { userId: studio.session.userId }).syncDomains(
+        source.projectId,
+        "hosted",
+        [],
+      );
       return json(studio.headers, await hostedState(deps, studio, source, false));
     }
     if (route[0] === "claim" && route.length === 1 && method === "POST")
@@ -730,7 +736,12 @@ async function domainRoute(
   const own = (name: string) =>
     name === `${record.app.name}.vercel.app` || name.endsWith(".vercel.app");
   const list = async () => {
-    const domains = (await client.listDomains(projectId)).filter((domain) => !own(domain.name));
+    const listed = await client.listDomains(projectId);
+    const synced = await createDbProjectDataStore(studio.app.db, {
+      userId: studio.session.userId,
+    }).syncDomains(record.app.projectId, "hosted", trustedDomains(listed));
+    if (!synced.ok) throw new Error(synced.message);
+    const domains = listed.filter((domain) => !own(domain.name));
     return json(studio.headers, {
       defaultUrl: record.app.url,
       domains: await Promise.all(
@@ -782,6 +793,15 @@ async function domainRoute(
   return studioError(404, "not_found", "That project is not in this workspace.", {
     headers: studio.headers,
   });
+}
+
+export function trustedDomains(
+  domains: readonly { name: string; verified: boolean }[],
+): { host: string; verified: boolean }[] {
+  return domains
+    .map((domain) => ({ host: domain.name.toLowerCase(), verified: domain.verified }))
+    .filter((domain) => DomainNameSchema.safeParse(domain.host).success)
+    .slice(0, 50);
 }
 
 export async function autoRedeployHosted(

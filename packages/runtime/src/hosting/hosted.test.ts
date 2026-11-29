@@ -171,6 +171,9 @@ describe("one-click hosting on the Delegate hosting account", () => {
       "connect-src 'self' https://trydelegate.app",
     );
     expect(headers["Content-Security-Policy"]).toContain("form-action 'self'");
+    expect(headers["Content-Security-Policy"]).toContain(
+      "img-src 'self' data: https://trydelegate.app",
+    );
     expect(headers["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
     expect(headers["X-Content-Type-Options"]).toBe("nosniff");
     expect(headers).not.toHaveProperty("X-Robots-Tag");

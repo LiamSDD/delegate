@@ -72,7 +72,7 @@ import { secretBoxFromEnv, type SecretBox } from "../secrets";
 import type { GuestSession } from "../session";
 import { codeProjectStore, sandboxMeter } from "./code-store";
 import { projectEnv } from "./data/secrets";
-import { autoRedeployHosted, handleHostedApp } from "./hosted-apps";
+import { autoRedeployHosted, handleHostedApp, trustedDomains } from "./hosted-apps";
 import { guardStudio, studioError, studioSession, type StudioSession } from "./http";
 import { studioStore } from "./store";
 
@@ -682,9 +682,12 @@ async function domainRoute(
   }
   const client = connected.client;
   const list = async () => {
-    const domains = (await client.listDomains(linked.id)).filter(
-      (domain) => !domain.name.endsWith(".vercel.app"),
-    );
+    const listed = await client.listDomains(linked.id);
+    const synced = await createDbProjectDataStore(studio.app.db, {
+      userId: studio.session.userId,
+    }).syncDomains(context.project.projectId, "deploy", trustedDomains(listed));
+    if (!synced.ok) throw new Error(synced.message);
+    const domains = listed.filter((domain) => !domain.name.endsWith(".vercel.app"));
     return json(studio.headers, {
       defaultUrl,
       domains: await Promise.all(

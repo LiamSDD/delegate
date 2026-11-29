@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 
+import { createDbProjectDataStore } from "@delegate/db/studio-data";
 import { previewEnvValue } from "@delegate/studio";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -255,5 +256,37 @@ describe("sign-in limits for apps that call from their own server", () => {
     expect(await auth.me(created.session.token)).toMatchObject({ email: "dana@example.com" });
     expect(seen[0]).toEqual({ auth: `Bearer ${secret}`, ip: "198.51.100.77" });
     expect(seen[1]).toEqual({ auth: `Bearer ${created.session.token}`, ip: null });
+  });
+});
+
+describe("browser calls from the project's own sites", () => {
+  it("answers CORS for a verified custom domain and refuses an unverified one", async () => {
+    const who = await harness.owner();
+    await harness.ownerCall(who, "POST", [], {
+      name: "menu",
+      columns: [{ name: "dish", type: "text" }],
+      publicRead: true,
+    });
+    const synced = await createDbProjectDataStore(app.db, {
+      userId: who.session.userId,
+    }).syncDomains(who.projectId, "hosted", [
+      { host: "shop.example.com", verified: true },
+      { host: "pending.example.com", verified: false },
+    ]);
+    expect(synced.ok).toBe(true);
+    const preflight = await harness.api([who.projectId, "menu"], {
+      method: "OPTIONS",
+      origin: "https://shop.example.com",
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-origin")).toBe("https://shop.example.com");
+    const read = await harness.api([who.projectId, "menu"], { origin: "https://shop.example.com" });
+    expect(read.status).toBe(200);
+    expect(read.headers.get("access-control-allow-origin")).toBe("https://shop.example.com");
+    const pending = await harness.api([who.projectId, "menu"], {
+      origin: "https://pending.example.com",
+    });
+    expect(pending.status).toBe(403);
+    expect(pending.headers.get("access-control-allow-origin")).toBeNull();
   });
 });
