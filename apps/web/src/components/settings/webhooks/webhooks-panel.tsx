@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, type SyntheticEvent } from "react";
+import type { z } from "zod";
 
-import type { WebhookDeliveryListing, WebhookEndpointListing } from "@/server/webhooks/endpoints";
-import type { WebhooksOverview } from "@/server/webhooks/settings-api";
+import { errorText, NoContent, sendJson as send } from "@/lib/client-request";
 
 import {
   callout,
@@ -18,13 +18,18 @@ import {
   SettingsSection as Section,
 } from "../section";
 
+import { deliveryState, ENDPOINTS_PATH, formatInstant, type DeliveryTone } from "./format";
 import {
-  deliveryState,
-  ENDPOINTS_PATH,
-  errorMessage,
-  formatInstant,
-  type DeliveryTone,
-} from "./format";
+  EndpointWithSecretSchema,
+  TestDeliverySchema,
+  type WebhookDeliverySchema,
+  type WebhookEndpointSchema,
+  WebhooksOverviewSchema,
+} from "./schemas";
+
+type WebhookEndpointListing = z.infer<typeof WebhookEndpointSchema>;
+type WebhookDeliveryListing = z.infer<typeof WebhookDeliverySchema>;
+type WebhooksOverview = z.infer<typeof WebhooksOverviewSchema>;
 
 const secondaryButton = "btn btn-secondary btn-sm";
 
@@ -34,16 +39,8 @@ const TONE_CLASS: Record<DeliveryTone, string> = {
   failed: "badge badge-danger",
 };
 
-async function send(path: string, method: string, body?: unknown): Promise<unknown> {
-  const response = await fetch(path, {
-    method,
-    headers: body === undefined ? {} : { "content-type": "application/json" },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  const json: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(errorMessage(json, response.status));
-  return json;
-}
+const REFRESH_FAILED =
+  "The change was saved, but this page could not be refreshed. Reload to see it.";
 
 function ErrorLine({ message }: { message: string | null }) {
   return message === null ? null : (
@@ -54,21 +51,31 @@ function ErrorLine({ message }: { message: string | null }) {
 }
 
 function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   return (
     <button
       type="button"
       className={secondaryButton}
+      aria-live="polite"
       onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => {
-          setCopied(true);
-          setTimeout(() => {
-            setCopied(false);
-          }, 1500);
-        });
+        navigator.clipboard.writeText(text).then(
+          () => {
+            setState("copied");
+            setTimeout(() => {
+              setState("idle");
+            }, 1500);
+          },
+          () => {
+            setState("failed");
+          },
+        );
       }}
     >
-      {copied ? "Copied" : label}
+      {state === "copied"
+        ? "Copied"
+        : state === "failed"
+          ? "Copy blocked: select the text and copy it"
+          : label}
     </button>
   );
 }
@@ -265,12 +272,17 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
     setNotice(null);
     try {
       await action();
-      setOverview((await send(ENDPOINTS_PATH, "GET")) as WebhooksOverview);
     } catch (failure) {
-      setError({ section, message: failure instanceof Error ? failure.message : "Failed" });
-    } finally {
+      setError({ section, message: errorText(failure, "That did not work. Try again.") });
       setBusy(null);
+      return;
     }
+    try {
+      setOverview(await send(ENDPOINTS_PATH, "GET", WebhooksOverviewSchema));
+    } catch {
+      setError({ section, message: REFRESH_FAILED });
+    }
+    setBusy(null);
   };
   const errorFor = (section: string) => (error?.section === section ? error.message : null);
   const hostOf = (endpointId: string) =>
@@ -280,11 +292,11 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
   const addEndpoint = (event: SyntheticEvent) => {
     event.preventDefault();
     void run("endpoints", async () => {
-      const created = (await send(ENDPOINTS_PATH, "POST", {
+      const created = await send(ENDPOINTS_PATH, "POST", EndpointWithSecretSchema, {
         url: form.url,
         events: form.events,
         description: form.description,
-      })) as { endpoint: WebhookEndpointListing; secret: string };
+      });
       setFresh({
         endpointId: created.endpoint.id,
         host: created.endpoint.host,
@@ -440,12 +452,11 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
                 }}
                 onTest={() => {
                   void run("endpoints", async () => {
-                    const result = (await send(
+                    const result = await send(
                       `${ENDPOINTS_PATH}/${endpoint.id}/test`,
                       "POST",
-                    )) as {
-                      delivery: WebhookDeliveryListing;
-                    };
+                      TestDeliverySchema,
+                    );
                     const state = deliveryState(result.delivery, 1);
                     setNotice(`Test delivery to ${endpoint.host}: ${state.detail}.`);
                   });
@@ -453,10 +464,11 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
                 onRotate={() => {
                   setConfirming(null);
                   void run("endpoints", async () => {
-                    const rotated = (await send(
+                    const rotated = await send(
                       `${ENDPOINTS_PATH}/${endpoint.id}/rotate`,
                       "POST",
-                    )) as { endpoint: WebhookEndpointListing; secret: string };
+                      EndpointWithSecretSchema,
+                    );
                     setFresh({
                       endpointId: endpoint.id,
                       host: rotated.endpoint.host,
@@ -468,7 +480,7 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
                 onDelete={() => {
                   setConfirming(null);
                   void run("endpoints", async () => {
-                    await send(`${ENDPOINTS_PATH}/${endpoint.id}`, "DELETE");
+                    await send(`${ENDPOINTS_PATH}/${endpoint.id}`, "DELETE", NoContent);
                     if (fresh?.endpointId === endpoint.id) setFresh(null);
                   });
                 }}

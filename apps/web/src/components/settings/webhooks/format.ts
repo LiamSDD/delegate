@@ -73,17 +73,3 @@ export function deliveryState(
     }`,
   };
 }
-
-export function errorMessage(body: unknown, status: number): string {
-  if (
-    typeof body === "object" &&
-    body !== null &&
-    "error" in body &&
-    typeof body.error === "object" &&
-    body.error !== null &&
-    "message" in body.error &&
-    typeof body.error.message === "string"
-  )
-    return body.error.message;
-  return `Request failed (${status})`;
-}

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { WebhookDeliveryListing } from "@/server/webhooks/endpoints";
 import { DELIVERY_ERRORS } from "@/server/webhooks/dispatch";
 
-import { deliveryState, errorMessage, formatInstant } from "./format";
+import { deliveryState, formatInstant } from "./format";
 
 function delivery(overrides: Partial<WebhookDeliveryListing>): WebhookDeliveryListing {
   return {
@@ -75,13 +75,5 @@ describe("webhook delivery wording", () => {
   it("formats instants in UTC and falls back to the raw text", () => {
     expect(formatInstant("2026-11-25T09:05:00.000Z")).toBe("25 Nov, 09:05 UTC");
     expect(formatInstant("soon")).toBe("soon");
-  });
-
-  it("reads the error envelope and falls back to the status", () => {
-    expect(errorMessage({ error: { code: "invalid_url", message: "Not allowed." } }, 400)).toBe(
-      "Not allowed.",
-    );
-    expect(errorMessage(null, 502)).toBe("Request failed (502)");
-    expect(errorMessage({ error: "nope" }, 500)).toBe("Request failed (500)");
   });
 });
