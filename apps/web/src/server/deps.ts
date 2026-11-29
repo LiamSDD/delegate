@@ -1,11 +1,22 @@
 import { createDbPlaybookStore } from "@delegate/db";
 import type { PlaybookStore } from "@delegate/runtime";
-import { canSeeImages, systemResolveDns } from "@delegate/runtime/server";
+import modelsConfig from "@config/models.json";
+import { createFetcher } from "@delegate/runtime/security";
+import {
+  createPinnedFetch,
+  loadModelsConfig,
+  canSeeImages,
+  RESEARCH_MAX_RESPONSE_BYTES,
+  resolveEmbeddings,
+  systemResolveDns,
+} from "@delegate/runtime/server";
 import { after } from "next/server";
 
 import { isByokEnabled, isFakeRunnerEnabled, isOwnerModeEnabled, isShipAPrEnabled } from "@/flags";
 
 import type { AgentsDeps } from "./agents/api";
+import type { KnowledgeServices } from "./agents/knowledge";
+import type { AgentStudioDeps } from "./agents/studio-api";
 import { agentLimits } from "./agents/limits";
 import type { ApiDeps } from "./api";
 import type { ConnectionsDeps } from "./connections-api";
@@ -32,6 +43,7 @@ import { loadRunCredentials } from "./model-credentials";
 import type { ModelSettingsDeps } from "./model-settings-api";
 import { settleRunSpend } from "./model-spend";
 import { createToolApprovalGate } from "./tool-approval";
+import { registerFlowsBundleSection } from "./flows/bundle-section";
 
 export function selectRunner(env: Record<string, string | undefined>): {
   execution: Execution;
@@ -45,12 +57,13 @@ export function selectRunner(env: Record<string, string | undefined>): {
       playbooks: dbPlaybooks,
       knowledge: (scope) =>
         mirroredKnowledge(workspaceKnowledge(getAppDatabase, scope), assistantStores().knowledge),
-      byok: (scope) =>
+      byok: (scope, assigned) =>
         getAppDatabase().then((app) =>
           loadRunCredentials(
             { app, box: secretBoxFromEnv(env), endpoint: modelEndpointPolicy(env) },
             scope,
             new Date(),
+            assigned,
           ),
         ),
       settleSpend: (scope, spend) =>
@@ -149,6 +162,39 @@ export function hostingDeps(): HostingDeps {
 
 export function agentsDeps(): AgentsDeps {
   return { api: apiDeps(), env: process.env };
+}
+
+export function knowledgeServices(env: Record<string, string | undefined>): KnowledgeServices {
+  return {
+    store: (session) =>
+      mirroredKnowledge(
+        workspaceKnowledge(getAppDatabase, {
+          userId: session.userId,
+          workspaceId: session.workspaceId,
+        }),
+        assistantStores().knowledge,
+      ),
+    fetcher: () =>
+      createFetcher({
+        fetchImpl: createPinnedFetch(systemResolveDns, {
+          maxResponseBytes: RESEARCH_MAX_RESPONSE_BYTES,
+        }),
+        resolveDns: systemResolveDns,
+        maxPages: 2,
+      }),
+    embeddings: () =>
+      resolveEmbeddings({
+        config: loadModelsConfig(modelsConfig),
+        env,
+        audience: isOwnerModeEnabled(env) ? "owner" : "public-demo",
+        classification: "public",
+      }),
+  };
+}
+
+export function agentStudioDeps(): AgentStudioDeps {
+  registerFlowsBundleSection(apiDeps);
+  return { ...agentsDeps(), knowledge: () => knowledgeServices(process.env) };
 }
 
 export function connectorDeps(env: Record<string, string | undefined>) {

@@ -20,6 +20,9 @@ const RUN_STARTING_HANDLERS = [
   'v1Route("createAgent")',
   'v1Route("updateAgent")',
   'v1Route("runAgent")',
+  'v1Route("chatWithAgent")',
+  "handleEmbedMessage",
+  "handleImportAgent",
 ];
 
 const PLAN5_RUN_ROUTES = [
@@ -31,6 +34,8 @@ const PLAN5_RUN_ROUTES = [
   "api/agents/[id]/route.ts",
   "api/v1/agents/route.ts",
   "api/v1/agents/[agentId]/route.ts",
+  "api/v1/agents/[agentId]/chat/route.ts",
+  "api/embed/agents/[id]/messages/route.ts",
 ];
 
 function routeFiles(dir: string): string[] {

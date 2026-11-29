@@ -122,6 +122,7 @@ Another workspace's run is `not_found`, not `forbidden`: the API does not reveal
 | `PATCH /api/v1/agents/{agentId}` | Replace its definition (`{ "spec": ..., "version": n }`); a stale version answers `version_conflict` |
 | `DELETE /api/v1/agents/{agentId}` | Archive it (204); its trigger token stops working |
 | `POST /api/v1/agents/{agentId}/runs` | Send it a message (`{ "message": "..." }`); the saved definition is the one that runs |
+| `POST /api/v1/agents/{agentId}/chat` | Send it a message and wait for the reply with citations (`{ "message": "...", "visitorId": "..." }`); accepts a workspace token or an agent API key (`dlgak_`) created in Studio, Share and embed |
 | `POST /api/v1/hooks` | REST Hook subscribe (`{ "target_url": "https://...", "event": "run.completed" }`), answers `201` with `{ "id" }`; see [webhooks](./webhooks.md#rest-hook-subscriptions) |
 | `DELETE /api/v1/hooks/{hookId}` | REST Hook unsubscribe (204) |
 | `GET /api/v1/openapi.json` | This API as OpenAPI 3.1 |
@@ -129,6 +130,17 @@ Another workspace's run is `not_found`, not `forbidden`: the API does not reveal
 | `GET /api/v1/swagger.json` | This API as Swagger 2.0, for Power Automate and Copilot Studio custom connectors |
 
 Approving side effects (a connector tool call, opening a pull request) is deliberately **not** in the API. Those decisions are made by a person in the web app, where the full arguments or the diff are shown. A run that waits for one lists it in `pendingApprovals` and links to the page in `webUrl`.
+
+### Chat with an agent
+
+Each agent has its own API keys (Studio, the agent, Share and embed). A key starts with `dlgak_`, works only for this one endpoint of its own agent, and belongs on a server, never in a web page. The agent's identity, assigned model, knowledge and memory apply; `visitorId` lets an agent with memory remember the person you relay. The answer waits up to about 100 seconds; `status` is `running` when the reply is not there yet (follow `runId` like any run).
+
+```bash
+curl -s -X POST "$DELEGATE_URL/api/v1/agents/$AGENT_ID/chat" \
+  -H "Authorization: Bearer $DELEGATE_AGENT_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"message":"When do you open on Saturday?","visitorId":"crm-contact-42"}'
+```
 
 ### Start a run
 

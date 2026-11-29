@@ -121,6 +121,9 @@ const ERASED_BY_CASCADE = [
   "agent_workflows",
   "agent_workflow_runs",
   "agent_workflow_events",
+  "agent_knowledge",
+  "agent_memories",
+  "agent_api_keys",
 ] as const;
 
 const KEPT = ["members", "studio_sandbox_cpu"] as const;
@@ -143,6 +146,9 @@ const agentTaskRunsTable = workspaceOnly("agent_task_runs");
 const agentWorkflowsTable = workspaceOnly("agent_workflows");
 const agentWorkflowRunsTable = workspaceOnly("agent_workflow_runs");
 const agentWorkflowEventsTable = workspaceOnly("agent_workflow_events");
+const agentKnowledgeTable = workspaceOnly("agent_knowledge");
+const agentMemoriesTable = workspaceOnly("agent_memories");
+const agentApiKeysTable = workspaceOnly("agent_api_keys");
 
 const receiptSchema = z.object({
   receipt: z.number().int().positive(),
@@ -208,6 +214,9 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["agent_workflows", agentWorkflowsTable, agentWorkflowsTable.workspaceId],
   ["agent_workflow_runs", agentWorkflowRunsTable, agentWorkflowRunsTable.workspaceId],
   ["agent_workflow_events", agentWorkflowEventsTable, agentWorkflowEventsTable.workspaceId],
+  ["agent_knowledge", agentKnowledgeTable, agentKnowledgeTable.workspaceId],
+  ["agent_memories", agentMemoriesTable, agentMemoriesTable.workspaceId],
+  ["agent_api_keys", agentApiKeysTable, agentApiKeysTable.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {

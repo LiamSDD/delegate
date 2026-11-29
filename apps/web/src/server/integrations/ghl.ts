@@ -96,7 +96,7 @@ export async function handleGhlAction(request: Request, deps: GhlDeps): Promise<
       {},
       {
         quota: "trigger",
-        origin: "webhook",
+        origin: { channel: "trigger", source: "webhook" },
         ...(resumeUrl === undefined
           ? {}
           : {

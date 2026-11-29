@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { quietButton, toneClass } from "@/components/agents/builder/fields";
+import { quietButton, toneClass } from "@/components/studio/agents/builder/fields";
 import type { FlowGraph } from "@/lib/flows/graph";
 
 import {

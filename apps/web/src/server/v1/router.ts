@@ -16,7 +16,10 @@ import type { z } from "zod";
 import { isInteropEnabled } from "@/flags";
 
 import type { InteropSwitch } from "../agents/api";
-import { authenticateBearer, bearerToken } from "../api-tokens";
+import { isWellFormedAgentApiKey, resolveAgentApiKey } from "@delegate/db/custom-agents";
+
+import { authenticateBearer, bearerToken, type TokenSession } from "../api-tokens";
+import type { AppDatabase } from "../db";
 import { siteOrigin } from "../mcp-endpoint";
 import { flushSoon } from "../webhooks/dispatch";
 import { errorResponse, newRequestId, NO_STORE, V1Error, zodIssues } from "./errors";
@@ -137,6 +140,17 @@ function runOperation<Id extends AuthenticatedOperationId>(
   return HANDLERS[id](context).then((result) => serialise(id, result));
 }
 
+async function agentKeySession(app: AppDatabase, token: string): Promise<TokenSession | null> {
+  const identity = await resolveAgentApiKey(app.db, token);
+  if (identity === null) return null;
+  return {
+    userId: identity.userId,
+    workspaceId: identity.workspaceId,
+    tokenId: identity.keyId,
+    agentId: identity.agentId,
+  };
+}
+
 export async function handleV1(
   id: AuthenticatedOperationId,
   request: Request,
@@ -152,9 +166,13 @@ export async function handleV1(
       "The API token is missing, invalid or revoked.",
       { headers: { "WWW-Authenticate": 'Bearer realm="delegate"' } },
     );
-    if ((bearerToken(request) ?? "") === "") throw unauthorized;
+    const token = bearerToken(request) ?? "";
+    if (token === "") throw unauthorized;
     const app = await deps.api.app();
-    const session = await authenticateBearer(app, request);
+    const session =
+      id === "chatWithAgent" && isWellFormedAgentApiKey(token)
+        ? await agentKeySession(app, token)
+        : await authenticateBearer(app, request);
     if (session === null) throw unauthorized;
     const budget = deps.limiter.take(session.tokenId);
     headers = { ...headers, ...rateLimitHeaders(budget) };

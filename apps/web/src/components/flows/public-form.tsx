@@ -8,7 +8,7 @@ import {
   primaryButton,
   textareaClass,
   toneClass,
-} from "@/components/agents/builder/fields";
+} from "@/components/studio/agents/builder/fields";
 import type { FormField } from "@/lib/flows/graph";
 
 const ErrorBody = z.object({

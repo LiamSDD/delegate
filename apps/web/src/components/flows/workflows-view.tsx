@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { primaryButton, toneClass } from "@/components/agents/builder/fields";
+import { primaryButton, toneClass } from "@/components/studio/agents/builder/fields";
 import {
   TRIGGER_LABELS,
   type TriggerConfig,

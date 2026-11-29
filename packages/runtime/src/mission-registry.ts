@@ -31,6 +31,7 @@ import { runBuildAgent } from "./missions/build-agent/run";
 import { runBuildBatch } from "./missions/build-batch/run";
 import { type AssistantStore } from "./missions/build-agent/schema";
 import { runCompanyXray } from "./missions/company-xray/run";
+import { agentPolicySpec } from "./missions/custom-agent/input";
 import { runCustomAgent } from "./missions/custom-agent/run";
 import { runCustomGoal } from "./missions/custom-goal/run";
 import { runRepoXray } from "./missions/repo-xray/run";
@@ -243,7 +244,7 @@ export const MISSION_RUNTIMES: Record<MissionId, MissionRuntime> = {
       const base = researchPolicies(audience);
       const parsed = MISSIONS["custom-agent"].inputSchema.safeParse(input);
       return parsed.success
-        ? base.map((policy) => customAgentPolicy(parsed.data.spec, policy))
+        ? base.map((policy) => customAgentPolicy(agentPolicySpec(parsed.data), policy))
         : base.map((policy) => customAgentPolicy(NO_TOOLS_AGENT, policy));
     },
     execute: runCustomAgent,

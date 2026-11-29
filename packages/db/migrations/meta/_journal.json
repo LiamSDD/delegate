@@ -181,27 +181,34 @@
       "idx": 25,
       "version": "7",
       "when": 1795696844166,
-      "tag": "0034_agent_flows",
+      "tag": "0033_agent_studio",
       "breakpoints": true
     },
     {
       "idx": 26,
       "version": "7",
       "when": 1795696844167,
-      "tag": "0036_project_deploys",
+      "tag": "0034_agent_flows",
       "breakpoints": true
     },
     {
       "idx": 27,
       "version": "7",
       "when": 1795696844168,
-      "tag": "0037_studio_attachments",
+      "tag": "0036_project_deploys",
       "breakpoints": true
     },
     {
       "idx": 28,
       "version": "7",
       "when": 1795696844169,
+      "tag": "0037_studio_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795696844170,
       "tag": "0039_studio_settings",
       "breakpoints": true
     }

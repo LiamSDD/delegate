@@ -7,7 +7,7 @@ import { agentStore } from "../agents/store";
 import type { AppDatabase } from "../db";
 import { getRunRecord, readAllEvents } from "../runs";
 import type { GuestSession } from "../session";
-import type { AgentRunOrigin } from "./agent-events";
+import type { AgentRunSource } from "./agent-events";
 
 export type AgentOutcome =
   | { status: "pending" }
@@ -23,7 +23,7 @@ export async function startFlowAgentRun(
   agentId: string,
   message: string,
   deps: ApiDeps,
-  origin: AgentRunOrigin,
+  origin: AgentRunSource,
 ): Promise<{ ok: true; runId: string } | { ok: false; error: string }> {
   const agent = await agentStore(app, session).get(agentId);
   if (agent?.workspaceId !== session.workspaceId)
@@ -37,7 +37,7 @@ export async function startFlowAgentRun(
     { message: trimmed.slice(0, 8000) },
     deps,
     {},
-    { quota: "trigger", origin },
+    { quota: "trigger", origin: { channel: "trigger", source: origin } },
   );
   if (started.ok) return { ok: true, runId: started.runId };
   const body = ErrorBody.safeParse(await started.response.json().catch(() => null));

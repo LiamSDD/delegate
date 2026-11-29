@@ -39,7 +39,7 @@ export async function runDueScheduledAgents(
         { message: scheduledMessage(agent.spec, item.fireAt) },
         deps,
         {},
-        { quota: "trigger", origin: "schedule" },
+        { quota: "trigger", origin: { channel: "trigger", source: "schedule" } },
       );
       if (result.ok) started += 1;
       else console.warn("scheduled agent run refused", item.agentId, result.response.status);

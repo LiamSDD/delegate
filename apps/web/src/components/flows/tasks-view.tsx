@@ -9,7 +9,7 @@ import {
   quietButton,
   textareaClass,
   toneClass,
-} from "@/components/agents/builder/fields";
+} from "@/components/studio/agents/builder/fields";
 import { describeSchedule } from "@/lib/flows/schedule";
 import {
   OUTPUT_FIELD_TYPES,

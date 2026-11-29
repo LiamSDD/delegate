@@ -7,7 +7,7 @@ import {
   primaryButton,
   quietButton,
   toneClass,
-} from "@/components/agents/builder/fields";
+} from "@/components/studio/agents/builder/fields";
 import {
   FLOW_LIMITS,
   type FlowGraph,

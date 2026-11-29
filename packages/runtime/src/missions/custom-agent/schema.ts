@@ -8,5 +8,7 @@ export const AgentReplySchema = z.object({
     .array(z.object({ url: z.string().min(1).max(2048), title: z.string().max(300) }))
     .max(20),
   toolCalls: z.array(z.object({ tool: z.string().min(1).max(64), ok: z.boolean() })).max(32),
+  scope: z.object({ inScope: z.boolean(), reason: z.string().max(300) }).optional(),
+  memory: z.object({ recalled: z.number().int().nonnegative() }).optional(),
 });
 export type AgentReply = z.infer<typeof AgentReplySchema>;

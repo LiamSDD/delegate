@@ -32,6 +32,7 @@ import {
   useFileDrop,
 } from "./attachments";
 import { CsvButton, CsvPreviewCard, useCsvPick } from "./csv-preview";
+import { BuildAgentLink, StudioAgentsSection } from "./agents/agent-entry";
 import { StudioNotice } from "./notice";
 import {
   ChatTurns,
@@ -55,7 +56,13 @@ export const STUDIO_EXAMPLES: readonly string[] = [
 type Loaded =
   { kind: "loading" } | { kind: "error"; notice: Notice } | { kind: "ready"; list: ProjectList };
 
-export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean }) {
+export function StudioHome({
+  models = isByokEnabled({}),
+  agents = false,
+}: {
+  models?: boolean;
+  agents?: boolean;
+}) {
   const client = useMemo(() => createStudioClient(), []);
   const router = useRouter();
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
@@ -335,9 +342,11 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
           ))}
         </div>
         <p className="text-xs text-text-subtle">{STUDIO_COPY.outOfScope}</p>
+        {agents ? <BuildAgentLink /> : null}
       </section>
 
       <ProjectListSection loaded={loaded} now={now} onRetry={load} />
+      {agents ? <StudioAgentsSection /> : null}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { agentToolCapabilities, type Capability } from "@delegate/policy";
 import { z } from "zod";
 
 import { ChildMissionIdSchema, ModelRoleSchema } from "../events";
+import { EffortLevelSchema } from "../providers/catalog";
 
 export const AGENT_SPEC_LIMITS = {
   instructionsChars: 8000,
@@ -10,7 +11,16 @@ export const AGENT_SPEC_LIMITS = {
   triggers: 4,
   evals: 20,
   nameChars: 64,
+  identityChars: 8000,
+  knowledgePromptChars: 2000,
+  workDomainChars: 200,
+  workScopeChars: 2000,
+  responsibilities: 12,
+  responsibilityChars: 200,
+  memoryRetentionDays: 90,
 } as const;
+
+export const AGENT_SPEC_VERSION = 2;
 
 export const AGENT_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const CONNECTOR_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
@@ -81,6 +91,40 @@ export type AgentEvalCase = z.infer<typeof AgentEvalCaseSchema>;
 
 export const AGENT_SIDE_EFFECT_MODES = ["ask", "deny"] as const;
 
+const PROVIDER_ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
+
+export const AgentModelChoiceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("free") }),
+  z.strictObject({
+    kind: z.literal("own"),
+    credentialId: z.uuid(),
+    providerId: z.string().regex(PROVIDER_ID),
+    model: z.string().trim().min(1).max(200),
+    effort: EffortLevelSchema.optional(),
+  }),
+]);
+export type AgentModelChoice = z.infer<typeof AgentModelChoiceSchema>;
+
+export const AgentWorkFieldSchema = z.strictObject({
+  domain: z.string().trim().min(1).max(AGENT_SPEC_LIMITS.workDomainChars),
+  scope: z.string().trim().max(AGENT_SPEC_LIMITS.workScopeChars),
+  responsibilities: z
+    .array(z.string().trim().min(1).max(AGENT_SPEC_LIMITS.responsibilityChars))
+    .max(AGENT_SPEC_LIMITS.responsibilities),
+});
+export type AgentWorkField = z.infer<typeof AgentWorkFieldSchema>;
+
+export const AgentMemorySettingsSchema = z.strictObject({
+  enabled: z.boolean(),
+  perVisitor: z.boolean(),
+  global: z.boolean(),
+  retentionDays: z.number().int().min(1).max(AGENT_SPEC_LIMITS.memoryRetentionDays),
+});
+export type AgentMemorySettings = z.infer<typeof AgentMemorySettingsSchema>;
+
+export const AgentShareSettingsSchema = z.strictObject({ public: z.boolean() });
+export type AgentShareSettings = z.infer<typeof AgentShareSettingsSchema>;
+
 function toolKey(tool: AgentToolRef): string {
   if (tool.kind === "connector") return `connector:${tool.connectorId}`;
   if (tool.kind === "mission") return `mission:${tool.missionId}`;
@@ -99,7 +143,13 @@ export const AgentSpecSchema = z
     triggers: z.array(AgentTriggerSchema).max(AGENT_SPEC_LIMITS.triggers),
     evals: z.array(AgentEvalCaseSchema).max(AGENT_SPEC_LIMITS.evals),
     approvals: z.strictObject({ sideEffects: z.enum(AGENT_SIDE_EFFECT_MODES) }),
-    version: z.literal(1).default(1),
+    identityPrompt: z.string().trim().max(AGENT_SPEC_LIMITS.identityChars).optional(),
+    workField: AgentWorkFieldSchema.optional(),
+    knowledgePrompt: z.string().trim().max(AGENT_SPEC_LIMITS.knowledgePromptChars).optional(),
+    memory: AgentMemorySettingsSchema.optional(),
+    model: AgentModelChoiceSchema.optional(),
+    share: AgentShareSettingsSchema.optional(),
+    version: z.union([z.literal(1), z.literal(AGENT_SPEC_VERSION)]).default(1),
   })
   .superRefine((spec, context) => {
     const seen = new Set<string>();
@@ -115,6 +165,18 @@ export const AgentSpecSchema = z
     });
   });
 export type AgentSpec = z.infer<typeof AgentSpecSchema>;
+
+export function isSharedPublicly(spec: AgentSpec): boolean {
+  return spec.share?.public === true;
+}
+
+export function memoryEnabled(spec: AgentSpec): boolean {
+  return spec.memory?.enabled === true && (spec.memory.perVisitor || spec.memory.global);
+}
+
+export function agentKnowledgeCollection(agentId: string): string {
+  return `agent:${agentId}`;
+}
 
 export function agentCapabilities(spec: AgentSpec): Capability[] {
   return agentToolCapabilities(spec.tools);

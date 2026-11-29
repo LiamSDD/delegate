@@ -147,7 +147,9 @@ export type InteropFeature =
   | "standardWebhooks"
   | "exports"
   | "gohighlevel"
-  | "integrationsPage";
+  | "integrationsPage"
+  | "agentStudio"
+  | "agentEmbed";
 
 export const INTEROP: Readonly<Record<InteropFeature, boolean>> = {
   agentBuilder: true,
@@ -161,6 +163,8 @@ export const INTEROP: Readonly<Record<InteropFeature, boolean>> = {
   exports: true,
   gohighlevel: false,
   integrationsPage: true,
+  agentStudio: true,
+  agentEmbed: true,
 };
 
 export interface InteropEnv {

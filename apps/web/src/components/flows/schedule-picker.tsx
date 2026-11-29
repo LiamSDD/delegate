@@ -1,6 +1,6 @@
 "use client";
 
-import { inputClass } from "@/components/agents/builder/fields";
+import { inputClass } from "@/components/studio/agents/builder/fields";
 import {
   FLOW_SCHEDULE_MIN_EVERY_MINUTES,
   type FlowSchedule,

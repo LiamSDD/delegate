@@ -44,6 +44,8 @@ import {
   type Run,
   type RunEvent,
   type RunAgentRequest,
+  type ChatAgentRequest,
+  type AgentChatReply,
   type RunEventPage,
   RunEventSchema,
   type RunList,
@@ -225,6 +227,11 @@ export interface AgentsApi {
   ): Promise<UpdatedAgent>;
   archive(agentId: string, options?: Pick<RequestOptions, "signal">): Promise<void>;
   run(agentId: string, body: RunAgentRequest, options?: RequestOptions): Promise<Run>;
+  chat(
+    agentId: string,
+    body: ChatAgentRequest,
+    options?: Pick<RequestOptions, "signal">,
+  ): Promise<AgentChatReply>;
 }
 
 export interface DelegateClient {
@@ -723,6 +730,8 @@ export function createDelegateClient(options: DelegateClientOptions): DelegateCl
     },
     run: (agentId, body, options) =>
       call("runAgent", { params: { agentId }, body, ...withOptions(options) }),
+    chat: (agentId, body, options) =>
+      call("chatWithAgent", { params: { agentId }, body, signal: options?.signal }),
   };
 
   return {

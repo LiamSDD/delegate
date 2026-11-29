@@ -82,6 +82,8 @@ const INTEROP_AREAS_BEHIND_FLAG = {
   exports: ["interop"],
   gohighlevel: ["interop"],
   integrationsPage: ["interop"],
+  agentStudio: ["interop"],
+  agentEmbed: ["interop"],
 };
 const BUILD_AREAS_BEHIND_FLAG = { fromSuggestions: ["build-batch", "studio-code"] };
 const MIN_CASES_FOR_BUILD_AREA = { "build-batch": 12 };

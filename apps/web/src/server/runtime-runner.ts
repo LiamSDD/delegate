@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import modelsConfig from "@config/models.json";
+import { type AgentModelChoice, AgentModelChoiceSchema } from "@delegate/runtime";
 import {
   type KnowledgeStore,
   parsePromptFile,
@@ -23,6 +24,8 @@ import {
   type RunEventDraft,
   type HealthSnapshot,
 } from "@delegate/runtime/server";
+
+import { z } from "zod";
 
 import { isByokEnabled, isOwnerModeEnabled, type ModelsFeature } from "@/flags";
 
@@ -69,10 +72,14 @@ export interface RuntimeRunnerOptions {
   runMission?: (options: RunMissionOptions) => Promise<RunMissionResult>;
   resumeMission?: (options: ResumeMissionOptions) => Promise<ResumeMissionResult>;
   loadPrompts?: () => RuntimePrompts;
-  byok?: (scope: {
-    workspaceId: string;
-    userId: string;
-  }) => Promise<RunByok | { unavailable: string } | null>;
+  byok?: (
+    scope: {
+      workspaceId: string;
+      userId: string;
+    },
+    assigned?: AgentModelChoice,
+  ) => Promise<RunByok | { unavailable: string } | null>;
+  fetchImpl?: typeof fetch;
   flags?: Readonly<Record<ModelsFeature, boolean>>;
   health?: () => Promise<HealthSnapshot | undefined>;
   settleSpend?: (
@@ -116,6 +123,16 @@ function usageTotals(events: readonly { type: string; payload?: unknown; seq?: n
   return { microUsd, tokens };
 }
 
+const AssignedModelInput = z.object({
+  spec: z.object({ model: AgentModelChoiceSchema.optional() }),
+});
+
+export function assignedModel(missionId: string, input: unknown): AgentModelChoice | undefined {
+  if (missionId !== "custom-agent") return undefined;
+  const parsed = AssignedModelInput.safeParse(input);
+  return parsed.success ? parsed.data.spec.model : undefined;
+}
+
 export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunner {
   const runMission = options.runMission ?? runtimeRunMission;
   const resumeMission = options.resumeMission ?? runtimeResumeMission;
@@ -147,9 +164,10 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
     buildBatch,
   }) => {
     prompts ??= loadPrompts();
+    const assigned = assignedModel(missionId, input);
     const loaded =
       scope !== undefined && options.byok !== undefined && isByokEnabled(options.env, options.flags)
-        ? await options.byok(scope)
+        ? await options.byok(scope, assigned)
         : null;
     if (loaded !== null && "unavailable" in loaded) {
       await emit({
@@ -194,6 +212,7 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
             shippedHouse: (key: string) => readShippedPlaybook(key),
           };
     const shared = {
+      ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
       runId,
       context: { audience, classification: "public" as const },
       env: options.env,

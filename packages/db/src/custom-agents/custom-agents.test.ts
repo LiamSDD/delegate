@@ -106,7 +106,7 @@ describe("custom agents", () => {
   });
 
   it("refuses a spec that does not parse", async () => {
-    const broken = { ...spec("broken"), slug: "Bad Slug" } as AgentSpec;
+    const broken: AgentSpec = { ...spec("broken"), slug: "Bad Slug" };
     await expect(asApp(() => createCustomAgent(db, a, broken))).rejects.toThrow();
   });
 

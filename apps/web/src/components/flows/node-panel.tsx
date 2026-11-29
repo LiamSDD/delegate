@@ -7,7 +7,7 @@ import {
   inputClass,
   quietButton,
   textareaClass,
-} from "@/components/agents/builder/fields";
+} from "@/components/studio/agents/builder/fields";
 import { expressionProblem } from "@/lib/flows/expression";
 import {
   FLOW_LIMITS,

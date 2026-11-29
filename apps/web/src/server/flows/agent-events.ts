@@ -5,17 +5,17 @@ import type { AppDatabase } from "../db";
 import type { GuestSession } from "../session";
 
 export const AGENT_RUN_ORIGINS = [...MESSAGE_SOURCES, "schedule", "task", "workflow"] as const;
-export type AgentRunOrigin = (typeof AGENT_RUN_ORIGINS)[number];
+export type AgentRunSource = (typeof AGENT_RUN_ORIGINS)[number];
 export type MessageSource = (typeof MESSAGE_SOURCES)[number];
 
-function isMessageSource(origin: AgentRunOrigin): origin is MessageSource {
+function isMessageSource(origin: AgentRunSource): origin is MessageSource {
   return (MESSAGE_SOURCES as readonly string[]).includes(origin);
 }
 
 export interface AgentRunInfo {
   agentId: string;
   runId: string;
-  origin: AgentRunOrigin;
+  origin: AgentRunSource;
 }
 
 function quietly(label: string, work: () => Promise<unknown>): () => Promise<void> {

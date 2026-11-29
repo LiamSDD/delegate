@@ -1,4 +1,5 @@
 import {
+  type AgentChannel,
   type AgentSpec,
   AgentSpecSchema,
   CustomAgentInputSchema,
@@ -46,11 +47,12 @@ import {
 import { authenticateBearer, hasBearer } from "../api-tokens";
 import type { AppDatabase } from "../db";
 import { executeRun } from "../execute-run";
-import { type AgentRunOrigin, agentRunSettled, agentRunStarted } from "../flows/agent-events";
+import { type AgentRunSource, agentRunSettled, agentRunStarted } from "../flows/agent-events";
 import { createDbLease } from "../leases";
 import { siteOrigin } from "../origin";
 import { createRunRecord, type RunContext } from "../runs";
 import { type AgentLimits, agentLimits } from "./limits";
+import { agentMemoryAccess } from "./memory";
 import {
   type GuestSession,
   readGuest,
@@ -142,7 +144,7 @@ export function parseAgentSpec(value: unknown): AgentSpec {
   });
 }
 
-async function storeCall<T>(work: () => Promise<T>): Promise<T> {
+export async function storeCall<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
@@ -179,7 +181,7 @@ export function agentResource(agent: CustomAgent, origin: string): Agent {
     },
     createdAt: agent.createdAt.toISOString(),
     updatedAt: agent.updatedAt.toISOString(),
-    webUrl: `${origin}/agents/${agent.id}/edit`,
+    webUrl: `${origin}/studio/agents/${agent.id}`,
   };
 }
 
@@ -261,13 +263,25 @@ export async function archiveAgent(
   if (!(await agentStore(app, session).archive(current.id))) throw agentNotFound();
 }
 
-export function agentRunInput(agent: CustomAgent, request: RunAgentRequest) {
+export interface AgentRunOrigin {
+  channel: AgentChannel;
+  visitor?: string | undefined;
+  source?: AgentRunSource | undefined;
+}
+
+export function agentRunInput(
+  agent: CustomAgent,
+  request: RunAgentRequest,
+  origin: AgentRunOrigin = { channel: "chat" },
+) {
   return CustomAgentInputSchema.parse({
     agentId: agent.id,
     specHash: agent.specHash,
     spec: agent.spec,
     message: request.message,
     ...(request.contextId === undefined ? {} : { contextId: request.contextId }),
+    channel: origin.channel,
+    ...(origin.visitor === undefined ? {} : { visitor: origin.visitor }),
   });
 }
 
@@ -282,7 +296,7 @@ export function takeAgentChange(
   return limitsOf(deps).changes.take(clientIp(request));
 }
 
-function busyResponse(headers: Record<string, string>, retryAfterMs: number): Response {
+export function busyResponse(headers: Record<string, string>, retryAfterMs: number): Response {
   return apiError(429, "rate_limited", AGENT_BUSY_MESSAGE, {
     headers: { "Retry-After": retryAfterSeconds(retryAfterMs), ...headers },
   });
@@ -363,17 +377,27 @@ export async function startAgentRun(
       ? deps.guestLimiter.take(session.userId)
       : limitsOf(deps).triggers.take(session.workspaceId);
   if (!quota.ok) return busy(headers, quota.retryAfterMs);
-  const input = agentRunInput(agent, request);
-  const origin = options.origin ?? "chat";
+  const origin: AgentRunOrigin = options.origin ?? {
+    channel: options.quota === "session" ? "chat" : "trigger",
+  };
+  const input = agentRunInput(agent, request, origin);
+  const source: AgentRunSource =
+    origin.source ?? (origin.channel === "trigger" ? "workflow" : origin.channel);
   const runId = await scheduleRun(
     app,
     session,
     { missionId: AGENT_MISSION_ID, input, autoApprovePlan: false },
     deps,
     options.onCreated,
-    (ctx) => agentRunSettled(app, session, { agentId: agent.id, runId: ctx.runId, origin }, deps),
+    (ctx) =>
+      agentRunSettled(app, session, { agentId: agent.id, runId: ctx.runId, origin: source }, deps),
   );
-  agentRunStarted(app, session, { agentId: agent.id, runId, message: input.message, origin }, deps);
+  agentRunStarted(
+    app,
+    session,
+    { agentId: agent.id, runId, message: input.message, origin: source },
+    deps,
+  );
   return { ok: true, runId };
 }
 
@@ -384,7 +408,7 @@ export async function runAgent(
   body: unknown,
   deps: ApiDeps,
   headers: Record<string, string> = {},
-  origin: AgentRunOrigin = "chat",
+  origin: AgentRunOrigin = { channel: "chat", visitor: session.userId },
 ): Promise<StartRunResult> {
   const request = parsed(RunAgentRequestSchema, body, "message");
   const agent = await readAgent(app, session, ref);
@@ -523,10 +547,11 @@ export function customAgentDeps(
       return { runId: started.runId };
     },
     attachAssistant: (link) => attachAssistantToAgent(app, session, link),
+    memory: agentMemoryAccess(app, session),
   };
 }
 
-interface Caller {
+export interface Caller {
   app: AppDatabase;
   session: GuestSession;
   headers: Record<string, string>;
@@ -565,14 +590,14 @@ async function caller(
   return session === null ? failure(agentNotFound()) : { app, session, headers: {} };
 }
 
-function failure(error: AgentApiError, headers: Record<string, string> = {}): Response {
+export function failure(error: AgentApiError, headers: Record<string, string> = {}): Response {
   return apiError(error.status, error.code, error.message, {
     ...(error.extra.issues === undefined ? {} : { issues: error.extra.issues }),
     headers: { ...headers, ...error.extra.headers },
   });
 }
 
-async function guarded(
+export async function guarded(
   request: Request,
   deps: AgentsDeps,
   mode: "read" | "write" | "create",
@@ -596,7 +621,7 @@ async function guarded(
   }
 }
 
-async function body(request: Request, maxBytes: number): Promise<unknown> {
+export async function body(request: Request, maxBytes: number): Promise<unknown> {
   const read = await readJson(request, maxBytes);
   if (read instanceof Response) {
     const envelope = z.object({ error: z.object({ message: z.string() }) }).safeParse(
@@ -613,7 +638,7 @@ async function body(request: Request, maxBytes: number): Promise<unknown> {
   return read.value;
 }
 
-function json(value: unknown, status: number, headers: Record<string, string>): Response {
+export function json(value: unknown, status: number, headers: Record<string, string>): Response {
   return Response.json(value, { status, headers: { ...NO_STORE, ...headers } });
 }
 
@@ -717,7 +742,7 @@ export function handleRunAgent(request: Request, ref: string, deps: AgentsDeps):
       await body(request, AGENT_RUN_BODY_MAX_BYTES),
       deps.api,
       headers,
-      hasBearer(request) ? "api" : "chat",
+      hasBearer(request) ? { channel: "api" } : { channel: "chat", visitor: session.userId },
     );
     if (!started.ok) return started.response;
     return json(

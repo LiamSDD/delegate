@@ -196,11 +196,15 @@ describe("INTEROP", () => {
       exports: true,
       gohighlevel: false,
       integrationsPage: true,
+      agentStudio: true,
+      agentEmbed: true,
     });
     expect(Object.keys(INTEROP).sort()).toEqual(
       [
         "a2a",
         "agentBuilder",
+        "agentEmbed",
+        "agentStudio",
         "agentTriggers",
         "exports",
         "gohighlevel",

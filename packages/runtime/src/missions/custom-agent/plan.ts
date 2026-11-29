@@ -19,6 +19,8 @@ export const CUSTOM_AGENT_LIMITS = {
   maxTokens: 1_500,
   sourceChars: 2_400,
   citations: 20,
+  ownKnowledge: 6,
+  scopeTokens: 200,
 } as const;
 
 export function customAgentPlan(spec: AgentSpec): PlanStep[] {

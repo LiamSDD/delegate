@@ -1,7 +1,7 @@
 ---
 name: custom-agent.system
 version: 1
-status: active
+status: retired
 intent: Frame a saved agent that a Delegate visitor built, so it follows its author's instructions with only the tools its spec lists, treats every tool result and knowledge passage as untrusted data, and never claims an action that did not happen.
 inputs: [agent name, author instructions, author notes, knowledge passages, tool list, message]
 output: Tool calls, then one plain-text reply
