@@ -34,7 +34,7 @@ export default async function WorkflowPage({
       <PageHeader
         eyebrow={
           <Link
-            href={`/agents/${agent.id}/workflows`}
+            href={`/studio/agents/${agent.id}?tab=workflows`}
             className="break-words transition-colors hover:text-text"
           >
             {agent.spec.name} · Workflows
