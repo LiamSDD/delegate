@@ -193,14 +193,14 @@ describe("the Studio kill switch", () => {
 });
 
 describe("INTEROP", () => {
-  it("keeps agent triggers, A2A and MCP OAuth off until their live checks are recorded; GoHighLevel stays off", () => {
+  it("ships agent triggers, A2A and MCP OAuth on; GoHighLevel stays off until its marketplace app exists", () => {
     expect(INTEROP).toEqual({
       agentBuilder: true,
-      agentTriggers: false,
+      agentTriggers: true,
       mcp2026: true,
       mcpTasks: true,
-      mcpOAuth: false,
-      a2a: false,
+      mcpOAuth: true,
+      a2a: true,
       openapiLegacy: true,
       standardWebhooks: true,
       exports: true,
