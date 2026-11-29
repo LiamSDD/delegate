@@ -906,3 +906,4 @@ export {
   type StudioAiGatewayDeps,
   type StudioAiPrompts,
 } from "./missions/studio-assistant";
+export { extractPage, pageSourceText } from "./crawl/extract";

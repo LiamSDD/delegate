@@ -184,7 +184,7 @@ describe("OpenAPI document", () => {
     }
   });
 
-  it("publishes the six agent operations under the Agents tag, each once", () => {
+  it("publishes the seven agent operations under the Agents tag, each once", () => {
     const ids: string[] = [];
     for (const methods of Object.values(document.paths))
       for (const operation of Object.values(methods)) ids.push(String(operation.operationId));
@@ -196,6 +196,7 @@ describe("OpenAPI document", () => {
       "updateAgent",
       "archiveAgent",
       "runAgent",
+      "chatWithAgent",
     ];
     for (const id of agents) {
       expect(ids, id).toContain(id);

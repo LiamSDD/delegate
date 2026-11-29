@@ -103,6 +103,9 @@ const ERASED_BY_CASCADE = [
   "studio_public_reports",
   "model_role_assignments",
   "a2a_push_configs",
+  "agent_knowledge",
+  "agent_memories",
+  "agent_api_keys",
 ] as const;
 
 const KEPT = ["members", "studio_sandbox_cpu"] as const;
@@ -115,6 +118,9 @@ const studioPublicLinksTable = workspaceOnly("studio_public_links");
 const studioPublicReportsTable = workspaceOnly("studio_public_reports");
 const studioSandboxCpuTable = workspaceOnly("studio_sandbox_cpu");
 const studioEmbedSnapshotsTable = workspaceOnly("studio_embed_snapshots");
+const agentKnowledgeTable = workspaceOnly("agent_knowledge");
+const agentMemoriesTable = workspaceOnly("agent_memories");
+const agentApiKeysTable = workspaceOnly("agent_api_keys");
 
 const receiptSchema = z.object({
   receipt: z.number().int().positive(),
@@ -166,6 +172,9 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["a2a_push_configs", a2aPushConfigs, a2aPushConfigs.workspaceId],
   ["build_batch_items", buildBatchItems, buildBatchItems.workspaceId],
   ["build_sources", buildSources, buildSources.workspaceId],
+  ["agent_knowledge", agentKnowledgeTable, agentKnowledgeTable.workspaceId],
+  ["agent_memories", agentMemoriesTable, agentMemoriesTable.workspaceId],
+  ["agent_api_keys", agentApiKeysTable, agentApiKeysTable.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {

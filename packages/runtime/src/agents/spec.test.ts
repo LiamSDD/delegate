@@ -87,6 +87,13 @@ describe("AgentSpecSchema", () => {
       triggers: 4,
       evals: 20,
       nameChars: 64,
+      identityChars: 8000,
+      knowledgePromptChars: 2000,
+      workDomainChars: 200,
+      workScopeChars: 2000,
+      responsibilities: 12,
+      responsibilityChars: 200,
+      memoryRetentionDays: 90,
     });
   });
 
@@ -141,7 +148,11 @@ describe("AgentSpecSchema", () => {
       },
       { roles: { main: "critic" } },
       { approvals: { sideEffects: "auto" } },
-      { version: 2 },
+      { version: 3 },
+      { model: { kind: "own", providerId: "anthropic", model: "x" } },
+      { memory: { enabled: true, perVisitor: true, global: false, retentionDays: 91 } },
+      { workField: { domain: "", scope: "", responsibilities: [] } },
+      { share: { public: "yes" } },
     ];
     for (const overrides of bad)
       expect(AgentSpecSchema.safeParse(minimal(overrides)).success, JSON.stringify(overrides)).toBe(

@@ -777,7 +777,54 @@ export const AgentSpecBodySchema = z
         .enum(["ask", "deny"])
         .describe("`ask`: every write and every started run waits for a human. `deny`: never."),
     }),
-    version: z.literal(1).optional(),
+    identityPrompt: z
+      .string()
+      .max(8000)
+      .optional()
+      .describe(
+        "Who the agent is, where it operates, its tone, rules and boundaries, on every channel.",
+      ),
+    workField: z
+      .object({
+        domain: z.string().min(1).max(200),
+        scope: z.string().max(2000),
+        responsibilities: z.array(z.string().min(1).max(200)).max(12),
+      })
+      .optional()
+      .describe("What the agent works on. Messages outside it get no tools and a short redirect."),
+    knowledgePrompt: z
+      .string()
+      .max(2000)
+      .optional()
+      .describe("How the agent uses, prioritises and cites its knowledge."),
+    memory: z
+      .object({
+        enabled: z.boolean(),
+        perVisitor: z.boolean(),
+        global: z.boolean(),
+        retentionDays: z.number().int().min(1).max(90),
+      })
+      .optional(),
+    model: z
+      .discriminatedUnion("kind", [
+        z.object({ kind: z.literal("free") }),
+        z.object({
+          kind: z.literal("own"),
+          credentialId: z.uuid(),
+          providerId: z.string().min(1).max(48),
+          model: z.string().min(1).max(200),
+          effort: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
+        }),
+      ])
+      .optional()
+      .describe(
+        "The model that runs this agent everywhere. `own` uses a key saved in Settings, Models; the key never leaves the server.",
+      ),
+    share: z
+      .object({ public: z.boolean() })
+      .optional()
+      .describe("When public, the embed script and share link answer anyone."),
+    version: z.union([z.literal(1), z.literal(2)]).optional(),
   })
   .describe(
     "A saved agent's definition. The server checks it in full and answers invalid_request with the issues.",
@@ -865,5 +912,38 @@ export const RunAgentRequestSchema = z
   })
   .describe("A message for the agent. The agent's saved definition is always the one that runs.");
 export type RunAgentRequest = z.input<typeof RunAgentRequestSchema>;
+
+export const ChatAgentRequestSchema = RunAgentRequestSchema.extend({
+  visitorId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{8,80}$/)
+    .optional()
+    .describe(
+      "A stable id you choose for the person you are relaying, 8 to 80 letters, digits, - or _. An agent with memory remembers facts about this id.",
+    ),
+}).describe(
+  "A message for the agent. The answer waits for the reply; the agent's saved identity, model, knowledge and memory always apply.",
+);
+export type ChatAgentRequest = z.input<typeof ChatAgentRequestSchema>;
+
+export const AgentChatReplySchema = z
+  .object({
+    runId: z.uuid(),
+    status: z
+      .enum(["completed", "failed", "running"])
+      .describe(
+        "`running` when the reply did not arrive in time (for example, an approval is pending).",
+      ),
+    reply: z
+      .object({
+        text: z.string(),
+        citations: z.array(z.object({ url: z.string(), title: z.string() })),
+      })
+      .nullable(),
+    error: z.object({ message: z.string() }).nullable(),
+    webUrl: z.string(),
+  })
+  .describe("The agent's reply to one message, or why there is none.");
+export type AgentChatReply = z.infer<typeof AgentChatReplySchema>;
 
 export const NoContentSchema = z.null().describe("No body.");
