@@ -80,7 +80,7 @@ function SearchButton({ onOpen }: { onOpen?: (() => void) | undefined }) {
         onOpen?.();
         open();
       }}
-      aria-label="Open command palette"
+      aria-label="Search projects, runs, agents, settings and docs"
       aria-keyshortcuts="Meta+K Control+K"
       title="Search"
       className="flex h-9 w-full items-center gap-2.5 rounded-md border border-border bg-surface px-2.5 text-sm text-text-subtle shadow-xs transition-colors hover:border-border-strong hover:text-text collapsed:lg:justify-center collapsed:lg:px-0"
@@ -271,7 +271,7 @@ export function MobileBar(props: ShellNavProps) {
       <button
         type="button"
         onClick={openPalette}
-        aria-label="Open command palette"
+        aria-label="Search projects, runs, agents, settings and docs"
         className="btn btn-ghost btn-icon ml-auto"
       >
         <Search strokeWidth={1.75} aria-hidden="true" />

@@ -6,6 +6,9 @@ import { connection } from "next/server";
 import type { ReactNode } from "react";
 
 import { AppSidebar, MobileBar } from "@/components/app-shell/app-sidebar";
+import { primaryLinks, secondaryLinks } from "@/components/app-shell/nav-model";
+import { visibleSettingsPages } from "@/components/settings/settings-frame";
+import type { PaletteContext } from "@/lib/commands";
 import { ShellMain } from "@/components/app-shell/shell-main";
 import { CommandPaletteProvider } from "@/components/command-palette";
 import { HeadInitScript } from "@/components/head-init-script";
@@ -51,11 +54,19 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       </html>
     );
   }
+  const studio = isStudioEnabled(process.env);
   const shell = {
-    items: navItems({ studio: isStudioEnabled(process.env) }),
+    items: navItems({ studio }),
     statusPage: isHealthEnabled(process.env, "statusPage"),
     version: displayVersion(APP_VERSION),
     workspaceName: await shellWorkspaceName(),
+  };
+  const palette: PaletteContext = {
+    features: { studio },
+    navigation: [...primaryLinks(shell.items), ...secondaryLinks(shell.statusPage)].map(
+      ({ href, label }) => ({ href, label }),
+    ),
+    settings: visibleSettingsPages().map(({ href, label, summary }) => ({ href, label, summary })),
   };
   return (
     <html lang="en" className={fontVariables} suppressHydrationWarning>
@@ -70,7 +81,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           Skip to content
         </a>
         <MotionProvider>
-          <CommandPaletteProvider>
+          <CommandPaletteProvider context={palette}>
             <div className="flex min-h-dvh">
               <AppSidebar {...shell} />
               <div className="flex min-w-0 flex-1 flex-col">

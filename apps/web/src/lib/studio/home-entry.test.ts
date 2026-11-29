@@ -12,7 +12,16 @@ import { nextActionsFor, studioBuildAction } from "@/components/run/next-actions
 import { isStudioEnabled, STUDIO } from "@/flags";
 import type { CodeProjectPage } from "@/server/studio/code-project-page";
 
-import { COMMANDS, commandsFor } from "../commands";
+import { primaryLinks } from "@/components/app-shell/nav-model";
+
+import { paletteCommands } from "../commands";
+
+function paletteIds(studio: boolean): string[] {
+  const navigation = primaryLinks(navItems({ studio })).map(({ href, label }) => ({ href, label }));
+  return paletteCommands({ features: { studio }, navigation, settings: [] }, "/").map(
+    (command) => command.id,
+  );
+}
 import { detectMission } from "../detect-mission";
 import { catalogueMissions, MISSIONS } from "../missions";
 import { navItems } from "../nav";
@@ -95,7 +104,7 @@ describe("the shipped flags", () => {
   it("lists Studio live in the catalogue, the nav and the palette", () => {
     expect(MISSIONS.map((mission) => mission.id)).toContain("studio");
     expect(navItems({ studio: true }).map((item) => item.href)).toContain("/studio");
-    expect(commandsFor(COMMANDS, "/").map((command) => command.id)).toContain("go-studio");
+    expect(paletteIds(true)).toContain("go:/studio");
   });
 
   it("shows the Build chip on the home input and the audit action", () => {
@@ -141,12 +150,9 @@ describe("with Studio off (kill switch)", () => {
 
   it("has no Studio item in the nav, the palette or the catalogue", () => {
     expect(navItems({ studio: false }).map((item) => item.href)).not.toContain("/studio");
-    expect(
-      commandsFor(COMMANDS, "/", { studio: false }).map((command) => command.id),
-    ).not.toContain("go-studio");
-    expect(
-      commandsFor(COMMANDS, "/", { studio: false }).map((command) => command.id),
-    ).not.toContain("new-project");
+    expect(paletteIds(false)).not.toContain("go:/studio");
+    expect(paletteIds(false)).not.toContain("go:/projects");
+    expect(paletteIds(false)).not.toContain("new-project");
     expect(catalogueMissions(false).map((mission) => mission.id)).not.toContain("studio");
   });
 
@@ -176,8 +182,9 @@ describe("with Studio on", () => {
   });
 
   it("offers Go to Studio and New project in the palette", () => {
-    const ids = commandsFor(COMMANDS, "/", { studio: true }).map((command) => command.id);
-    expect(ids).toEqual(expect.arrayContaining(["go-studio", "new-project"]));
+    expect(paletteIds(true)).toEqual(
+      expect.arrayContaining(["go:/studio", "go:/projects", "new-project"]),
+    );
   });
 
   it("offers 'Build a site from this' on completed audits and goal briefs only, with no facts", () => {

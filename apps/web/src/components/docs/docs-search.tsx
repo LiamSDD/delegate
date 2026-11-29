@@ -14,39 +14,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { z } from "zod";
-
 import { Kbd } from "@/components/kbd";
-import { SEARCH_INDEX_PATH, type SearchEntry, searchDocs } from "@/lib/docs/search";
+import { type SearchEntry, searchDocs } from "@/lib/docs/search";
+import { loadSearchIndex as loadIndex } from "@/lib/docs/search-client";
 import { cn } from "@/lib/utils";
-
-const SearchIndexSchema = z.array(
-  z.object({
-    route: z.string().startsWith("/docs"),
-    title: z.string(),
-    section: z.string(),
-    summary: z.string(),
-    headings: z.array(z.object({ id: z.string(), text: z.string() })),
-  }),
-);
 
 type IndexState =
   { status: "loading" } | { status: "ready"; entries: SearchEntry[] } | { status: "failed" };
-
-let indexRequest: Promise<SearchEntry[]> | null = null;
-
-function loadIndex(): Promise<SearchEntry[]> {
-  indexRequest ??= fetch(SEARCH_INDEX_PATH, { headers: { accept: "application/json" } })
-    .then(async (response) => {
-      if (!response.ok) throw new Error(`Search index answered ${response.status}`);
-      return SearchIndexSchema.parse(await response.json());
-    })
-    .catch((error: unknown) => {
-      indexRequest = null;
-      throw error;
-    });
-  return indexRequest;
-}
 
 interface SearchContextValue {
   open: () => void;
