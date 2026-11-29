@@ -13,7 +13,9 @@ export type DataErrorCode =
   | "encryption_unavailable"
   | "too_large"
   | "not_connected"
-  | "test_failed";
+  | "test_failed"
+  | "query_failed"
+  | "query_timeout";
 
 export const NO_STORE = {
   "Cache-Control": "no-store",

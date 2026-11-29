@@ -3,11 +3,13 @@ import {
   AppSignupModeSchema,
   createAppServicesStore,
   createDbProjectDataStore,
+  runProjectQuery,
   type ProjectDataStore,
 } from "@delegate/db/studio-data";
 import {
   CsvUploadSchema,
   DATA_ENV,
+  DataQueryRequestSchema,
   DataKeyAccessSchema,
   DataKeyTablesSchema,
   DataColumnSchema,
@@ -256,6 +258,39 @@ export async function serveProjectData(
       return created.ok ? json({ table: created.value }, 201) : refusalResponse(created, headers);
     }
     return dataError(405, "method_not_allowed", "Use GET or POST.", { headers });
+  }
+
+  if (first === "_query" && second === undefined && method === "POST") {
+    const body = await readBody(request, DataQueryRequestSchema, 16_384, headers);
+    if (!body.ok) return body.response;
+    const rule = STUDIO_QUOTAS["data.query.minute"];
+    const allowance = await parts.quotas(auth.app).take({
+      scope: "data.query.minute",
+      subject: auth.session.userId,
+      limit: rule.limit,
+      windowSeconds: rule.windowSeconds,
+    });
+    if (!allowance.allowed)
+      return dataError(429, "rate_limited", "Busy right now; run the query again in a minute.", {
+        headers: { ...headers, "Retry-After": "60" },
+      });
+    const outcome = await runProjectQuery(
+      auth.app.db,
+      { userId: auth.session.userId },
+      projectId,
+      body.value.sql,
+    );
+    if (outcome.ok) return json(outcome.result);
+    if (outcome.reason === "not_found")
+      return dataError(404, "not_found", outcome.message, { headers });
+    if (outcome.reason === "invalid")
+      return dataError(400, "invalid_request", outcome.message, { headers });
+    return dataError(
+      422,
+      outcome.reason === "timeout" ? "query_timeout" : "query_failed",
+      outcome.message,
+      { headers },
+    );
   }
 
   if (first === "_export" && second === undefined && method === "GET") {

@@ -46,6 +46,7 @@ import { cn } from "@/lib/utils";
 
 import { useNow } from "../run/primitives";
 import { CsvButton, CsvPreviewCard, useCsvPick } from "./csv-preview";
+import { QueryRunner, ReferenceInput, SchemaView, useReferenceLabels } from "./data-explore";
 import { StudioNotice } from "./notice";
 
 export const DATABASE_COPY = {
@@ -927,6 +928,7 @@ export function DatabasePanel({ projectId }: { projectId: string }) {
           client={client}
           projectId={projectId}
           table={current}
+          tables={overview.tables}
           tableNames={overview.tables.map((table) => table.name)}
           columnLimit={overview.limits.columns}
           importLimit={overview.limits.importRows}
@@ -941,6 +943,8 @@ export function DatabasePanel({ projectId }: { projectId: string }) {
           }}
         />
       )}
+      <SchemaView tables={overview.tables} />
+      <QueryRunner client={client} projectId={projectId} tables={overview.tables} />
       <DataApiSection
         client={client}
         projectId={projectId}
@@ -955,6 +959,7 @@ function TableDetail({
   client,
   projectId,
   table,
+  tables,
   tableNames,
   columnLimit,
   importLimit,
@@ -965,6 +970,7 @@ function TableDetail({
   client: DataClient;
   projectId: string;
   table: DataTableView;
+  tables: readonly DataTableView[];
   tableNames: readonly string[];
   columnLimit: number;
   importLimit: number;
@@ -1162,6 +1168,7 @@ function TableDetail({
           client={client}
           projectId={projectId}
           table={table}
+          tables={tables}
           reloadToken={rowsToken}
           onChanged={onChanged}
         />
@@ -1546,11 +1553,13 @@ function CellInput({
   column,
   value,
   disabled,
+  reference,
   onChange,
 }: {
   column: DataColumn;
   value: string;
   disabled: boolean;
+  reference: { client: DataClient; projectId: string; target: DataTableView | undefined };
   onChange: (value: string) => void;
 }) {
   const label = `${column.name}, ${TYPE_LABELS[column.type]}${column.required ? ", required" : ""}`;
@@ -1613,18 +1622,15 @@ function CellInput({
       );
     case "reference":
       return (
-        <input
-          type="text"
-          aria-label={label}
-          className={cn(cellField, "min-w-68 font-mono")}
-          placeholder="Row id"
-          spellCheck={false}
-          autoComplete="off"
+        <ReferenceInput
+          client={reference.client}
+          projectId={reference.projectId}
+          column={column}
+          target={reference.target}
           value={value}
+          label={label}
           disabled={disabled}
-          onChange={(event) => {
-            onChange(event.target.value);
-          }}
+          onChange={onChange}
         />
       );
     case "text":
@@ -1835,12 +1841,14 @@ function RowsGrid({
   client,
   projectId,
   table,
+  tables,
   reloadToken,
   onChanged,
 }: {
   client: DataClient;
   projectId: string;
   table: DataTableView;
+  tables: readonly DataTableView[];
   reloadToken: number;
   onChanged: () => void;
 }) {
@@ -1855,6 +1863,7 @@ function RowsGrid({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ title: string; error: DataClientError } | null>(null);
   const [status, setStatus] = useState("");
+  const labels = useReferenceLabels(client, projectId, columns, tables, reloadToken + refresh);
 
   const sort = sortable(columns, query.sort.column) ? query.sort : DEFAULT_SORT;
   const wanted = query.filter;
@@ -2035,6 +2044,11 @@ function RowsGrid({
             column={column}
             value={current.draft[column.name] ?? ""}
             disabled={busy}
+            reference={{
+              client,
+              projectId,
+              target: tables.find((entry) => entry.name === column.references),
+            }}
             onChange={(next) => {
               setEditing((latest) =>
                 latest === null
@@ -2161,7 +2175,12 @@ function RowsGrid({
                     </td>
                   ) : null}
                   {columns.map((column) => {
-                    const shown = displayCell(column, row[column.name]);
+                    const raw = row[column.name];
+                    const linked =
+                      column.type === "reference" && typeof raw === "string"
+                        ? labels.get(column.references ?? "")?.get(raw)
+                        : undefined;
+                    const shown = linked ?? displayCell(column, raw);
                     return (
                       <td
                         key={column.name}
@@ -2170,7 +2189,8 @@ function RowsGrid({
                           column.type === "number" || column.type === "integer"
                             ? "text-right tabular"
                             : "",
-                          column.type === "json" || column.type === "reference"
+                          column.type === "json" ||
+                            (column.type === "reference" && linked === undefined)
                             ? "font-mono text-xs"
                             : "",
                         )}
@@ -2181,7 +2201,14 @@ function RowsGrid({
                             <span className="sr-only">empty</span>
                           </span>
                         ) : (
-                          <span className="block truncate" title={shown}>
+                          <span
+                            className="block truncate"
+                            title={
+                              linked === undefined
+                                ? shown
+                                : `${shown} (${displayCell(column, raw)})`
+                            }
+                          >
                             {shown}
                           </span>
                         )}

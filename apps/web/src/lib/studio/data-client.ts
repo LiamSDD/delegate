@@ -1,6 +1,7 @@
 import {
   DataColumnSchema,
   DataKeyViewSchema,
+  DataQueryResultSchema,
   DataTableViewSchema,
   DataUsageSchema,
   DataValueSchema,
@@ -11,6 +12,7 @@ import {
   type DataColumnInput,
   type DataFilterOp,
   type DataKeyAccess,
+  type DataQueryResult,
   type DataRow,
   type DataValue,
   type IntegrationKind,
@@ -416,6 +418,7 @@ export interface DataClient {
   removeInvite(projectId: string, email: string): Promise<DataResult<RemovedReply>>;
   signOutUser(projectId: string, userId: string): Promise<DataResult<{ ended: number }>>;
   storage(projectId: string): Promise<DataResult<StorageOverview>>;
+  runQuery(projectId: string, sql: string): Promise<DataResult<DataQueryResult>>;
   createBucket(projectId: string, input: BucketInput): Promise<DataResult<{ bucket: BucketView }>>;
   updateBucket(
     projectId: string,
@@ -574,6 +577,11 @@ export function createDataClient(
       }),
     storage: (projectId) =>
       call(fetcher, bucketsPath(projectId), StorageOverviewSchema, { expect: [200] }),
+    runQuery: (projectId, sql) =>
+      call(fetcher, `${dataPath(projectId)}/_query`, DataQueryResultSchema, {
+        ...send("POST", { sql }),
+        expect: [200],
+      }),
     createBucket: (projectId, input) =>
       call(fetcher, bucketsPath(projectId), BucketReplySchema, {
         ...send("POST", input),

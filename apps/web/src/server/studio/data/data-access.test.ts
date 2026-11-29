@@ -505,3 +505,45 @@ describe("project data export and retention", () => {
     expect(strFromU8(files["tables/notes.csv"] ?? new Uint8Array())).toContain("'=SUM(A1)");
   });
 });
+
+describe("owner queries", () => {
+  it("runs a read-only query over the project's tables and explains a refusal", async () => {
+    const who = await harness.owner();
+    await harness.ownerCall(who, "POST", [], {
+      name: "customers",
+      columns: [{ name: "name", type: "text", required: true }],
+    });
+    await harness.ownerCall(who, "POST", [], {
+      name: "orders",
+      columns: [
+        { name: "customer", type: "reference", references: "customers" },
+        { name: "total", type: "number" },
+      ],
+    });
+    const ada = RowResponse.parse(
+      await (
+        await harness.ownerCall(who, "POST", ["customers", "rows"], { row: { name: "Ada" } })
+      ).json(),
+    ).row;
+    for (const total of [5, 7])
+      await harness.ownerCall(who, "POST", ["orders", "rows"], {
+        row: { customer: ada.id, total },
+      });
+    const ran = await harness.ownerCall(who, "POST", ["_query"], {
+      sql: "select c.name, sum(o.total) as spent from orders o join customers c on c.id = o.customer group by c.name",
+    });
+    expect(ran.status).toBe(200);
+    const body = (await ran.json()) as { columns: string[]; rows: unknown[][] };
+    expect(body.columns).toEqual(["name", "spent"]);
+    expect(body.rows.map((row) => [row[0], Number(row[1])])).toEqual([["Ada", 12]]);
+    const refused = await harness.ownerCall(who, "POST", ["_query"], {
+      sql: "select set_config('role', 'x', false) from orders",
+    });
+    expect(refused.status).toBe(400);
+    const failed = await harness.ownerCall(who, "POST", ["_query"], {
+      sql: "select nope from orders",
+    });
+    expect(failed.status).toBe(422);
+    expect(await failed.json()).toMatchObject({ error: { code: "query_failed" } });
+  });
+});
