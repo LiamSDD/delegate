@@ -33,6 +33,7 @@ import { isBuiltCodeVersion } from "./code-project-page";
 import { codePreviewPath, codeThread, settleActiveCodeRun, sourcedFiles } from "./code-workspace";
 import { isCodeTierReady } from "./code-store";
 import { quotaTake } from "./create-project";
+import { resolveGuidance } from "./guidance";
 import { autoDeployAfterRun } from "./hosting";
 import {
   guardStudio,
@@ -364,11 +365,17 @@ export async function startCodeBuild(
   const limited = request.allowance === undefined ? null : await request.allowance();
   if (limited !== null) return refuse("limited", limited);
 
+  const guided = await resolveGuidance(studio.app, studio.session, {
+    projectId: null,
+    text: request.brief,
+  });
+  const brief =
+    guided.text.trim().length >= 3 ? guided.text.slice(0, CODE_LIMITS.briefChars) : request.brief;
   const projectId = request.projectId ?? code.newId();
   const scaffoldVersionId = code.newId();
   const created = await code.store.createProject({
     id: projectId,
-    name: request.name ?? projectName(request.brief),
+    name: request.name ?? projectName(brief),
     templateId: template.id,
   });
   if (!created.ok) return refuse("store", storeError(created.refusal, studio.headers));
@@ -376,8 +383,9 @@ export async function startCodeBuild(
     mode: "create",
     projectId,
     scaffoldVersionId,
-    brief: request.brief,
+    brief,
     templateId: template.id,
+    ...(guided.guidance === undefined ? {} : { guidance: guided.guidance }),
   };
   const run = await startCodeRun(
     deps,
@@ -538,11 +546,19 @@ export async function handleCodeChange(
   if (deps.runner().execution !== "live") return studioRunnerUnavailable(studio.headers);
   const limited = await takeBuildAllowance(request, deps, started, quotas);
   if (limited !== null) return limited;
+  const guided = await resolveGuidance(studio.app, studio.session, {
+    projectId,
+    text: parsed.request,
+  });
   const run = await startCodeRun(deps, started, {
     mode: "change",
     projectId,
     parentVersionId: parsed.parentVersionId,
-    request: parsed.request,
+    request:
+      guided.text.trim().length >= 1
+        ? guided.text.slice(0, CODE_LIMITS.changeRequestChars)
+        : parsed.request,
+    ...(guided.guidance === undefined ? {} : { guidance: guided.guidance }),
   });
   if (run instanceof Response) return run;
   return Response.json(

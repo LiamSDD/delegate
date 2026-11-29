@@ -102,6 +102,8 @@ describe("code run view", () => {
   it("formats CPU time for people", () => {
     expect(formatCpu(42_000)).toBe("42 s");
     expect(formatCpu(20 * 60_000)).toBe("20 min");
+    expect(formatCpu(239_600)).toBe("4 min");
+    expect(formatCpu(61_400)).toBe("1 min 1 s");
     expect(formatCpu(90_000)).toBe("1 min 30 s");
   });
 });

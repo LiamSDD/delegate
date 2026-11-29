@@ -61,6 +61,8 @@ const RequestInputSchema = z.union([
   z.object({ mode: z.literal("change"), request: z.string() }),
 ]);
 
+export const RUNNER_PLAN_NOTE = "Using the mission's default plan.";
+
 export interface CodeRunMeta {
   runId: string;
   input: unknown;
@@ -116,7 +118,10 @@ export function codeThreadEntry(
     jobs: view.jobs.length,
     cpuMsCharged: view.cpuMsCharged,
     version: view.version,
-    notes: view.notes.slice(-20).map((note) => note.slice(0, 1_500)),
+    notes: view.notes
+      .filter((note) => !note.startsWith(RUNNER_PLAN_NOTE))
+      .slice(-20)
+      .map((note) => note.slice(0, 1_500)),
     failure:
       view.failure === null
         ? null

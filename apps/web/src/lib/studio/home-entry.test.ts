@@ -36,6 +36,7 @@ vi.mock("@/server/studio/code-project-page", () => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => undefined }),
+  usePathname: () => "/",
   notFound: () => {
     throw new Error("not found");
   },
@@ -237,7 +238,7 @@ describe("with Studio on", () => {
     expect(workbench).toContain("Loading the project");
   });
 
-  it("renders a code project of the visitor's workspace, with its embed panel, at the same address", async () => {
+  it("renders a code project of the visitor's workspace in the code editor, at the same address", async () => {
     vi.stubEnv("DELEGATE_STUDIO", "1");
     vi.stubEnv("DELEGATE_FAKE_RUNNER", "1");
     pages.guest = {
@@ -264,9 +265,9 @@ describe("with Studio on", () => {
         searchParams: Promise.resolve({}),
       }),
     );
-    expect(code).toContain("Code project");
     expect(code).toContain("Todos");
-    expect(code).toContain("Embed on your site");
-    expect(code).not.toContain("Loading the project");
+    expect(code.replace(/<!-- -->/g, "")).toContain("Code · Vite and React");
+    expect(code).toContain("Loading the project");
+    expect(code).toContain('href="/projects"');
   });
 });

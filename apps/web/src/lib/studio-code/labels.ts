@@ -10,7 +10,7 @@ export const CODE_TEMPLATE_LABELS: Readonly<Record<CodeTemplateId, string>> = {
 };
 
 export const CODE_TEMPLATE_NOTES: Readonly<Record<CodeTemplateId, string>> = {
-  "vite-react": "A browser app that previews here.",
+  "vite-react": "A browser app with no server.",
   "next-app": "A server-rendered app with pages and routes.",
   "next-fullstack": "Sign-in, a database, API routes and test-mode checkout.",
   "node-api": "A JSON API with routes and tests.",

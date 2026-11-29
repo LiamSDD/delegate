@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import type { HonestState } from "@/lib/studio/workbench-model";
 import { cn } from "@/lib/utils";
@@ -21,9 +21,11 @@ function chipLabel(state: HonestState): string {
 export function VersionStates({
   states,
   versionNumber,
+  outOfScopeAction,
 }: {
   states: readonly HonestState[];
   versionNumber: number | null;
+  outOfScopeAction?: ReactNode;
 }) {
   const urgent = states.some((state) => state.tone === "danger");
   const [open, setOpen] = useState(false);
@@ -78,6 +80,9 @@ export function VersionStates({
                   ))}
                 </ul>
               )}
+              {state.key === "out_of_scope" && outOfScopeAction !== undefined ? (
+                <div className="mt-2">{outOfScopeAction}</div>
+              ) : null}
             </StudioNotice>
           </li>
         ))}

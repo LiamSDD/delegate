@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 import { MissionInput } from "@/components/mission-input";
 import { StudioHome } from "@/components/studio/studio-home";
 import { ChangeComposer } from "@/components/studio/thread-panel";
-import { CodeTierEntry } from "@/components/studio-code/code-tier-entry";
 import { isByokEnabled } from "@/flags";
 import { type PickerOverview } from "@/lib/model-picker";
 import { FIXTURE_NOW, projectFixture } from "@/lib/studio/testing/fixtures";
@@ -17,6 +16,7 @@ import { ModelPicker } from "./model-picker";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => undefined }),
+  usePathname: () => "/",
 }));
 
 const catalog = loadProviderCatalog();
@@ -302,17 +302,10 @@ describe("next to Studio's prompts", () => {
     expect(html).toContain("Enter to send");
   });
 
-  it("sits beside the code tier's Write it as code button", () => {
-    const html = renderToStaticMarkup(createElement(CodeTierEntry));
-    expect(html.indexOf('aria-haspopup="menu"')).toBeGreaterThan(html.indexOf('type="submit"'));
-    expect(html).toMatch(/<div class="[^"]*\brelative\b[^"]*"><form/);
-  });
-
   it("is absent from every Studio prompt when the flag is off", () => {
     for (const html of [
       renderToStaticMarkup(createElement(StudioHome, { models: false })),
       composer(false),
-      renderToStaticMarkup(createElement(CodeTierEntry, { models: false })),
     ])
       expect(html).not.toContain('aria-haspopup="menu"');
     expect(composer(false)).toContain("Enter to send");

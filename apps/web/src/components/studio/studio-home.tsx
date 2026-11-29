@@ -6,6 +6,7 @@ import {
   studioPath,
   type ProjectCard as ProjectCardData,
   type ProjectList,
+  type CodeTemplateId,
   type StudioPlan,
   type StudioPromptMode,
 } from "@delegate/studio";
@@ -28,11 +29,19 @@ import {
   type ProjectListState,
 } from "@/lib/studio/project-list-store";
 import { listState } from "@/lib/studio/workbench-model";
+import { codeClient } from "@/lib/studio-code/client";
 import { CODE_TEMPLATE_LABELS, codeStatus } from "@/lib/studio-code/labels";
+import { codePickFor, needsCode, type BuildTarget } from "@/lib/studio-code/target";
 import { STUDIO_SETTINGS } from "@/flags";
 import { cn } from "@/lib/utils";
 
 import { useNow } from "../run/primitives";
+import {
+  BuildTargetSwitch,
+  CODE_TARGET_COPY,
+  CodeTargetNote,
+  useCodeOptions,
+} from "../studio-code/code-target";
 import { ProjectIcon, ProjectPreview } from "./project-preview";
 import {
   AttachButton,
@@ -113,24 +122,68 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
   const skills = useWorkspaceSkills();
   const shortcut = usePromptModeShortcut(mode, setMode);
   const menu = useSkillMenu(brief, setBrief, inputRef, skills);
+  const codeOptions = useCodeOptions();
+  const [chosenTarget, setTarget] = useState<BuildTarget>("site");
+  const [chosenTemplate, setChosenTemplate] = useState<CodeTemplateId | null>(null);
+  const [kitFallback, setKitFallback] = useState(false);
 
   const state = listed.kind === "ready" ? listState(listed.list) : null;
-  const blocked = state?.create.kind === "at_limit" || state?.create.kind === "storage_full";
-  const drop = useFileDrop(files.add, blocked);
   const trimmed = brief.trim();
+  const target: BuildTarget =
+    mode === "build" && codeOptions.kind === "ready" ? chosenTarget : "site";
+  const codeFull = listed.kind === "ready" ? codeAllowance(listed.list) : null;
+  const codeBlocked = codeFull?.full === true;
+  const pick =
+    codeOptions.kind === "ready" && trimmed.length >= 3
+      ? codePickFor(trimmed, codeOptions.templates, chosenTemplate)
+      : null;
+  const suggestion =
+    target === "site" && mode === "build" && codeOptions.kind === "ready"
+      ? needsCode(trimmed, codeOptions.templates)
+      : null;
+  const kitBlocked = state?.create.kind === "at_limit" || state?.create.kind === "storage_full";
+  const blocked = target === "code" ? codeBlocked : kitBlocked;
+  const drop = useFileDrop(files.add, blocked || target === "code");
   const canSubmit =
     mode === "chat"
       ? trimmed.length >= 1 && !chat.busy
-      : trimmed.length >= 3 &&
-        !starting &&
-        (mode === "plan" || !blocked) &&
-        !files.busy &&
-        csv.state.kind !== "reading" &&
-        csv.state.kind !== "invalid";
+      : target === "code"
+        ? trimmed.length >= 3 && !starting && !codeBlocked && pick !== null
+        : trimmed.length >= 3 &&
+          !starting &&
+          (mode === "plan" || !kitBlocked) &&
+          !files.busy &&
+          csv.state.kind !== "reading" &&
+          csv.state.kind !== "invalid";
+
+  const buildCode = (text: string) => {
+    if (pick === null) return;
+    setStarting(true);
+    setStartError(null);
+    setKitFallback(false);
+    void codeClient.create({ brief: text, templateId: pick.templateId }).then((result) => {
+      if (result.ok) {
+        writeDraft("");
+        router.push(studioPath(result.data.projectId));
+        return;
+      }
+      setStarting(false);
+      setKitFallback(result.error.kit && !kitBlocked);
+      setStartError({
+        tone: result.error.status === 429 || result.error.status === 409 ? "warning" : "danger",
+        title:
+          result.error.status === 429 ? "Code builds are busy" : "The code build did not start",
+        body: result.error.message,
+        retryAfterSeconds: result.error.retryAfterSeconds,
+        retryable: result.error.status !== 409,
+      });
+    });
+  };
 
   const build = (text: string, approved?: StudioPlan) => {
     setStarting(true);
     setStartError(null);
+    setKitFallback(false);
     void client
       .createProject({
         brief: text,
@@ -163,7 +216,8 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
       plan.draft(trimmed);
       return;
     }
-    build(trimmed);
+    if (target === "code") buildCode(trimmed);
+    else build(trimmed);
   };
 
   return (
@@ -243,19 +297,32 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                         {STUDIO_SETTINGS.modes ? (
                           <ModeSwitch mode={mode} onMode={setMode} showHint={false} />
                         ) : null}
-                        <AttachButton
-                          collapse
-                          disabled={blocked}
-                          onFiles={files.add}
-                          {...(files.items.length === 0 ? {} : { describedBy: rulesId })}
-                        />
-                        <CsvButton
-                          collapse
-                          disabled={blocked}
-                          onPick={(file) => {
-                            void csv.pick(file);
-                          }}
-                        />
+                        {mode === "build" && codeOptions.kind === "ready" ? (
+                          <BuildTargetSwitch
+                            target={target}
+                            onTarget={(next) => {
+                              setTarget(next);
+                              setStartError(null);
+                            }}
+                          />
+                        ) : null}
+                        {target === "code" ? null : (
+                          <>
+                            <AttachButton
+                              collapse
+                              disabled={blocked}
+                              onFiles={files.add}
+                              {...(files.items.length === 0 ? {} : { describedBy: rulesId })}
+                            />
+                            <CsvButton
+                              collapse
+                              disabled={blocked}
+                              onPick={(file) => {
+                                void csv.pick(file);
+                              }}
+                            />
+                          </>
+                        )}
                       </div>
                       <div className="ml-auto flex min-w-0 max-w-full items-center gap-1.5">
                         {models ? (
@@ -280,7 +347,9 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                                 className="size-3.5 motion-safe:animate-spin"
                                 aria-hidden="true"
                               />
-                              Building the scaffold…
+                              {target === "code"
+                                ? "Starting the code build…"
+                                : "Building the scaffold…"}
                             </>
                           ) : (
                             <>
@@ -294,12 +363,38 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                   </form>
                 </DropOverlay>
               </div>
+              {target === "code" && codeOptions.kind === "ready" ? (
+                <CodeTargetNote
+                  options={codeOptions}
+                  pick={pick}
+                  onChoose={setChosenTemplate}
+                  full={codeFull?.full === true ? codeFull : null}
+                />
+              ) : suggestion === null ? null : (
+                <p className="flex min-w-0 animate-fade-in flex-wrap items-center justify-center gap-x-2 gap-y-1 px-1 text-xs text-text-muted">
+                  <span>
+                    {CODE_TARGET_COPY.suggest} It {suggestion.reason}.
+                  </span>
+                  <button
+                    type="button"
+                    className="link font-medium"
+                    onClick={() => {
+                      setTarget("code");
+                      setStartError(null);
+                    }}
+                  >
+                    {CODE_TARGET_COPY.suggestAction}
+                  </button>
+                </p>
+              )}
               <p id={hintId} className="px-1 text-center text-xs text-text-subtle text-pretty">
                 {blocked && mode === "build"
-                  ? "New projects are paused"
+                  ? target === "code"
+                    ? "Code projects are full"
+                    : "New projects are paused"
                   : files.busy
                     ? ATTACHMENT_UI_COPY.waiting
-                    : `${MODE_COPY[mode].hint} Ctrl + Enter to ${MODE_COPY[mode].send.toLowerCase()}`}
+                    : `${target === "code" ? "Writes and checks a full app." : MODE_COPY[mode].hint} Ctrl + Enter to ${MODE_COPY[mode].send.toLowerCase()}`}
                 <span className="tabular @xl:hidden">
                   {" "}
                   · {brief.length}/{STUDIO_LIMITS.briefChars}
@@ -326,15 +421,33 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                 }}
               />
               {startError === null ? null : (
-                <StudioNotice role="alert" tone={startError.tone} title={startError.title}>
+                <StudioNotice
+                  role="alert"
+                  tone={startError.tone}
+                  title={startError.title}
+                  action={
+                    kitFallback ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setTarget("site");
+                          build(trimmed);
+                        }}
+                      >
+                        Build it as a site
+                      </button>
+                    ) : undefined
+                  }
+                >
                   {startError.body}
                 </StudioNotice>
               )}
-              {state?.create.kind === "at_limit" ? (
+              {target === "site" && state?.create.kind === "at_limit" ? (
                 <StudioNotice role="status" tone="warning" title="Project limit reached">
                   {WORKBENCH_COPY.projectLimit(state.create.used, state.create.limit)}
                 </StudioNotice>
-              ) : state?.create.kind === "storage_full" ? (
+              ) : target === "site" && state?.create.kind === "storage_full" ? (
                 <StudioNotice role="status" tone="warning" title="Storage is full">
                   {STUDIO_COPY.storageFull}
                 </StudioNotice>
