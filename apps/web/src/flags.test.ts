@@ -165,6 +165,7 @@ describe("what Studio ships", () => {
       publicLinks: true,
       embeds: true,
       ownSandbox: true,
+      attachments: true,
     });
   });
 });

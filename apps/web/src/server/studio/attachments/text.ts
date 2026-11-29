@@ -78,7 +78,7 @@ export function decodeText(bytes: Uint8Array): string | null {
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
   } catch {
     const latin = new TextDecoder("windows-1252").decode(bytes);
-    const controls = latin.slice(0, 65_536).replace(/[\t\n\r\x20-\x7e -￿]/g, "").length;
+    const controls = latin.slice(0, 65_536).replace(/[\t\n\r\x20-\x7e\u00a0-\uffff]/g, "").length;
     return controls / Math.max(1, Math.min(latin.length, 65_536)) < 0.01 ? latin : null;
   }
 }

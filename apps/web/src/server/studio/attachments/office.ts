@@ -144,14 +144,20 @@ function sheetRows(body: string, strings: readonly string[]): string[] {
       const type = attribute(tag, "t");
       const index = Math.min(columnIndex(attribute(tag, "r"), position), 255);
       const raw = /<v>([^<]*)<\/v>/.exec(inner)?.[1];
-      let value = "";
-      if (type === "s") value = strings[Number.parseInt(raw ?? "", 10)] ?? "";
-      else if (type === "inlineStr")
-        value = [...inner.matchAll(/<t(?:\s[^>]*)?>([^<]*)<\/t>/g)]
-          .map((run) => decodeEntities(run[1] ?? ""))
-          .join("");
-      else if (type === "b") value = raw === "1" ? "TRUE" : raw === "0" ? "FALSE" : "";
-      else value = decodeEntities(raw ?? "");
+      const value =
+        type === "s"
+          ? (strings[Number.parseInt(raw ?? "", 10)] ?? "")
+          : type === "inlineStr"
+            ? [...inner.matchAll(/<t(?:\s[^>]*)?>([^<]*)<\/t>/g)]
+                .map((run) => decodeEntities(run[1] ?? ""))
+                .join("")
+            : type === "b"
+              ? raw === "1"
+                ? "TRUE"
+                : raw === "0"
+                  ? "FALSE"
+                  : ""
+              : decodeEntities(raw ?? "");
       while (cells.length < index) cells.push("");
       cells[index] = csvCell(value);
       position = index + 1;
@@ -269,7 +275,7 @@ export type ZipFlavour = "docx" | "xlsx" | "pptx" | "ods" | "odt" | "odp" | "zip
 
 export function zipFlavour(bytes: Uint8Array): ZipFlavour {
   const seen = { word: false, excel: false, slides: false };
-  let mimetype = "";
+  let mimetype: string;
   try {
     const files = unzipSync(bytes, {
       filter: (file: UnzipFileInfo) => {

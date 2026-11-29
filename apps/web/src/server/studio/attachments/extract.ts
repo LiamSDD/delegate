@@ -254,7 +254,7 @@ interface Read {
 }
 
 function capped(text: string): { text: string; truncated: boolean } {
-  const clean = text.replace(/\u0000/g, "");
+  const clean = text.replaceAll(String.fromCharCode(0), "");
   return clean.length > ATTACHMENT_LIMITS.fileChars
     ? { text: clean.slice(0, ATTACHMENT_LIMITS.fileChars), truncated: true }
     : { text: clean, truncated: false };
@@ -285,6 +285,7 @@ async function readPdf(bytes: Uint8Array): Promise<Read> {
         useSystemFonts: false,
         disableFontFace: true,
         stopAtErrors: false,
+        verbosity: 0,
       });
       try {
         return await extractText(pdf, { mergePages: false });

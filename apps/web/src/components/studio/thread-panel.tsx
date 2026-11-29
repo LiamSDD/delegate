@@ -1,6 +1,6 @@
 "use client";
 
-import { STUDIO_COPY, STUDIO_LIMITS } from "@delegate/studio";
+import { STUDIO_COPY, STUDIO_LIMITS, type FileUsed } from "@delegate/studio";
 import {
   ArrowUpRight,
   Columns2,
@@ -14,11 +14,19 @@ import {
 import Link from "next/link";
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 
+import { ATTACHMENT_UI_COPY, type AttachmentItem } from "@/lib/studio/attachments";
 import { fillSummary, relativeTime } from "@/lib/studio/labels";
 import type { ChangeGate, ThreadEntry, VersionAllowance } from "@/lib/studio/workbench-model";
 import { cn } from "@/lib/utils";
 
 import { actionButton, Chip, Eyebrow } from "../run/primitives";
+import {
+  AttachButton,
+  AttachmentChips,
+  DropOverlay,
+  FilesUsedList,
+  useFileDrop,
+} from "./attachments";
 
 export interface BlockScope {
   pageId: string;
@@ -37,6 +45,7 @@ export function ThreadPanel({
   canRestore,
   live,
   children,
+  filesUsed,
 }: {
   entries: ThreadEntry[];
   selectedId: string | null;
@@ -48,8 +57,15 @@ export function ThreadPanel({
   canRestore: boolean;
   live: ReactNode;
   children: ReactNode;
+  filesUsed?: ReadonlyMap<string, readonly FileUsed[]>;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lastOfRun = new Map<string, string>();
+  for (const entry of entries) {
+    const known = entries.find((other) => other.version.id === lastOfRun.get(entry.version.runId));
+    if (known === undefined || known.version.number < entry.version.number)
+      lastOfRun.set(entry.version.runId, entry.version.id);
+  }
   const count = entries.length;
   useEffect(() => {
     const node = scrollRef.current;
@@ -71,6 +87,11 @@ export function ThreadPanel({
                 onRestore={onRestore}
                 restoring={restoring === entry.version.id}
                 canRestore={canRestore}
+                files={
+                  lastOfRun.get(entry.version.runId) === entry.version.id
+                    ? (filesUsed?.get(entry.version.runId) ?? [])
+                    : []
+                }
               />
             </li>
           ))}
@@ -91,6 +112,7 @@ function VersionCard({
   onRestore,
   restoring,
   canRestore,
+  files,
 }: {
   entry: ThreadEntry;
   selected: boolean;
@@ -100,6 +122,7 @@ function VersionCard({
   onRestore: (versionId: string) => void;
   restoring: boolean;
   canRestore: boolean;
+  files: readonly FileUsed[];
 }) {
   const { version } = entry;
   const generation = entry.badges[0];
@@ -191,6 +214,7 @@ function VersionCard({
             </button>
           )}
         </div>
+        <FilesUsedList files={files} />
       </div>
     </article>
   );
@@ -208,6 +232,7 @@ export function ChangeComposer({
   onBranch,
   branching,
   inputRef,
+  attachments,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -220,10 +245,23 @@ export function ChangeComposer({
   onBranch: () => void;
   branching: boolean;
   inputRef: RefObject<HTMLTextAreaElement | null>;
+  attachments?: {
+    items: readonly AttachmentItem[];
+    add: (files: File[]) => void;
+    remove: (key: string) => void;
+    busy: boolean;
+  };
 }) {
   const id = useId();
   const reasonId = useId();
+  const rulesId = useId();
   const disabled = !gate.allowed || sending;
+  const busy = attachments?.busy === true;
+  const drop = useFileDrop(
+    attachments?.add ?? (() => undefined),
+    disabled || attachments === undefined,
+  );
+  const ready = !disabled && !busy && value.trim() !== "";
   if (gate.block === "version_cap")
     return (
       <div className="flex flex-col gap-2" role="status">
@@ -237,9 +275,10 @@ export function ChangeComposer({
   return (
     <form
       className="flex flex-col gap-2"
+      {...drop.handlers}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!disabled && value.trim() !== "") onSubmit();
+        if (ready) onSubmit();
       }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -266,53 +305,72 @@ export function ChangeComposer({
           </button>
         </span>
       )}
-      <div className="rounded-lg border border-border-strong bg-surface focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)]">
-        <textarea
-          id={id}
-          ref={inputRef}
-          value={value}
-          rows={2}
-          maxLength={STUDIO_LIMITS.changeRequestChars}
-          disabled={disabled}
-          aria-describedby={gate.reason === null ? undefined : reasonId}
-          onChange={(event) => {
-            onChange(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              if (!disabled && value.trim() !== "") onSubmit();
+      <DropOverlay active={drop.dragging}>
+        <div className="rounded-lg border border-border-strong bg-surface focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)]">
+          <textarea
+            id={id}
+            ref={inputRef}
+            value={value}
+            rows={2}
+            maxLength={STUDIO_LIMITS.changeRequestChars}
+            disabled={disabled}
+            aria-describedby={gate.reason === null ? undefined : reasonId}
+            onChange={(event) => {
+              onChange(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                if (ready) onSubmit();
+              }
+            }}
+            placeholder={
+              scope === null
+                ? "Add a pricing section, warmer copy, a dark theme…"
+                : "What should change in this block?"
             }
-          }}
-          placeholder={
-            scope === null
-              ? "Add a pricing section, warmer copy, a dark theme…"
-              : "What should change in this block?"
-          }
-          className="block w-full resize-none rounded-t-lg bg-transparent px-3 pt-2 text-sm text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
-        />
-        <div className="flex items-center justify-between gap-2 px-2 pb-2">
-          <span className="text-2xs text-text-subtle">
-            Enter to send · Shift + Enter for a new line
-          </span>
-          <button
-            type="submit"
-            aria-disabled={disabled || value.trim() === ""}
-            className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium",
-              disabled || value.trim() === ""
-                ? "cursor-not-allowed bg-surface-2 text-text-subtle"
-                : "bg-accent text-accent-fg hover:bg-accent/90",
-            )}
-          >
-            {sending ? (
-              <RefreshCw className="size-3 motion-safe:animate-spin" aria-hidden="true" />
-            ) : null}
-            Send
-            <CornerDownLeft className="size-3" aria-hidden="true" />
-          </button>
+            className="block w-full resize-none rounded-t-lg bg-transparent px-3 pt-2 text-sm text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
+          />
+          <div className="flex items-center justify-between gap-2 px-2 pb-2">
+            <span className="flex min-w-0 items-center gap-1">
+              {attachments === undefined ? null : (
+                <AttachButton
+                  compact
+                  disabled={disabled}
+                  onFiles={attachments.add}
+                  {...(attachments.items.length === 0 ? {} : { describedBy: rulesId })}
+                />
+              )}
+              <span className="truncate text-2xs text-text-subtle">
+                {busy ? ATTACHMENT_UI_COPY.waiting : "Enter to send · Shift + Enter for a new line"}
+              </span>
+            </span>
+            <button
+              type="submit"
+              aria-disabled={!ready}
+              className={cn(
+                "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium",
+                !ready
+                  ? "cursor-not-allowed bg-surface-2 text-text-subtle"
+                  : "bg-accent text-accent-fg hover:bg-accent/90",
+              )}
+            >
+              {sending ? (
+                <RefreshCw className="size-3 motion-safe:animate-spin" aria-hidden="true" />
+              ) : null}
+              Send
+              <CornerDownLeft className="size-3" aria-hidden="true" />
+            </button>
+          </div>
         </div>
-      </div>
+      </DropOverlay>
+      {attachments === undefined ? null : (
+        <AttachmentChips
+          items={attachments.items}
+          onRemove={attachments.remove}
+          rulesId={rulesId}
+        />
+      )}
       {gate.reason === null ? null : (
         <p id={reasonId} className="text-xs text-text-muted">
           {gate.reason}

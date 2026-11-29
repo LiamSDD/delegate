@@ -38,6 +38,7 @@ import { LiveBuildPanel } from "./live-build-panel";
 import { StudioNotice } from "./notice";
 import { PreviewPane, type DeviceWidth } from "./preview-pane";
 import { StudioTabPanel, StudioTabs, type TabItem } from "./tabs";
+import { useAttachments } from "./attachments";
 import { ChangeComposer, ThreadPanel, type BlockScope } from "./thread-panel";
 import { VersionStates } from "./version-states";
 
@@ -105,6 +106,7 @@ export function Workbench({
     null,
   );
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const files = useAttachments(client);
 
   const view = loaded.kind === "ready" ? loaded.view : null;
   const head = view?.head ?? null;
@@ -255,9 +257,11 @@ export function Workbench({
     void startChange({
       request: text,
       ...(scope === null ? {} : { target: { pageId: scope.pageId, blockId: scope.blockId } }),
+      ...(files.refs.length === 0 ? {} : { attachments: files.refs }),
     }).then((ok) => {
       setSending(false);
       if (!ok) return;
+      files.clear();
       setRequest("");
       setScope(null);
       setSelectMode(false);
@@ -390,6 +394,7 @@ export function Workbench({
   const gate = changeGate(view, now);
   const allowance = versionAllowance(view);
   const entries = threadEntries(view);
+  const filesUsed = new Map((view.filesUsed ?? []).map((run) => [run.runId, run.files] as const));
   const expiry = expiryLabel(view.project.expiresAt, now);
   const states = honestStates(view, selectedView, now);
   const editDisabled = gate.allowed ? null : (gate.reason ?? WORKBENCH_COPY.editsDisabledRun);
@@ -599,6 +604,7 @@ export function Workbench({
               onRestore={restore}
               restoring={restoring}
               canRestore={gate.allowed}
+              filesUsed={filesUsed}
               live={
                 <>
                   {live}
@@ -620,6 +626,7 @@ export function Workbench({
                 onBranch={branch}
                 branching={branching}
                 inputRef={composerRef}
+                attachments={files}
               />
             </ThreadPanel>
           )}
