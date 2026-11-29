@@ -138,6 +138,26 @@ describe("buildRunView", () => {
     expect(view.stepsDone).toBe(1);
   });
 
+  it("closes a step that was still running when the run was stopped", () => {
+    const events = script();
+    events.push(
+      ev(
+        "run.failed",
+        { error: { code: "cancelled", message: "cancelled by user" } },
+        { at: "2026-11-24T10:00:40.000Z" },
+      ),
+    );
+    const view = buildRunView(events);
+    if (!view.ok) throw new Error(view.error);
+    const stopped = view.steps.find((step) => step.id === "b");
+    expect(stopped?.status).toBe("stopped");
+    expect(stopped?.completedAt).toBe("2026-11-24T10:00:40.000Z");
+    expect(stopped?.durationMs).toBe(
+      Date.parse("2026-11-24T10:00:40.000Z") - Date.parse(stopped?.startedAt ?? ""),
+    );
+    expect(view.outcome?.kind).toBe("cancelled");
+  });
+
   it("builds an activity lane with coalesced messages and paired tool cards", () => {
     const view = buildRunView(script());
     if (!view.ok) throw new Error(view.error);

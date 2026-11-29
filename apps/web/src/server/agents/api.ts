@@ -1,5 +1,6 @@
 import {
   type AgentChannel,
+  type AgentReplyFormat,
   type AgentSpec,
   AgentSpecSchema,
   CustomAgentInputSchema,
@@ -51,7 +52,8 @@ import { type AgentRunSource, agentRunSettled, agentRunStarted } from "../flows/
 import { createDbLease } from "../leases";
 import { siteOrigin } from "../origin";
 import { createRunRecord, type RunContext } from "../runs";
-import { type AgentLimits, agentLimits } from "./limits";
+import { agentHistoryAccess } from "./conversation";
+import { type AgentLimits, agentLimits, type AgentRunQuota, quotaLimiter } from "./limits";
 import { agentMemoryAccess } from "./memory";
 import { type GuestSession, readGuest, SESSION_COOKIE } from "../session";
 import { readAutomation, readRunsPaused } from "../workspace-settings";
@@ -130,12 +132,28 @@ function parsed<T extends z.ZodType>(schema: T, value: unknown, what: string): z
   });
 }
 
+export function unstartableMissionIssues(spec: AgentSpec): string[] {
+  return spec.tools.flatMap((tool, index) =>
+    tool.kind === "mission" && !(RUNNABLE_MISSION_IDS as readonly string[]).includes(tool.missionId)
+      ? [
+          `spec.tools.${String(index)}.missionId: a saved agent cannot start ${tool.missionId} runs; use one of ${RUNNABLE_MISSION_IDS.join(", ")}`,
+        ]
+      : [],
+  );
+}
+
 export function parseAgentSpec(value: unknown): AgentSpec {
   const result = AgentSpecSchema.safeParse(value);
-  if (result.success) return result.data;
-  throw new AgentApiError("invalid_request", "The agent definition is not valid.", {
-    issues: issuesOf(result.error, "spec"),
-  });
+  if (!result.success)
+    throw new AgentApiError("invalid_request", "The agent definition is not valid.", {
+      issues: issuesOf(result.error, "spec"),
+    });
+  const unstartable = unstartableMissionIssues(result.data);
+  if (unstartable.length > 0)
+    throw new AgentApiError("invalid_request", "The agent definition is not valid.", {
+      issues: unstartable,
+    });
+  return result.data;
 }
 
 export async function storeCall<T>(work: () => Promise<T>): Promise<T> {
@@ -229,7 +247,37 @@ export async function createAgent(
   const request = parsed(CreateAgentRequestSchema.extend({ spec: z.unknown() }), body, "request");
   const spec = parseAgentSpec(request.spec);
   const agent = await storeCall(() => agentStore(app, session).create(spec));
+  await scheduleOnSave(agent, deps);
+  await checkOnSave(app, session, agent, deps);
   return { agent, ...(await indexSite(app, session, agent, deps)) };
+}
+
+async function scheduleOnSave(agent: CustomAgent, deps: ApiDeps): Promise<void> {
+  if (!agent.spec.triggers.some((trigger) => trigger.kind === "schedule")) return;
+  try {
+    const [{ scheduleAgentTick }, { flowDeps }] = await Promise.all([
+      import("./schedule"),
+      import("../flows/deps"),
+    ]);
+    await scheduleAgentTick(agent.id, agent.spec, deps.now?.() ?? new Date(), flowDeps(deps).queue);
+  } catch (error) {
+    console.error("scheduling the agent failed", error instanceof Error ? error.name : "");
+  }
+}
+
+async function checkOnSave(
+  app: AppDatabase,
+  session: GuestSession,
+  agent: CustomAgent,
+  deps: ApiDeps,
+): Promise<void> {
+  if (agent.spec.evals.length === 0 || deps.runner().execution !== "live") return;
+  try {
+    const { startAgentChecks } = await import("./checks");
+    await startAgentChecks(app, session, agent, deps);
+  } catch (error) {
+    console.error("starting the agent's checks failed", error instanceof Error ? error.name : "");
+  }
 }
 
 export async function updateAgent(
@@ -245,6 +293,10 @@ export async function updateAgent(
   const agent = await storeCall(() =>
     agentStore(app, session).update(current.id, spec, request.version),
   );
+  if (agent.specHash !== current.specHash) {
+    await scheduleOnSave(agent, deps);
+    await checkOnSave(app, session, agent, deps);
+  }
   return { agent, ...(await indexSite(app, session, agent, deps)) };
 }
 
@@ -261,6 +313,8 @@ export interface AgentRunOrigin {
   channel: AgentChannel;
   visitor?: string | undefined;
   source?: AgentRunSource | undefined;
+  replyFormat?: AgentReplyFormat | undefined;
+  check?: { batchId: string; index: number } | undefined;
 }
 
 export function agentRunInput(
@@ -276,6 +330,8 @@ export function agentRunInput(
     ...(request.contextId === undefined ? {} : { contextId: request.contextId }),
     channel: origin.channel,
     ...(origin.visitor === undefined ? {} : { visitor: origin.visitor }),
+    ...(origin.replyFormat === undefined ? {} : { replyFormat: origin.replyFormat }),
+    ...(origin.check === undefined ? {} : { check: origin.check }),
   });
 }
 
@@ -359,7 +415,7 @@ export async function startAgentRun(
   deps: ApiDeps,
   headers: Record<string, string> = {},
   options: {
-    quota: "session" | "trigger";
+    quota: AgentRunQuota;
     onCreated?: (ctx: RunContext) => Promise<void>;
     origin?: AgentRunOrigin;
   } = { quota: "session" },
@@ -369,7 +425,9 @@ export async function startAgentRun(
   const quota =
     options.quota === "session"
       ? deps.guestLimiter.take(session.userId)
-      : limitsOf(deps).triggers.take(session.workspaceId);
+      : quotaLimiter(limitsOf(deps), options.quota).take(
+          options.quota === "embed" ? agent.id : session.workspaceId,
+        );
   if (!quota.ok) return busy(headers, quota.retryAfterMs);
   const origin: AgentRunOrigin = options.origin ?? {
     channel: options.quota === "session" ? "chat" : "trigger",
@@ -377,21 +435,30 @@ export async function startAgentRun(
   const input = agentRunInput(agent, request, origin);
   const source: AgentRunSource =
     origin.source ?? (origin.channel === "trigger" ? "workflow" : origin.channel);
+  const quiet = origin.check !== undefined;
   const runId = await scheduleRun(
     app,
     session,
     { missionId: AGENT_MISSION_ID, input, autoApprovePlan: false },
     deps,
     options.onCreated,
-    (ctx) =>
-      agentRunSettled(app, session, { agentId: agent.id, runId: ctx.runId, origin: source }, deps),
+    quiet
+      ? undefined
+      : (ctx) =>
+          agentRunSettled(
+            app,
+            session,
+            { agentId: agent.id, runId: ctx.runId, origin: source },
+            deps,
+          ),
   );
-  agentRunStarted(
-    app,
-    session,
-    { agentId: agent.id, runId, message: input.message, origin: source },
-    deps,
-  );
+  if (!quiet)
+    agentRunStarted(
+      app,
+      session,
+      { agentId: agent.id, runId, message: input.message, origin: source },
+      deps,
+    );
   return { ok: true, runId };
 }
 
@@ -409,12 +476,13 @@ export async function runAgent(
   return startAgentRun(app, session, agent, request, deps, headers, { quota: "session", origin });
 }
 
-function siteToIndex(spec: AgentSpec): string | null {
-  if (spec.knowledge.some((source) => source.kind === "assistant")) return null;
-  const site = spec.knowledge.find((source) => source.kind === "site");
-  if (site === undefined) return null;
-  const url = normaliseCompanyUrl(site.url);
-  return url.ok ? url.url : null;
+export function sitesToIndex(spec: AgentSpec): string[] {
+  const urls = spec.knowledge.flatMap((source) => {
+    if (source.kind !== "site") return [];
+    const url = normaliseCompanyUrl(source.url);
+    return url.ok ? [url.url] : [];
+  });
+  return [...new Set(urls)];
 }
 
 async function latestSiteIndexRun(
@@ -450,8 +518,25 @@ export async function startSiteIndexRun(
   agent: CustomAgent,
   deps: ApiDeps,
 ): Promise<SiteIndex> {
-  const url = siteToIndex(agent.spec);
-  if (url === null || deps.runner().execution !== "live") return NOT_INDEXING;
+  if (deps.runner().execution !== "live") return NOT_INDEXING;
+  let result: SiteIndex = NOT_INDEXING;
+  for (const url of sitesToIndex(agent.spec)) {
+    const site = await indexOneSite(app, session, agent, url, deps);
+    result = {
+      indexRunId: result.indexRunId ?? site.indexRunId,
+      indexDeferred: result.indexDeferred || site.indexDeferred,
+    };
+  }
+  return result;
+}
+
+async function indexOneSite(
+  app: AppDatabase,
+  session: GuestSession,
+  agent: CustomAgent,
+  url: string,
+  deps: ApiDeps,
+): Promise<SiteIndex> {
   const latest = await latestSiteIndexRun(app, session, agent.id, url);
   if (latest?.status === "completed") return NOT_INDEXING;
   if (latest !== null && latest.status !== "failed")
@@ -540,8 +625,10 @@ export function customAgentDeps(
       if (!started.ok) throw new Error(await refusalMessage(started.response));
       return { runId: started.runId };
     },
+    startableMissions: RUNNABLE_MISSION_IDS,
     attachAssistant: (link) => attachAssistantToAgent(app, session, link),
     memory: agentMemoryAccess(app, session),
+    history: agentHistoryAccess(app, session),
   };
 }
 

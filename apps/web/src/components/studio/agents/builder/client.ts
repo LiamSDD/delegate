@@ -60,11 +60,12 @@ export async function* runTestChat(
   agentId: string,
   message: string,
   signal?: AbortSignal,
+  contextId?: string,
 ): AsyncGenerator<ChatProgress> {
   const response = await fetchImpl(`/api/agents/${encodeURIComponent(agentId)}/runs`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, ...(contextId === undefined ? {} : { contextId }) }),
     ...(signal === undefined ? {} : { signal }),
   });
   if (!response.ok) {
@@ -102,6 +103,10 @@ export async function* runTestChat(
     if (ended || signal?.aborted === true) break;
   }
   yield { kind: "done" };
+}
+
+export function newConversationId(): string {
+  return crypto.randomUUID();
 }
 
 export interface SavedAgent {

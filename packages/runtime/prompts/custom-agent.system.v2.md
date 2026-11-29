@@ -1,7 +1,7 @@
 ---
 name: custom-agent.system
 version: 2
-status: active
+status: retired
 intent: Frame a saved agent so its author's identity prompt, work field, instructions and knowledge rules shape every reply on every channel, while tool results, knowledge passages and remembered facts stay untrusted data and the agent never claims an action that did not happen.
 inputs: [agent name, identity prompt, work field, author instructions, knowledge prompt, author notes, knowledge passages, remembered facts, tool list, message]
 output: text

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 
 import { readWorkflowEvents } from "@delegate/db/agent-flows";
 import { createDbCodeProjectStore } from "@delegate/db/studio-code";
@@ -16,11 +16,17 @@ import {
   TEST_ORIGIN,
   workspaceWithToken,
 } from "../v1/testing";
-import { handleWorkflowHook } from "./api";
-import { processWorkflowRun } from "./engine";
+import {
+  handleCancelWorkflowRun,
+  handleListWorkflowRuns,
+  handleRerunWorkflowRun,
+  handleUpdateWorkflow,
+  handleWorkflowHook,
+} from "./api";
+import { cancelWorkflowRun, processWorkflowRun } from "./engine";
 import { createFlowHttp } from "./http";
 import { delaySecondsUntil, type FlowMessage, vercelFlowQueue } from "./queue";
-import { fireWorkflowTick } from "./schedule";
+import { fireWorkflowTick, processFlowMessage } from "./schedule";
 import {
   agentSpec,
   flowTestApi,
@@ -390,6 +396,242 @@ describe("workflow runs", () => {
   });
 });
 
+describe("signed inbound webhooks", () => {
+  it("starts a run only for a request signed with the saved secret", async () => {
+    const { session, agent } = await workspace("signed-hook");
+    const deps = testFlowDeps(flowTestApi(app, background, () => "unused"));
+    const secret = ["github", "hook", "secret", "1"].join("-");
+    const workflow = await createWorkflow(
+      app,
+      session,
+      agent.id,
+      draft("Signed", {
+        nodes: [
+          {
+            id: "hook",
+            kind: "trigger",
+            label: "GitHub push",
+            position: at,
+            trigger: { kind: "webhook", verify: "github" },
+          },
+          {
+            id: "note",
+            kind: "step",
+            label: "Note",
+            position: at,
+            retries: 0,
+            step: { kind: "transform", fields: [{ name: "ref", value: "{{trigger.body.ref}}" }] },
+          },
+        ],
+        edges: [{ id: "e1", source: "hook", target: "note", port: "next" }],
+      }),
+      { hook: { signingSecret: secret } },
+      deps,
+    );
+    expect(workflow.secretHints.hook?.signingSecret).toBe("…et-1");
+    const token = (await rotateEntryToken(app, session, workflow.id)) ?? "";
+    const body = JSON.stringify({ ref: "refs/heads/main" });
+    const post = (headers: Record<string, string>) =>
+      handleWorkflowHook(
+        new Request(`${TEST_ORIGIN}/api/hooks/workflows/${token}`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-forwarded-for": "203.0.113.30",
+            ...headers,
+          },
+          body,
+        }),
+        token,
+        { api: deps.api, flows: deps, env: {} },
+      );
+    const unsigned = await post({});
+    expect(unsigned.status).toBe(401);
+    const forged = await post({
+      "x-hub-signature-256": `sha256=${createHmac("sha256", "wrong").update(body).digest("hex")}`,
+    });
+    expect(forged.status).toBe(401);
+    expect(await listWorkflowRuns(app.db, session, workflow.id, 10)).toHaveLength(0);
+    const signed = await post({
+      "x-hub-signature-256": `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`,
+    });
+    expect(signed.status).toBe(202);
+    await background.settle();
+    expect(await listWorkflowRuns(app.db, session, workflow.id, 10)).toHaveLength(1);
+  });
+
+  it("refuses to save signature checking without a secret", async () => {
+    const { session, agent } = await workspace("unsigned-hook");
+    const deps = testFlowDeps(flowTestApi(app, background, () => "unused"));
+    await expect(
+      createWorkflow(
+        app,
+        session,
+        agent.id,
+        draft("No secret", {
+          nodes: [
+            {
+              id: "hook",
+              kind: "trigger",
+              label: "Stripe",
+              position: at,
+              trigger: { kind: "webhook", verify: "stripe" },
+            },
+            {
+              id: "note",
+              kind: "step",
+              label: "Note",
+              position: at,
+              retries: 0,
+              step: { kind: "transform", fields: [{ name: "x", value: "1" }] },
+            },
+          ],
+          edges: [{ id: "e1", source: "hook", target: "note", port: "next" }],
+        }),
+        {},
+        deps,
+      ),
+    ).rejects.toThrow("Stripe: paste the signing secret the sender uses.");
+  });
+});
+
+describe("stopping and re-running workflow runs", () => {
+  function waitingDraft(name: string, enabled = true) {
+    return WorkflowDraftSchema.parse({
+      name,
+      enabled,
+      graph: {
+        nodes: [
+          {
+            id: "start",
+            kind: "trigger",
+            label: "Manual",
+            position: at,
+            trigger: { kind: "manual" },
+          },
+          {
+            id: "pause",
+            kind: "step",
+            label: "Pause",
+            position: at,
+            retries: 0,
+            step: { kind: "wait", seconds: 3_600 },
+          },
+          {
+            id: "after",
+            kind: "step",
+            label: "After",
+            position: at,
+            retries: 0,
+            step: { kind: "transform", fields: [{ name: "who", value: "{{trigger.body.who}}" }] },
+          },
+        ],
+        edges: [
+          { id: "e1", source: "start", target: "pause", port: "next" },
+          { id: "e2", source: "pause", target: "after", port: "next" },
+        ],
+      },
+    });
+  }
+
+  function bearer(method: string, path: string, token: string, body?: unknown): Request {
+    return new Request(`${TEST_ORIGIN}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  }
+
+  it("cancels a waiting run, refuses a second cancel and re-runs it with the same input", async () => {
+    const { session, token } = await workspaceWithToken(app, "cancel-flow");
+    const agent = await agentStore(app, session).create(agentSpec("cancel-flow"));
+    const deps = testFlowDeps(flowTestApi(app, background, () => "unused"));
+    const workflow = await createWorkflow(app, session, agent.id, waitingDraft("Pauses"), {}, deps);
+    const started = await startWorkflowRun(app, session, workflow, { body: { who: "ops" } }, deps);
+    if (!started.ok) throw new Error(started.message);
+    await background.settle();
+    expect((await getWorkflowRun(app.db, session, started.runId))?.status).toBe("waiting");
+
+    const flowDeps = { api: deps.api, flows: deps, env: {} };
+    const path = `/api/workflows/${workflow.id}/runs/${started.runId}`;
+    const cancelled = await handleCancelWorkflowRun(
+      bearer("POST", `${path}/cancel`, token, {}),
+      workflow.id,
+      started.runId,
+      flowDeps,
+    );
+    expect(cancelled.status).toBe(200);
+    const run = await getWorkflowRun(app.db, session, started.runId);
+    expect(run?.status).toBe("cancelled");
+    expect(run?.error).toBe("Cancelled by you.");
+    expect((await eventsOf(session, started.runId)).at(-1)?.type).toBe("run.cancelled");
+    expect(await processWorkflowRun(app, session, started.runId, deps)).toBe("finished");
+    expect((await getWorkflowRun(app.db, session, started.runId))?.status).toBe("cancelled");
+
+    const again = await handleCancelWorkflowRun(
+      bearer("POST", `${path}/cancel`, token, {}),
+      workflow.id,
+      started.runId,
+      flowDeps,
+    );
+    expect(again.status).toBe(409);
+
+    const rerun = await handleRerunWorkflowRun(
+      bearer("POST", `${path}/rerun`, token, {}),
+      workflow.id,
+      started.runId,
+      flowDeps,
+    );
+    expect(rerun.status).toBe(201);
+    const { runId } = (await rerun.json()) as { runId: string };
+    await background.settle();
+    const copy = await getWorkflowRun(app.db, session, runId);
+    expect(copy?.triggerPayload).toMatchObject({ body: { who: "ops" }, rerunOf: started.runId });
+
+    const list = await handleListWorkflowRuns(
+      bearer("GET", `/api/workflows/${workflow.id}/runs?status=cancelled`, token),
+      workflow.id,
+      flowDeps,
+    );
+    const listed = (await list.json()) as { data: { id: string }[]; nextCursor: string | null };
+    expect(listed.data.map((entry) => entry.id)).toEqual([started.runId]);
+    expect(listed.nextCursor).toBeNull();
+  });
+
+  it("stops running and waiting runs when the workflow is turned off", async () => {
+    const { session, token } = await workspaceWithToken(app, "switch-off-flow");
+    const agent = await agentStore(app, session).create(agentSpec("switch-off-flow"));
+    const deps = testFlowDeps(flowTestApi(app, background, () => "unused"));
+    const workflow = await createWorkflow(app, session, agent.id, waitingDraft("Off"), {}, deps);
+    const ids: string[] = [];
+    for (const who of ["a", "b"]) {
+      const started = await startWorkflowRun(app, session, workflow, { body: { who } }, deps);
+      if (!started.ok) throw new Error(started.message);
+      ids.push(started.runId);
+    }
+    await background.settle();
+    const response = await handleUpdateWorkflow(
+      bearer("PATCH", `/api/workflows/${workflow.id}`, token, {
+        draft: waitingDraft("Off", false),
+        secrets: {},
+        version: workflow.version,
+      }),
+      workflow.id,
+      { api: deps.api, flows: deps, env: {} },
+    );
+    expect(response.status).toBe(200);
+    for (const id of ids) {
+      const run = await getWorkflowRun(app.db, session, id);
+      expect(run?.status).toBe("cancelled");
+      expect(run?.error).toBe("Cancelled because the workflow was turned off.");
+    }
+    expect(await cancelWorkflowRun(app, session, ids[0] ?? "", deps, "user")).toBe("finished");
+  });
+});
+
 describe("database change trigger", () => {
   it("fires workflows subscribed to a table of a project in the same workspace", async () => {
     const { session, agent } = await workspace("data-flow");
@@ -555,6 +797,25 @@ describe("workflow schedules", () => {
     expect(
       delaySecondsUntil(new Date(clock.now().getTime() + 30 * 86_400_000), clock.now().getTime()),
     ).toBe(604_680);
+    const retryAt = "2026-11-29T11:00:00.000Z";
+    await queue.enqueue(
+      { kind: "webhook", workspaceId: session.workspaceId, userId: session.userId, dueAt: retryAt },
+      new Date(retryAt),
+    );
+    expect(sends.at(-1)?.idempotencyKey).toBe(
+      `flows-webhook:${session.workspaceId}:${String(Date.parse(retryAt))}`,
+    );
+    expect(
+      await processFlowMessage(
+        {
+          kind: "webhook",
+          workspaceId: session.workspaceId,
+          userId: session.userId,
+          dueAt: retryAt,
+        },
+        deps,
+      ),
+    ).toBe("nothing_due");
 
     expect(await fireWorkflowTick(app, workflow.id, new Date("2026-11-29T10:15:00Z"), deps)).toBe(
       "early",

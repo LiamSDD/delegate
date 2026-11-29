@@ -17,34 +17,12 @@ import {
   type ModelMixEntry,
   type RunView,
 } from "@/lib/runs/run-view";
+import { runStatusLabel } from "@/lib/runs/status-label";
 import { cn } from "@/lib/utils";
 
 import { actionButton, Chip, LiveDot, type Tone, toneText } from "./primitives";
 
 type ReadyView = Extract<RunView, { ok: true }>;
-
-const STATUS: Record<ReadyView["state"]["status"], { label: string; tone: Tone }> = {
-  planning: { label: "Planning", tone: "accent" },
-  awaiting_plan_approval: { label: "Awaiting plan approval", tone: "warning" },
-  running: { label: "Running", tone: "accent" },
-  awaiting_approval: { label: "Needs approval", tone: "warning" },
-  completed: { label: "Completed", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
-};
-
-const OUTCOME_LABEL: Partial<Record<string, { label: string; tone: Tone }>> = {
-  cancelled: { label: "Stopped", tone: "neutral" },
-  budget: { label: "Budget hit", tone: "warning" },
-  policy: { label: "Policy denied", tone: "danger" },
-  capacity: { label: "No capacity", tone: "warning" },
-  site_unreachable: { label: "Site unreachable", tone: "warning" },
-  invalid_input: { label: "Input rejected", tone: "neutral" },
-  synthesis_invalid: { label: "Deliverable invalid", tone: "danger" },
-  plan_rejected: { label: "Plan rejected", tone: "neutral" },
-  unsupported: { label: "Unverified", tone: "warning" },
-  worker_lost: { label: "Worker lost", tone: "danger" },
-  runtime_unavailable: { label: "Not started", tone: "neutral" },
-};
 
 export const METRIC_GRID = "grid grid-cols-2 gap-3 @xl:grid-cols-4 @5xl:grid-cols-8";
 
@@ -145,8 +123,12 @@ export function RunTopBar({
   runId,
   actions,
   replaying = false,
+  title,
+  detail,
 }: {
   runId: string;
+  title?: string | null;
+  detail?: string | null;
   view: ReadyView;
   now: number;
   onStop: () => void;
@@ -155,9 +137,7 @@ export function RunTopBar({
   actions?: ReactNode;
   replaying?: boolean;
 }) {
-  const status =
-    (view.outcome === null ? undefined : OUTCOME_LABEL[view.outcome.kind]) ??
-    STATUS[view.state.status];
+  const status = runStatusLabel(view.state.status, view.outcome?.kind ?? null);
   const cost = costLabel(view.usage.costMicroUsd, view.providers);
   const elapsed = elapsedMs(view.createdAt, view.finishedAt, now);
   const active = view.outcome === null && !replaying;
@@ -181,7 +161,10 @@ export function RunTopBar({
             {replaying ? <Chip tone="accent">Replay</Chip> : null}
           </span>
         }
-        title={view.target ?? "unknown target"}
+        title={title ?? view.target ?? missionLabel(view.missionId)}
+        {...(detail === null || detail === undefined
+          ? {}
+          : { description: <span className="break-words">{detail}</span> })}
         actions={
           <>
             {stopError === null ? null : (
@@ -287,7 +270,9 @@ export function RunTopBar({
           >
             <span className="eyebrow">Models</span>
             {view.modelMix.length === 0 ? (
-              <span className="text-sm text-text-subtle">none yet</span>
+              <span className="text-sm text-text-subtle">
+                {view.outcome === null ? "none yet" : "none"}
+              </span>
             ) : (
               <span className="flex min-w-0 flex-wrap gap-1.5">
                 {view.modelMix.map((entry) => (

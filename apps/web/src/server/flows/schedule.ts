@@ -89,8 +89,20 @@ export async function fireWorkflowTick(
 
 export async function processFlowMessage(message: FlowMessage, deps: FlowDeps): Promise<string> {
   const app = await deps.api.app();
+  if (message.kind === "webhook") {
+    const { flushDueDeliveries } = await import("../webhooks/dispatch");
+    const flushed = await flushDueDeliveries(app, {
+      workspaceId: message.workspaceId,
+      userId: message.userId,
+    });
+    return flushed.claimed === 0 ? "nothing_due" : "flushed";
+  }
   if (message.kind === "tick") {
     const dueAt = new Date(message.dueAt);
+    if (message.target === "agent") {
+      const { fireAgentTick } = await import("../agents/schedule");
+      return fireAgentTick(app, dueAt, deps);
+    }
     return message.target === "task"
       ? fireTaskTick(app, message.id, dueAt, deps)
       : fireWorkflowTick(app, message.id, dueAt, deps);

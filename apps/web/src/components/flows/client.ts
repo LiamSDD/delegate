@@ -191,11 +191,43 @@ export const WorkflowEventViewSchema = z.object({
 });
 export type WorkflowEventView = z.infer<typeof WorkflowEventViewSchema>;
 
-export function listWorkflowRuns(workflowId: string): Promise<WorkflowRunView[]> {
+export type WorkflowRunFilter = "active" | "succeeded" | "failed" | "cancelled";
+
+export interface WorkflowRunPage {
+  runs: WorkflowRunView[];
+  nextCursor: string | null;
+}
+
+export function listWorkflowRunPage(
+  workflowId: string,
+  query: { status?: WorkflowRunFilter | undefined; before?: string | undefined } = {},
+): Promise<WorkflowRunPage> {
+  const params = new URLSearchParams();
+  if (query.status !== undefined) params.set("status", query.status);
+  if (query.before !== undefined) params.set("before", query.before);
+  const search = params.toString();
   return call(
-    z.object({ data: z.array(WorkflowRunViewSchema) }),
-    `/api/workflows/${workflowId}/runs`,
-  ).then((body) => body.data);
+    z.object({ data: z.array(WorkflowRunViewSchema), nextCursor: z.string().nullable() }),
+    `/api/workflows/${workflowId}/runs${search === "" ? "" : `?${search}`}`,
+  ).then((body) => ({ runs: body.data, nextCursor: body.nextCursor }));
+}
+
+export function listWorkflowRuns(workflowId: string): Promise<WorkflowRunView[]> {
+  return listWorkflowRunPage(workflowId).then((page) => page.runs);
+}
+
+export function cancelWorkflowRun(workflowId: string, runId: string): Promise<WorkflowRunView> {
+  return call(WorkflowRunViewSchema, `/api/workflows/${workflowId}/runs/${runId}/cancel`, {
+    method: "POST",
+    body: "{}",
+  });
+}
+
+export function rerunWorkflowRun(workflowId: string, runId: string): Promise<{ runId: string }> {
+  return call(z.object({ runId: z.uuid() }), `/api/workflows/${workflowId}/runs/${runId}/rerun`, {
+    method: "POST",
+    body: "{}",
+  });
 }
 
 export function readWorkflowRun(

@@ -5,6 +5,7 @@ import { CompareMessage, CompareView } from "@/components/run/compare-view";
 import { RETENTION_NOTE } from "@/lib/retention";
 import { compareRuns } from "@/lib/runs/compare";
 import { currentGuest } from "@/server/page-session";
+import { nameRun } from "@/server/run-names";
 import { getRunRecord, readAllEvents } from "@/server/runs";
 
 export const metadata: Metadata = { title: "Compare runs" };
@@ -59,10 +60,14 @@ export default async function ComparePage({ searchParams }: PageProps<"/runs/com
         <span className="break-words">{comparison.error}</span>
       </CompareMessage>
     );
+  const [nameA, nameB] = await Promise.all([
+    nameRun(guest.app, guest.session, a),
+    nameRun(guest.app, guest.session, b),
+  ]);
   return (
     <CompareView
-      a={comparison.a}
-      b={comparison.b}
+      a={{ ...comparison.a, target: nameA.title ?? comparison.a.target }}
+      b={{ ...comparison.b, target: nameB.title ?? comparison.b.target }}
       claims={comparison.claims}
       sameMission={comparison.sameMission}
     />

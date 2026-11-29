@@ -8,12 +8,10 @@ Delegate works with GoHighLevel (HighLevel) in three ways. Pick the one that mat
 | A workflow step that sends a contact's message to a saved Delegate agent and waits for the reply | Marketplace custom workflow action | Off by default (`INTEROP.gohighlevel`) until its red-team area and a live check pass |
 | A HighLevel workflow that starts when a Delegate run finishes | Delegate webhook to a HighLevel Inbound Webhook trigger | Works today |
 
-Screenshots in this guide are marked *to capture on the live site*; they are added after the live check.
-
 ## 1. MCP in a HighLevel AI Agent
 
 1. In Delegate, open **Settings, Connections** and create an API token. It starts with `dlg_`.
-2. In HighLevel, open the AI Agent, then **Tools, MCP, Add server**. *(Screenshot: to capture on the live site.)*
+2. In HighLevel, open the AI Agent, then **Tools, MCP, Add server**.
 3. Fill in:
 
 | Field | Value |
@@ -33,8 +31,8 @@ The action sends a contact's message to one saved Delegate agent and answers at 
 
 HighLevel signs nothing on custom actions; its docs only let the action send headers you configure. Delegate therefore authenticates the action with the saved agent's **webhook trigger token** (`dlgtr_…`), which can start runs of that one agent and nothing else, and which you can rotate at any time.
 
-1. In Delegate, open the agent in the builder, add the **Webhook** trigger and copy its token. *(Screenshot: to capture on the live site.)*
-2. In the HighLevel developer portal, create a private Marketplace app for your agency, then **Workflow Actions, Create**. *(Screenshot: to capture on the live site.)*
+1. In Delegate, open the agent in the builder, add the **Webhook** trigger and copy its token.
+2. In the HighLevel developer portal, create a private Marketplace app for your agency, then **Workflow Actions, Create**.
 3. Under **Action Execution, API**, fill in:
 
 | Field | Value |
@@ -83,7 +81,7 @@ A failed run sends `"status": "failed"`, `"reply": null` and an `error` message.
 
 ## 3. Start a HighLevel workflow when a Delegate run finishes
 
-1. In HighLevel, create a workflow with the **Inbound Webhook** trigger and copy its URL. *(Screenshot: to capture on the live site.)*
+1. In HighLevel, create a workflow with the **Inbound Webhook** trigger and copy its URL.
 2. In Delegate, open **Settings, Webhooks**, add an endpoint with that URL and choose `run.completed` (and `run.failed` if you want failures too).
 3. Each delivery is JSON with the run's id, mission, status, summary and `url`, signed with `Delegate-Signature` (and Standard Webhooks headers once they are switched on). HighLevel's Inbound Webhook does not verify signatures; map the fields you need in the trigger.
 

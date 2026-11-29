@@ -110,6 +110,7 @@ const nextConfig: NextConfig = {
       "../../docs/*.md",
       "../../docs/adr/*.md",
       "../../docs/guides/*.md",
+      "../../docs/integrations/*.md",
       "../../packages/db/README.md",
       "../../packages/evals/datasets/README.md",
       "../../packages/evals/results/redteam.json",

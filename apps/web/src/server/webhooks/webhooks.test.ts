@@ -635,6 +635,10 @@ describe("webhook deliveries", { timeout: 40_000 }, () => {
     expect(Date.parse(delivery?.nextAttemptAt ?? "") - hooks.clock.now.getTime()).toBe(
       WEBHOOK_RETRY_DELAYS_MS[0],
     );
+    expect(hooks.retries).toContainEqual({
+      workspaceId: session.workspaceId,
+      at: new Date(delivery?.nextAttemptAt ?? ""),
+    });
 
     expect(await flushDueDeliveries(app, scope)).toMatchObject({ claimed: 0 });
     const deliveryId = delivery?.id ?? "";

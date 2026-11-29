@@ -193,14 +193,14 @@ describe("the Studio kill switch", () => {
 });
 
 describe("INTEROP", () => {
-  it("ships every interop flag whose red-team area passed on the merged tree; GoHighLevel stays off", () => {
+  it("keeps agent triggers, A2A and MCP OAuth off until their live checks are recorded; GoHighLevel stays off", () => {
     expect(INTEROP).toEqual({
       agentBuilder: true,
-      agentTriggers: true,
+      agentTriggers: false,
       mcp2026: true,
       mcpTasks: true,
-      mcpOAuth: true,
-      a2a: true,
+      mcpOAuth: false,
+      a2a: false,
       openapiLegacy: true,
       standardWebhooks: true,
       exports: true,

@@ -3,9 +3,10 @@ import { AUTOPILOT_MISSION_ID, type RunStatus } from "@delegate/runtime";
 import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { runTarget } from "@/lib/runs/target";
+import { runName } from "@/lib/runs/target";
 
 import type { AppDatabase } from "../db";
+import { loadRunNames } from "../run-names";
 import { type Execution, STALE_AFTER_MS } from "../runs";
 import type { GuestSession } from "../session";
 
@@ -52,6 +53,7 @@ function isActive(status: RunStatus): boolean {
 
 async function snapshots(
   tx: TenantTx,
+  workspaceId: string,
   where: SQL | undefined,
   now: Date,
   limit: number,
@@ -95,6 +97,11 @@ async function snapshots(
     .where(where)
     .orderBy(desc(runs.createdAt), asc(runs.id))
     .limit(limit);
+  const lookup = await loadRunNames(
+    tx,
+    workspaceId,
+    rows.map((row) => row.input),
+  );
   return rows.map((row) => {
     const input = inputRecord.safeParse(row.input);
     const totals = runTotalsSchema.safeParse(row.totals);
@@ -102,7 +109,7 @@ async function snapshots(
     return {
       id: row.id,
       mission: row.mission,
-      target: input.success ? runTarget(input.data) : null,
+      target: input.success ? runName(row.mission, input.data, lookup).title : null,
       execution: input.success && input.data.execution === "simulated" ? "simulated" : "live",
       status: row.status,
       createdAt: row.createdAt,
@@ -132,6 +139,7 @@ export async function listActiveRuns(
     const inWorkspace = eq(runs.workspaceId, session.workspaceId);
     const active = await snapshots(
       tx,
+      session.workspaceId,
       and(inWorkspace, sql`${runs.status} not in ('completed', 'failed')`),
       now,
       ACTIVE_RUNS_LIMIT + 1,
@@ -143,6 +151,7 @@ export async function listActiveRuns(
         ? []
         : await snapshots(
             tx,
+            session.workspaceId,
             and(
               inWorkspace,
               inArray(

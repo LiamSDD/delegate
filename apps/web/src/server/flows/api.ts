@@ -14,6 +14,7 @@ import {
   type FormField,
   SecretInputSchema,
   type TriggerConfig,
+  triggerOf,
   WorkflowDraftSchema,
 } from "@/lib/flows/graph";
 import { TaskSpecSchema } from "@/lib/flows/task";
@@ -32,6 +33,7 @@ import {
 import { readAgent } from "../agents/api";
 import { authenticateBearer, hasBearer } from "../api-tokens";
 import type { AppDatabase } from "../db";
+import type { SecretBox } from "../secrets";
 import { siteOrigin } from "../origin";
 import {
   createRateLimiter,
@@ -41,6 +43,8 @@ import {
   SESSION_COOKIE,
 } from "../session";
 import { type FlowDeps, flowDeps } from "./deps";
+import { cancelActiveWorkflowRuns, cancelWorkflowRun } from "./engine";
+import { verifyInboundSignature } from "./signature";
 import {
   archiveTask,
   createTask,
@@ -57,11 +61,14 @@ import {
   archiveWorkflow,
   createWorkflow,
   listWorkflows,
+  openSigningSecret,
   readWorkflow,
+  readWorkflowRow,
   rotateEntryToken,
   updateWorkflow,
   type Workflow,
   WorkflowInputError,
+  workflowOf,
 } from "./workflows";
 
 export const FLOW_BODY_MAX_BYTES = 256 * 1024;
@@ -86,6 +93,7 @@ class FlowApiError extends Error {
       | "version_conflict"
       | "agent_limit"
       | "rate_limited"
+      | "run_finished"
       | "forbidden",
     message: string,
     readonly issues?: string[],
@@ -432,6 +440,14 @@ export function handleUpdateWorkflow(request: Request, workflowId: string, deps:
       caller.flows,
     );
     if (workflow === null) throw notFound("workflow");
+    if (current.enabled && !workflow.enabled)
+      await cancelActiveWorkflowRuns(
+        caller.app,
+        caller.session,
+        workflowId,
+        caller.flows,
+        "disabled",
+      );
     return json(workflowResource(workflow, caller.origin));
   });
 }
@@ -441,6 +457,13 @@ export function handleArchiveWorkflow(request: Request, workflowId: string, deps
     await ownWorkflow(caller, workflowId);
     if (!(await archiveWorkflow(caller.app, caller.session, workflowId)))
       throw notFound("workflow");
+    await cancelActiveWorkflowRuns(
+      caller.app,
+      caller.session,
+      workflowId,
+      caller.flows,
+      "archived",
+    );
     return new Response(null, { status: 204, headers: NO_STORE });
   });
 }
@@ -505,11 +528,117 @@ function runResource(run: NonNullable<Awaited<ReturnType<typeof getWorkflowRun>>
   };
 }
 
+export const WORKFLOW_RUN_PAGE = 20;
+
+const RUN_STATUS_FILTERS = {
+  active: ["queued", "running", "waiting"],
+  succeeded: ["succeeded"],
+  failed: ["failed"],
+  cancelled: ["cancelled"],
+} as const;
+
+const RunListQuerySchema = z.object({
+  status: z.enum(["active", "succeeded", "failed", "cancelled"]).optional().catch(undefined),
+  before: z
+    .string()
+    .regex(/^[^_]{1,40}_[0-9a-f-]{36}$/)
+    .optional()
+    .catch(undefined),
+});
+
+function runCursorOf(run: { createdAt: Date; id: string }): string {
+  return `${run.createdAt.toISOString()}_${run.id}`;
+}
+
+function cursorOf(value: string | undefined): { createdAt: Date; id: string } | undefined {
+  if (value === undefined) return undefined;
+  const [at, id] = value.split("_");
+  const parsed = z.object({ at: z.iso.datetime({ offset: true }), id: z.uuid() }).safeParse({
+    at,
+    id,
+  });
+  return parsed.success ? { createdAt: new Date(parsed.data.at), id: parsed.data.id } : undefined;
+}
+
 export function handleListWorkflowRuns(request: Request, workflowId: string, deps: FlowApiDeps) {
   return guarded(request, deps, "read", async (caller) => {
     await ownWorkflow(caller, workflowId);
-    const runs = await listWorkflowRuns(caller.app.db, caller.session, workflowId, 30);
-    return json({ data: runs.map(runResource) });
+    const params = new URL(request.url).searchParams;
+    const query = RunListQuerySchema.parse({
+      status: params.get("status") ?? undefined,
+      before: params.get("before") ?? undefined,
+    });
+    const before = cursorOf(query.before);
+    const rows = await listWorkflowRuns(
+      caller.app.db,
+      caller.session,
+      workflowId,
+      WORKFLOW_RUN_PAGE + 1,
+      {
+        ...(query.status === undefined ? {} : { statuses: RUN_STATUS_FILTERS[query.status] }),
+        ...(before === undefined ? {} : { before }),
+      },
+    );
+    const page = rows.slice(0, WORKFLOW_RUN_PAGE);
+    const last = page.at(-1);
+    return json({
+      data: page.map(runResource),
+      nextCursor: rows.length > WORKFLOW_RUN_PAGE && last !== undefined ? runCursorOf(last) : null,
+    });
+  });
+}
+
+export function handleCancelWorkflowRun(
+  request: Request,
+  workflowId: string,
+  runId: string,
+  deps: FlowApiDeps,
+) {
+  return guarded(request, deps, "write", async (caller) => {
+    await ownWorkflow(caller, workflowId);
+    const run = await getWorkflowRun(caller.app.db, caller.session, runId);
+    if (run?.workflowId !== workflowId) throw notFound("run");
+    const outcome = await cancelWorkflowRun(
+      caller.app,
+      caller.session,
+      runId,
+      caller.flows,
+      "user",
+    );
+    if (outcome === "missing") throw notFound("run");
+    if (outcome === "finished")
+      throw new FlowApiError(409, "run_finished", "This run has already finished.");
+    const updated = await getWorkflowRun(caller.app.db, caller.session, runId);
+    if (updated === null) throw notFound("run");
+    return json(runResource(updated));
+  });
+}
+
+const RERUN_DROPPED_KEYS = new Set(["kind", "rerunOf"]);
+
+export function handleRerunWorkflowRun(
+  request: Request,
+  workflowId: string,
+  runId: string,
+  deps: FlowApiDeps,
+) {
+  return guarded(request, deps, "write", async (caller) => {
+    const workflow = await ownWorkflow(caller, workflowId);
+    const run = await getWorkflowRun(caller.app.db, caller.session, runId);
+    if (run?.workflowId !== workflowId) throw notFound("run");
+    const payload = Object.fromEntries(
+      Object.entries(run.triggerPayload).filter(([key]) => !RERUN_DROPPED_KEYS.has(key)),
+    );
+    const started = await startWorkflowRun(
+      caller.app,
+      caller.session,
+      workflow,
+      { ...payload, rerunOf: run.id },
+      caller.flows,
+      { allowDisabled: true },
+    );
+    if (!started.ok) throw new FlowApiError(429, "rate_limited", started.message);
+    return json({ runId: started.runId }, 201);
   });
 }
 
@@ -545,16 +674,27 @@ interface EntryTarget {
   app: AppDatabase;
   session: GuestSession;
   workflow: Workflow;
+  signingSecret: () => string | null;
 }
 
-export async function resolveEntry(app: AppDatabase, token: string): Promise<EntryTarget | null> {
+export async function resolveEntry(
+  app: AppDatabase,
+  token: string,
+  box: () => SecretBox | null = () => null,
+): Promise<EntryTarget | null> {
   if (!isWellFormedWorkflowEntryToken(token)) return null;
   const identity = await resolveWorkflowEntry(app.db, token);
   if (identity === null) return null;
   const session = { userId: identity.userId, workspaceId: identity.workspaceId };
-  const workflow = await readWorkflow(app, session, identity.workflowId);
-  if (workflow?.enabled !== true) return null;
-  return { app, session, workflow };
+  const row = await readWorkflowRow(app, session, identity.workflowId);
+  const workflow = row === null ? null : workflowOf(row);
+  if (row === null || workflow?.enabled !== true) return null;
+  return {
+    app,
+    session,
+    workflow,
+    signingSecret: () => openSigningSecret(row, triggerOf(workflow.graph).id, box()),
+  };
 }
 
 async function entryRequest(
@@ -562,7 +702,7 @@ async function entryRequest(
   token: string,
   deps: FlowApiDeps,
   kind: "webhook" | "form",
-  payload: (request: Request, workflow: Workflow) => Promise<Record<string, unknown> | Response>,
+  payload: (request: Request, target: EntryTarget) => Promise<Record<string, unknown> | Response>,
 ): Promise<Response> {
   if (!isFlowsEnabled(deps.env ?? process.env)) return entryNotFound();
   const hit = entryLimiter(deps).take(clientIp(request));
@@ -577,9 +717,9 @@ async function entryRequest(
     );
   try {
     const app = await deps.api.app();
-    const target = await resolveEntry(app, token);
+    const target = await resolveEntry(app, token, () => flowsOf(deps).secrets());
     if (target?.workflow.trigger.kind !== kind) return entryNotFound();
-    const data = await payload(request, target.workflow);
+    const data = await payload(request, target);
     if (data instanceof Response) return data;
     const started = await startWorkflowRun(
       target.app,
@@ -609,9 +749,20 @@ export function handleWorkflowHook(
   token: string,
   deps: FlowApiDeps,
 ): Promise<Response> {
-  return entryRequest(request, token, deps, "webhook", async () => {
+  return entryRequest(request, token, deps, "webhook", async (_request, target) => {
     const text = await cappedText(request);
     if (text instanceof Response) return text;
+    if (target.workflow.trigger.kind === "webhook") {
+      const scheme = target.workflow.trigger.verify ?? "none";
+      const check = verifyInboundSignature({
+        scheme,
+        secret: scheme === "none" ? null : target.signingSecret(),
+        body: text,
+        headers: request.headers,
+        nowSeconds: Math.floor((deps.api.now?.() ?? new Date()).getTime() / 1000),
+      });
+      if (!check.ok) return apiError(401, "unauthorized", check.reason);
+    }
     const type = (request.headers.get("content-type") ?? "").toLowerCase();
     let parsedBody: unknown = text;
     if (type.startsWith("application/json") && text.trim() !== "") {
@@ -652,7 +803,7 @@ export function handleFormSubmit(
   token: string,
   deps: FlowApiDeps,
 ): Promise<Response> {
-  return entryRequest(request, token, deps, "form", async (incoming, workflow) => {
+  return entryRequest(request, token, deps, "form", async (incoming, { workflow }) => {
     if (workflow.trigger.kind !== "form") return entryNotFound();
     const type = (incoming.headers.get("content-type") ?? "").toLowerCase();
     let raw: Record<string, unknown>;

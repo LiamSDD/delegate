@@ -1,11 +1,13 @@
 import {
   artifacts,
+  createDbAssistantStore,
   createDbKnowledgeStore,
   runs,
   type TenantScope,
   withTenant,
 } from "@delegate/db";
 import {
+  type AssistantRecord,
   type AssistantStore,
   createMemoryAssistantStore,
   createMemoryKnowledgeStore,
@@ -189,9 +191,8 @@ export async function listAssistants(
   });
 }
 
-export async function ensureLoaded(stores: AssistantStores, view: AssistantView): Promise<void> {
-  if ((await stores.assistants.get(view.assistant.id)) !== null) return;
-  await stores.assistants.save({
+function recordOf(view: AssistantView): AssistantRecord {
+  return {
     id: view.assistant.id,
     runId: view.runId,
     name: view.assistant.name,
@@ -199,5 +200,39 @@ export async function ensureLoaded(stores: AssistantStores, view: AssistantView)
     config: view.assistant,
     ...(view.evals === null ? {} : { evals: view.evals }),
     ...(view.gaps === null ? {} : { gaps: view.gaps }),
-  });
+  };
+}
+
+export async function ensureLoaded(stores: AssistantStores, view: AssistantView): Promise<void> {
+  if ((await stores.assistants.get(view.assistant.id)) !== null) return;
+  await stores.assistants.save(recordOf(view));
+}
+
+export function workspaceAssistants(
+  app: () => Promise<AppDatabase>,
+  scope: TenantScope,
+  cache: AssistantStore = assistantStores().assistants,
+): AssistantStore {
+  const store = () => app().then((database) => createDbAssistantStore(database.db, scope));
+  return {
+    save: async (record) => {
+      await (await store()).save(record);
+      await cache.save(record).catch(() => undefined);
+    },
+    get: async (id) => {
+      const stored = await (await store()).get(id);
+      if (stored !== null) return stored;
+      const database = await app();
+      const view = await findAssistant(database, scope.userId, id);
+      if (view?.workspaceId !== scope.workspaceId) return null;
+      const record = recordOf(view);
+      await (await store()).save(record).catch((error: unknown) => {
+        console.error(
+          "saving the assistant record failed",
+          error instanceof Error ? error.name : "",
+        );
+      });
+      return record;
+    },
+  };
 }

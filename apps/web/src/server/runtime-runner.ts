@@ -4,6 +4,7 @@ import path from "node:path";
 import modelsConfig from "@config/models.json";
 import { type AgentModelChoice, AgentModelChoiceSchema } from "@delegate/runtime";
 import {
+  type AssistantStore,
   type KnowledgeStore,
   parsePromptFile,
   type Playbook,
@@ -69,6 +70,7 @@ export interface RuntimeRunnerOptions {
   env: Record<string, string | undefined>;
   playbooks?: (scope: { workspaceId: string; userId: string }) => PlaybookStore;
   knowledge?: (scope: { workspaceId: string; userId: string }) => KnowledgeStore;
+  assistants?: (scope: { workspaceId: string; userId: string }) => AssistantStore;
   runMission?: (options: RunMissionOptions) => Promise<RunMissionResult>;
   resumeMission?: (options: ResumeMissionOptions) => Promise<ResumeMissionResult>;
   loadPrompts?: () => RuntimePrompts;
@@ -239,6 +241,9 @@ export function createRuntimeRunner(options: RuntimeRunnerOptions): MissionRunne
       ...(scope === undefined || options.knowledge === undefined
         ? {}
         : { knowledge: options.knowledge(scope) }),
+      ...(scope === undefined || options.assistants === undefined
+        ? {}
+        : { assistants: options.assistants(scope) }),
       ...(connections === undefined ? {} : { connections }),
       ...(studio === undefined ? {} : { studio }),
       ...(awaitStudioShipApproval === undefined ? {} : { awaitStudioShipApproval }),

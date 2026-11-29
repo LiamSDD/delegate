@@ -1,4 +1,9 @@
-import { AGENT_REPLY_KIND, AgentReplySchema, UsageSchema } from "@delegate/runtime";
+import {
+  AGENT_REPLY_KIND,
+  type AgentReplyFormat,
+  AgentReplySchema,
+  UsageSchema,
+} from "@delegate/runtime";
 import { z } from "zod";
 
 import type { ApiDeps } from "../api";
@@ -24,6 +29,7 @@ export async function startFlowAgentRun(
   message: string,
   deps: ApiDeps,
   origin: AgentRunSource,
+  conversation: { contextId?: string; replyFormat?: AgentReplyFormat } = {},
 ): Promise<{ ok: true; runId: string } | { ok: false; error: string }> {
   const agent = await agentStore(app, session).get(agentId);
   if (agent?.workspaceId !== session.workspaceId)
@@ -34,10 +40,16 @@ export async function startFlowAgentRun(
     app,
     session,
     agent,
-    { message: trimmed.slice(0, 8000) },
+    {
+      message: trimmed.slice(0, 8000),
+      ...(conversation.contextId === undefined ? {} : { contextId: conversation.contextId }),
+    },
     deps,
     {},
-    { quota: "trigger", origin: { channel: "trigger", source: origin } },
+    {
+      quota: "trigger",
+      origin: { channel: "trigger", source: origin, replyFormat: conversation.replyFormat },
+    },
   );
   if (started.ok) return { ok: true, runId: started.runId };
   const body = ErrorBody.safeParse(await started.response.json().catch(() => null));

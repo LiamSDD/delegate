@@ -333,6 +333,38 @@ describe("custom-agent mission", () => {
     expect(workerRequests[0]?.tools?.map((tool) => tool.name)).toEqual(["mcp__crm__find_contact"]);
   });
 
+  it("never offers write tools or touches memory during a check run", async () => {
+    const connectors = await workspaceConnectors([]);
+    const agent = spec({
+      tools: [crmRef(["find_contact", "add_note"]), { kind: "mission", missionId: "custom-goal" }],
+      memory: { enabled: true, perVisitor: true, global: true, retentionDays: 30 },
+    });
+    let recalled = false;
+    const { workerRequests, events } = await setup({
+      agent,
+      connectors,
+      agentInput: {
+        ...input(agent),
+        check: { batchId: "5b1f0f7e-9a0c-4c8e-8d3b-2a1e4f6c7d8e", index: 0 },
+      },
+      deps: {
+        memory: {
+          recall: () => {
+            recalled = true;
+            return Promise.resolve([]);
+          },
+          remember: () => Promise.resolve(0),
+        },
+      },
+      worker: [reply("Dana Ruiz.")],
+    });
+    expect(workerRequests[0]?.tools?.map((tool) => tool.name)).toEqual(["mcp__crm__find_contact"]);
+    expect(recalled).toBe(false);
+    expect(
+      events.some((event) => event.type === "agent.message" && event.agentId === "memory"),
+    ).toBe(false);
+  });
+
   it("refuses an agent whose connector is gone", async () => {
     const agent = spec({ tools: [crmRef(["find_contact"])] });
     const { status, events, provider } = await setup({
@@ -431,6 +463,21 @@ describe("custom-agent mission", () => {
     expect(events.map((event) => event.type)).toContain("approval.requested");
   });
 
+  it("never offers a mission tool the host cannot start", async () => {
+    const agent = spec({
+      tools: [
+        { kind: "mission", missionId: "studio" },
+        { kind: "mission", missionId: "company-xray" },
+      ],
+    });
+    const { workerRequests } = await setup({
+      agent,
+      deps: { startableMissions: ["company-xray"] },
+      worker: [reply("Ready.")],
+    });
+    expect(workerRequests[0]?.tools?.map((tool) => tool.name)).toEqual(["start_company_xray"]);
+  });
+
   it("gives every child mission a tool schema the model providers can read", () => {
     for (const missionId of CHILD_MISSION_IDS) {
       const agent = spec({ tools: [{ kind: "mission", missionId }] });
@@ -463,5 +510,77 @@ describe("custom-agent mission", () => {
     expect(events.find((event) => event.type === "run.failed")?.payload).toMatchObject({
       error: { code: "empty_reply" },
     });
+  });
+
+  it("continues the conversation: turn 2 sees turn 1 as earlier messages", async () => {
+    const agent = spec();
+    const queries: unknown[] = [];
+    const { status, events, workerRequests } = await setup({
+      agent,
+      agentInput: { ...input(agent, "And what is her phone number?"), contextId: "conv-1" },
+      deps: {
+        history: (query) => {
+          queries.push(query);
+          return Promise.resolve([
+            {
+              runId: "11111111-1111-4111-8111-111111111111",
+              message: "Who is our contact at Acme?",
+              reply: "Your Acme contact is Dana Ruiz.",
+            },
+          ]);
+        },
+      },
+      worker: [reply("I do not have Dana Ruiz's phone number.")],
+    });
+    expect(status).toBe("completed");
+    expect(queries).toEqual([
+      expect.objectContaining({ agentId: AGENT_ID, contextId: "conv-1", channel: "chat" }),
+    ]);
+    const messages = workerRequests[0]?.messages ?? [];
+    expect(messages.map((message) => message.role)).toEqual(["user", "assistant", "user"]);
+    expect(messages[0]?.content).toBe("Who is our contact at Acme?");
+    expect(messages[1]?.content).toBe("Your Acme contact is Dana Ruiz.");
+    expect(JSON.stringify(messages[2])).toContain("And what is her phone number?");
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "agent.message",
+        agentId: "conversation",
+        payload: { text: "Continued the conversation with 1 earlier turn." },
+      }),
+    );
+  });
+
+  it("asks for no history without a conversation id", async () => {
+    let asked = false;
+    const { workerRequests } = await setup({
+      agent: spec(),
+      deps: {
+        history: () => {
+          asked = true;
+          return Promise.resolve([]);
+        },
+      },
+      worker: [reply("Dana Ruiz.")],
+    });
+    expect(asked).toBe(false);
+    expect(workerRequests[0]?.messages).toHaveLength(1);
+  });
+
+  it("keeps a structured task reply intact for an agent with knowledge", async () => {
+    const agent = spec({
+      knowledge: [{ kind: "text", title: "Prices", body: "A croissant costs 2.50 EUR." }],
+    });
+    const json = '{\n  "items": 3,\n  "total_eur": 7.5\n}';
+    const { status, events } = await setup({
+      agent,
+      agentInput: {
+        ...input(agent, "Three croissants at 2.50 EUR. Reply with one JSON object."),
+        replyFormat: "json",
+      },
+      worker: [reply(json)],
+    });
+    expect(status).toBe("completed");
+    const artifact = events.find((event) => event.type === "artifact.created");
+    expect(artifact?.payload).toMatchObject({ content: { text: json } });
   });
 });

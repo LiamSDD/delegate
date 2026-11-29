@@ -9,6 +9,7 @@ import {
   UpdatedAgentSchema,
 } from "@delegate/sdk/contract";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { INTEROP } from "@/flags";
 
@@ -199,6 +200,32 @@ describe("agents API", () => {
     expect(envelope.error.issues?.some((issue) => issue.startsWith("spec.tools.0"))).toBe(true);
   });
 
+  it("refuses a mission tool a saved agent cannot start, with its issue", async () => {
+    const { token } = await workspaceWithToken(app);
+    for (const missionId of ["studio", "studio-code", "ship-a-pr"] as const) {
+      const refused = await send("POST", "/agents", {
+        token,
+        body: {
+          spec: spec(`starts-${missionId}`, { tools: [{ kind: "mission", missionId }] }),
+        },
+      });
+      expect(refused.status).toBe(400);
+      const envelope = ErrorEnvelopeSchema.parse(await refused.json());
+      expect(envelope.error.issues).toEqual([
+        expect.stringContaining(`spec.tools.0.missionId: a saved agent cannot start ${missionId}`),
+      ]);
+    }
+    const allowed = await send("POST", "/agents", {
+      token,
+      body: {
+        spec: spec("starts-xray", {
+          tools: [{ kind: "mission", missionId: "company-xray" }],
+        }),
+      },
+    });
+    expect(allowed.status).toBe(201);
+  });
+
   it("archives with 204, then the agent is gone", async () => {
     const { token } = await workspaceWithToken(app);
     const agent = await created(token, "short-lived");
@@ -240,6 +267,39 @@ describe("agents API", () => {
     );
     expect(read.spec.knowledge).toContainEqual({ kind: "assistant", assistantId });
     expect(read.version).toBe(agent.version + 1);
+  });
+
+  it("indexes every website of an agent, not only the first", async () => {
+    const seen: MissionRunArgs[] = [];
+    const using = v1({
+      api: { runner: () => ({ execution: "live", run: capturingRunner(seen) }) },
+    });
+    const { token } = await workspaceWithToken(app);
+    const response = await send(
+      "POST",
+      "/agents",
+      {
+        token,
+        body: {
+          spec: spec("two-sites", {
+            knowledge: [
+              { kind: "site", url: "https://acme.example" },
+              { kind: "site", url: "https://help.acme.example/faq" },
+            ],
+          }),
+        },
+      },
+      using,
+    );
+    expect(response.status).toBe(201);
+    const agent = CreatedAgentSchema.parse(await response.json());
+    await background.settle();
+    const indexed = seen
+      .filter((args) => args.missionId === "build-agent")
+      .map((args) => z.object({ url: z.string() }).parse(args.input).url)
+      .sort();
+    expect(indexed).toEqual(["https://acme.example/", "https://help.acme.example/"]);
+    expect(agent.indexRunId).not.toBeNull();
   });
 
   it("an update that adds a website starts the Build-an-Agent run that indexes it, once", async () => {

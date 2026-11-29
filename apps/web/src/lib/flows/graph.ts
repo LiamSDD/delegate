@@ -37,10 +37,23 @@ export const FormFieldSchema = z.strictObject({
 });
 export type FormField = z.infer<typeof FormFieldSchema>;
 
+export const WEBHOOK_VERIFY_SCHEMES = ["none", "standard", "github", "stripe"] as const;
+export type WebhookVerifyScheme = (typeof WEBHOOK_VERIFY_SCHEMES)[number];
+
+export const WEBHOOK_VERIFY_LABELS: Record<WebhookVerifyScheme, string> = {
+  none: "No signature check (the secret address is the only key)",
+  standard: "Standard Webhooks (webhook-signature)",
+  github: "GitHub (X-Hub-Signature-256)",
+  stripe: "Stripe (Stripe-Signature)",
+};
+
 export const TriggerConfigSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("manual") }),
   z.strictObject({ kind: z.literal("schedule"), schedule: FlowScheduleSchema }),
-  z.strictObject({ kind: z.literal("webhook") }),
+  z.strictObject({
+    kind: z.literal("webhook"),
+    verify: z.enum(WEBHOOK_VERIFY_SCHEMES).optional(),
+  }),
   z.strictObject({
     kind: z.literal("form"),
     title: z.string().trim().min(1).max(120),
@@ -299,13 +312,18 @@ export const SecretInputSchema = z.record(
   z.strictObject({
     url: z.string().trim().min(1).max(2048).optional(),
     headers: z.record(z.string().regex(HEADER_NAME), z.string().min(1).max(4000)).optional(),
+    signingSecret: z.string().trim().min(8).max(500).optional(),
   }),
 );
 export type SecretInput = z.infer<typeof SecretInputSchema>;
 
 export const SecretHintsSchema = z.record(
   z.string(),
-  z.strictObject({ url: z.string().max(120).optional(), headers: z.array(z.string()).optional() }),
+  z.strictObject({
+    url: z.string().max(120).optional(),
+    headers: z.array(z.string()).optional(),
+    signingSecret: z.string().max(40).optional(),
+  }),
 );
 export type SecretHints = z.infer<typeof SecretHintsSchema>;
 

@@ -20,7 +20,7 @@ A workflow belongs to an agent and is drawn on a canvas: one trigger, then steps
 | --- | --- |
 | Manual | You press Run (or call `POST /api/workflows/{id}/runs`). |
 | Schedule | A daily time in a time zone, hourly at a minute, or every N minutes (5 or more). |
-| Webhook | Something POSTs to the workflow's signed address. The address carries a secret token, stored only as a hash and shown once; creating a new one turns the old one off. |
+| Webhook | Something POSTs to the workflow's signed address. The address carries a secret token, stored only as a hash and shown once; creating a new one turns the old one off. You can also require the sender's signature (Standard Webhooks, GitHub `X-Hub-Signature-256` or Stripe `Stripe-Signature`): the shared secret is sealed like other workflow secrets, and a missing, wrong or older-than-5-minutes signature is refused with 401 before any run starts. |
 | Form submission | Someone submits the hosted form at its public link (same token rules as the webhook). |
 | Incoming message | The agent receives a message from chat, the API or MCP, or its own webhook. |
 | Delegate event | An agent run finishes, or a task finishes, optionally filtered by agent, task and outcome. Runs started by a workflow never fire events, so workflows cannot loop. |
@@ -54,3 +54,9 @@ The Hobby plan runs crons at most once a day, so schedules do not depend on cron
 3. If the queue is unavailable, due schedules are picked up by an opportunistic check on app traffic (at most every 10 minutes) and by the daily sweep at 04:17 UTC.
 
 On the hosted app a schedule usually fires within about a minute. If the queue path fails, it can be late by hours. A missed tick is not replayed; the next one runs. Outside Vercel the same messages are delivered by an in-process timer.
+
+A saved agent's daily schedule (its Schedule trigger) uses the same queue: saving the agent queues a tick for the next local time, each run queues the following day's tick, and the traffic check and daily sweep stay as the backstop.
+
+## Stopping and re-running a workflow run
+
+Open a run in the run log to cancel it (queued, running or waiting) or to run it again with the same trigger input. Cancelling records `run.cancelled`, stops the agent or task run a step had started and frees the slot for the next queued run. Turning a workflow off or archiving it cancels its unfinished runs. A step with several incoming connections runs once every branch into it has finished; branches a condition did not take are skipped.

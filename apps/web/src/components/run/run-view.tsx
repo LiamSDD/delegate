@@ -15,7 +15,12 @@ import {
 import { buildRunView, elapsedMs } from "@/lib/runs/run-view";
 import { cn } from "@/lib/utils";
 
-import { missionLabel, RUNNABLE_MISSION_IDS, type RunnableMissionId } from "@/lib/m2-contract";
+import {
+  isForkableMission,
+  missionLabel,
+  RUNNABLE_MISSION_IDS,
+  type RunnableMissionId,
+} from "@/lib/m2-contract";
 import { PageHeader, PageShell } from "@/components/ui/page";
 
 import { AgentLanes } from "./agent-lanes";
@@ -47,6 +52,7 @@ type TabId = "plan" | "activity" | "brief";
 export interface RunViewProps {
   runId: string;
   target: string | null;
+  detail?: string | null;
   simulated: boolean;
   missionId: string;
   shipEnabled?: boolean;
@@ -146,6 +152,7 @@ function optionalText(raw: Record<string, unknown>, key: string): string | undef
 export function RunView({
   runId,
   target,
+  detail = null,
   simulated,
   missionId,
   shipEnabled = false,
@@ -307,6 +314,8 @@ export function RunView({
       ) : (
         <RunTopBar
           runId={runId}
+          title={target}
+          detail={detail}
           view={ready}
           now={now}
           onStop={stop}
@@ -322,11 +331,13 @@ export function RunView({
                     dispatchReplay({ type: "start", total: recorded.length });
                   }}
                 />
-                <ForkButton
-                  onOpen={() => {
-                    setForking((open) => !open);
-                  }}
-                />
+                {isForkableMission(ready.missionId) ? (
+                  <ForkButton
+                    onOpen={() => {
+                      setForking((open) => !open);
+                    }}
+                  />
+                ) : null}
               </>
             ) : null
           }
@@ -344,7 +355,10 @@ export function RunView({
           ) : (
             <StreamBanner stream={stream} onReconnect={reconnect} />
           )}
-          {forking && finished && !replay.active ? (
+          {forking &&
+          finished &&
+          !replay.active &&
+          isForkableMission(ready?.missionId ?? missionId) ? (
             <ForkPanel
               runId={runId}
               events={recorded}

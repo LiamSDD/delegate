@@ -1,13 +1,43 @@
 import { claimScheduledAgent, dueScheduledAgents } from "@delegate/db/custom-agents";
-import type { AgentSpec } from "@delegate/runtime";
+import { type AgentSpec, nextScheduledFire } from "@delegate/runtime";
 import { z } from "zod";
 
 import { INTEROP, type InteropEnv, type InteropFeature, isInteropEnabled } from "@/flags";
 
 import { type ApiDeps, NO_STORE } from "../api";
 import type { AppDatabase } from "../db";
+import type { FlowQueue } from "../flows/queue";
 import { startAgentRun } from "./api";
 import { agentStore } from "./store";
+
+export function nextAgentTick(spec: AgentSpec, now: Date): Date | null {
+  const schedule = spec.triggers.find((trigger) => trigger.kind === "schedule");
+  return schedule === undefined ? null : nextScheduledFire(schedule, now);
+}
+
+export async function scheduleAgentTick(
+  agentId: string,
+  spec: AgentSpec,
+  now: Date,
+  queue: FlowQueue,
+): Promise<Date | null> {
+  const dueAt = nextAgentTick(spec, now);
+  if (dueAt === null) return null;
+  try {
+    await queue.enqueue(
+      { kind: "tick", target: "agent", id: agentId, dueAt: dueAt.toISOString() },
+      dueAt,
+    );
+  } catch (error) {
+    console.error(
+      "agent schedule enqueue failed",
+      agentId,
+      error instanceof Error ? error.name : "",
+    );
+    return null;
+  }
+  return dueAt;
+}
 
 const TRAFFIC_SWEEP_EVERY_MS = 10 * 60 * 1000;
 
@@ -22,6 +52,7 @@ export async function runDueScheduledAgents(
   app: AppDatabase,
   now: Date,
   deps: ApiDeps,
+  queue?: FlowQueue,
 ): Promise<number> {
   const due = await dueScheduledAgents(app.db, now);
   let started = 0;
@@ -41,6 +72,7 @@ export async function runDueScheduledAgents(
         {},
         { quota: "trigger", origin: { channel: "trigger", source: "schedule" } },
       );
+      if (queue !== undefined) await scheduleAgentTick(agent.id, agent.spec, now, queue);
       if (result.ok) started += 1;
       else console.warn("scheduled agent run refused", item.agentId, result.response.status);
     } catch (error) {
@@ -52,6 +84,20 @@ export async function runDueScheduledAgents(
     }
   }
   return started;
+}
+
+export async function fireAgentTick(
+  app: AppDatabase,
+  dueAt: Date,
+  deps: { api: ApiDeps; now: () => Date; queue: FlowQueue },
+  env: InteropEnv = process.env,
+  flags: Readonly<Record<InteropFeature, boolean>> = INTEROP,
+): Promise<"fired" | "early" | "off"> {
+  if (!isInteropEnabled("agentTriggers", env, flags)) return "off";
+  const now = deps.now();
+  if (dueAt.getTime() > now.getTime() + 1_000) return "early";
+  const started = await runDueScheduledAgents(app, now, deps.api, deps.queue);
+  return started > 0 ? "fired" : "early";
 }
 
 const sweepHolder = globalThis as typeof globalThis & { __delegateAgentScheduleAt?: number };

@@ -186,6 +186,24 @@ describe("integrations catalogue", () => {
     );
   });
 
+  it("shows the GoHighLevel workflow action only where the action is switched on", () => {
+    const ctx = exportContext(ORIGIN);
+    const render = (gohighlevel: boolean) =>
+      markup(
+        createElement(IntegrationSheet, {
+          integration: entry("gohighlevel"),
+          ctx,
+          enabled: { ...ALL_ON, gohighlevel },
+        }),
+      );
+    const off = render(false);
+    expect(off).not.toContain("custom workflow action");
+    expect(off).not.toContain("not switched on");
+    expect(off).not.toContain("docs/integrations");
+    expect(off).toContain('href="/docs/guides/gohighlevel"');
+    expect(render(true)).toContain("Marketplace app with Delegate's custom workflow action");
+  });
+
   it("offers a saved agent's own files when one is picked", () => {
     const ctx = exportContext(ORIGIN, {
       slug: "support-bot",

@@ -1,14 +1,21 @@
 "use client";
 
 import { policyLabel } from "@delegate/policy/display";
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, GitFork, RefreshCw, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useNow } from "@/components/run/primitives";
 import { useRunStream } from "@/components/run/use-run-stream";
 import { EmptyState, PageHeader, PageShell, Stat } from "@/components/ui/page";
-import { missionLabel } from "@/lib/m2-contract";
+import {
+  isFeatureMission,
+  isForkableMission,
+  missionLabel,
+  STUDIO_FORK_REFUSAL,
+} from "@/lib/m2-contract";
+import { forkRun } from "@/lib/runs/fork";
 import { costLabel, formatDuration, formatTokens } from "@/lib/runs/run-view";
 import { buildTrace, type SpanKind, type TraceSpan } from "@/lib/runs/trace";
 import { cn } from "@/lib/utils";
@@ -46,7 +53,89 @@ function Detail({ label, value }: { label: string; value: string | number | unde
   );
 }
 
-function SpanDrawer({ span, onClose }: { span: TraceSpan; onClose: () => void }) {
+const STEP_SPAN = /^step:(.+)$/;
+
+function SpanFork({
+  runId,
+  span,
+  missionId,
+  finished,
+}: {
+  runId: string;
+  span: TraceSpan;
+  missionId: string;
+  finished: boolean;
+}) {
+  const router = useRouter();
+  const [state, setState] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
+  const stepId = STEP_SPAN.exec(span.id)?.[1];
+  if (stepId === undefined) return null;
+  if (isFeatureMission(missionId))
+    return (
+      <div className="border-t border-border bg-surface-2/50 px-4 py-3 text-xs text-text-subtle">
+        {STUDIO_FORK_REFUSAL}
+      </div>
+    );
+  if (!isForkableMission(missionId)) return null;
+  if (!finished)
+    return (
+      <div className="border-t border-border bg-surface-2/50 px-4 py-3 text-xs text-text-subtle">
+        You can fork a new run from this step once this run has finished.
+      </div>
+    );
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-t border-border bg-surface-2/50 px-4 py-3">
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        disabled={state.busy}
+        onClick={() => {
+          setState({ busy: true, error: null });
+          void forkRun(runId, { stepId }).then((result) => {
+            if (result.ok) {
+              router.push(`/runs/${result.runId}`);
+              return;
+            }
+            setState({ busy: false, error: result.message });
+          });
+        }}
+      >
+        {state.busy ? (
+          <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+        ) : (
+          <GitFork className="size-3.5" aria-hidden="true" />
+        )}
+        {state.busy ? "Forking…" : "Fork from here"}
+      </button>
+      {state.error === null ? (
+        <span className="text-xs text-text-subtle">
+          Reuses the steps before this one and runs the rest again in a new run.
+        </span>
+      ) : (
+        <span role="alert" className="text-xs text-danger">
+          {state.error}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function SpanDrawer({
+  span,
+  onClose,
+  runId,
+  missionId,
+  finished,
+}: {
+  span: TraceSpan;
+  onClose: () => void;
+  runId: string;
+  missionId: string;
+  finished: boolean;
+}) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
@@ -158,14 +247,7 @@ function SpanDrawer({ span, onClose }: { span: TraceSpan; onClose: () => void })
           page text and prompts are never written to events.
         </p>
       </div>
-      <div className="flex items-center gap-3 border-t border-border bg-surface-2/50 px-4 py-3">
-        <button type="button" disabled className="btn btn-secondary btn-sm">
-          Fork from here
-        </button>
-        <span className="text-xs text-text-subtle">
-          Not available per span yet. Fork from a step on the run page.
-        </span>
-      </div>
+      <SpanFork runId={runId} span={span} missionId={missionId} finished={finished} />
     </aside>
   );
 }
@@ -265,7 +347,7 @@ export function TraceView({
           ))}
           <Stat
             label="Models"
-            value={models.length === 0 ? "none yet" : String(models.length)}
+            value={models.length === 0 ? (terminal ? "none" : "none yet") : String(models.length)}
             hint={
               models.length === 0 ? undefined : (
                 <span className="font-mono break-all">{models.join(", ")}</span>
@@ -472,6 +554,9 @@ export function TraceView({
           {selected === null ? null : (
             <SpanDrawer
               span={selected}
+              runId={runId}
+              missionId={missionId}
+              finished={terminal}
               onClose={() => {
                 setSelectedId(null);
               }}

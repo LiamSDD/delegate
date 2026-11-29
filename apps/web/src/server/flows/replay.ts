@@ -5,7 +5,6 @@ import {
   EDGE_PORTS,
   FLOW_LIMITS,
   type FlowGraph,
-  successors,
   triggerOf,
 } from "@/lib/flows/graph";
 
@@ -39,10 +38,12 @@ export interface CurrentStep {
 export interface ReplayState {
   queue: string[];
   done: Set<string>;
+  skipped: Set<string>;
+  taken: Set<string>;
   steps: Record<string, StepRecord>;
   attempts: number;
   current: CurrentStep | null;
-  finished: { status: "succeeded" | "failed"; error: string | null } | null;
+  finished: { status: "succeeded" | "failed" | "cancelled"; error: string | null } | null;
   stopError: { nodeId: string; error: string } | null;
   lastSeq: number;
 }
@@ -58,8 +59,32 @@ export type NextAction =
 const PortSchema = z.enum(EDGE_PORTS);
 const IsoDate = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
 
-function enqueue(state: ReplayState, ids: readonly string[]): void {
-  for (const id of ids) if (!state.done.has(id) && !state.queue.includes(id)) state.queue.push(id);
+function resolveTargets(state: ReplayState, graph: FlowGraph, targets: readonly string[]): void {
+  for (const target of targets) {
+    if (state.done.has(target) || state.skipped.has(target) || state.queue.includes(target))
+      continue;
+    const incoming = graph.edges.filter((edge) => edge.target === target);
+    const settled = incoming.every(
+      (edge) => state.done.has(edge.source) || state.skipped.has(edge.source),
+    );
+    if (!settled) continue;
+    if (incoming.some((edge) => state.taken.has(edge.id))) {
+      state.queue.push(target);
+      continue;
+    }
+    state.skipped.add(target);
+    resolveTargets(
+      state,
+      graph,
+      graph.edges.filter((edge) => edge.source === target).map((edge) => edge.target),
+    );
+  }
+}
+
+function route(state: ReplayState, graph: FlowGraph, nodeId: string, port: EdgePort): void {
+  const outgoing = graph.edges.filter((edge) => edge.source === nodeId);
+  for (const edge of outgoing) if (edge.port === port) state.taken.add(edge.id);
+  resolveTargets(state, graph, [...new Set(outgoing.map((edge) => edge.target))]);
 }
 
 function freshCurrent(nodeId: string): CurrentStep {
@@ -86,13 +111,15 @@ function settle(state: ReplayState, graph: FlowGraph, nodeId: string, port: Edge
   state.done.add(nodeId);
   state.queue = state.queue.filter((id) => id !== nodeId);
   state.current = null;
-  enqueue(state, successors(graph, nodeId, port));
+  route(state, graph, nodeId, port);
 }
 
 export function replayFlowRun(graph: FlowGraph, events: readonly FlowEvent[]): ReplayState {
   const state: ReplayState = {
     queue: [],
     done: new Set(),
+    skipped: new Set(),
+    taken: new Set(),
     steps: {},
     attempts: 0,
     current: null,
@@ -100,14 +127,23 @@ export function replayFlowRun(graph: FlowGraph, events: readonly FlowEvent[]): R
     stopError: null,
     lastSeq: 0,
   };
-  enqueue(state, successors(graph, triggerOf(graph).id, "next"));
+  const trigger = triggerOf(graph).id;
+  state.done.add(trigger);
+  route(state, graph, trigger, "next");
   for (const event of events) {
     state.lastSeq = event.seq;
+    if (state.finished?.status === "cancelled") continue;
     const nodeId = event.nodeId;
     const payload = event.payload;
     switch (event.type) {
       case "run.succeeded":
         state.finished = { status: "succeeded", error: null };
+        break;
+      case "run.cancelled":
+        state.finished = {
+          status: "cancelled",
+          error: typeof payload.reason === "string" ? payload.reason : "The run was cancelled.",
+        };
         break;
       case "run.failed":
         state.finished = {
@@ -179,7 +215,9 @@ export function replayFlowRun(graph: FlowGraph, events: readonly FlowEvent[]): R
           break;
         }
         state.steps[nodeId] = { status: "failed", output: null, error };
-        const handlers = successors(graph, nodeId, "error");
+        const handlers = graph.edges.filter(
+          (edge) => edge.source === nodeId && edge.port === "error",
+        );
         if (handlers.length === 0) {
           state.stopError = { nodeId, error };
           state.done.add(nodeId);

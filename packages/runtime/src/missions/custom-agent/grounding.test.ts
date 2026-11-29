@@ -28,6 +28,8 @@ describe("groundReply", () => {
       text: reply,
       removed: [],
       remapped: 0,
+      computed: [],
+      unverified: [],
     });
   });
 
@@ -85,5 +87,82 @@ describe("groundReply", () => {
         strict: true,
       }).text,
     ).toBe("Refunds are accepted within 30 days of purchase.");
+  });
+
+  it("never removes lines from a JSON reply, and reports numbers it cannot place", () => {
+    const reply =
+      '{\n  "customer": "Ana",\n  "orders": 3,\n  "total_eur": 57.5,\n  "note": "pickup 9:30"\n}';
+    const message = "Ana ordered 20 EUR, 30 EUR and 7.50 EUR of pastries. Pickup 9:30.";
+    const result = groundReply({
+      reply,
+      passages: [HOUSE],
+      evidence: [message],
+      operands: [message],
+      strict: true,
+      format: "json",
+    });
+    expect(result.text).toBe(reply);
+    expect(result.removed).toEqual([]);
+    expect(JSON.parse(result.text)).toEqual({
+      customer: "Ana",
+      orders: 3,
+      total_eur: 57.5,
+      note: "pickup 9:30",
+    });
+    expect(result.computed).toEqual(["total_eur: 57.5"]);
+    expect(result.unverified).toEqual(["orders: 3"]);
+  });
+
+  it("parses a fenced JSON reply even when the caller did not ask for JSON", () => {
+    const reply = '```json\n{ "price": 12 }\n```';
+    const result = groundReply({ reply, passages: [HOUSE], evidence: [], strict: true });
+    expect(result.text).toBe(reply);
+    expect(result.unverified).toEqual(["price: 12"]);
+  });
+
+  it("keeps an answer that is invalid JSON untouched when JSON was asked for", () => {
+    const reply = '{ "orders": 3, ';
+    expect(
+      groundReply({ reply, passages: [HOUSE], evidence: [], strict: true, format: "json" }).text,
+    ).toBe(reply);
+  });
+
+  it("keeps totals computed from the visitor's numbers and flags them instead of deleting them", () => {
+    const message = "I want 2 croissants at 4.90 and 1 cake at 48.70. What is my total?";
+    const reply = "Two croissants come to 9.80 EUR. With the cake, your total is 58.50 EUR.";
+    const result = groundReply({
+      reply,
+      passages: [HOUSE],
+      evidence: [message],
+      operands: [message],
+      strict: true,
+    });
+    expect(result.text).toBe(reply);
+    expect(result.removed).toEqual([]);
+    expect(result.computed).toHaveLength(2);
+  });
+
+  it("accepts a total of quantity and price pairs given in one message", () => {
+    const message = "Order: 2 x 4.90, 1 x 48.70";
+    const result = groundReply({
+      reply: "That comes to 58.50 EUR.",
+      passages: [HOUSE],
+      evidence: [message],
+      operands: [message],
+      strict: true,
+    });
+    expect(result.removed).toEqual([]);
+  });
+
+  it("still removes a price that no input supports or derives", () => {
+    const message = "How much is a loaf?";
+    const result = groundReply({
+      reply: "A loaf costs 12 EUR.",
+      passages: [HOUSE],
+      evidence: [message],
+      operands: [message],
+      strict: true,
+    });
+    expect(result.removed).toEqual(["A loaf costs 12 EUR."]);
   });
 });

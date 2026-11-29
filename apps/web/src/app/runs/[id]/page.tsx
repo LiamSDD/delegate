@@ -7,8 +7,8 @@ import { isBuildFromSuggestionsEnabled, isShipAPrEnabled } from "@/flags";
 import { apiDeps } from "@/server/deps";
 import { reviveOrSweep } from "@/server/durable";
 import { currentGuest } from "@/server/page-session";
+import { nameRun } from "@/server/run-names";
 import { getRunRecord } from "@/server/runs";
-import { runTarget } from "@/lib/runs/target";
 
 export const maxDuration = 300;
 
@@ -21,6 +21,7 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
   const found = await getRunRecord(guest.app, guest.session.userId, id);
   if (found === null) notFound();
   const record = (await reviveOrSweep(guest.app, guest.session.userId, found, apiDeps())) ?? found;
+  const name = await nameRun(guest.app, guest.session, record);
   if (record.mission === "autopilot")
     return (
       <AutopilotView
@@ -34,7 +35,8 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
     <RunView
       key={record.id}
       runId={record.id}
-      target={runTarget(record.input)}
+      target={name.title}
+      detail={name.detail}
       simulated={record.execution === "simulated"}
       missionId={record.mission}
       shipEnabled={isShipAPrEnabled(process.env)}

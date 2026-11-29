@@ -23,6 +23,13 @@ function StepMarker({ status, number }: { status: StepView["status"]; number: nu
       </span>
     );
   }
+  if (status === "stopped") {
+    return (
+      <span className={cn(base, "border border-border-strong bg-surface-2 text-text-muted")}>
+        {number}
+      </span>
+    );
+  }
   if (status === "running") {
     return (
       <span className={cn(base, "bg-surface text-accent ring-2 ring-accent")}>
@@ -46,6 +53,7 @@ const STATUS_TEXT: Record<StepView["status"], string> = {
   running: "Running",
   done: "Done",
   failed: "Failed",
+  stopped: "Stopped",
 };
 
 const CHANGE_STYLE: Record<PlanDiffRow["change"], string> = {

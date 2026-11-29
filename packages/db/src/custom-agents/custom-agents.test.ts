@@ -26,6 +26,8 @@ import {
   getCustomAgent,
   listCustomAgents,
   MAX_ACTIVE_CUSTOM_AGENTS,
+  recallAgentMemories,
+  rememberAgentFacts,
   resolveAgentWebhookToken,
   rotateAgentWebhookToken,
   updateCustomAgent,
@@ -302,5 +304,54 @@ describe("custom agents", () => {
     expect(saved.workspaceId).toBe(guest.workspaceId);
     const token = await asApp(() => rotateAgentWebhookToken(db, guest, saved.id));
     expect((await asApp(() => resolveAgentWebhookToken(db, token)))?.userId).toBe(guest.userId);
+  });
+});
+
+describe("agent memory recall", () => {
+  it("ranks facts that match the message first, then the visitor's own, then the newest", async () => {
+    const agent = await asApp(() => createCustomAgent(db, a, spec("recall-ranking")));
+    const visitorKey = "a".repeat(64);
+    const base = new Date("2026-11-01T10:00:00.000Z");
+    await asApp(() =>
+      rememberAgentFacts(db, a, {
+        agentId: agent.id,
+        visitorKey,
+        runId: null,
+        retentionDays: 90,
+        facts: [{ scope: "visitor", text: "Dana is allergic to sesame seeds." }],
+        now: base,
+      }),
+    );
+    for (let index = 0; index < 14; index += 1)
+      await asApp(() =>
+        rememberAgentFacts(db, a, {
+          agentId: agent.id,
+          visitorKey: null,
+          runId: null,
+          retentionDays: 90,
+          facts: [{ scope: "global", text: `The shop sold out of batch number ${String(index)}.` }],
+          now: new Date(base.getTime() + (index + 1) * 60_000),
+        }),
+      );
+    const request = {
+      agentId: agent.id,
+      visitorKey,
+      includeVisitor: true,
+      includeGlobal: true,
+      limit: 3,
+      now: new Date(base.getTime() + 3_600_000),
+    };
+    const relevant = await asApp(() =>
+      recallAgentMemories(db, a, { ...request, query: "Which bread has no sesame in it?" }),
+    );
+    expect(relevant[0]?.fact).toBe("Dana is allergic to sesame seeds.");
+    const recent = await asApp(() =>
+      recallAgentMemories(db, a, { ...request, query: "hello there" }),
+    );
+    expect(recent.map((row) => row.fact)).toEqual([
+      "Dana is allergic to sesame seeds.",
+      "The shop sold out of batch number 13.",
+      "The shop sold out of batch number 12.",
+    ]);
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { parseSse } from "@delegate/sdk";
-import { ArrowUp, X } from "lucide-react";
+import { ArrowUp, MessageSquarePlus, X } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
@@ -68,6 +68,7 @@ export function AgentEmbedChat({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const visitor = useRef<string | undefined>(undefined);
+  const conversation = useRef<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -98,12 +99,14 @@ export function AgentEmbedChat({
       ...current,
       { message: text, status: null, reply: null, failure: null },
     ]);
+    conversation.current ??= crypto.randomUUID();
     try {
       const response = await fetch(`/api/embed/agents/${agentId}/messages`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           message: text,
+          contextId: conversation.current,
           ...(visitor.current === undefined ? {} : { visitor: visitor.current }),
         }),
       });
@@ -174,6 +177,21 @@ export function AgentEmbedChat({
             <p className="truncate text-2xs text-text-subtle">{description}</p>
           )}
         </div>
+        {turns.length > 0 ? (
+          <button
+            type="button"
+            aria-label="New conversation"
+            title="New conversation"
+            disabled={busy}
+            onClick={() => {
+              conversation.current = null;
+              setTurns([]);
+            }}
+            className="btn btn-ghost btn-icon btn-sm"
+          >
+            <MessageSquarePlus className="size-4" aria-hidden="true" />
+          </button>
+        ) : null}
         {widget ? (
           <button
             type="button"

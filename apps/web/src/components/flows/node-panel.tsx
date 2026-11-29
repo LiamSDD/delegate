@@ -25,6 +25,8 @@ import {
   type TriggerConfig,
   TRIGGER_LABELS,
   TriggerNodeSchema,
+  WEBHOOK_VERIFY_LABELS,
+  WEBHOOK_VERIFY_SCHEMES,
 } from "@/lib/flows/graph";
 
 import { defaultSchedule, SchedulePicker } from "./schedule-picker";
@@ -286,13 +288,19 @@ function TriggerEditor({
   agents,
   tasks,
   capabilities,
+  hints,
+  secrets,
   onChange,
+  onSecrets,
 }: {
   trigger: TriggerConfig;
   agents: readonly PickerOption[];
   tasks: readonly PickerOption[];
   capabilities: PanelCapabilities;
+  hints: SecretHints[string] | undefined;
+  secrets: SecretInput[string] | undefined;
   onChange: (trigger: TriggerConfig) => void;
+  onSecrets: (secrets: SecretInput[string]) => void;
 }) {
   const kinds: (readonly [string, string])[] = [
     ["manual", "Manual run"],
@@ -322,10 +330,57 @@ function TriggerEditor({
         </p>
       ) : null}
       {trigger.kind === "webhook" ? (
-        <p className="field-hint text-pretty">
-          Save, then create the signed address below. POST JSON to it; the body is{" "}
-          {"{{trigger.body}}"} and query parameters are {"{{trigger.query}}"}.
-        </p>
+        <>
+          <p className="field-hint text-pretty">
+            Save, then create the signed address below. POST JSON to it; the body is{" "}
+            {"{{trigger.body}}"} and query parameters are {"{{trigger.query}}"}.
+          </p>
+          <Field label="Check the sender's signature" htmlFor="trigger-verify">
+            <Select
+              id="trigger-verify"
+              value={trigger.verify ?? "none"}
+              options={WEBHOOK_VERIFY_SCHEMES.map(
+                (scheme) => [scheme, WEBHOOK_VERIFY_LABELS[scheme]] as const,
+              )}
+              onChange={(value) => {
+                const verify = WEBHOOK_VERIFY_SCHEMES.find((scheme) => scheme === value);
+                onChange(
+                  verify === undefined || verify === "none"
+                    ? { kind: "webhook" }
+                    : { kind: "webhook", verify },
+                );
+              }}
+            />
+          </Field>
+          {(trigger.verify ?? "none") === "none" ? null : (
+            <Field label="Signing secret" htmlFor="trigger-signing-secret">
+              <input
+                id="trigger-signing-secret"
+                type="password"
+                autoComplete="off"
+                className={inputClass}
+                placeholder={
+                  hints?.signingSecret === undefined
+                    ? "Paste the secret the sender signs with"
+                    : `Saved (${hints.signingSecret}); paste a new one to replace it`
+                }
+                value={secrets?.signingSecret ?? ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  onSecrets(
+                    value === ""
+                      ? { ...secrets, signingSecret: undefined }
+                      : { ...secrets, signingSecret: value },
+                  );
+                }}
+              />
+              <p className="field-hint text-pretty">
+                Stored encrypted. Requests with a missing or wrong signature, or one signed more
+                than 5 minutes ago, are refused with 401 and start no run.
+              </p>
+            </Field>
+          )}
+        </>
       ) : null}
       {trigger.kind === "schedule" ? (
         <SchedulePicker
@@ -1132,8 +1187,13 @@ export function NodePanel({
             agents={agents}
             tasks={tasks}
             capabilities={capabilities}
+            hints={hints[node.id]}
+            secrets={secrets[node.id]}
             onChange={(trigger) => {
               onChange({ ...node, trigger });
+            }}
+            onSecrets={(next) => {
+              onSecrets(node.id, next);
             }}
           />
         ) : (

@@ -48,7 +48,9 @@ export interface AgentMemoryRequest {
 }
 
 export interface AgentMemoryAccess {
-  recall(request: AgentMemoryRequest & { limit: number }): Promise<AgentMemoryFact[]>;
+  recall(
+    request: AgentMemoryRequest & { limit: number; query?: string | undefined },
+  ): Promise<AgentMemoryFact[]>;
   remember(
     request: AgentMemoryRequest & {
       runId: string;

@@ -186,6 +186,14 @@ async function deliver(
     const settled = await withTenant(app.db, scope.userId, (tx) =>
       settleWebhookDelivery(tx, settle),
     );
+    if (settled && settle.outcome === "retry" && settle.nextAttemptAt instanceof Date)
+      await runtime.retryLater(scope, settle.nextAttemptAt).catch((error: unknown) => {
+        console.error(
+          "webhook retry enqueue failed",
+          delivery.deliveryId,
+          error instanceof Error ? error.name : "unknown",
+        );
+      });
     return settled ? settle.outcome : null;
   } catch (error) {
     console.error(

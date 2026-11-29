@@ -14,6 +14,20 @@ export interface WebhookRuntime {
   now: () => Date;
   standardHeaders: () => boolean;
   taskPushes: () => boolean;
+  retryLater: (scope: { workspaceId: string; userId: string }, at: Date) => Promise<void>;
+}
+
+async function queueRetry(scope: { workspaceId: string; userId: string }, at: Date) {
+  const { flowQueueFromEnv } = await import("../flows/deps");
+  await flowQueueFromEnv().enqueue(
+    {
+      kind: "webhook",
+      workspaceId: scope.workspaceId,
+      userId: scope.userId,
+      dueAt: at.toISOString(),
+    },
+    at,
+  );
 }
 
 function logFailure(error: unknown): void {
@@ -62,6 +76,7 @@ function defaultRuntime(): WebhookRuntime {
     now: () => new Date(),
     standardHeaders: () => isInteropEnabled("standardWebhooks", process.env),
     taskPushes: () => isInteropEnabled("a2a", process.env),
+    retryLater: queueRetry,
   };
   return holder.__delegateWebhookRuntime;
 }

@@ -307,7 +307,9 @@ export async function agentActivity(app: AppDatabase, session: GuestSession, age
       .select({
         id: runs.id,
         status: runs.status,
-        channel: sql<string | null>`${runs.input}->>'channel'`,
+        channel: sql<
+          string | null
+        >`case when ${runs.input} ? 'check' then 'check' else ${runs.input}->>'channel' end`,
         message: sql<string | null>`left(${runs.input}->>'message', 160)`,
         createdAt: runs.createdAt,
         finishedAt: runs.finishedAt,
@@ -500,6 +502,25 @@ export async function publicAgentView(
   return { id: agent.id, name: agent.spec.name, description: agent.spec.description };
 }
 
+export type EmbedAvailability =
+  | { kind: "public"; view: PublicAgentView }
+  | { kind: "private"; agentId: string }
+  | { kind: "unavailable" };
+
+export async function embedAvailability(
+  app: AppDatabase,
+  agentId: string,
+  viewer: GuestSession | null,
+): Promise<EmbedAvailability> {
+  const view = await publicAgentView(app, agentId);
+  if (view !== null) return { kind: "public", view };
+  if (viewer === null) return { kind: "unavailable" };
+  const own = await agentStore(app, viewer).get(agentId);
+  return own?.workspaceId === viewer.workspaceId && own.status === "active"
+    ? { kind: "private", agentId: own.id }
+    : { kind: "unavailable" };
+}
+
 export async function handleEmbedMessage(
   request: Request,
   agentId: string,
@@ -525,11 +546,14 @@ export async function handleEmbedMessage(
       app,
       session,
       agent,
-      { message: parsed.data.message },
+      {
+        message: parsed.data.message,
+        ...(parsed.data.contextId === undefined ? {} : { contextId: parsed.data.contextId }),
+      },
       deps.api,
       {},
       {
-        quota: "trigger",
+        quota: "embed",
         origin: {
           channel: "embed",
           ...(parsed.data.visitor === undefined ? {} : { visitor: parsed.data.visitor }),

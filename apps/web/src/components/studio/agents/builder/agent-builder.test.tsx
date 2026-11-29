@@ -181,10 +181,10 @@ describe("agent builder", () => {
       }),
     );
     expect(html).toContain(
-      "Runs once a day at the time you choose (Vercel Hobby runs scheduled work daily).",
+      "Runs once a day at the time you choose. Delegate queues each run for that minute; if the queue is unavailable, the run starts at the next daily sweep instead.",
     );
     expect(BUILDER_COPY.schedule).toBe(
-      "Runs once a day at the time you choose (Vercel Hobby runs scheduled work daily).",
+      "Runs once a day at the time you choose. Delegate queues each run for that minute; if the queue is unavailable, the run starts at the next daily sweep instead.",
     );
   });
 

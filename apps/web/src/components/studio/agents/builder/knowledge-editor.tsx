@@ -17,7 +17,7 @@ function describe(source: KnowledgeSource): { title: string; detail: string } {
     return {
       title: source.url,
       detail:
-        "Website. Saving starts a Build-an-Agent run that indexes it, unless the agent already has an indexed website.",
+        "Website. Saving starts a Build-an-Agent run that indexes it; once indexed, its passages are retrieved and cited.",
     };
   if (source.kind === "assistant")
     return {
@@ -39,7 +39,11 @@ export function KnowledgeEditor({
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const full = knowledge.length >= AGENT_SPEC_LIMITS.knowledge;
+  const sites = knowledge.filter((source) => source.kind === "site").length;
+  const indexes = knowledge.filter((source) => source.kind === "assistant").length;
+  const reserved = knowledge.length + Math.max(0, sites - indexes);
+  const full = reserved >= AGENT_SPEC_LIMITS.knowledge;
+  const siteFull = reserved + 2 > AGENT_SPEC_LIMITS.knowledge;
   return (
     <div className="flex flex-col gap-4">
       {knowledge.length === 0 ? (
@@ -83,7 +87,7 @@ export function KnowledgeEditor({
           onSubmit={(event) => {
             event.preventDefault();
             const trimmed = url.trim();
-            if (trimmed === "" || full) return;
+            if (trimmed === "" || siteFull) return;
             onChange([
               ...knowledge,
               {
@@ -104,12 +108,16 @@ export function KnowledgeEditor({
               inputMode="url"
               placeholder="acme.example"
               value={url}
-              disabled={full}
+              disabled={siteFull}
               onChange={(event) => {
                 setUrl(event.target.value);
               }}
             />
-            <button type="submit" className={secondaryButton} disabled={full || url.trim() === ""}>
+            <button
+              type="submit"
+              className={secondaryButton}
+              disabled={siteFull || url.trim() === ""}
+            >
               Add
             </button>
           </div>
@@ -160,6 +168,10 @@ export function KnowledgeEditor({
       {full ? (
         <p className="field-hint">
           {`An agent holds up to ${String(AGENT_SPEC_LIMITS.knowledge)} knowledge sources.`}
+        </p>
+      ) : siteFull ? (
+        <p className="field-hint">
+          {`A website takes two of the ${String(AGENT_SPEC_LIMITS.knowledge)} knowledge slots: its address and its index. There is room for a note, or import single pages and files in the Knowledge tab.`}
         </p>
       ) : null}
     </div>

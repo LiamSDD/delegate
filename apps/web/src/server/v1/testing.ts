@@ -229,6 +229,7 @@ export interface TestWebhooks {
   sealed: string[];
   standardHeaders: boolean;
   taskPushes: boolean;
+  retries: { workspaceId: string; at: Date }[];
 }
 
 export function createTestWebhooks(
@@ -256,6 +257,7 @@ export function createTestWebhooks(
     dns: new Map(),
     standardHeaders: false,
     taskPushes: false,
+    retries: [],
     runtime: {
       schedule: (task) => {
         background.tasks.push(task());
@@ -269,6 +271,10 @@ export function createTestWebhooks(
       now: () => state.clock.now,
       standardHeaders: () => state.standardHeaders,
       taskPushes: () => state.taskPushes,
+      retryLater: (scope, at) => {
+        state.retries.push({ workspaceId: scope.workspaceId, at });
+        return Promise.resolve();
+      },
     },
   };
   return state;
