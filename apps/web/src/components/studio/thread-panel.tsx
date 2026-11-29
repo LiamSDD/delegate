@@ -392,7 +392,9 @@ function VersionTurn({
           summary={
             <>
               <span className="text-text">
-                {verb} v{number}
+                {kind === "restore" && entry.restoredFrom !== null
+                  ? `Restored v${String(entry.restoredFrom)} as v${number}`
+                  : `${verb} v${number}`}
               </span>
               {` · ${String(version.blocks.total)} ${version.blocks.total === 1 ? "block" : "blocks"}`}
               {entry.checks === null ? "" : ` · ${entry.checks.text}`}

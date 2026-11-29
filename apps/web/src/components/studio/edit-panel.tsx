@@ -325,6 +325,12 @@ function NumberInput({
   disabled: boolean;
 }) {
   const id = useId();
+  const [text, setText] = useState(value === null ? "" : String(value));
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (Number(text) !== value) setText(value === null ? "" : String(value));
+  }
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="field-label">
@@ -334,11 +340,12 @@ function NumberInput({
         id={id}
         type="number"
         inputMode="decimal"
-        defaultValue={value ?? ""}
+        value={text}
         min={min}
         max={max}
         disabled={disabled}
         onChange={(event) => {
+          setText(event.target.value);
           const next = event.target.valueAsNumber;
           if (!Number.isFinite(next)) return;
           if (min !== undefined && next < min) return;
