@@ -1,5 +1,7 @@
 import { isStudioEnabled } from "@/flags";
 
+import { DOCS_URL } from "./site";
+
 export type CommandId =
   | "new-run"
   | "go-runs"
@@ -30,18 +32,18 @@ export const AGENT_COMMAND_EVENT = "delegate:agent-command";
 
 export const COMMANDS: readonly CommandDefinition[] = [
   {
-    id: "new-run",
-    group: "Actions",
-    label: "New run",
-    keywords: ["start", "mission", "goal", "url"],
-  },
-  {
     id: "new-project",
     group: "Actions",
     label: "New project",
     keywords: ["studio", "build", "site", "website", "app"],
     href: "/studio",
     feature: "studio",
+  },
+  {
+    id: "new-run",
+    group: "Actions",
+    label: "New run",
+    keywords: ["start", "mission", "goal", "url"],
   },
   {
     id: "toggle-theme",
@@ -71,19 +73,19 @@ export const COMMANDS: readonly CommandDefinition[] = [
     scope: ASSISTANT_PAGE,
   },
   {
-    id: "go-runs",
-    group: "Navigate",
-    label: "Go to Runs",
-    keywords: ["history", "trace"],
-    href: "/runs",
-  },
-  {
     id: "go-studio",
     group: "Navigate",
     label: "Go to Studio",
     keywords: ["projects", "sites", "apps", "build"],
     href: "/studio",
     feature: "studio",
+  },
+  {
+    id: "go-runs",
+    group: "Navigate",
+    label: "Go to Runs",
+    keywords: ["history", "trace"],
+    href: "/runs",
   },
   {
     id: "go-agents",
@@ -117,7 +119,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
     id: "open-docs",
     group: "Help",
     label: "Open docs",
-    keywords: ["architecture", "security", "adr", "github"],
+    keywords: ["architecture", "security", "adr", "guides"],
+    href: DOCS_URL,
   },
 ];
 

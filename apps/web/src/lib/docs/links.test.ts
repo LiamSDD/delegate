@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { REPO_URL } from "@/lib/site";
-
-import { type LinkTargets, repoBlobUrl, repoEditUrl, resolveLink, resolveRepoPath } from "./links";
+import { type LinkTargets, resolveLink, resolveRepoPath } from "./links";
 
 const ROUTES: Record<string, string> = {
   "docs/SECURITY.md": "/docs/trust/security",
@@ -67,18 +65,18 @@ describe("resolveLink", () => {
     expect(resolve("#")).toMatchObject({ kind: "invalid" });
   });
 
-  it("sends other repository files to GitHub", () => {
+  it("names other repository files without linking to the private repository", () => {
     expect(resolve("../../packages/runtime/src/router.ts")).toEqual({
       kind: "repo",
-      href: `${REPO_URL}/blob/main/packages/runtime/src/router.ts`,
       path: "packages/runtime/src/router.ts",
+      anchor: null,
     });
-    expect(resolve("/SPEC.md#roadmap")).toMatchObject({
+    expect(resolve("/SPEC.md#roadmap")).toEqual({
       kind: "repo",
-      href: `${REPO_URL}/blob/main/SPEC.md#roadmap`,
+      path: "SPEC.md",
+      anchor: "roadmap",
     });
-    expect(repoBlobUrl("docs/DEPLOY.md")).toBe(`${REPO_URL}/blob/main/docs/DEPLOY.md`);
-    expect(repoEditUrl("docs/DEPLOY.md")).toBe(`${REPO_URL}/edit/main/docs/DEPLOY.md`);
+    expect(resolve("../../packages/runtime/src/router.ts")).not.toHaveProperty("href");
   });
 
   it("turns links to the live site into same-deployment paths", () => {

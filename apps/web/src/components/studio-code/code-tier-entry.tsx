@@ -4,8 +4,10 @@ import { CODE_LIMITS, STUDIO_CODE_COPY, type SandboxUsage } from "@delegate/stud
 import { useEffect, useMemo, useState, type SyntheticEvent } from "react";
 import { z } from "zod";
 
+import { ModelPicker } from "@/components/model-picker/model-picker";
 import { Chip, Eyebrow } from "@/components/run/primitives";
 import { useRunStream } from "@/components/run/use-run-stream";
+import { isByokEnabled } from "@/flags";
 
 import { CodeRunPanel, CpuMeter } from "./code-run-view";
 import { foldCodeRun } from "./code-state";
@@ -55,9 +57,11 @@ function LiveRun({
 export function CodeTierEntry({
   initialBrief = "",
   onUseKit,
+  models = isByokEnabled({}),
 }: {
   initialBrief?: string;
   onUseKit?: (brief: string) => void;
+  models?: boolean;
 }) {
   const [brief, setBrief] = useState(initialBrief);
   const [template, setTemplate] = useState<(typeof TEMPLATES)[number]["id"]>("vite-react");
@@ -66,6 +70,8 @@ export function CodeTierEntry({
   const [runId, setRunId] = useState<string | null>(null);
   const [usage, setUsage] = useState<SandboxUsage | null>(null);
   const [quotaNote, setQuotaNote] = useState<string | null>(null);
+  const [modelError, setModelError] = useState<string | null>(null);
+  const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -138,51 +144,68 @@ export function CodeTierEntry({
         </div>
         <p className="max-w-prose text-sm text-text-muted">{STUDIO_CODE_COPY.tierNote}</p>
       </header>
-      <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-text">Describe the app</span>
-          <textarea
-            value={brief}
-            onChange={(event) => {
-              setBrief(event.target.value);
-            }}
-            required
-            minLength={3}
-            maxLength={CODE_LIMITS.briefChars}
-            rows={4}
-            className="rounded-md border border-border bg-surface px-3 py-2 text-text focus-visible:outline-2 focus-visible:outline-accent"
-          />
-        </label>
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm text-text">Template</legend>
-          {TEMPLATES.map((option) => (
-            <label key={option.id} className="flex items-start gap-2 text-sm">
-              <input
-                type="radio"
-                name="template"
-                value={option.id}
-                checked={template === option.id}
-                onChange={() => {
-                  setTemplate(option.id);
-                }}
-                className="mt-1"
-              />
-              <span>
-                <span className="text-text">{option.label}</span>{" "}
-                <span className="text-text-muted">{option.note}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-        {quotaNote === null ? null : <p className="text-sm text-warning">{quotaNote}</p>}
-        <button
-          type="submit"
-          disabled={pending || brief.trim().length < 3}
-          className="self-start rounded-md bg-accent px-3 py-1.5 text-sm text-accent-fg disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {pending ? "Starting the sandbox build…" : "Write it as code"}
-        </button>
-      </form>
+      <div ref={setPanelHost} className="relative">
+        <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="text-text">Describe the app</span>
+            <textarea
+              value={brief}
+              onChange={(event) => {
+                setBrief(event.target.value);
+              }}
+              required
+              minLength={3}
+              maxLength={CODE_LIMITS.briefChars}
+              rows={4}
+              className="rounded-md border border-border bg-surface px-3 py-2 text-text focus-visible:outline-2 focus-visible:outline-accent"
+            />
+          </label>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm text-text">Template</legend>
+            {TEMPLATES.map((option) => (
+              <label key={option.id} className="flex items-start gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="template"
+                  value={option.id}
+                  checked={template === option.id}
+                  onChange={() => {
+                    setTemplate(option.id);
+                  }}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="text-text">{option.label}</span>{" "}
+                  <span className="text-text-muted">{option.note}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          {quotaNote === null ? null : <p className="text-sm text-warning">{quotaNote}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="submit"
+              disabled={pending || brief.trim().length < 3}
+              className="rounded-md bg-accent px-3 py-1.5 text-sm text-accent-fg disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              {pending ? "Starting the sandbox build…" : "Write it as code"}
+            </button>
+            {models ? (
+              <div className="min-w-0 max-w-full sm:max-w-64">
+                <ModelPicker
+                  onError={setModelError}
+                  {...(panelHost === null ? {} : { panelHost })}
+                />
+              </div>
+            ) : null}
+          </div>
+          {modelError === null ? null : (
+            <p role="alert" className="text-sm text-danger">
+              {modelError}
+            </p>
+          )}
+        </form>
+      </div>
       {refusal === null ? null : (
         <div
           role="alert"

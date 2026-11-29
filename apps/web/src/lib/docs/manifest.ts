@@ -214,3 +214,14 @@ export const SECTION_REDIRECTS: Readonly<Record<string, readonly string[]>> = {
   trust: ["trust", "security"],
   start: [],
 };
+
+const ADR_SOURCE = /^docs\/adr\/(\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*)\.md$/;
+
+export function docsHref(source: string, anchor?: string): string {
+  const listed = DOC_MANIFEST.find((entry) => entry.source === source)?.slug;
+  const adr = ADR_SOURCE.exec(source)?.[1];
+  const slug = listed ?? (adr === undefined ? undefined : [...ADR_INDEX_SLUG, adr]);
+  if (slug === undefined) throw new Error(`${source} is not a page of the docs`);
+  const route = slug.length === 0 ? "/docs" : `/docs/${slug.join("/")}`;
+  return anchor === undefined ? route : `${route}#${anchor}`;
+}

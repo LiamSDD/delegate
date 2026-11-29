@@ -35,7 +35,7 @@ A workspace can have up to 5 endpoints.
 ```http
 POST /your/path HTTP/1.1
 Content-Type: application/json
-User-Agent: Delegate-Webhooks/1.0 (+https://github.com/LiamSDD/delegate)
+User-Agent: Delegate-Webhooks/1.0 (+https://trydelegate.app)
 Delegate-Event: run.completed
 Delegate-Delivery: 3f0c1c0e-7f5b-4f0e-9a43-0f9d2b0f6f11
 Delegate-Timestamp: 1795608000

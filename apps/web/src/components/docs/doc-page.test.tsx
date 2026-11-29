@@ -7,7 +7,6 @@ import { loadRedteamSummary } from "@/lib/docs/facts";
 import { OPENAPI_PATH } from "@/lib/docs/openapi";
 import { buildDocsRegistry, loadDoc } from "@/lib/docs/registry";
 import { readRepoText } from "@/lib/docs/repo";
-import { REPO_URL } from "@/lib/site";
 
 import { apiReferenceState, type ApiReferenceState, ApiReferenceView } from "./api-reference";
 import { DocPage } from "./doc-page";
@@ -51,8 +50,8 @@ describe("docs page", () => {
     expect(html).toContain('<h2 id="controls"');
     expect(html).toContain('<nav aria-label="On this page"');
     expect(html).toContain('href="#red-team-suite"');
-    expect(html).toContain(`href="${REPO_URL}/edit/main/docs/SECURITY.md"`);
-    expect(html).toContain("Edit on GitHub");
+    expect(html).not.toContain("Edit on GitHub");
+    expect(html).not.toContain("github.com");
     expect(html).toContain("docs/SECURITY.md");
     expect(html).toContain('<a rel="prev"');
     expect(html).toContain('<a rel="next"');
@@ -65,7 +64,8 @@ describe("docs page", () => {
     for (const entry of registry.entries) {
       const html = page([...entry.slug]);
       expect(html, entry.route).toContain("<h1");
-      expect(html, entry.route).toContain(`/edit/main/${entry.source}`);
+      expect(html, entry.route).toContain(entry.source);
+      expect(html, entry.route).not.toMatch(/\/(edit|blob)\/main\//);
       expect(html, entry.route).not.toMatch(/&lt;!--\s*live:|arrives in <|\bSTUB\b/);
     }
   });

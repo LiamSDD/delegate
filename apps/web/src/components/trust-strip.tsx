@@ -1,4 +1,5 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { MilestoneBadge } from "@/components/milestone-badge";
@@ -9,13 +10,13 @@ import {
   QuarantineDiagram,
 } from "@/components/trust-diagrams";
 import { type MilestoneId } from "@/lib/roadmap";
-import { repoFileUrl } from "@/lib/site";
+import { docsHref } from "@/lib/docs/manifest";
 
 interface TrustClaim {
   title: string;
   claim: string;
   mechanism: string;
-  doc: { path: string; anchor?: string };
+  doc: { source: string; anchor?: string };
   arrives: MilestoneId;
   diagram: ReactNode;
 }
@@ -26,7 +27,7 @@ const CLAIMS: readonly TrustClaim[] = [
     claim:
       "Web pages, uploads and connector data are read only by a tool-less model call that returns schema-checked fields. Agents with tools never see the raw text.",
     mechanism: "packages/runtime",
-    doc: { path: "docs/adr/0002-quarantined-reader.md" },
+    doc: { source: "docs/adr/0002-quarantined-reader.md" },
     arrives: "M1",
     diagram: <QuarantineDiagram />,
   },
@@ -35,7 +36,7 @@ const CLAIMS: readonly TrustClaim[] = [
     claim:
       "Capabilities, egress allowlists, spend caps and data classes are checked in code before a call runs. Allows and denials are both audited.",
     mechanism: "packages/policy",
-    doc: { path: "docs/SECURITY.md", anchor: "controls" },
+    doc: { source: "docs/SECURITY.md", anchor: "controls" },
     arrives: "M4",
     diagram: <PolicyDiagram />,
   },
@@ -44,7 +45,7 @@ const CLAIMS: readonly TrustClaim[] = [
     claim:
       "Plans, tool calls, policy decisions and approvals are typed events. The run view, traces, replay and forks are all rebuilt from them.",
     mechanism: "run_events",
-    doc: { path: "docs/ARCHITECTURE.md", anchor: "event-stream" },
+    doc: { source: "docs/ARCHITECTURE.md", anchor: "event-stream" },
     arrives: "M4",
     diagram: <EventLogDiagram />,
   },
@@ -53,7 +54,7 @@ const CLAIMS: readonly TrustClaim[] = [
     claim:
       "At least three trials per golden case, reported as mean ± 95% CI. A change that lowers quality or lets one attack through is rejected locally.",
     mechanism: "packages/evals",
-    doc: { path: "SPEC.md", anchor: "reliability-and-evals" },
+    doc: { source: "docs/guides/evals.md" },
     arrives: "M4",
     diagram: <EvalsDiagram />,
   },
@@ -69,7 +70,7 @@ export function TrustStrip() {
   return (
     <ol className="grid grid-cols-1 border-b border-border sm:grid-cols-2 lg:grid-cols-4">
       {CLAIMS.map((item, index) => {
-        const href = `${repoFileUrl(item.doc.path)}${item.doc.anchor === undefined ? "" : `#${item.doc.anchor}`}`;
+        const href = docsHref(item.doc.source, item.doc.anchor);
         return (
           <li
             key={item.title}
@@ -86,16 +87,13 @@ export function TrustStrip() {
             </div>
             <div className="mt-auto flex items-center justify-between gap-3 pt-2 font-mono text-xs">
               <span className="min-w-0 truncate text-text-subtle">{item.mechanism}</span>
-              <a
+              <Link
                 href={href}
-                target="_blank"
-                rel="noreferrer"
                 className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-text-muted underline-offset-4 transition-colors hover:text-accent hover:underline"
               >
-                {docLabel(item.doc.path)}
-                <ArrowUpRight className="size-3" strokeWidth={1.5} aria-hidden="true" />
-                <span className="sr-only">(opens on GitHub)</span>
-              </a>
+                {docLabel(item.doc.source)}
+                <ArrowRight className="size-3" strokeWidth={1.5} aria-hidden="true" />
+              </Link>
             </div>
           </li>
         );

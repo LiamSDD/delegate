@@ -1,5 +1,4 @@
 import { CURRENT_MILESTONE, type MilestoneId, MILESTONES } from "@/lib/roadmap";
-import { repoFileUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 export function RoadmapRail({ target }: { target: MilestoneId }) {
@@ -52,14 +51,6 @@ export function RoadmapRail({ target }: { target: MilestoneId }) {
           );
         })}
       </ol>
-      <a
-        href={`${repoFileUrl("SPEC.md")}#roadmap`}
-        target="_blank"
-        rel="noreferrer"
-        className="font-mono text-xs text-text-muted underline-offset-4 hover:text-text hover:underline"
-      >
-        Full roadmap in SPEC.md
-      </a>
     </nav>
   );
 }

@@ -36,6 +36,15 @@ describe("filterCommands", () => {
   });
 });
 
+describe("command order", () => {
+  it("lists Studio before Runs, as the main navigation does", () => {
+    const ids = commandsFor(COMMANDS, "/", { studio: true }).map((command) => command.id);
+    expect(ids.indexOf("go-studio")).toBeLessThan(ids.indexOf("go-runs"));
+    expect(ids.indexOf("new-project")).toBeLessThan(ids.indexOf("new-run"));
+    expect(ids.filter((id) => id.startsWith("go-")).slice(0, 2)).toEqual(["go-studio", "go-runs"]);
+  });
+});
+
 describe("commandsFor", () => {
   it("offers assistant commands only on an assistant page", () => {
     const ids = (path: string) => commandsFor(COMMANDS, path).map((command) => command.id);

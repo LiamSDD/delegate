@@ -2,14 +2,14 @@ import Link from "next/link";
 
 import { Monogram } from "@/components/monogram";
 import { isHealthEnabled } from "@/flags";
-import { APP_VERSION, DOCS_URL, REPO_URL, repoFileUrl } from "@/lib/site";
+import { docsHref } from "@/lib/docs/manifest";
+import { APP_VERSION, DOCS_URL } from "@/lib/site";
 import { CURRENT_MILESTONE, milestoneById } from "@/lib/roadmap";
 
-const LINKS = [
-  { href: REPO_URL, label: "GitHub" },
+export const FOOTER_LINKS = [
   { href: DOCS_URL, label: "Docs" },
-  { href: repoFileUrl("docs/ARCHITECTURE.md"), label: "Architecture" },
-  { href: repoFileUrl("docs/SECURITY.md"), label: "Security" },
+  { href: docsHref("docs/ARCHITECTURE.md"), label: "Architecture" },
+  { href: docsHref("docs/SECURITY.md"), label: "Security" },
 ] as const;
 
 export function SiteFooter() {
@@ -38,16 +38,14 @@ export function SiteFooter() {
               </Link>
             </li>
           ) : null}
-          {LINKS.map((link) => (
+          {FOOTER_LINKS.map((link) => (
             <li key={link.label}>
-              <a
+              <Link
                 href={link.href}
-                target="_blank"
-                rel="noreferrer"
                 className="underline-offset-4 transition-colors hover:text-text hover:underline"
               >
                 {link.label}
-              </a>
+              </Link>
             </li>
           ))}
         </ul>

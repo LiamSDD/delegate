@@ -1,15 +1,14 @@
-import { REPO_URL } from "@/lib/site";
+import { SITE_ORIGIN } from "@/lib/site";
 
 import { isSafeRepoPath } from "./repo";
 
-export const LIVE_DEMO_ORIGIN = "https://trydelegate.app";
-export const DOCS_BRANCH = "main";
+export const LIVE_DEMO_ORIGIN = SITE_ORIGIN;
 
 export type ResolvedLink =
   | { kind: "anchor"; href: string; anchor: string }
   | { kind: "doc"; href: string; route: string; source: string; anchor: string | null }
   | { kind: "site"; href: string }
-  | { kind: "repo"; href: string; path: string }
+  | { kind: "repo"; path: string; anchor: string | null }
   | { kind: "external"; href: string }
   | { kind: "invalid"; reason: string };
 
@@ -19,14 +18,6 @@ export interface LinkTargets {
 
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
 const SAFE_SITE_PATH = /^\/(?!\/)[\w\-./~%[\]@!$&'()*+,;=:]*$/;
-
-export function repoBlobUrl(repoPath: string): string {
-  return `${REPO_URL}/blob/${DOCS_BRANCH}/${repoPath}`;
-}
-
-export function repoEditUrl(repoPath: string): string {
-  return `${REPO_URL}/edit/${DOCS_BRANCH}/${repoPath}`;
-}
 
 export function resolveRepoPath(fromSource: string, target: string): string | null {
   const base = target.startsWith("/") ? [] : fromSource.split("/").slice(0, -1);
@@ -119,11 +110,5 @@ export function resolveLink(
       source: target,
       anchor,
     };
-  return {
-    kind: "repo",
-    href: `${repoBlobUrl(target.split("/").map(encodeURIComponent).join("/"))}${
-      anchor === null ? "" : `#${encodeURIComponent(anchor)}`
-    }`,
-    path: target,
-  };
+  return { kind: "repo", path: target, anchor };
 }

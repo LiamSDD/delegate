@@ -1,5 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
-
 import { highlight, type CodeTokenKind } from "@/lib/docs/highlight";
 
 import { CopyButton } from "./copy-button";
@@ -39,15 +37,7 @@ function languageName(lang: string | undefined): string | undefined {
   return (lang ?? "").trim().split(/\s+/)[0]?.toLowerCase();
 }
 
-export function CodeBlock({
-  code,
-  lang,
-  renderedUrl,
-}: {
-  code: string;
-  lang?: string | undefined;
-  renderedUrl?: string | undefined;
-}) {
+export function CodeBlock({ code, lang }: { code: string; lang?: string | undefined }) {
   const name = languageName(lang) ?? "";
   const label = LANGUAGE_LABELS[name] ?? (name === "" ? "Code" : name);
   const tokens = highlight(code, lang);
@@ -58,18 +48,6 @@ export function CodeBlock({
           {label}
         </span>
         <span className="flex items-center gap-1">
-          {renderedUrl === undefined ? null : (
-            <a
-              href={renderedUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-7 items-center gap-1 rounded-md px-2 font-mono text-2xs text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
-            >
-              Rendered on GitHub
-              <ArrowUpRight className="size-3" strokeWidth={1.5} aria-hidden="true" />
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-          )}
           <CopyButton text={code} label={`${label} to the clipboard`} />
         </span>
       </figcaption>

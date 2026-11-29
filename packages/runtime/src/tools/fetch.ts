@@ -3,7 +3,7 @@ import { isBlockedEgressHost } from "@delegate/policy";
 import { classifyAddress, isIpLiteral } from "./ip";
 import { parseRobots, type Robots } from "./robots";
 
-export const USER_AGENT = "DelegateBot/0.1 (+https://github.com/LiamSDD/delegate)";
+export const USER_AGENT = "DelegateBot/0.1 (+https://trydelegate.app)";
 export const FETCH_DEFAULTS = {
   timeoutMs: 15_000,
   maxBytes: 2 * 1024 * 1024,

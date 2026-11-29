@@ -12,8 +12,10 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
+import { ModelPicker } from "@/components/model-picker/model-picker";
+import { isByokEnabled } from "@/flags";
 import { fillSummary, relativeTime } from "@/lib/studio/labels";
 import type { ChangeGate, ThreadEntry, VersionAllowance } from "@/lib/studio/workbench-model";
 import { cn } from "@/lib/utils";
@@ -208,6 +210,7 @@ export function ChangeComposer({
   onBranch,
   branching,
   inputRef,
+  models = isByokEnabled({}),
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -220,9 +223,13 @@ export function ChangeComposer({
   onBranch: () => void;
   branching: boolean;
   inputRef: RefObject<HTMLTextAreaElement | null>;
+  models?: boolean;
 }) {
   const id = useId();
   const reasonId = useId();
+  const hintId = useId();
+  const [panelHost, setPanelHost] = useState<HTMLDivElement | null>(null);
+  const [modelError, setModelError] = useState<string | null>(null);
   const disabled = !gate.allowed || sending;
   if (gate.block === "version_cap")
     return (
@@ -235,89 +242,111 @@ export function ChangeComposer({
       </div>
     );
   return (
-    <form
-      className="flex flex-col gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!disabled && value.trim() !== "") onSubmit();
-      }}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id}>
-          <Eyebrow>Ask for a change</Eyebrow>
-        </label>
-        <span className="font-mono text-2xs text-text-subtle tabular">
-          {allowance.left} of {allowance.limit} versions left
-        </span>
-      </div>
-      {scope === null ? null : (
-        <span className="inline-flex max-w-full items-center gap-1.5 self-start rounded-md border border-accent/40 bg-accent-soft px-2 py-1 text-xs text-accent">
-          <Target className="size-3 shrink-0" aria-hidden="true" />
-          <span className="truncate">
-            Scoped to <span className="font-mono">{scope.blockId}</span> on {scope.pageTitle}
+    <div ref={setPanelHost} className="relative">
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!disabled && value.trim() !== "") onSubmit();
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor={id}>
+            <Eyebrow>Ask for a change</Eyebrow>
+          </label>
+          <span className="font-mono text-2xs text-text-subtle tabular">
+            {allowance.left} of {allowance.limit} versions left
           </span>
-          <button
-            type="button"
-            onClick={onClearScope}
-            aria-label="Remove the block scope"
-            className="-mr-1 inline-flex size-5 items-center justify-center rounded hover:bg-accent/10"
-          >
-            <X className="size-3" aria-hidden="true" />
-          </button>
-        </span>
-      )}
-      <div className="rounded-lg border border-border-strong bg-surface focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)]">
-        <textarea
-          id={id}
-          ref={inputRef}
-          value={value}
-          rows={2}
-          maxLength={STUDIO_LIMITS.changeRequestChars}
-          disabled={disabled}
-          aria-describedby={gate.reason === null ? undefined : reasonId}
-          onChange={(event) => {
-            onChange(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              if (!disabled && value.trim() !== "") onSubmit();
-            }
-          }}
-          placeholder={
-            scope === null
-              ? "Add a pricing section, warmer copy, a dark theme…"
-              : "What should change in this block?"
-          }
-          className="block w-full resize-none rounded-t-lg bg-transparent px-3 pt-2 text-sm text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
-        />
-        <div className="flex items-center justify-between gap-2 px-2 pb-2">
-          <span className="text-2xs text-text-subtle">
-            Enter to send · Shift + Enter for a new line
-          </span>
-          <button
-            type="submit"
-            aria-disabled={disabled || value.trim() === ""}
-            className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium",
-              disabled || value.trim() === ""
-                ? "cursor-not-allowed bg-surface-2 text-text-subtle"
-                : "bg-accent text-accent-fg hover:bg-accent/90",
-            )}
-          >
-            {sending ? (
-              <RefreshCw className="size-3 motion-safe:animate-spin" aria-hidden="true" />
-            ) : null}
-            Send
-            <CornerDownLeft className="size-3" aria-hidden="true" />
-          </button>
         </div>
-      </div>
-      {gate.reason === null ? null : (
-        <p id={reasonId} className="text-xs text-text-muted">
-          {gate.reason}
-        </p>
-      )}
-    </form>
+        {scope === null ? null : (
+          <span className="inline-flex max-w-full items-center gap-1.5 self-start rounded-md border border-accent/40 bg-accent-soft px-2 py-1 text-xs text-accent">
+            <Target className="size-3 shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              Scoped to <span className="font-mono">{scope.blockId}</span> on {scope.pageTitle}
+            </span>
+            <button
+              type="button"
+              onClick={onClearScope}
+              aria-label="Remove the block scope"
+              className="-mr-1 inline-flex size-5 items-center justify-center rounded hover:bg-accent/10"
+            >
+              <X className="size-3" aria-hidden="true" />
+            </button>
+          </span>
+        )}
+        <div className="rounded-lg border border-border-strong bg-surface focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)]">
+          <textarea
+            id={id}
+            ref={inputRef}
+            value={value}
+            rows={2}
+            maxLength={STUDIO_LIMITS.changeRequestChars}
+            disabled={disabled}
+            aria-describedby={gate.reason === null ? hintId : `${hintId} ${reasonId}`}
+            onChange={(event) => {
+              onChange(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                if (!disabled && value.trim() !== "") onSubmit();
+              }
+            }}
+            placeholder={
+              scope === null
+                ? "Add a pricing section, warmer copy, a dark theme…"
+                : "What should change in this block?"
+            }
+            className="block w-full resize-none rounded-t-lg bg-transparent px-3 pt-2 text-sm text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
+          />
+          <div className="flex items-center gap-2 px-2 pb-2">
+            {models ? (
+              <div className="-ml-1 min-w-0 flex-1">
+                <ModelPicker
+                  placement="above"
+                  onError={setModelError}
+                  {...(panelHost === null ? {} : { panelHost })}
+                />
+              </div>
+            ) : (
+              <span id={hintId} className="min-w-0 flex-1 text-2xs text-text-subtle">
+                Enter to send · Shift + Enter for a new line
+              </span>
+            )}
+            <button
+              type="submit"
+              aria-disabled={disabled || value.trim() === ""}
+              className={cn(
+                "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium",
+                disabled || value.trim() === ""
+                  ? "cursor-not-allowed bg-surface-2 text-text-subtle"
+                  : "bg-accent text-accent-fg hover:bg-accent/90",
+              )}
+            >
+              {sending ? (
+                <RefreshCw className="size-3 motion-safe:animate-spin" aria-hidden="true" />
+              ) : null}
+              Send
+              <CornerDownLeft className="size-3" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        {models ? (
+          <p id={hintId} className="text-2xs text-text-subtle">
+            Enter to send · Shift + Enter for a new line
+          </p>
+        ) : null}
+        {modelError === null ? null : (
+          <p role="alert" className="text-xs text-danger">
+            {modelError}
+          </p>
+        )}
+        {gate.reason === null ? null : (
+          <p id={reasonId} className="text-xs text-text-muted">
+            {gate.reason}
+          </p>
+        )}
+      </form>
+    </div>
   );
 }
