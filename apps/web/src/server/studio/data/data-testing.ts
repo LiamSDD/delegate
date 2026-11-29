@@ -68,14 +68,18 @@ export function dataHarness(
     method: string,
     path: string[],
     body?: unknown,
-    init: { query?: string } = {},
+    init: { query?: string; raw?: Uint8Array<ArrayBuffer>; type?: string } = {},
   ) {
     const suffix = path.length === 0 ? "" : `/${path.join("/")}`;
     return serveProjectData(
       studioTestRequest(`/api/studio/projects/${who.projectId}/data${suffix}${init.query ?? ""}`, {
         method,
-        headers: { cookie: who.cookie, "content-type": "application/json" },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        headers: { cookie: who.cookie, "content-type": init.type ?? "application/json" },
+        ...(init.raw !== undefined
+          ? { body: init.raw }
+          : body === undefined
+            ? {}
+            : { body: JSON.stringify(body) }),
       }),
       who.projectId,
       path,

@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { type AppDatabase, createPgliteAppDatabase } from "../../db";
 import { createSecretBox } from "../../secrets";
+import { STUDIO_ON } from "../testing";
+import { uploadLimit } from "./app-api";
 import { dataHarness } from "./data-testing";
 import { dataChangeListenerCount, onDataChange } from "./events";
 import { dataApiRouteDeps } from "./route-deps";
@@ -64,5 +66,34 @@ describe("data changes from generated apps", () => {
     await Promise.all(kept);
     expect(seen).toEqual(["orders:insert"]);
     stop();
+  });
+});
+
+describe("upload limit", () => {
+  it("reports and enforces the platform's smaller body limit on Vercel", async () => {
+    const vercel = dataHarness(() => app, box, { env: { ...STUDIO_ON, VERCEL: "1" } });
+    expect(uploadLimit({})).toBe(5_242_880);
+    expect(uploadLimit({ VERCEL: "1" })).toBe(4_194_304);
+    const who = await vercel.owner();
+    expect((await vercel.ownerCall(who, "POST", ["_buckets"], { name: "photos" })).status).toBe(
+      201,
+    );
+    const overview = await vercel.ownerCall(who, "GET", ["_buckets"]);
+    expect(await overview.json()).toMatchObject({ usage: { fileLimit: 4_194_304 } });
+    const refused = await vercel.ownerCall(
+      who,
+      "POST",
+      ["_buckets", "photos", "files"],
+      undefined,
+      {
+        query: "?name=big.bin",
+        raw: new Uint8Array(4_194_305),
+        type: "application/octet-stream",
+      },
+    );
+    expect(refused.status).toBe(413);
+    expect(await refused.json()).toMatchObject({
+      error: { code: "too_large", message: "A file is at most 4 MB." },
+    });
   });
 });

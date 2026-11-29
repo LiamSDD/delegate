@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import {
+  APP_SERVICE_LIMITS,
   createAppServicesStore,
   createDbProjectDataStore,
   createPublicFileReader,
@@ -70,6 +71,13 @@ const ConfirmSchema = z.strictObject({
 });
 
 const AUTH_BODY_BYTES = 4_096;
+const VERCEL_UPLOAD_BYTES = 4_194_304;
+
+export function uploadLimit(env: Env): number {
+  return (env.VERCEL?.trim() ?? "") === ""
+    ? APP_SERVICE_LIMITS.fileBytes
+    : Math.min(APP_SERVICE_LIMITS.fileBytes, VERCEL_UPLOAD_BYTES);
+}
 const SAFE_INLINE = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
 
 const REFUSAL_STATUS: Readonly<Record<AppServiceRefusal, number>> = {
@@ -314,6 +322,10 @@ export function fileResponse(
   });
 }
 
+function megabytes(bytes: number): string {
+  return String(Math.round((bytes / 1_048_576) * 100) / 100);
+}
+
 export async function readUpload(
   request: Request,
   maxBytes: number,
@@ -329,14 +341,14 @@ export async function readUpload(
     return {
       ok: false,
       status: 413,
-      message: `A file is at most ${String(maxBytes / 1_048_576)} MB.`,
+      message: `A file is at most ${megabytes(maxBytes)} MB.`,
     };
   const content = new Uint8Array(await request.arrayBuffer());
   if (content.byteLength > maxBytes)
     return {
       ok: false,
       status: 413,
-      message: `A file is at most ${String(maxBytes / 1_048_576)} MB.`,
+      message: `A file is at most ${megabytes(maxBytes)} MB.`,
     };
   const type =
     (request.headers.get("content-type") ?? "application/octet-stream")
@@ -427,7 +439,7 @@ export async function serveAppStorage(
     return file.ok ? fileResponse(file.value, headers, false) : appRefusal(file, headers);
   }
   if (method === "POST" && fileId === undefined) {
-    const upload = await readUpload(request, 5_242_880);
+    const upload = await readUpload(request, uploadLimit(context.env));
     if (!upload.ok)
       return dataError(
         upload.status,

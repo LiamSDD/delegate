@@ -28,7 +28,7 @@ import type { SecretBox } from "../../secrets";
 import { isFormulaLike, parseCsv } from "../csv";
 import { guardStudio, requestOrigin, studioSession } from "../http";
 import { studioQuotas } from "../store";
-import { appRefusal, fileResponse, readUpload } from "./app-api";
+import { appRefusal, fileResponse, readUpload, uploadLimit } from "./app-api";
 import { emitDataChange, keepAfterResponse, type KeepAlive } from "./events";
 import { dataError, NO_STORE, readBody, refusalResponse } from "./http";
 import { newDataKey } from "./keys";
@@ -308,7 +308,7 @@ export async function serveProjectData(
       if (method === "GET")
         return json({
           buckets: await services.listBuckets(projectId),
-          usage: await services.usage(projectId),
+          usage: { ...(await services.usage(projectId)), fileLimit: uploadLimit(env) },
           publicBase: `${dataApiUrl(requestOrigin(request), projectId)}/storage`,
         });
       if (method === "POST") {
@@ -343,7 +343,7 @@ export async function serveProjectData(
       return listed.ok ? json({ files: listed.value }) : appRefusal(listed, headers);
     }
     if (fileId === undefined && method === "POST") {
-      const upload = await readUpload(request, APP_SERVICE_LIMITS.fileBytes);
+      const upload = await readUpload(request, uploadLimit(env));
       if (!upload.ok)
         return dataError(
           upload.status,

@@ -267,12 +267,19 @@ async function call<T>(
           message: failure.data.error.message,
           issues: failure.data.error.issues ?? [],
         }
-      : {
-          status: response.status,
-          code: "unexpected",
-          message: `The server answered with an unexpected response (HTTP ${String(response.status)}).`,
-          issues: [],
-        },
+      : response.status === 413
+        ? {
+            status: 413,
+            code: "too_large",
+            message: "This request is larger than this deployment accepts, so it was refused.",
+            issues: [],
+          }
+        : {
+            status: response.status,
+            code: "unexpected",
+            message: `The server answered with an unexpected response (HTTP ${String(response.status)}).`,
+            issues: [],
+          },
   };
 }
 
