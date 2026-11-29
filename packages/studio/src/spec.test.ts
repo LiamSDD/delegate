@@ -122,7 +122,7 @@ describe("applyOps", () => {
   });
 
   it("has a schema for every operation kind and rejects unknown operations and extra keys", () => {
-    expect(SPEC_OP_KINDS).toHaveLength(19);
+    expect(SPEC_OP_KINDS).toHaveLength(20);
     expect(SpecOpSchema.safeParse({ op: "run_script", code: "alert(1)" }).success).toBe(false);
     expect(
       SpecOpSchema.safeParse({ op: "remove_page", pageId: "home", dependency: "left-pad" }).success,

@@ -174,6 +174,10 @@ export interface StudioStore {
   getVersion(projectId: string, versionId: string): Promise<VersionWithSpec | null>;
   headVersion(projectId: string): Promise<VersionWithSpec | null>;
   listVersions(projectId: string): Promise<Version[]>;
+  moveHead(
+    projectId: string,
+    move: { versionId: string; expectedHeadId: string },
+  ): Promise<StoreResult<Project>>;
   putBlob(
     projectId: string,
     blob: { sha256: string; mediaType: string; bytes: Uint8Array },

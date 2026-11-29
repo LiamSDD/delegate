@@ -11,7 +11,9 @@ import {
   DesignSpecSchema,
   FillSourceSchema,
   PagePathSchema,
+  ProjectContextSchema,
   RequirementSchema,
+  SITE_DESCRIPTION_CHARS,
   SlotsSchema,
   UnsupportedRequestSchema,
   blockCount,
@@ -38,7 +40,9 @@ export const SpecOpSchema = z.discriminatedUnion("op", [
       .string()
       .regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/)
       .optional(),
+    description: z.string().trim().max(SITE_DESCRIPTION_CHARS).optional(),
   }),
+  z.strictObject({ op: z.literal("set_context"), context: ProjectContextSchema }),
   z.strictObject({ op: z.literal("set_theme"), theme: DesignSpecSchema.partial() }),
   z.strictObject({ op: z.literal("add_page"), page: PageShellSchema, index: index.optional() }),
   z.strictObject({
@@ -138,6 +142,13 @@ function upsert<T extends { id: string }>(items: readonly T[], item: T): T[] {
     : [...items, item];
 }
 
+function withDescription(spec: ProjectSpec, description: string | undefined): ProjectSpec {
+  if (description === undefined) return spec;
+  const { description: _previous, ...rest } = spec;
+  const trimmed = description.trim();
+  return trimmed === "" ? rest : { ...rest, description: trimmed };
+}
+
 function applyOne(
   spec: ProjectSpec,
   op: SpecOp,
@@ -152,11 +163,13 @@ function applyOne(
   switch (op.op) {
     case "set_meta":
       return {
-        ...spec,
+        ...withDescription(spec, op.description),
         ...(op.name === undefined ? {} : { name: op.name }),
         ...(op.archetype === undefined ? {} : { archetype: op.archetype }),
         ...(op.language === undefined ? {} : { language: op.language }),
       };
+    case "set_context":
+      return { ...spec, context: op.context };
     case "set_theme":
       return { ...spec, theme: DesignSpecSchema.parse({ ...spec.theme, ...op.theme }) };
     case "add_page":

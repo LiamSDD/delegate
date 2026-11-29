@@ -197,6 +197,24 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
     },
     listVersions: (projectId) =>
       Promise.resolve(live(projectId) === null ? [] : (versions.get(projectId) ?? []).map(strip)),
+    moveHead(projectId, move) {
+      const project = live(projectId);
+      if (project?.status !== "active") return Promise.resolve(refuse("not_found"));
+      if (project.activeRunId !== null) return Promise.resolve(refuse("run_active"));
+      if (project.headVersionId !== move.expectedHeadId)
+        return Promise.resolve(refuse("stale_parent"));
+      const target = versions.get(projectId)?.find((entry) => entry.id === move.versionId);
+      if (target === undefined) return Promise.resolve(refuse("not_found"));
+      const moved: Project = {
+        ...project,
+        headVersionId: target.id,
+        name: target.spec.name,
+        archetype: target.spec.archetype,
+        updatedAt: iso(),
+      };
+      projects.set(projectId, moved);
+      return Promise.resolve({ ok: true, value: moved });
+    },
     putBlob(projectId, blob) {
       if (live(projectId) === null) return Promise.resolve(refuse("not_found"));
       if (blob.bytes.byteLength > STUDIO_LIMITS.datasetBytes)

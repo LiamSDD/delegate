@@ -233,6 +233,51 @@ export const AiFeatureSchema = z.discriminatedUnion("kind", [
 ]);
 export type AiFeature = z.infer<typeof AiFeatureSchema>;
 
+export const ContextFactSchema = z.strictObject({
+  text: z.string().trim().min(1).max(400),
+  source: z.string().trim().min(1).max(160).optional(),
+  trust: z.literal("untrusted").optional(),
+});
+export type ContextFact = z.infer<typeof ContextFactSchema>;
+
+export const ProjectContextSchema = z.strictObject({
+  words: z.string().trim().min(1).max(L.briefChars),
+  audience: z.string().trim().max(200),
+  purpose: z.string().trim().min(1).max(300),
+  tone: z.enum(TONES),
+  facts: z.array(ContextFactSchema).max(L.contentFacts),
+});
+export type ProjectContext = z.infer<typeof ProjectContextSchema>;
+
+export const SITE_DESCRIPTION_CHARS = 300;
+
+function clipText(text: string, max: number): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length <= max ? flat : `${flat.slice(0, max - 1).trimEnd()}…`;
+}
+
+export function projectContext(input: {
+  words: string;
+  brief: Pick<ProductBrief, "audience" | "purpose" | "tone">;
+  content?: ContentPack | undefined;
+  facts?: readonly ContextFact[];
+}): ProjectContext {
+  const facts: ContextFact[] = [
+    ...(input.content?.facts ?? []).map((fact) => ({
+      text: clipText(fact.text, 400),
+      ...(fact.sourceTitle === undefined ? {} : { source: clipText(fact.sourceTitle, 160) }),
+    })),
+    ...(input.facts ?? []),
+  ].filter((fact) => fact.text !== "");
+  return ProjectContextSchema.parse({
+    words: clipText(input.words, L.briefChars) || input.brief.purpose,
+    audience: clipText(input.brief.audience, 200),
+    purpose: clipText(input.brief.purpose, 300),
+    tone: input.brief.tone,
+    facts: facts.slice(0, L.contentFacts),
+  });
+}
+
 export const AssistantConfigSchema = z.strictObject({
   enabled: z.boolean(),
   greeting: z.string().trim().min(1).max(160).optional(),
@@ -254,6 +299,8 @@ export const ProjectSpecSchema = z.strictObject({
   aiFeatures: z.array(AiFeatureSchema).max(L.aiFeatures),
   requirements: z.array(RequirementSchema).max(L.requirements),
   unsupported: z.array(UnsupportedRequestSchema).max(L.requirements),
+  description: z.string().trim().max(SITE_DESCRIPTION_CHARS).optional(),
+  context: ProjectContextSchema.optional(),
 });
 export type ProjectSpec = z.infer<typeof ProjectSpecSchema>;
 

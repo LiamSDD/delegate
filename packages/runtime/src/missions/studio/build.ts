@@ -11,6 +11,7 @@ import {
   fillCounts,
   generationMode,
   loadDatasetTables,
+  projectContext,
   rebuildRunSpec,
   runBaseRef,
   settledUnits,
@@ -20,6 +21,7 @@ import {
   type Block,
   type BlockDefinition,
   type CompileResult,
+  type ContextFact,
   type DatasetTable,
   type ProductBrief,
   type ProjectFile,
@@ -295,18 +297,41 @@ export class StudioBuild {
         ...(this.input.content === undefined ? {} : { content: this.input.content }),
         ...(this.input.datasets === undefined ? {} : { datasets: this.input.datasets }),
       }).brief;
+    const context = spec.context;
     return {
       name: spec.name,
       archetype: spec.archetype,
       language: spec.language,
-      audience: "",
-      purpose: spec.name,
-      tone: "plain",
+      audience: context?.audience ?? "",
+      purpose: context?.purpose ?? spec.name,
+      tone: context?.tone ?? "plain",
       requirements: spec.requirements,
       unsupported: spec.unsupported,
       fit: "supported",
       source: "default",
     };
+  }
+
+  private contextOp(brief: ProductBrief): SpecOp | null {
+    if (this.input.mode !== "create") return null;
+    const names = new Map((this.attached?.files ?? []).map((file) => [file.sha256, file.name]));
+    return {
+      op: "set_context",
+      context: projectContext({
+        words: this.input.brief,
+        brief,
+        content: this.input.content,
+        facts: (this.attached?.facts ?? []).map((fact) => ({
+          text: fact.claim.slice(0, 400),
+          source: `file the visitor attached: ${names.get(fact.file) ?? "unnamed"}`.slice(0, 160),
+          trust: fact.trust,
+        })),
+      }),
+    };
+  }
+
+  private storedFacts(): readonly ContextFact[] | undefined {
+    return this.input.mode === "create" ? undefined : this.working.context?.facts;
   }
 
   get attachedFiles(): AttachedFiles | undefined {
@@ -350,7 +375,8 @@ export class StudioBuild {
   }
 
   private words(): string {
-    return this.input.mode === "create" ? this.input.brief : this.working.name;
+    if (this.input.mode === "create") return this.input.brief;
+    return this.working.context?.words ?? this.working.name;
   }
 
   private scrubber(): DatasetScrubber {
@@ -482,7 +508,11 @@ export class StudioBuild {
       schema: BriefAnswerSchema,
       maxTokens: STUDIO_LIMITS.unitOutputTokens,
       accept: (answer) => this.acceptBrief(answer),
-      fallback: () => ({ ops: [], brief: this.defaultBrief() }),
+      fallback: () => {
+        const brief = this.defaultBrief();
+        const context = this.contextOp(brief);
+        return { ops: context === null ? [] : [context], brief };
+      },
     };
   }
 
@@ -505,9 +535,11 @@ export class StudioBuild {
       fit: answer.fit,
       source: "model",
     };
+    const context = this.contextOp(brief);
     const ops: SpecOp[] = [
       { op: "set_meta", name: brief.name, language: brief.language },
       { op: "set_requirements", requirements: brief.requirements, unsupported: brief.unsupported },
+      ...(context === null ? [] : [context]),
     ];
     return checkOps(spec, ops, this.kit.catalogue).ok
       ? { ok: true, ops, brief }
@@ -701,6 +733,7 @@ export class StudioBuild {
         ? { instruction: this.input.request }
         : {}),
       content: this.input.mode === "create" ? this.input.content : undefined,
+      stored: this.storedFacts(),
       attached: this.attached,
       scrub: this.scrubber(),
       showCurrent: fix || this.inBase(ref),
@@ -950,7 +983,7 @@ export class StudioBuild {
     const input = this.input;
     if (input.mode === "create") return "First build";
     if (input.mode === "branch") return `Branched from version ${String(this.base.number)}`;
-    if (input.restoreVersionId !== undefined) return `Restored version ${String(this.base.number)}`;
+    if (input.restoreVersionId !== undefined) return `Restored v${String(this.base.number)}`;
     if (input.ops !== undefined)
       return `Direct edits (${String(input.ops.length)} change${input.ops.length === 1 ? "" : "s"})`;
     const request = (input.request ?? "").replace(/\s+/g, " ").trim();
@@ -1080,7 +1113,13 @@ export class StudioBuild {
       this.log.push(event);
       await this.ctx.emitter.emit(event);
     }
-    return { kind: "committed", summary: this.summary(version, counts, report) };
+    return {
+      kind: "committed",
+      summary:
+        this.input.mode === "change" && this.input.restoreVersionId !== undefined
+          ? this.restoreSummary(version, report)
+          : this.summary(version, counts, report),
+    };
   }
 
   private unchanged(): StudioOutcome {
@@ -1092,6 +1131,12 @@ export class StudioBuild {
         ? `${STUDIO_COPY.modelCapacity} ${STUDIO_COPY.unchanged}`
         : STUDIO_COPY.unchanged,
     };
+  }
+
+  private restoreSummary(version: { number: number }, report: Reported): string {
+    const summary = report.payload.summary;
+    const total = summary.passed + summary.failed;
+    return `Restored v${String(this.base.number)} of ${this.working.name} as version ${String(version.number)}, with no model call; ${String(summary.passed)} of ${String(total)} checks passed.`;
   }
 
   private summary(
