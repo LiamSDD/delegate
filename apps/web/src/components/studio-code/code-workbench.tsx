@@ -470,8 +470,9 @@ export function CodeWorkbench({
   });
   const phoneTabs: TabItem<View | "chat">[] = [
     { id: "chat", label: "Chat", icon: <MessageSquare aria-hidden="true" /> },
-    ...tabs,
+    ...tabs.filter((tab) => tab.id === "preview" || (area === "main" && tab.id === view)),
   ];
+  const menuViews: View[] = wide ? more : [...PRIMARY.filter((id) => id !== "preview"), ...more];
 
   const historyMenu =
     workspace.versions.length === 0 ? null : (
@@ -521,7 +522,7 @@ export function CodeWorkbench({
     );
 
   const moreMenu =
-    more.length === 0 ? null : (
+    menuViews.length === 0 ? null : (
       <Menu
         label="More views"
         triggerLabel="More views"
@@ -531,7 +532,7 @@ export function CodeWorkbench({
         triggerClassName="tab h-8 w-8 justify-center px-0 [&_svg]:size-4"
         trigger={<Ellipsis aria-hidden="true" />}
       >
-        {more.map((id) => {
+        {menuViews.map((id) => {
           const Icon = VIEWS[id].icon;
           return (
             <MenuChoice
@@ -660,10 +661,10 @@ export function CodeWorkbench({
           inactiveLabelClassName="sr-only"
         />
       </div>
-      {moreMenu}
       <span className="flex-1" />
       {historyMenu}
       {downloadButton}
+      {moreMenu}
     </header>
   );
 

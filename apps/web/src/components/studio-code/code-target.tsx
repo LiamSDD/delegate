@@ -20,7 +20,6 @@ export type CodeOptions =
 export const CODE_TARGET_COPY = {
   site: "Site",
   code: "Full app",
-  siteHint: "Instant, from Delegate's checked building blocks.",
   codeHint:
     "A real codebase written by a model, then installed, type-checked, built and tested in a sandbox. Takes a few minutes.",
   suggest: "This needs more than a site can do.",
@@ -84,7 +83,6 @@ export function BuildTargetSwitch({
             aria-checked={active}
             data-state={active ? "active" : undefined}
             disabled={disabled}
-            title={entry === "site" ? CODE_TARGET_COPY.siteHint : CODE_TARGET_COPY.codeHint}
             onClick={() => {
               onTarget(entry);
             }}
