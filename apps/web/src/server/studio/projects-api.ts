@@ -28,6 +28,7 @@ import {
   type DatasetTables,
   type PreviewBundle,
   type Project,
+  type ProjectCard,
   type ProjectManifest,
   type ProjectView,
   type QuotaScope,
@@ -36,6 +37,7 @@ import {
   type VersionWithSpec,
 } from "@delegate/studio";
 import { createPreviewTokens } from "@delegate/studio/node";
+import { projectBrand } from "@delegate/studio-kit";
 import { z } from "zod";
 
 import type { ApiDeps } from "../api";
@@ -223,6 +225,25 @@ export function previewBundleFor(
   });
 }
 
+export function previewEntryPath(
+  secret: string,
+  session: GuestSession,
+  projectId: string,
+  versionId: string,
+  now: Date,
+): string {
+  const expiresAt = Math.floor(now.getTime() / 1_000) + PREVIEW_TOKEN_TTL_SECONDS;
+  const token = createPreviewTokens(secret).sign({
+    v: 1,
+    projectId,
+    versionId,
+    workspaceId: session.workspaceId,
+    userId: session.userId,
+    expiresAt,
+  });
+  return `${previewBasePath(token)}index.html`;
+}
+
 export async function versionTables(
   parts: StudioMissionDeps,
   version: VersionWithSpec,
@@ -333,11 +354,25 @@ export async function handleListProjects(
   const projects = (await opened.parts.store.listProjects(50)).filter(
     (project) => project.status === "active",
   );
+  const now = deps.now?.() ?? new Date();
+  const cards: Record<string, ProjectCard> = {};
+  for (const project of projects) {
+    const head =
+      project.headVersionId === null ? null : await opened.parts.store.headVersion(project.id);
+    cards[project.id] =
+      head === null
+        ? { previewPath: null, brand: null }
+        : {
+            previewPath: previewEntryPath(deps.secret(), opened.session, project.id, head.id, now),
+            brand: projectBrand(head.spec.name, head.spec.theme),
+          };
+  }
   return respond(
     200,
     ProjectListSchema.parse({
       projects,
       allowance: await studioAllowance(opened.app, opened.session, opened.parts),
+      cards,
     }),
     opened.headers,
   );

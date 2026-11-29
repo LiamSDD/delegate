@@ -158,9 +158,22 @@ export const ProjectViewSchema = z.strictObject({
 });
 export type ProjectView = z.infer<typeof ProjectViewSchema>;
 
+export const ProjectCardSchema = z.strictObject({
+  previewPath: z.string().startsWith("/").max(2048).nullable(),
+  brand: z
+    .strictObject({
+      initials: z.string().min(1).max(8),
+      accent: z.string().regex(/^#[0-9a-f]{6}$/i),
+      accentFg: z.string().regex(/^#[0-9a-f]{6}$/i),
+    })
+    .nullable(),
+});
+export type ProjectCard = z.infer<typeof ProjectCardSchema>;
+
 export const ProjectListSchema = z.strictObject({
   projects: z.array(ProjectSchema).max(50),
   allowance: StudioAllowanceSchema,
+  cards: z.record(z.uuid(), ProjectCardSchema).optional(),
 });
 export type ProjectList = z.infer<typeof ProjectListSchema>;
 

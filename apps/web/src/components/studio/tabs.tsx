@@ -8,6 +8,7 @@ export interface TabItem<T extends string> {
   id: T;
   label: string;
   badge?: ReactNode;
+  icon?: ReactNode;
 }
 
 export function tabId(group: string, id: string): string {
@@ -26,6 +27,9 @@ export function StudioTabs<T extends string>({
   onChange,
   className,
   size = "md",
+  variant = "tablist",
+  inactiveClassName,
+  inactiveLabelClassName,
 }: {
   group: string;
   label: string;
@@ -34,6 +38,9 @@ export function StudioTabs<T extends string>({
   onChange: (id: T) => void;
   className?: string;
   size?: "sm" | "md";
+  variant?: "tablist" | "bare";
+  inactiveClassName?: string;
+  inactiveLabelClassName?: string;
 }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const listRef = useRef<HTMLDivElement>(null);
@@ -79,7 +86,12 @@ export function StudioTabs<T extends string>({
       ref={listRef}
       role="tablist"
       aria-label={label}
-      className={cn("tablist w-fit min-w-0 scroll-px-1", className)}
+      className={cn(
+        variant === "tablist"
+          ? "tablist w-fit min-w-0 scroll-px-1"
+          : "flex min-w-0 items-center gap-0.5",
+        className,
+      )}
     >
       {items.map((item, index) => {
         const selected = item.id === active;
@@ -95,6 +107,7 @@ export function StudioTabs<T extends string>({
             aria-selected={selected}
             aria-controls={panelId(group, item.id)}
             tabIndex={selected ? 0 : -1}
+            title={inactiveLabelClassName !== undefined && !selected ? item.label : undefined}
             onClick={() => {
               onChange(item.id);
             }}
@@ -102,11 +115,13 @@ export function StudioTabs<T extends string>({
               onKeyDown(event, index);
             }}
             className={cn(
-              "tab focus-visible:-outline-offset-2",
+              "tab relative focus-visible:-outline-offset-2 [&_svg]:size-4 [&_svg]:shrink-0",
               size === "sm" ? "h-7 px-2.5 text-xs" : "",
+              selected ? "" : inactiveClassName,
             )}
           >
-            {item.label}
+            {item.icon}
+            <span className={selected ? undefined : inactiveLabelClassName}>{item.label}</span>
             {item.badge}
           </button>
         );
@@ -121,23 +136,28 @@ export function StudioTabPanel({
   active,
   children,
   className,
+  keepMounted = false,
+  label,
 }: {
   group: string;
   id: string;
   active: boolean;
   children: ReactNode;
   className?: string;
+  keepMounted?: boolean;
+  label?: string;
 }) {
   return (
     <div
       role="tabpanel"
       id={panelId(group, id)}
       aria-labelledby={tabId(group, id)}
+      aria-label={label}
       hidden={!active}
       tabIndex={0}
       className={cn("animate-fade-in focus-visible:outline-none", className)}
     >
-      {active ? children : null}
+      {active || keepMounted ? children : null}
     </div>
   );
 }

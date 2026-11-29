@@ -14,7 +14,7 @@ import type { NavItem } from "@/lib/nav";
 import { SIDEBAR_STORAGE_KEY } from "@/lib/sidebar";
 import { cn } from "@/lib/utils";
 
-import { isActive, primaryLinks, secondaryLinks, type ShellLink } from "./nav-model";
+import { isActive, isEditorPage, primaryLinks, secondaryLinks, type ShellLink } from "./nav-model";
 import { SidebarRecents } from "./sidebar-recents";
 
 interface ShellNavProps {
@@ -173,6 +173,7 @@ function ShellNav({
 export function AppSidebar(props: ShellNavProps) {
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribeToSidebar, collapsedSnapshot, serverCollapsed);
+  if (isEditorPage(pathname)) return null;
   return (
     <aside
       data-print="hide"
@@ -220,6 +221,7 @@ export function MobileBar(props: ShellNavProps) {
     setOpen(false);
   };
 
+  if (isEditorPage(pathname)) return null;
   return (
     <header
       data-print="hide"

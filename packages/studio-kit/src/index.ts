@@ -13,6 +13,7 @@ export { KIT_CATALOGUE } from "./catalogue";
 export { KIT_JS } from "./runtime/kit-js.generated";
 export { KIT_JS_PATH, KIT_CSS_PATH } from "./compile";
 export { createKitAppRuntime } from "./app/runtime";
+export { projectBrand, type ProjectBrand } from "./themes/brand";
 
 export function isKitReady(): boolean {
   return true;

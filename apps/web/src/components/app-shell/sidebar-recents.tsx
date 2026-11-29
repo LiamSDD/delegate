@@ -1,15 +1,28 @@
 "use client";
 
-import { studioPath, type ProjectList } from "@delegate/studio";
+import { studioPath, type ProjectCard, type ProjectList } from "@delegate/studio";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import { ProjectIcon } from "@/components/studio/project-preview";
 import { createStudioClient } from "@/lib/studio/api-client";
 import { cn } from "@/lib/utils";
 
 const SHOWN = 5;
 
-type Recent = Pick<ProjectList["projects"][number], "id" | "name" | "updatedAt" | "activeRunId">;
+type Recent = Pick<ProjectList["projects"][number], "id" | "name" | "updatedAt" | "activeRunId"> & {
+  brand: ProjectCard["brand"];
+};
+
+function fallbackInitials(name: string): string {
+  const letters = name
+    .split(/\s+/)
+    .map((word) => word.replace(/[^\p{L}\p{N}]/gu, "").charAt(0))
+    .filter((letter) => letter !== "")
+    .slice(0, 2)
+    .join("");
+  return letters === "" ? "·" : letters.toLocaleUpperCase("en-GB");
+}
 
 export function SidebarRecents({
   pathname,
@@ -28,7 +41,14 @@ export function SidebarRecents({
       setRecent(
         [...result.data.projects]
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-          .slice(0, SHOWN),
+          .slice(0, SHOWN)
+          .map((project) => ({
+            id: project.id,
+            name: project.name,
+            updatedAt: project.updatedAt,
+            activeRunId: project.activeRunId,
+            brand: result.data.cards?.[project.id]?.brand ?? null,
+          })),
       );
     });
     return () => {
@@ -51,21 +71,25 @@ export function SidebarRecents({
                 {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
+                  "flex h-8 items-center gap-2.5 rounded-md px-2 text-sm transition-colors",
                   active
                     ? "bg-surface text-text shadow-xs ring-1 ring-border"
                     : "text-text-muted hover:bg-surface-3/60 hover:text-text",
                 )}
               >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "size-1.5 shrink-0 rounded-full",
-                    project.activeRunId === null
-                      ? "bg-border-strong"
-                      : "bg-accent motion-safe:animate-pulse",
+                <span className="relative shrink-0">
+                  <ProjectIcon
+                    brand={project.brand}
+                    fallback={fallbackInitials(project.name)}
+                    className="size-5 rounded-sm text-2xs"
+                  />
+                  {project.activeRunId === null ? null : (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-accent ring-2 ring-canvas motion-safe:animate-pulse"
+                    />
                   )}
-                />
+                </span>
                 <span className="min-w-0 truncate">{project.name}</span>
               </Link>
             </li>

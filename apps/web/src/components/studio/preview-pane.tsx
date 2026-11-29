@@ -1,7 +1,16 @@
 "use client";
 
 import type { FrameMessage, FrameSource, PreviewBundle } from "@delegate/studio";
-import { Monitor, Smartphone, Tablet } from "lucide-react";
+import {
+  ExternalLink,
+  GitCompareArrows,
+  Monitor,
+  PencilLine,
+  RotateCw,
+  Smartphone,
+  SquareDashedMousePointer,
+  Tablet,
+} from "lucide-react";
 import { useId, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -12,12 +21,127 @@ import type { Highlight } from "./inspect-tabs";
 export type DeviceWidth = "phone" | "tablet" | "desktop";
 
 const WIDTHS: readonly { id: DeviceWidth; label: string; icon: typeof Monitor }[] = [
-  { id: "phone", label: "Phone width", icon: Smartphone },
-  { id: "tablet", label: "Tablet width", icon: Tablet },
   { id: "desktop", label: "Desktop width", icon: Monitor },
+  { id: "tablet", label: "Tablet width", icon: Tablet },
+  { id: "phone", label: "Phone width", icon: Smartphone },
 ];
 
-function Toggle({
+const FALLBACK_PAGES = [{ pageId: "home", path: "/", title: "Home", file: "index.html" }];
+
+export function DeviceToggle({
+  width,
+  onWidth,
+}: {
+  width: DeviceWidth;
+  onWidth: (width: DeviceWidth) => void;
+}) {
+  return (
+    <div role="group" aria-label="Preview width" className="segmented shrink-0">
+      {WIDTHS.map((option) => {
+        const Icon = option.icon;
+        const active = width === option.id;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={active}
+            aria-label={option.label}
+            title={option.label}
+            data-state={active ? "active" : undefined}
+            onClick={() => {
+              onWidth(option.id);
+            }}
+            className="tab h-7 w-8 justify-center px-0"
+          >
+            <Icon className="size-4" aria-hidden="true" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PreviewControls({
+  bundle,
+  path,
+  onPath,
+  width,
+  onWidth,
+  onReload,
+  openHref,
+  versionNumber = null,
+  className,
+  widthsClassName,
+  openClassName,
+}: {
+  bundle: PreviewBundle | null;
+  path: string;
+  onPath: (path: string) => void;
+  width?: DeviceWidth;
+  onWidth?: (width: DeviceWidth) => void;
+  onReload: () => void;
+  openHref: string | null;
+  versionNumber?: number | null;
+  className?: string;
+  widthsClassName?: string;
+  openClassName?: string;
+}) {
+  const pageSelectId = useId();
+  return (
+    <div className={cn("flex items-center gap-1", className)}>
+      {width === undefined || onWidth === undefined ? null : (
+        <div className={cn("mr-1 shrink-0", widthsClassName)}>
+          <DeviceToggle width={width} onWidth={onWidth} />
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={onReload}
+        disabled={bundle === null}
+        aria-label="Reload the preview"
+        title="Reload the preview"
+        className="btn btn-ghost btn-sm btn-icon"
+      >
+        <RotateCw aria-hidden="true" />
+      </button>
+      <label htmlFor={pageSelectId} className="sr-only">
+        Page
+      </label>
+      <select
+        id={pageSelectId}
+        value={path}
+        onChange={(event) => {
+          onPath(event.target.value);
+        }}
+        disabled={bundle === null || bundle.pages.length === 0}
+        className="field h-8 w-auto max-w-56 min-w-20 flex-1 truncate px-2.5 text-xs"
+      >
+        {(bundle?.pages ?? FALLBACK_PAGES).map((page) => (
+          <option key={page.pageId} value={page.path}>
+            {page.title} · {page.path}
+          </option>
+        ))}
+      </select>
+      {versionNumber === null ? null : <span className="badge shrink-0">v{versionNumber}</span>}
+      {openHref === null ? null : (
+        <span className={cn("shrink-0", openClassName)}>
+          <a
+            href={openHref}
+            target="_blank"
+            rel="noopener"
+            aria-label="Open the preview in a new tab"
+            title="Open the preview in a new tab"
+            className="btn btn-ghost btn-sm btn-icon"
+          >
+            <ExternalLink aria-hidden="true" />
+          </a>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ToolButton({
   pressed,
   onClick,
   disabled,
@@ -39,9 +163,7 @@ function Toggle({
       title={title}
       className={cn(
         "btn btn-sm px-2.5",
-        pressed
-          ? "border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft"
-          : "btn-secondary",
+        pressed ? "bg-accent-soft text-accent hover:bg-accent-soft" : "btn-ghost",
       )}
     >
       {children}
@@ -51,11 +173,8 @@ function Toggle({
 
 export function PreviewPane({
   bundle,
-  versionNumber,
   path,
-  onPath,
   width,
-  onWidth,
   selectMode,
   onSelectMode,
   editing,
@@ -67,13 +186,11 @@ export function PreviewPane({
   onMessage,
   notices,
   draftBar,
+  reloadKey = 0,
 }: {
   bundle: PreviewBundle | null;
-  versionNumber: number | null;
   path: string;
-  onPath: (path: string) => void;
   width: DeviceWidth;
-  onWidth: (width: DeviceWidth) => void;
   selectMode: boolean;
   onSelectMode: (on: boolean) => void;
   editing: boolean;
@@ -85,69 +202,41 @@ export function PreviewPane({
   onMessage: (message: FrameMessage) => void;
   notices: ReactNode;
   draftBar: ReactNode;
+  reloadKey?: number;
 }) {
-  const pageSelectId = useId();
   const source: FrameSource | null = bundle === null ? null : { mode: "preview", bundle };
   return (
-    <div className="@container flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-2.5 py-2 @md:px-3">
-        <h2 className="sr-only">Live preview</h2>
-        <span className="flex min-w-0 flex-1 items-center gap-2 @lg:flex-none">
-          <label htmlFor={pageSelectId} className="sr-only">
-            Page
-          </label>
-          <select
-            id={pageSelectId}
-            value={path}
-            onChange={(event) => {
-              onPath(event.target.value);
-            }}
-            disabled={bundle === null || bundle.pages.length === 0}
-            className="field h-8 w-auto min-w-0 flex-1 px-2 text-xs @lg:max-w-52 @lg:flex-none"
-          >
-            {(
-              bundle?.pages ?? [{ pageId: "home", path: "/", title: "Home", file: "index.html" }]
-            ).map((page) => (
-              <option key={page.pageId} value={page.path}>
-                {page.title} · {page.path}
-              </option>
-            ))}
-          </select>
-          {versionNumber === null ? null : <span className="badge shrink-0">v{versionNumber}</span>}
-        </span>
-        <div role="group" aria-label="Preview width" className="segmented">
-          {WIDTHS.map((option) => {
-            const Icon = option.icon;
-            const active = width === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={active}
-                aria-label={option.label}
-                title={option.label}
-                data-state={active ? "active" : undefined}
-                onClick={() => {
-                  onWidth(option.id);
-                }}
-                className="tab h-6.5 w-8 justify-center px-0"
-              >
-                <Icon className="size-4" aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
-        <span className="ml-auto flex flex-wrap items-center gap-1.5">
-          <Toggle
+    <div className="@container relative flex h-full min-h-0 flex-col">
+      <h2 className="sr-only">Live preview</h2>
+      {draftBar}
+      {notices}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <PreviewFrame
+          key={reloadKey}
+          source={source}
+          path={path}
+          width={width}
+          selectable={selectMode}
+          {...(highlight === null ? {} : { highlight })}
+          onMessage={onMessage}
+          className="min-h-0 flex-1 rounded-none border-0"
+        />
+        <div
+          role="group"
+          aria-label="Preview tools"
+          className="popover absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 animate-pop-in items-center gap-0.5 p-1"
+        >
+          <ToolButton
             pressed={selectMode}
             onClick={() => {
               onSelectMode(!selectMode);
             }}
             title="Click a block in the preview to scope your next request to it"
           >
+            <SquareDashedMousePointer aria-hidden="true" />
             Select
-          </Toggle>
-          <Toggle
+          </ToolButton>
+          <ToolButton
             pressed={editing}
             disabled={editDisabled !== null && !editing}
             title={editDisabled ?? "Edit theme, order and text directly; no model is called"}
@@ -155,40 +244,18 @@ export function PreviewPane({
               onEditing(!editing);
             }}
           >
+            <PencilLine aria-hidden="true" />
             {editing ? "Done editing" : "Edit"}
-          </Toggle>
-          <Toggle
+          </ToolButton>
+          <ToolButton
             pressed={false}
             onClick={onCompare}
             disabled={!canCompare}
             title="Compare two versions side by side"
           >
+            <GitCompareArrows aria-hidden="true" />
             Compare
-          </Toggle>
-        </span>
-      </div>
-      {draftBar}
-      {notices}
-      <div className="relative flex min-h-0 flex-1 justify-center overflow-auto bg-surface-2 p-2 @md:p-3">
-        <div
-          className={cn(
-            "flex h-full min-h-96 w-full flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm",
-            width === "phone"
-              ? "max-w-[390px]"
-              : width === "tablet"
-                ? "max-w-[768px]"
-                : "max-w-full",
-          )}
-        >
-          <PreviewFrame
-            source={source}
-            path={path}
-            width={width}
-            selectable={selectMode}
-            {...(highlight === null ? {} : { highlight })}
-            onMessage={onMessage}
-            className="flex-1 rounded-none border-0"
-          />
+          </ToolButton>
         </div>
       </div>
     </div>

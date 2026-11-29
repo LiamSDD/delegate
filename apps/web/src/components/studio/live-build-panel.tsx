@@ -78,7 +78,7 @@ export function LiveBuildView({
   return (
     <section
       aria-labelledby="live-build-heading"
-      className="@container card flex min-w-0 flex-col gap-3 p-3.5"
+      className="@container card flex min-w-0 animate-fade-in flex-col gap-3.5 p-4"
     >
       <div className="flex min-w-0 items-center gap-2">
         <span

@@ -144,7 +144,7 @@ export function CompareView({
       aria-labelledby="compare-heading"
       className="@container flex h-full min-h-0 animate-fade-in flex-col"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2.5">
         <h2 id="compare-heading" className="title-card mr-auto @2xl:mr-0">
           Compare versions
         </h2>
@@ -160,8 +160,8 @@ export function CompareView({
           <VersionPicker label="To" versions={versions} value={to} onChange={setTo} />
         </div>
       </div>
-      <div className="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-3 @md:p-4">
-        <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+      <div className="relative flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto overscroll-contain p-4 @md:p-6 @5xl:p-8">
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
           {[
             { view: a, version: versionA },
             { view: b, version: versionB },
@@ -171,7 +171,7 @@ export function CompareView({
                 <span className="badge shrink-0">v{version?.number ?? "?"}</span>
                 <span className="truncate text-text-muted">{version?.label}</span>
               </figcaption>
-              <div className="h-88 overflow-hidden rounded-lg border border-border bg-surface-2 shadow-xs">
+              <div className="h-88 overflow-hidden rounded-lg border border-border bg-surface-2 shadow-xs @4xl:h-112">
                 <PreviewFrame
                   source={view === null ? null : { mode: "preview", bundle: view.preview }}
                   path="/"
@@ -183,7 +183,7 @@ export function CompareView({
             </figure>
           ))}
         </div>
-        <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-8 @3xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <section aria-labelledby="compare-blocks" className="flex min-w-0 flex-col gap-2">
             <h3 id="compare-blocks" className="eyebrow">
               Changes by block

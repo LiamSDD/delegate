@@ -19,11 +19,17 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react";
 
+import {
+  readConversation,
+  StoredChatEntrySchema,
+  writeConversation,
+} from "@/lib/studio/conversation-store";
 import { settingsClient, streamChat } from "@/lib/studio/settings-client";
 import { cn } from "@/lib/utils";
 
@@ -235,8 +241,28 @@ export interface ChatEntry {
   skills: string[];
 }
 
+function subscribeNever(): () => void {
+  return () => undefined;
+}
+
+export function useHydrated(): boolean {
+  return useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
+}
+
 export function useStudioChat(projectId: string | null) {
   const [entries, setEntries] = useState<ChatEntry[]>([]);
+  const hydrated = useHydrated();
+  const [restoredFor, setRestoredFor] = useState<string | null>(null);
+  const key = projectId ?? "home";
+  const restored = restoredFor === key;
+  if (hydrated && !restored) {
+    setRestoredFor(key);
+    setEntries(readConversation(projectId).chat);
+  }
   const controller = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
@@ -244,6 +270,14 @@ export function useStudioChat(projectId: string | null) {
     },
     [],
   );
+  useEffect(() => {
+    if (!restored) return;
+    const settled = entries.flatMap((entry) => {
+      const parsed = StoredChatEntrySchema.safeParse(entry);
+      return parsed.success ? [parsed.data] : [];
+    });
+    writeConversation(projectId, (current) => ({ ...current, chat: settled }));
+  }, [entries, projectId, restored]);
   const busy = entries.some((entry) => entry.state === "streaming");
   const ask = (question: string, versionId?: string) => {
     const id = `${String(Date.now())}-${String(entries.length)}`;
@@ -357,6 +391,18 @@ export type PlanState =
 
 export function useStudioPlan(projectId: string | null) {
   const [state, setState] = useState<PlanState>({ kind: "idle" });
+  const hydrated = useHydrated();
+  const [restoredFor, setRestoredFor] = useState<string | null>(null);
+  const key = projectId ?? "home";
+  const restored = restoredFor === key;
+  if (hydrated && !restored) {
+    setRestoredFor(key);
+    setState(readConversation(projectId).plan);
+  }
+  useEffect(() => {
+    if (!restored || state.kind === "drafting") return;
+    writeConversation(projectId, (current) => ({ ...current, plan: state }));
+  }, [state, projectId, restored]);
   const draft = (text: string) => {
     setState({ kind: "drafting", request: text });
     void settingsClient.plan(projectId, text).then((result) => {

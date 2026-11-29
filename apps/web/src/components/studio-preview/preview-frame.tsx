@@ -318,8 +318,10 @@ function LiveFrame({
             send({ type: "init", mode: source.mode, selectable });
           }}
           className={cn(
-            "block h-full min-h-112 flex-1 transition-opacity duration-200 ease-standard",
-            px === null ? "w-full" : "my-4 flex-none rounded-md border border-border",
+            "block min-h-112 flex-1 transition-opacity duration-200 ease-standard",
+            px === null
+              ? "h-full w-full"
+              : "my-4 h-auto flex-none self-stretch rounded-lg border border-border bg-surface shadow-sm",
             load === "loaded" ? "opacity-100" : "opacity-0",
           )}
           style={px === null ? undefined : { width: `${String(px)}px`, maxWidth: "100%" }}

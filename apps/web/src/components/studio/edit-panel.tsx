@@ -180,10 +180,10 @@ export function EditPanel({
   const themeId = useId();
   const accentId = useId();
   return (
-    <div className="@container flex min-w-0 flex-col gap-6 px-3 pt-4 pb-6 @sm:px-4">
+    <div className="@container mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-7 px-4 pt-6 pb-10 @md:px-6">
       <div className="flex flex-col gap-1">
         <h2 className="title-section">Edit directly</h2>
-        <p className="text-xs text-text-muted text-pretty">
+        <p className="text-sm text-text-muted text-pretty">
           No model is called. Edits collect as unsaved changes and become one version when you save
           or leave editing. {WORKBENCH_COPY.draftPreview}
         </p>
@@ -262,7 +262,7 @@ export function EditPanel({
                 catalogue === null ? undefined : blockDefinition(catalogue, block.type);
               const source = SOURCE_CHIP[block.source];
               return (
-                <li key={block.id} className="card flex min-w-0 flex-col gap-3 p-3">
+                <li key={block.id} className="card flex min-w-0 flex-col gap-3.5 p-4">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="flex min-w-0 flex-1 basis-32 items-baseline gap-2">
                       <span className="title-card truncate">{definition?.title ?? block.type}</span>
@@ -412,7 +412,7 @@ export function DraftBar({
     <div
       role="region"
       aria-label="Unsaved changes"
-      className="flex animate-fade-in flex-col gap-2 border-b border-warning/30 bg-warning-soft px-3 py-2"
+      className="flex animate-fade-in flex-col gap-2 border-b border-warning/30 bg-warning-soft px-4 py-2.5"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="text-sm font-medium text-text">Unsaved changes</span>

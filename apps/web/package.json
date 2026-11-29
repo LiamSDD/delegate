@@ -40,6 +40,7 @@
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-resizable-panels": "catalog:",
     "recharts": "catalog:",
     "tailwind-merge": "catalog:",
     "unpdf": "catalog:",

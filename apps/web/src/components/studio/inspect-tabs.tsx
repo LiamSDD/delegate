@@ -240,7 +240,10 @@ export function FilesTab({
                 key={change.path}
                 className={change.kind === "removed" ? "text-text-subtle line-through" : undefined}
               >
-                <td className="max-w-48 truncate py-2 font-mono text-text" title={change.path}>
+                <td
+                  className="max-w-48 truncate py-2 font-mono text-text @2xl:max-w-md"
+                  title={change.path}
+                >
                   {change.path}
                 </td>
                 <td className="py-2 text-right tabular whitespace-nowrap">

@@ -26,6 +26,11 @@ export interface ShellLink {
 
 const PROJECT_PAGE = /^\/studio\/(?!agents(?:\/|$))[^/]+/;
 const STUDIO_AGENT_PAGE = /^\/studio\/agents(?:\/|$)/;
+const EDITOR_PAGE = /^\/studio\/(?!agents(?:\/|$))[^/]+(?:\/preview)?\/?$/;
+
+export function isEditorPage(pathname: string): boolean {
+  return EDITOR_PAGE.test(pathname);
+}
 
 const ICONS: Record<string, LucideIcon> = {
   "/studio": Target,

@@ -39,7 +39,7 @@ export function VersionStates({
         onClick={() => {
           setOpen(!open);
         }}
-        className="flex w-full flex-wrap items-center gap-1.5 px-3 py-2 text-left transition-colors hover:bg-surface-2/60 focus-visible:-outline-offset-2"
+        className="flex w-full flex-wrap items-center gap-1.5 px-4 py-2.5 text-left transition-colors hover:bg-surface-2/60 focus-visible:-outline-offset-2"
       >
         <span className="eyebrow mr-0.5">
           About {versionNumber === null ? "this version" : `v${String(versionNumber)}`}
@@ -63,7 +63,7 @@ export function VersionStates({
       <ul
         id={panelId}
         hidden={shown.length === 0}
-        className="stagger flex flex-col gap-2 px-3 pb-3"
+        className="stagger flex flex-col gap-2 px-4 pb-3.5"
       >
         {shown.map((state) => (
           <li key={state.key}>

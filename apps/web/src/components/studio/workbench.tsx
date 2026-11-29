@@ -9,11 +9,46 @@ import {
   type ProjectView,
   type VersionView,
 } from "@delegate/studio";
-import { ArrowLeft } from "lucide-react";
+import {
+  Bot,
+  ChevronDown,
+  CloudUpload,
+  Code,
+  Database,
+  Download,
+  Ellipsis,
+  Eye,
+  GitBranch,
+  HardDrive,
+  History,
+  ListChecks,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pencil,
+  Plug,
+  Settings,
+  Share,
+  Trash2,
+  Users,
+  Waypoints,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { Group, Panel, Separator, usePanelRef, type PanelSize } from "react-resizable-panels";
 
+import { Monogram } from "@/components/monogram";
 import { createStudioClient, type StudioResult } from "@/lib/studio/api-client";
 import { createDraft, draftOps, draftReducer, draftRequest, isDirty } from "@/lib/studio/draft";
 import { archetypeLabel, expiryLabel } from "@/lib/studio/labels";
@@ -25,7 +60,6 @@ import {
   threadEntries,
   versionAllowance,
 } from "@/lib/studio/workbench-model";
-import { PageShell } from "@/components/ui/page";
 import { STUDIO_SETTINGS } from "@/flags";
 import { cn } from "@/lib/utils";
 
@@ -42,16 +76,27 @@ import { ChecksTab, FilesTab, TraceTab, type Highlight } from "./inspect-tabs";
 import { IntegrationsPanel } from "./integrations-panel";
 import { LiveBuildPanel } from "./live-build-panel";
 import { StudioNotice } from "./notice";
-import { PreviewPane, type DeviceWidth } from "./preview-pane";
+import { DeviceToggle, PreviewControls, PreviewPane, type DeviceWidth } from "./preview-pane";
 import { ProjectSettingsPanel } from "./project-settings-tab";
 import { ChatTurns, PlanCard } from "./prompt-modes";
 import { StoragePanel } from "./storage-panel";
-import { StudioTabPanel, StudioTabs, type TabItem } from "./tabs";
+import { panelId, StudioTabPanel, StudioTabs, type TabItem } from "./tabs";
 import { useAttachments } from "./attachments";
 import { ChangeComposer, ThreadPanel, type BlockScope } from "./thread-panel";
 import { UsersPanel } from "./users-panel";
 import { VersionStates } from "./version-states";
-import { useWorkbenchExtras } from "./workbench-extras";
+import {
+  CHAT_DEFAULT,
+  EDITOR_PANELS,
+  Menu,
+  MenuAction,
+  MenuChoice,
+  MenuSeparator,
+  readEditorLayout,
+  saveEditorLayout,
+  useMediaQuery,
+  useWorkbenchExtras,
+} from "./workbench-extras";
 
 export interface WorkbenchFeatures {
   ai: boolean;
@@ -67,7 +112,7 @@ export interface WorkbenchFeatures {
   hostedApps?: boolean;
 }
 
-type RightTab =
+type InspectTab =
   | "checks"
   | "ai"
   | "ship"
@@ -79,27 +124,132 @@ type RightTab =
   | "integrations"
   | "trace"
   | "settings";
-type Area = "thread" | "preview" | "panel";
-type Side = Exclude<Area, "preview">;
+type View = "preview" | InspectTab;
+type Area = "chat" | "main";
 type Loaded =
   { kind: "loading" } | { kind: "error"; notice: Notice } | { kind: "ready"; view: ProjectView };
 type Cached = VersionView | "loading" | Notice;
+type SettingsIntent = { kind: "rename" | "delete"; tick: number } | null;
 
 const POLL_MS = 4_000;
+const VIEW_GROUP = "studio-view";
+const PRIMARY_VIEWS: ReadonlySet<View> = new Set(["preview", "files", "data", "checks"]);
 
-const AREAS: readonly TabItem<Area>[] = [
-  { id: "thread", label: "Thread" },
-  { id: "preview", label: "Preview" },
-  { id: "panel", label: "Inspect" },
-];
+const VIEWS: Record<
+  View,
+  { label: string; icon: LucideIcon; short: string; description: string; wide?: boolean }
+> = {
+  preview: {
+    label: "Preview",
+    icon: Eye,
+    short: "The site as visitors see it",
+    description: "The site as visitors see it.",
+  },
+  files: {
+    label: "Code",
+    icon: Code,
+    short: "Files, sizes and hashes",
+    description:
+      "Every file this version serves, with its size and SHA-256 hash, compared with the version it came from.",
+    wide: true,
+  },
+  data: {
+    label: "Data",
+    icon: Database,
+    short: "Datasets and project tables",
+    description:
+      "Datasets inside this version, CSV uploads to add new ones, and the project database when it is switched on.",
+    wide: true,
+  },
+  checks: {
+    label: "Checks",
+    icon: ListChecks,
+    short: "Check results for this version",
+    description:
+      "Checks Delegate ran on this version's exact files, and the ones your browser ran on the preview.",
+  },
+  ai: {
+    label: "AI",
+    icon: Bot,
+    short: "Assistant and AI features",
+    description:
+      "The site assistant, the AI features this version declares, and the allowance they draw on.",
+  },
+  ship: {
+    label: "Ship",
+    icon: Share,
+    short: "Download, share or open a pull request",
+    description:
+      "Download this version, open it in StackBlitz, share a link or open a pull request.",
+  },
+  deploy: {
+    label: "Deploy",
+    icon: CloudUpload,
+    short: "Deploys to your Vercel account",
+    description: "Deploy this project to your Vercel account and follow each deploy as it runs.",
+  },
+  users: {
+    label: "Users",
+    icon: Users,
+    short: "Accounts in the project's app",
+    description: "People with an account in this project's app, and whether they can sign in.",
+    wide: true,
+  },
+  storage: {
+    label: "Storage",
+    icon: HardDrive,
+    short: "File buckets and usage",
+    description:
+      "Buckets hold the files this project's app uploads and serves through the Data API.",
+    wide: true,
+  },
+  integrations: {
+    label: "Integrations",
+    icon: Plug,
+    short: "Keys, variables and services",
+    description:
+      "Keys and variables the generated app reads on the server, and the services it is linked to.",
+  },
+  settings: {
+    label: "Settings",
+    icon: Settings,
+    short: "Name, sharing and deletion",
+    description:
+      "Name, description and sharing defaults, plus duplicating or deleting the project.",
+  },
+  trace: {
+    label: "Trace",
+    icon: Waypoints,
+    short: "Runs, model calls and timings",
+    description:
+      "The runs behind this version, with every event, model call and tool call and their timings.",
+  },
+};
 
-const SIDES: readonly { id: Side; label: string }[] = [
-  { id: "thread", label: "Thread" },
-  { id: "panel", label: "Inspect" },
-];
+const HOST_SLOT =
+  "relative flex max-w-60 shrink items-center [&_[role=alert]]:absolute [&_[role=alert]]:top-full [&_[role=alert]]:right-0 [&_[role=alert]]:z-50 [&_[role=alert]]:mt-2 [&_[role=alert]]:w-64 [&_[role=alert]]:rounded-lg [&_[role=alert]]:border [&_[role=alert]]:border-danger/30 [&_[role=alert]]:bg-danger-soft [&_[role=alert]]:px-3 [&_[role=alert]]:py-2 [&_[role=alert]]:shadow-md";
+
+const SEPARATOR =
+  "group/sep relative z-10 w-px shrink-0 bg-border outline-none transition-colors duration-150 data-[separator=active]:bg-accent data-[separator=focus]:bg-accent data-[separator=hover]:bg-accent/50";
+
+const GRAB =
+  "pointer-events-none absolute top-1/2 left-1/2 h-10 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent opacity-0 shadow-sm transition-opacity duration-150 group-data-[separator=active]/sep:opacity-100 group-data-[separator=focus]/sep:opacity-100 group-data-[separator=hover]/sep:opacity-100";
 
 function isView(entry: Cached | undefined): entry is VersionView {
   return entry !== undefined && entry !== "loading" && "version" in entry;
+}
+
+function viewIcon(id: View | "chat"): ReactNode {
+  const Icon = id === "chat" ? MessageSquare : VIEWS[id].icon;
+  return <Icon aria-hidden="true" />;
+}
+
+function previewHref(projectId: string, versionId: string | null, path: string): string {
+  const query = new URLSearchParams();
+  if (versionId !== null) query.set("version", versionId);
+  if (path !== "/") query.set("path", path);
+  const search = query.toString();
+  return `${studioPath(projectId)}/preview${search === "" ? "" : `?${search}`}`;
 }
 
 export function Workbench({
@@ -116,6 +266,8 @@ export function Workbench({
   const client = useMemo(() => createStudioClient(), []);
   const router = useRouter();
   const now = useNow(true, 30_000);
+  const wide = useMediaQuery("(min-width: 64rem)");
+  const roomy = useMediaQuery("(min-width: 40rem)");
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [cache, setCache] = useState<Record<string, Cached>>({});
   const [requested, setRequested] = useState<string | null>(initialVersionId);
@@ -125,9 +277,8 @@ export function Workbench({
   const [editing, setEditing] = useState(false);
   const [highlight, setHighlight] = useState<Highlight | null>(null);
   const [scope, setScope] = useState<BlockScope | null>(null);
-  const [rightTab, setRightTab] = useState<RightTab>("checks");
-  const [area, setArea] = useState<Area>("preview");
-  const [side, setSide] = useState<Side>("thread");
+  const [view, setView] = useState<View>("preview");
+  const [area, setArea] = useState<Area>("main");
   const [comparing, setComparing] = useState<{ from: string; to: string } | null>(null);
   const [request, setRequest] = useState("");
   const [sending, setSending] = useState(false);
@@ -140,18 +291,43 @@ export function Workbench({
   const [lastChange, setLastChange] = useState<Omit<CreateChangeRequest, "parentVersionId"> | null>(
     null,
   );
+  const [reloadKey, setReloadKey] = useState(0);
+  const [chatCollapsed, setChatCollapsed] = useState(false);
+  const [settingsIntent, setSettingsIntent] = useState<SettingsIntent>(null);
+  const [initialLayout] = useState(readEditorLayout);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const chatRef = usePanelRef();
   const files = useAttachments(client);
   const extras = useWorkbenchExtras(projectId);
   const [approving, setApproving] = useState(false);
-  const show = useCallback((next: Area) => {
-    setArea(next);
-    if (next !== "preview") setSide(next);
+
+  const expandChat = useCallback(() => {
+    const panel = chatRef.current;
+    if (panel?.isCollapsed() === true) panel.expand();
+  }, [chatRef]);
+  const revealChat = useCallback(() => {
+    setArea("chat");
+    expandChat();
+  }, [expandChat]);
+  const openView = useCallback((next: View) => {
+    setView(next);
+    setArea("main");
+  }, []);
+  const toggleChat = () => {
+    const panel = chatRef.current;
+    if (panel === null) return;
+    if (panel.isCollapsed()) panel.expand();
+    else panel.collapse();
+  };
+  const onChatResize = useCallback((size: PanelSize) => {
+    rootRef.current?.style.setProperty("--editor-chat", `${String(Math.round(size.inPixels))}px`);
+    setChatCollapsed(size.asPercentage < 0.5);
   }, []);
 
-  const view = loaded.kind === "ready" ? loaded.view : null;
-  const head = view?.head ?? null;
-  const selectedId = view === null ? null : selectedVersionId(view, requested);
+  const loadedView = loaded.kind === "ready" ? loaded.view : null;
+  const head = loadedView?.head ?? null;
+  const selectedId = loadedView === null ? null : selectedVersionId(loadedView, requested);
   const selectedEntry = selectedId === null ? undefined : cache[selectedId];
   const selectedView = isView(selectedEntry) ? selectedEntry : null;
   const headEntry = head === null ? undefined : cache[head.id];
@@ -190,7 +366,7 @@ export function Workbench({
     };
   }, [apply, client, projectId]);
 
-  const activeRunId = view?.activeRun?.runId ?? null;
+  const activeRunId = loadedView?.activeRun?.runId ?? null;
   useEffect(() => {
     if (activeRunId === null) return;
     const timer = setInterval(() => {
@@ -230,8 +406,8 @@ export function Workbench({
   }, [selectedId, head, ensure]);
 
   useEffect(() => {
-    if (rightTab === "files" && parentId !== null) ensure(parentId);
-  }, [rightTab, parentId, ensure]);
+    if (view === "files" && parentId !== null) ensure(parentId);
+  }, [view, parentId, ensure]);
 
   useEffect(() => {
     if (selectedView === null) return;
@@ -266,12 +442,48 @@ export function Workbench({
     };
   }, [dirty]);
 
+  const handledIntent = useRef<number | null>(null);
+  useEffect(() => {
+    if (settingsIntent === null || view !== "settings") return;
+    if (handledIntent.current === settingsIntent.tick) return;
+    const panel = document.getElementById(panelId(VIEW_GROUP, "settings"));
+    if (panel === null) return;
+    const act = (): boolean => {
+      if (settingsIntent.kind === "rename") {
+        const field = panel.querySelector<HTMLInputElement>(
+          'form[aria-label="Project settings"] input:not([disabled])',
+        );
+        if (field === null) return false;
+        field.focus();
+        field.select();
+      } else {
+        const danger = panel.querySelector('[aria-labelledby$="-danger"]');
+        if (danger === null) return false;
+        danger.scrollIntoView({ block: "start", behavior: "smooth" });
+      }
+      handledIntent.current = settingsIntent.tick;
+      return true;
+    };
+    if (act()) return;
+    const observer = new MutationObserver(() => {
+      if (act()) observer.disconnect();
+    });
+    observer.observe(panel, { childList: true, subtree: true });
+    const timer = setTimeout(() => {
+      observer.disconnect();
+    }, 4_000);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+  }, [settingsIntent, view]);
+
   const selectVersion = (versionId: string) => {
     setRequested(versionId === head?.id ? null : versionId);
     setHighlight(null);
     const url = versionId === head?.id ? studioPath(projectId) : studioPath(projectId, versionId);
     window.history.replaceState(window.history.state, "", url);
-    show("preview");
+    openView("preview");
   };
 
   const startChange = async (
@@ -347,7 +559,7 @@ export function Workbench({
       return;
     }
     setEditing(on);
-    if (on) show("thread");
+    if (on) revealChat();
   };
 
   const restore = (versionId: string) => {
@@ -381,7 +593,7 @@ export function Workbench({
         blockId: message.blockId,
         pageTitle: page?.title ?? message.pageId,
       });
-      show("thread");
+      revealChat();
       requestAnimationFrame(() => composerRef.current?.focus());
     }
   };
@@ -392,7 +604,7 @@ export function Workbench({
       (candidate) => candidate.pageId === target.pageId,
     );
     if (page !== undefined) setPath(page.path);
-    show("preview");
+    openView("preview");
   };
 
   const onCommitted = useCallback(() => {
@@ -409,77 +621,99 @@ export function Workbench({
   );
 
   if (loaded.kind === "loading") return <WorkbenchSkeleton />;
-  if (loaded.kind === "error" || view === null)
+  if (loaded.kind === "error" || loadedView === null)
     return (
-      <PageShell width="narrow">
-        <StudioNotice
-          className="w-full"
-          role="alert"
-          tone={loaded.kind === "error" ? loaded.notice.tone : "danger"}
-          title={loaded.kind === "error" ? loaded.notice.title : "Not found"}
-          action={
-            <>
-              {loaded.kind === "error" && loaded.notice.retryable ? (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    setLoaded({ kind: "loading" });
-                    void refresh();
-                  }}
-                >
-                  Try again
-                </button>
-              ) : null}
-              <Link href="/projects" className="btn btn-ghost btn-sm">
-                All projects
-              </Link>
-            </>
-          }
-        >
-          {loaded.kind === "error" ? loaded.notice.body : WORKBENCH_COPY.notFound}
-        </StudioNotice>
-      </PageShell>
+      <div className="flex h-dvh min-h-0 min-w-0 flex-col bg-bg">
+        <div className="flex h-13 shrink-0 items-center border-b border-border px-2.5">
+          <BackToProjects />
+        </div>
+        <div className="flex min-h-0 flex-1 animate-fade-in items-center justify-center overflow-y-auto p-4">
+          <StudioNotice
+            className="w-full max-w-lg"
+            role="alert"
+            tone={loaded.kind === "error" ? loaded.notice.tone : "danger"}
+            title={loaded.kind === "error" ? loaded.notice.title : "Not found"}
+            action={
+              <>
+                {loaded.kind === "error" && loaded.notice.retryable ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setLoaded({ kind: "loading" });
+                      void refresh();
+                    }}
+                  >
+                    Try again
+                  </button>
+                ) : null}
+                <Link href="/projects" className="btn btn-ghost btn-sm">
+                  All projects
+                </Link>
+              </>
+            }
+          >
+            {loaded.kind === "error" ? loaded.notice.body : WORKBENCH_COPY.notFound}
+          </StudioNotice>
+        </div>
+      </div>
     );
 
-  const gate = changeGate(view, now);
-  const allowance = versionAllowance(view);
-  const entries = threadEntries(view);
-  const filesUsed = new Map((view.filesUsed ?? []).map((run) => [run.runId, run.files] as const));
-  const expiry = expiryLabel(view.project.expiresAt, now);
-  const states = honestStates(view, selectedView, now);
+  const project = loadedView;
+  const gate = changeGate(project, now);
+  const allowance = versionAllowance(project);
+  const entries = threadEntries(project);
+  const filesUsed = new Map(
+    (project.filesUsed ?? []).map((run) => [run.runId, run.files] as const),
+  );
+  const expiry = expiryLabel(project.project.expiresAt, now);
+  const states = honestStates(project, selectedView, now);
   const editDisabled = gate.allowed ? null : (gate.reason ?? WORKBENCH_COPY.editsDisabledRun);
   const pendingDatasets = draft.working.datasets.filter(
     (dataset) => !draft.base.datasets.some((existing) => existing.id === dataset.id),
   );
-  const previewBundle = selectedView?.preview ?? (selectedId === head?.id ? view.preview : null);
-  const selectedNumber = view.versions.find((version) => version.id === selectedId)?.number ?? null;
+  const previewBundle = selectedView?.preview ?? (selectedId === head?.id ? project.preview : null);
+  const selectedNumber =
+    project.versions.find((version) => version.id === selectedId)?.number ?? null;
+  const openHref =
+    previewBundle === null
+      ? null
+      : previewHref(projectId, selectedId === head?.id ? null : selectedId, path);
+  const settingsOn = STUDIO_SETTINGS.projectSettings;
 
   const openChecks = selectedView?.version.checks?.failed ?? 0;
-  const rightTabs: TabItem<RightTab>[] = [
-    {
-      id: "checks",
-      label: "Checks",
-      ...(openChecks > 0
-        ? { badge: <span className="badge badge-warning">{openChecks}</span> }
-        : {}),
-    },
-    { id: "ai", label: "AI" },
-    { id: "ship", label: "Ship" },
-    ...(features.hosting === true ? [{ id: "deploy" as const, label: "Deploy" }] : []),
-    { id: "files", label: "Files" },
-    { id: "data", label: "Data" },
-    ...(features.appUsers === true
-      ? [{ id: "users", label: "Users" } satisfies TabItem<RightTab>]
-      : []),
-    ...(features.appStorage === true
-      ? [{ id: "storage", label: "Storage" } satisfies TabItem<RightTab>]
-      : []),
-    ...(features.integrations === true
-      ? [{ id: "integrations", label: "Integrations" } satisfies TabItem<RightTab>]
-      : []),
-    { id: "trace", label: "Trace" },
-    ...(STUDIO_SETTINGS.projectSettings ? [{ id: "settings" as const, label: "Settings" }] : []),
+  const views: View[] = [
+    "preview",
+    "files",
+    "data",
+    "checks",
+    "ai",
+    "ship",
+    ...(features.hosting === true ? (["deploy"] as const) : []),
+    ...(features.appUsers === true ? (["users"] as const) : []),
+    ...(features.appStorage === true ? (["storage"] as const) : []),
+    ...(features.integrations === true ? (["integrations"] as const) : []),
+    ...(settingsOn ? (["settings"] as const) : []),
+    "trace",
+  ];
+  const inspectTabs = views.filter((id): id is InspectTab => id !== "preview");
+  const tabItem = (id: View): TabItem<View> => ({
+    id,
+    label: VIEWS[id].label,
+    icon: viewIcon(id),
+    ...(id === "checks" && openChecks > 0
+      ? { badge: <span className="badge badge-warning">{openChecks}</span> }
+      : {}),
+  });
+  const overflow = views.filter((id) => !PRIMARY_VIEWS.has(id));
+  const deskTabs = views
+    .filter((id) => PRIMARY_VIEWS.has(id) || id === view)
+    .map((id) => tabItem(id));
+  const phoneActive: View | "chat" = area === "chat" ? "chat" : view;
+  const phoneTabs: TabItem<View | "chat">[] = [
+    { id: "chat", label: "Chat", icon: viewIcon("chat") },
+    tabItem("preview"),
+    ...(phoneActive !== "chat" && phoneActive !== "preview" ? [tabItem(phoneActive)] : []),
   ];
 
   const draftBar = (
@@ -542,407 +776,647 @@ export function Workbench({
       </StudioNotice>
     );
 
-  const versionCount = view.versions.length;
+  const hostSlot =
+    features.hostedApps === true && head !== null ? (
+      <div className={HOST_SLOT}>
+        <HostButton tier="kit" projectId={projectId} />
+      </div>
+    ) : null;
 
-  return (
-    <div className={WORKBENCH_FRAME}>
-      <header className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 sm:px-4 lg:min-h-14">
-        <div className="flex min-w-0 flex-1 basis-56 items-center gap-2">
-          <Link
-            href="/projects"
-            className="btn btn-ghost btn-sm btn-icon"
-            aria-label="All Studio projects"
+  const projectMenu = (
+    <Menu
+      label="Project"
+      className="min-w-0 flex-1"
+      triggerTitle={project.project.name}
+      triggerClassName="btn btn-ghost btn-sm max-w-full min-w-0 shrink justify-start gap-1 px-2 text-sm font-semibold text-text"
+      trigger={
+        <>
+          <span className="truncate">{project.project.name}</span>
+          <ChevronDown className="size-3.5 text-text-subtle" aria-hidden="true" />
+        </>
+      }
+    >
+      <div className="flex min-w-0 flex-col gap-1 px-2.5 pt-2 pb-2.5">
+        <p className="truncate text-sm font-medium text-text">{project.project.name}</p>
+        <p className="text-xs text-text-subtle tabular">
+          {archetypeLabel(project.project.archetype)} ·{" "}
+          {head === null ? "no version yet" : `v${String(head.number)}`} · {allowance.left} of{" "}
+          {allowance.limit} versions left
+        </p>
+        {expiry === null ? null : (
+          <span className={cn("badge self-start", expiry.urgent ? "badge-warning" : "")}>
+            {expiry.text}
+          </span>
+        )}
+      </div>
+      <MenuSeparator />
+      {settingsOn ? (
+        <MenuAction
+          icon={<Pencil aria-hidden="true" />}
+          onSelect={() => {
+            openView("settings");
+            setSettingsIntent({ kind: "rename", tick: Date.now() });
+          }}
+        >
+          Rename
+        </MenuAction>
+      ) : null}
+      <MenuAction
+        icon={<GitBranch aria-hidden="true" />}
+        detail="Copy this version into a new project"
+        disabled={branching || head === null}
+        onSelect={branch}
+      >
+        {branching ? "Branching…" : "Branch"}
+      </MenuAction>
+      <MenuAction
+        icon={<Download aria-hidden="true" />}
+        detail={expiry === null ? "Zip, StackBlitz or a pull request" : "Download to keep it"}
+        onSelect={() => {
+          openView("ship");
+        }}
+      >
+        Download
+      </MenuAction>
+      {settingsOn ? (
+        <>
+          <MenuAction
+            icon={<Settings aria-hidden="true" />}
+            onSelect={() => {
+              openView("settings");
+            }}
           >
-            <ArrowLeft aria-hidden="true" />
-          </Link>
-          <span aria-hidden="true" className="hidden h-5 w-px shrink-0 bg-border sm:block" />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="truncate text-sm font-semibold tracking-heading text-text sm:text-base">
-              {view.project.name}
-            </h1>
-            <p className="flex min-w-0 items-center gap-1.5 text-xs text-text-subtle">
-              <span className="truncate">{archetypeLabel(view.project.archetype)}</span>
-              <span aria-hidden="true">·</span>
-              <span className="shrink-0 tabular">
-                {head === null ? "no version yet" : `v${String(head.number)}`}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="truncate tabular">
-                {allowance.left} of {allowance.limit} versions left
-              </span>
-            </p>
-          </div>
-        </div>
-        <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
-          <div className="hidden lg:block xl:hidden">
-            <div role="group" aria-label="Side panel" className="segmented">
-              {SIDES.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={side === option.id}
-                  data-state={side === option.id ? "active" : undefined}
-                  onClick={() => {
-                    show(option.id);
-                  }}
-                  className="tab h-7 px-2.5 text-xs"
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          {expiry === null ? null : (
-            <button
-              type="button"
-              onClick={() => {
-                setRightTab("ship");
-                show("panel");
+            Project settings
+          </MenuAction>
+          <MenuSeparator />
+          <MenuAction
+            icon={<Trash2 aria-hidden="true" />}
+            tone="danger"
+            onSelect={() => {
+              openView("settings");
+              setSettingsIntent({ kind: "delete", tick: Date.now() });
+            }}
+          >
+            Delete project…
+          </MenuAction>
+        </>
+      ) : null}
+    </Menu>
+  );
+
+  const historyMenu =
+    project.versions.length === 0 ? null : (
+      <Menu
+        label="Version history"
+        triggerTitle="Version history"
+        align="end"
+        panelClassName="w-80 max-h-[min(26rem,70dvh)] overflow-y-auto"
+        triggerClassName="btn btn-ghost btn-sm shrink-0 gap-1 px-2 text-text-muted"
+        trigger={
+          <>
+            <History aria-hidden="true" />
+            <span className="sr-only">Version history, showing</span>
+            <span className="tabular">
+              {selectedNumber === null ? "—" : `v${String(selectedNumber)}`}
+            </span>
+            <ChevronDown className="size-3.5 text-text-subtle" aria-hidden="true" />
+          </>
+        }
+      >
+        {[...project.versions]
+          .sort((a, b) => b.number - a.number)
+          .map((version) => (
+            <MenuChoice
+              key={version.id}
+              checked={version.id === selectedId}
+              detail={version.label}
+              aside={
+                version.id === head?.id ? <span className="badge badge-accent">Current</span> : null
+              }
+              onSelect={() => {
+                selectVersion(version.id);
               }}
-              className="btn btn-ghost btn-sm px-2"
-              title="Projects expire; download to keep yours"
             >
-              <span className={cn("badge", expiry.urgent ? "badge-warning" : "")}>
-                {expiry.text}
-              </span>
-              <span className="hidden sm:inline lg:hidden xl:inline">Download to keep it</span>
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={branch}
-            disabled={branching || head === null}
-          >
-            {branching ? "Branching…" : "Branch"}
-          </button>
-          {features.hostedApps === true && head !== null ? (
-            <HostButton tier="kit" projectId={projectId} />
-          ) : null}
-        </div>
-      </header>
+              <span className="tabular">v{version.number}</span>
+            </MenuChoice>
+          ))}
+      </Menu>
+    );
 
-      <div className="shrink-0 border-b border-border px-3 py-2 lg:hidden">
+  const moreMenu = (items: readonly View[], align: "start" | "end") =>
+    items.length === 0 ? null : (
+      <Menu
+        label="More views"
+        triggerLabel="More views"
+        align={align}
+        className="shrink-0"
+        panelClassName="w-72"
+        triggerClassName="tab h-8 w-8 justify-center px-0 [&_svg]:size-4"
+        trigger={<Ellipsis aria-hidden="true" />}
+      >
+        {items.map((id) => (
+          <MenuChoice
+            key={id}
+            checked={area === "main" && view === id}
+            icon={viewIcon(id)}
+            detail={VIEWS[id].short}
+            aside={
+              id === "checks" && openChecks > 0 ? (
+                <span className="badge badge-warning">{openChecks}</span>
+              ) : null
+            }
+            onSelect={() => {
+              openView(id);
+            }}
+          >
+            {VIEWS[id].label}
+          </MenuChoice>
+        ))}
+      </Menu>
+    );
+
+  const expiryButton =
+    expiry === null ? null : (
+      <button
+        type="button"
+        onClick={() => {
+          openView("ship");
+        }}
+        className="btn btn-ghost btn-sm px-2"
+        title="Projects expire; download to keep yours"
+      >
+        <span className={cn("badge", expiry.urgent ? "badge-warning" : "")}>{expiry.text}</span>
+        <span className="hidden @6xl/bar:inline">Download to keep it</span>
+      </button>
+    );
+
+  const previewTools =
+    view !== "preview" ? null : comparing === null ? (
+      <PreviewControls
+        bundle={previewBundle}
+        path={path}
+        onPath={setPath}
+        width={width}
+        onWidth={setWidth}
+        onReload={() => {
+          setReloadKey((key) => key + 1);
+        }}
+        openHref={openHref}
+        className="flex-1 animate-fade-in"
+        widthsClassName="hidden @2xl/bar:block"
+        openClassName="hidden @3xl/bar:block"
+      />
+    ) : (
+      <div className="hidden animate-fade-in @2xl/bar:block">
+        <DeviceToggle width={width} onWidth={setWidth} />
+      </div>
+    );
+
+  const topBar = wide ? (
+    <header className="relative z-30 flex h-13 shrink-0 items-center border-b border-border bg-bg">
+      <h1 className="sr-only">{project.project.name}</h1>
+      <div className="flex h-full w-(--editor-chat) min-w-64 shrink-0 items-center gap-0.5 pr-1.5 pl-2.5">
+        <BackToProjects />
+        {projectMenu}
+        {historyMenu}
+        <button
+          type="button"
+          onClick={toggleChat}
+          aria-label={chatCollapsed ? "Show chat" : "Hide chat"}
+          title={chatCollapsed ? "Show chat" : "Hide chat"}
+          aria-controls={EDITOR_PANELS.chat}
+          aria-expanded={!chatCollapsed}
+          className="btn btn-ghost btn-sm btn-icon"
+        >
+          {chatCollapsed ? (
+            <PanelLeftOpen aria-hidden="true" />
+          ) : (
+            <PanelLeftClose aria-hidden="true" />
+          )}
+        </button>
+      </div>
+      <div className="@container/bar flex h-full min-w-0 flex-1 items-center gap-2 pr-2.5 pl-2.5">
+        <div className="segmented min-w-0 shrink-0">
+          <StudioTabs
+            group={VIEW_GROUP}
+            label="Editor view"
+            variant="bare"
+            items={deskTabs}
+            active={view}
+            onChange={openView}
+            inactiveClassName="px-2 @4xl/bar:px-3"
+            inactiveLabelClassName="sr-only @4xl/bar:not-sr-only"
+          />
+          {moreMenu(overflow, "start")}
+        </div>
+        {previewTools ?? <span className="flex-1" />}
+        <div className="ml-auto flex shrink items-center gap-1.5">
+          <div className="hidden @5xl/bar:block">{expiryButton}</div>
+          {hostSlot}
+        </div>
+      </div>
+    </header>
+  ) : (
+    <header className="relative z-30 flex h-13 shrink-0 items-center gap-1 border-b border-border bg-bg px-2">
+      <h1 className="sr-only">{project.project.name}</h1>
+      <BackToProjects />
+      {projectMenu}
+      <div className="segmented shrink-0">
         <StudioTabs
-          group="studio-area"
-          label="Workbench area"
-          items={AREAS}
-          active={area}
-          onChange={show}
-          className="w-full *:flex-1 *:justify-center"
+          group={VIEW_GROUP}
+          label="Editor view"
+          variant="bare"
+          items={phoneTabs}
+          active={phoneActive}
+          onChange={(id) => {
+            if (id === "chat") setArea("chat");
+            else openView(id);
+          }}
+          {...(roomy ? {} : { inactiveClassName: "px-2", inactiveLabelClassName: "sr-only" })}
         />
       </div>
+      {moreMenu(inspectTabs, "end")}
+      {roomy ? hostSlot : null}
+    </header>
+  );
 
-      {actionNotice === null ? null : (
-        <div className="shrink-0 animate-fade-in border-b border-border px-3 py-2 sm:px-4">
-          <StudioNotice
-            role="alert"
-            compact
-            tone={actionNotice.tone}
-            title={actionNotice.title}
-            action={
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  setActionNotice(null);
+  const chatSection = (
+    <section
+      id={wide ? undefined : panelId(VIEW_GROUP, "chat")}
+      aria-label={editing ? "Direct edits" : "Thread"}
+      inert={wide && chatCollapsed}
+      className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg"
+    >
+      {editing && headView !== null ? (
+        <div className="relative min-h-0 flex-1 overflow-y-auto">
+          {wide && view === "preview" ? null : (
+            <div className="sticky top-0 z-10 bg-bg">{draftBar}</div>
+          )}
+          <EditPanel
+            draft={draft}
+            dispatch={dispatch}
+            catalogue={catalogue}
+            pageId={headView.preview.pages.find((page) => page.path === path)?.pageId ?? null}
+            disabled={!gate.allowed || saving}
+          />
+        </div>
+      ) : (
+        <ThreadPanel
+          entries={entries}
+          selectedId={selectedId}
+          now={now}
+          onSelect={selectVersion}
+          onCompare={(versionId) => {
+            const version = project.versions.find((candidate) => candidate.id === versionId);
+            const from = version?.parentVersionId ?? null;
+            if (from === null) return;
+            ensure(from);
+            ensure(versionId);
+            setComparing({ from, to: versionId });
+            openView("preview");
+          }}
+          onRestore={restore}
+          restoring={restoring}
+          canRestore={gate.allowed}
+          filesUsed={filesUsed}
+          bookmarks={extras.bookmarks.bookmarks}
+          {...(STUDIO_SETTINGS.bookmarks ? { onBookmark: extras.bookmarks.onBookmark } : {})}
+          live={
+            <>
+              {live}
+              {failure}
+              {features.hosting === true ? (
+                <AutoDeployNotes tier="kit" projectId={projectId} refreshKey={head?.id ?? null} />
+              ) : null}
+              {features.hostedApps === true ? (
+                <HostedAppNotes tier="kit" projectId={projectId} refreshKey={head?.id ?? null} />
+              ) : null}
+              <ChatTurns entries={extras.chat.entries} />
+              <PlanCard
+                state={extras.plan.state}
+                onEdit={extras.plan.edit}
+                onDiscard={extras.plan.discard}
+                onRetry={extras.plan.draft}
+                approving={approving}
+                approveDisabled={gate.allowed ? null : gate.reason}
+                approveLabel="Approve and build"
+                onApprove={(plan, text) => {
+                  setApproving(true);
+                  void startChange({ request: text, plan }).then((ok) => {
+                    setApproving(false);
+                    if (!ok) return;
+                    extras.plan.discard();
+                    extras.setMode("build");
+                  });
                 }}
-              >
-                Dismiss
-              </button>
-            }
+              />
+            </>
+          }
+        >
+          <ChangeComposer
+            value={request}
+            onChange={setRequest}
+            onSubmit={sendRequest}
+            scope={scope}
+            onClearScope={() => {
+              setScope(null);
+            }}
+            gate={gate}
+            allowance={allowance}
+            sending={sending}
+            onBranch={branch}
+            branching={branching}
+            inputRef={composerRef}
+            attachments={files}
+            mode={extras.mode}
+            {...(STUDIO_SETTINGS.modes ? { onMode: extras.setMode } : {})}
+            skills={extras.skills}
+          />
+        </ThreadPanel>
+      )}
+    </section>
+  );
+
+  const inspectPanel = (tab: InspectTab): ReactNode =>
+    tab === "checks" ? (
+      <ChecksTab version={selectedView} highlight={highlight} onHighlight={onHighlight} />
+    ) : tab === "ai" ? (
+      <AiPanel project={project} version={selectedView} enabled={features.ai} />
+    ) : tab === "ship" ? (
+      <div className="flex flex-col gap-4">
+        {features.hostedApps === true ? <HostButton tier="kit" projectId={projectId} /> : null}
+        <ShipPanel
+          project={project}
+          version={selectedView}
+          sharing={features.sharing}
+          pullRequests={features.pullRequests}
+          embeds={features.embeds === true}
+          publicLinks={features.publicLinks === true}
+        />
+      </div>
+    ) : tab === "deploy" ? (
+      <DeployPanel tier="kit" projectId={projectId} hostedApps={features.hostedApps === true} />
+    ) : tab === "files" ? (
+      <FilesTab version={selectedView} parent={parentEntry} />
+    ) : tab === "data" ? (
+      <DataTab
+        client={client}
+        projectId={projectId}
+        version={headView}
+        gate={gate}
+        pending={pendingDatasets}
+        onBind={(dataset) => {
+          dispatch({ type: "set_dataset", dataset });
+          setEditing(true);
+          expandChat();
+        }}
+        database={features.projectData === true}
+      />
+    ) : tab === "settings" ? (
+      <ProjectSettingsPanel
+        projectId={projectId}
+        kit={{
+          rename: async (name) => {
+            if (head === null) return "There is no version to rename yet.";
+            const result = await client.createChange(projectId, {
+              parentVersionId: head.id,
+              ops: [{ op: "set_meta", name }],
+            });
+            if (!result.ok) return errorNotice(result.error, "change").body;
+            setRequested(null);
+            void refresh();
+            return null;
+          },
+          duplicate: branch,
+          duplicating: branching,
+          canChange: gate.allowed ? null : gate.reason,
+        }}
+      />
+    ) : tab === "users" ? (
+      <UsersPanel projectId={projectId} />
+    ) : tab === "storage" ? (
+      <StoragePanel projectId={projectId} />
+    ) : tab === "integrations" ? (
+      <IntegrationsPanel projectId={projectId} />
+    ) : (
+      <TraceTab version={selectedView} activeRunId={activeRunId} />
+    );
+
+  const mainFrame = (
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-bg shadow-xs">
+      <StudioTabPanel
+        group={VIEW_GROUP}
+        id="preview"
+        active={view === "preview"}
+        keepMounted
+        label="Preview"
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {comparing === null ? (
+          <PreviewPane
+            bundle={previewBundle}
+            path={path}
+            width={width}
+            selectMode={selectMode}
+            onSelectMode={setSelectMode}
+            editing={editing}
+            onEditing={toggleEditing}
+            editDisabled={editDisabled}
+            canCompare={project.versions.length > 1}
+            onCompare={() => {
+              const to = selectedId ?? head?.id;
+              const version = project.versions.find((candidate) => candidate.id === to);
+              const from =
+                version?.parentVersionId ??
+                project.versions.find((candidate) => candidate.id !== to)?.id;
+              if (to === undefined || from === undefined) return;
+              ensure(from);
+              ensure(to);
+              setComparing({ from, to });
+            }}
+            highlight={highlight}
+            onMessage={onFrameMessage}
+            draftBar={editing || dirty ? draftBar : null}
+            notices={<VersionStates states={states} versionNumber={selectedNumber} />}
+            reloadKey={reloadKey}
+          />
+        ) : (
+          <CompareView
+            client={client}
+            versions={project.versions}
+            initial={comparing}
+            width={width}
+            ensure={ensure}
+            load={(versionId) => {
+              const entry = cache[versionId];
+              return isView(entry) ? entry : null;
+            }}
+            onClose={() => {
+              setComparing(null);
+            }}
+          />
+        )}
+      </StudioTabPanel>
+      {inspectTabs.map((tab) => (
+        <StudioTabPanel
+          key={tab}
+          group={VIEW_GROUP}
+          id={tab}
+          active={view === tab}
+          label={VIEWS[tab].label}
+          className="@container/frame relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        >
+          <div
+            className={cn(
+              "@container mx-auto flex w-full min-w-0 flex-col gap-6 px-4 pt-5 pb-10 @xl/frame:px-6 @xl/frame:pt-7 @4xl/frame:px-10 @4xl/frame:pt-9",
+              VIEWS[tab].wide === true ? "max-w-6xl" : "max-w-4xl",
+            )}
           >
-            {actionNotice.body}
-            {actionNotice.retryAfterSeconds === null
-              ? null
-              : ` Try again in ${String(actionNotice.retryAfterSeconds)} s.`}
-          </StudioNotice>
+            <header className="flex min-w-0 flex-col gap-1">
+              <h2 className="title-section">{VIEWS[tab].label}</h2>
+              <p className="text-sm text-text-muted text-pretty">
+                {tab === "data" && features.projectData !== true
+                  ? "Datasets inside this version, and CSV uploads to add new ones."
+                  : VIEWS[tab].description}
+              </p>
+            </header>
+            {inspectPanel(tab)}
+          </div>
+        </StudioTabPanel>
+      ))}
+    </div>
+  );
+
+  const phonePreviewRow =
+    view === "preview" && comparing === null ? (
+      <div className="flex min-w-0 shrink-0 items-center gap-1.5 pb-2">
+        <PreviewControls
+          bundle={previewBundle}
+          path={path}
+          onPath={setPath}
+          {...(roomy ? { width, onWidth: setWidth } : {})}
+          onReload={() => {
+            setReloadKey((key) => key + 1);
+          }}
+          openHref={openHref}
+          versionNumber={selectedNumber}
+          className="flex-1"
+        />
+        {roomy ? null : hostSlot}
+      </div>
+    ) : null;
+
+  const notice =
+    actionNotice === null ? null : (
+      <div className="pointer-events-none absolute inset-x-0 top-15 z-40 flex justify-center px-4">
+        <StudioNotice
+          role="alert"
+          compact
+          className="pointer-events-auto w-full max-w-md animate-pop-in shadow-lg"
+          tone={actionNotice.tone}
+          title={actionNotice.title}
+          action={
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setActionNotice(null);
+              }}
+            >
+              Dismiss
+            </button>
+          }
+        >
+          {actionNotice.body}
+          {actionNotice.retryAfterSeconds === null
+            ? null
+            : ` Try again in ${String(actionNotice.retryAfterSeconds)} s.`}
+        </StudioNotice>
+      </div>
+    );
+
+  return (
+    <div
+      ref={rootRef}
+      className="relative flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden bg-bg"
+      style={
+        {
+          "--editor-chat": `${String(initialLayout?.[EDITOR_PANELS.chat] ?? CHAT_DEFAULT)}%`,
+        } as CSSProperties
+      }
+    >
+      {topBar}
+      {notice}
+      {wide ? (
+        <Group
+          id="delegate-editor"
+          orientation="horizontal"
+          className="min-h-0 flex-1"
+          {...(initialLayout === undefined ? {} : { defaultLayout: initialLayout })}
+          onLayoutChanged={(layout, meta) => {
+            saveEditorLayout(meta.requestedLayout ?? layout);
+          }}
+        >
+          <Panel
+            id={EDITOR_PANELS.chat}
+            panelRef={chatRef}
+            collapsible
+            collapsedSize={0}
+            minSize={300}
+            maxSize="55%"
+            defaultSize={`${String(CHAT_DEFAULT)}%`}
+            onResize={onChatResize}
+            className="flex min-h-0 min-w-0 flex-col bg-bg"
+            style={{ overflow: "hidden" }}
+          >
+            {chatSection}
+          </Panel>
+          <Separator
+            id="delegate-editor-separator"
+            aria-label="Resize the chat"
+            className={SEPARATOR}
+          >
+            <span aria-hidden="true" className={GRAB} />
+          </Separator>
+          <Panel
+            id={EDITOR_PANELS.main}
+            minSize={560}
+            className="flex min-h-0 min-w-0 flex-col bg-canvas p-2"
+            style={{ overflow: "hidden" }}
+          >
+            {mainFrame}
+          </Panel>
+        </Group>
+      ) : (
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div hidden={area !== "chat"} className="flex min-h-0 flex-1 animate-fade-in flex-col">
+            {chatSection}
+          </div>
+          <div
+            hidden={area !== "main"}
+            className="flex min-h-0 flex-1 animate-fade-in flex-col bg-canvas p-2"
+          >
+            {phonePreviewRow}
+            {mainFrame}
+          </div>
         </div>
       )}
-
-      <div className={WORKBENCH_GRID}>
-        <section
-          aria-label={editing ? "Direct edits" : "Thread"}
-          className={cn(
-            "min-h-0 min-w-0 animate-fade-in flex-col bg-bg lg:col-start-1 lg:row-start-1 lg:border-r lg:border-border",
-            area === "thread" ? "flex" : "hidden",
-            side === "thread" ? "lg:flex" : "lg:hidden",
-            "xl:flex",
-          )}
-        >
-          <div className={cn(PANE_HEAD, "hidden justify-between gap-3 px-4 lg:flex")}>
-            <span className="truncate title-card">{editing ? "Direct edits" : "Thread"}</span>
-            <span className="shrink-0 text-xs text-text-subtle tabular">
-              {editing
-                ? head === null
-                  ? null
-                  : `from v${String(head.number)}`
-                : `${String(versionCount)} ${versionCount === 1 ? "version" : "versions"}`}
-            </span>
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col">
-            {editing && headView !== null ? (
-              <div className="relative min-h-0 flex-1 overflow-y-auto">
-                <div className="sticky top-0 z-10 bg-bg lg:hidden">{draftBar}</div>
-                <EditPanel
-                  draft={draft}
-                  dispatch={dispatch}
-                  catalogue={catalogue}
-                  pageId={headView.preview.pages.find((page) => page.path === path)?.pageId ?? null}
-                  disabled={!gate.allowed || saving}
-                />
-              </div>
-            ) : (
-              <ThreadPanel
-                entries={entries}
-                selectedId={selectedId}
-                now={now}
-                onSelect={selectVersion}
-                onCompare={(versionId) => {
-                  const version = view.versions.find((candidate) => candidate.id === versionId);
-                  const from = version?.parentVersionId ?? null;
-                  if (from === null) return;
-                  ensure(from);
-                  ensure(versionId);
-                  setComparing({ from, to: versionId });
-                  show("preview");
-                }}
-                onRestore={restore}
-                restoring={restoring}
-                canRestore={gate.allowed}
-                filesUsed={filesUsed}
-                bookmarks={extras.bookmarks.bookmarks}
-                {...(STUDIO_SETTINGS.bookmarks ? { onBookmark: extras.bookmarks.onBookmark } : {})}
-                live={
-                  <>
-                    {live}
-                    {failure}
-                    {features.hosting === true ? (
-                      <AutoDeployNotes
-                        tier="kit"
-                        projectId={projectId}
-                        refreshKey={head?.id ?? null}
-                      />
-                    ) : null}
-                    {features.hostedApps === true ? (
-                      <HostedAppNotes
-                        tier="kit"
-                        projectId={projectId}
-                        refreshKey={head?.id ?? null}
-                      />
-                    ) : null}
-                    <ChatTurns entries={extras.chat.entries} />
-                    <PlanCard
-                      state={extras.plan.state}
-                      onEdit={extras.plan.edit}
-                      onDiscard={extras.plan.discard}
-                      onRetry={extras.plan.draft}
-                      approving={approving}
-                      approveDisabled={gate.allowed ? null : gate.reason}
-                      approveLabel="Approve and build"
-                      onApprove={(plan, text) => {
-                        setApproving(true);
-                        void startChange({ request: text, plan }).then((ok) => {
-                          setApproving(false);
-                          if (!ok) return;
-                          extras.plan.discard();
-                          extras.setMode("build");
-                        });
-                      }}
-                    />
-                  </>
-                }
-              >
-                <ChangeComposer
-                  value={request}
-                  onChange={setRequest}
-                  onSubmit={sendRequest}
-                  scope={scope}
-                  onClearScope={() => {
-                    setScope(null);
-                  }}
-                  gate={gate}
-                  allowance={allowance}
-                  sending={sending}
-                  onBranch={branch}
-                  branching={branching}
-                  inputRef={composerRef}
-                  attachments={files}
-                  mode={extras.mode}
-                  {...(STUDIO_SETTINGS.modes ? { onMode: extras.setMode } : {})}
-                  skills={extras.skills}
-                />
-              </ThreadPanel>
-            )}
-          </div>
-        </section>
-
-        <section
-          aria-label="Preview"
-          className={cn(
-            "min-h-0 min-w-0 animate-fade-in flex-col bg-bg lg:col-start-2 lg:row-start-1",
-            area === "preview" ? "flex" : "hidden",
-            "lg:flex",
-          )}
-        >
-          {comparing === null ? (
-            <PreviewPane
-              bundle={previewBundle}
-              versionNumber={selectedNumber}
-              path={path}
-              onPath={setPath}
-              width={width}
-              onWidth={setWidth}
-              selectMode={selectMode}
-              onSelectMode={setSelectMode}
-              editing={editing}
-              onEditing={toggleEditing}
-              editDisabled={editDisabled}
-              canCompare={view.versions.length > 1}
-              onCompare={() => {
-                const to = selectedId ?? head?.id;
-                const version = view.versions.find((candidate) => candidate.id === to);
-                const from =
-                  version?.parentVersionId ??
-                  view.versions.find((candidate) => candidate.id !== to)?.id;
-                if (to === undefined || from === undefined) return;
-                ensure(from);
-                ensure(to);
-                setComparing({ from, to });
-              }}
-              highlight={highlight}
-              onMessage={onFrameMessage}
-              draftBar={editing || dirty ? draftBar : null}
-              notices={<VersionStates states={states} versionNumber={selectedNumber} />}
-            />
-          ) : (
-            <CompareView
-              client={client}
-              versions={view.versions}
-              initial={comparing}
-              width={width}
-              ensure={ensure}
-              load={(versionId) => {
-                const entry = cache[versionId];
-                return isView(entry) ? entry : null;
-              }}
-              onClose={() => {
-                setComparing(null);
-              }}
-            />
-          )}
-        </section>
-
-        <section
-          aria-label="Inspect"
-          className={cn(
-            "min-h-0 min-w-0 animate-fade-in flex-col bg-bg lg:col-start-1 lg:row-start-1 lg:border-r lg:border-border xl:col-start-3 xl:border-r-0 xl:border-l",
-            area === "panel" ? "flex" : "hidden",
-            side === "panel" ? "lg:flex" : "lg:hidden",
-            "xl:flex",
-          )}
-        >
-          <div className={cn(PANE_HEAD, "px-3 max-lg:h-auto max-lg:py-2")}>
-            <StudioTabs
-              group="studio-inspect"
-              label="Inspect this version"
-              size="sm"
-              items={rightTabs}
-              active={rightTab}
-              onChange={setRightTab}
-            />
-          </div>
-          <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
-            {rightTabs.map(({ id: tab }) => (
-              <StudioTabPanel key={tab} group="studio-inspect" id={tab} active={rightTab === tab}>
-                {tab === "checks" ? (
-                  <ChecksTab
-                    version={selectedView}
-                    highlight={highlight}
-                    onHighlight={onHighlight}
-                  />
-                ) : tab === "ai" ? (
-                  <AiPanel project={view} version={selectedView} enabled={features.ai} />
-                ) : tab === "ship" ? (
-                  <div className="flex flex-col gap-4">
-                    {features.hostedApps === true ? (
-                      <HostButton tier="kit" projectId={projectId} />
-                    ) : null}
-                    <ShipPanel
-                      project={view}
-                      version={selectedView}
-                      sharing={features.sharing}
-                      pullRequests={features.pullRequests}
-                      embeds={features.embeds === true}
-                      publicLinks={features.publicLinks === true}
-                    />
-                  </div>
-                ) : tab === "deploy" ? (
-                  <DeployPanel
-                    tier="kit"
-                    projectId={projectId}
-                    hostedApps={features.hostedApps === true}
-                  />
-                ) : tab === "files" ? (
-                  <FilesTab version={selectedView} parent={parentEntry} />
-                ) : tab === "data" ? (
-                  <DataTab
-                    client={client}
-                    projectId={projectId}
-                    version={headView}
-                    gate={gate}
-                    pending={pendingDatasets}
-                    onBind={(dataset) => {
-                      dispatch({ type: "set_dataset", dataset });
-                      setEditing(true);
-                    }}
-                    database={features.projectData === true}
-                  />
-                ) : tab === "settings" ? (
-                  <ProjectSettingsPanel
-                    projectId={projectId}
-                    kit={{
-                      rename: async (name) => {
-                        if (head === null) return "There is no version to rename yet.";
-                        const result = await client.createChange(projectId, {
-                          parentVersionId: head.id,
-                          ops: [{ op: "set_meta", name }],
-                        });
-                        if (!result.ok) return errorNotice(result.error, "change").body;
-                        setRequested(null);
-                        void refresh();
-                        return null;
-                      },
-                      duplicate: branch,
-                      duplicating: branching,
-                      canChange: gate.allowed ? null : gate.reason,
-                    }}
-                  />
-                ) : tab === "users" ? (
-                  <UsersPanel projectId={projectId} />
-                ) : tab === "storage" ? (
-                  <StoragePanel projectId={projectId} />
-                ) : tab === "integrations" ? (
-                  <IntegrationsPanel projectId={projectId} />
-                ) : (
-                  <TraceTab version={selectedView} activeRunId={activeRunId} />
-                )}
-              </StudioTabPanel>
-            ))}
-          </div>
-        </section>
-      </div>
     </div>
   );
 }
 
-const WORKBENCH_FRAME =
-  "flex h-[calc(100dvh-var(--shell-top))] min-h-[34rem] min-w-0 flex-col lg:h-[calc(100dvh-2*var(--shell-gap)-2px)] lg:min-h-0";
-
-const WORKBENCH_GRID =
-  "grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-1 lg:grid-cols-[clamp(20rem,38%,26rem)_minmax(0,1fr)] xl:grid-cols-[clamp(18rem,24%,24rem)_minmax(0,1fr)_clamp(20rem,28%,30rem)]";
-
-const PANE_HEAD = "flex h-[calc(3rem+1px)] shrink-0 items-center border-b border-border";
+function BackToProjects() {
+  return (
+    <Link
+      href="/projects"
+      aria-label="Back to projects"
+      title="Back to projects"
+      className="btn btn-ghost btn-sm btn-icon shrink-0 text-text"
+    >
+      <Monogram className="size-5" />
+    </Link>
+  );
+}
 
 function emptyPlaceholder(): ProjectSpec {
   return {
@@ -965,57 +1439,41 @@ function emptyPlaceholder(): ProjectSpec {
 
 function WorkbenchSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading the project" className={WORKBENCH_FRAME}>
-      <div className="flex min-w-0 shrink-0 items-center gap-3 border-b border-border px-3 py-2 sm:px-4 lg:min-h-14">
-        <span className="skeleton size-8 shrink-0 rounded-md" />
-        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="skeleton h-4 w-44 max-w-full" />
-          <span className="skeleton h-3 w-60 max-w-full" />
-        </span>
-        <span className="skeleton hidden h-8 w-20 shrink-0 rounded-md sm:block" />
-        <span className="skeleton h-8 w-28 shrink-0 rounded-md" />
+    <div
+      aria-busy="true"
+      aria-label="Loading the project"
+      className="flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden bg-bg"
+    >
+      <div className="flex h-13 shrink-0 items-center border-b border-border">
+        <div className="flex h-full min-w-0 flex-1 items-center gap-2 px-2.5 lg:w-[32%] lg:min-w-75 lg:flex-none">
+          <span className="skeleton size-8 shrink-0 rounded-md" />
+          <span className="skeleton h-4 w-40 max-w-[50%]" />
+        </div>
+        <div className="flex h-full min-w-0 items-center gap-2 px-2.5 lg:flex-1">
+          <span className="skeleton hidden h-9 w-72 max-w-[50%] rounded-lg lg:block" />
+          <span className="skeleton ml-auto h-8 w-28 shrink-0 rounded-md" />
+        </div>
       </div>
-      <div className="shrink-0 border-b border-border px-3 py-2 lg:hidden">
-        <span className="skeleton block h-10 w-full rounded-lg" />
-      </div>
-      <div className={WORKBENCH_GRID}>
-        <div className="hidden min-h-0 flex-col border-r border-border lg:col-start-1 lg:row-start-1 lg:flex">
-          <div className={cn(PANE_HEAD, "justify-between px-4")}>
-            <span className="skeleton h-4 w-16" />
-            <span className="skeleton h-3 w-14" />
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-3">
-            {[0, 1, 2].map((row) => (
-              <span key={row} className="skeleton h-28 shrink-0 rounded-lg" />
+      <div className="flex min-h-0 flex-1">
+        <div className="hidden w-[32%] min-w-75 shrink-0 flex-col border-r border-border lg:flex">
+          <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-hidden px-6 pt-6">
+            {[0, 1].map((row) => (
+              <div key={row} className="flex flex-col gap-3">
+                <span className="skeleton ml-auto h-10 w-3/4 rounded-lg" />
+                <span className="skeleton h-28 rounded-lg" />
+              </div>
             ))}
           </div>
-          <div className="border-t border-border p-3">
-            <span className="skeleton block h-24 rounded-lg" />
+          <div className="px-4 pb-4">
+            <span className="skeleton block h-32 rounded-xl" />
           </div>
         </div>
-        <div className="flex min-h-0 flex-col lg:col-start-2 lg:row-start-1">
-          <div className="flex min-w-0 items-center gap-2 border-b border-border px-3 py-2">
-            <span className="skeleton h-8 w-40 max-w-full rounded-md" />
-            <span className="skeleton h-8 w-24 shrink-0 rounded-md" />
-            <span className="skeleton ml-auto hidden h-8 w-36 shrink-0 rounded-md sm:block" />
-          </div>
-          <div className="flex min-h-0 flex-1 bg-surface-2 p-3">
-            <div className="flex min-h-96 flex-1 flex-col gap-4 overflow-hidden rounded-lg border border-border bg-surface p-6">
-              <span className="skeleton h-3 w-24" />
-              <span className="skeleton h-8 w-2/3" />
-              <span className="skeleton h-4 w-1/2" />
-              <span className="skeleton mt-2 h-48 w-full rounded-lg" />
-            </div>
-          </div>
-        </div>
-        <div className="hidden min-h-0 flex-col border-l border-border xl:col-start-3 xl:row-start-1 xl:flex">
-          <div className={cn(PANE_HEAD, "px-3")}>
-            <span className="skeleton h-9 w-full max-w-72 rounded-lg" />
-          </div>
-          <div className="flex flex-col gap-3 p-4">
-            <span className="skeleton h-4 w-24" />
-            <span className="skeleton h-20 rounded-lg" />
-            <span className="skeleton h-20 rounded-lg" />
+        <div className="flex min-h-0 min-w-0 flex-1 bg-canvas p-2">
+          <div className="flex flex-1 flex-col gap-4 overflow-hidden rounded-xl border border-border bg-bg p-8">
+            <span className="skeleton h-3 w-24" />
+            <span className="skeleton h-9 w-2/3" />
+            <span className="skeleton h-4 w-1/2" />
+            <span className="skeleton mt-4 h-64 w-full rounded-lg" />
           </div>
         </div>
       </div>

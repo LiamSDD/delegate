@@ -4,6 +4,7 @@ import {
   STUDIO_COPY,
   STUDIO_LIMITS,
   studioPath,
+  type ProjectCard as ProjectCardData,
   type ProjectList,
   type StudioPlan,
   type StudioPromptMode,
@@ -18,13 +19,14 @@ import { EmptyState } from "@/components/ui/page";
 import { isByokEnabled } from "@/flags";
 import { createStudioClient } from "@/lib/studio/api-client";
 import { ATTACHMENT_UI_COPY } from "@/lib/studio/attachments";
-import { archetypeKind, archetypeLabel, expiryLabel, relativeTime } from "@/lib/studio/labels";
+import { archetypeLabel, expiryLabel, relativeTime } from "@/lib/studio/labels";
 import { errorNotice, WORKBENCH_COPY, type Notice } from "@/lib/studio/notices";
 import { listState } from "@/lib/studio/workbench-model";
 import { STUDIO_SETTINGS } from "@/flags";
 import { cn } from "@/lib/utils";
 
 import { useNow } from "../run/primitives";
+import { ProjectIcon, ProjectPreview } from "./project-preview";
 import {
   AttachButton,
   AttachmentChips,
@@ -43,9 +45,29 @@ import {
   usePromptModeShortcut,
   useSkillMenu,
   useStudioChat,
+  useHydrated,
   useStudioPlan,
   useWorkspaceSkills,
 } from "./prompt-modes";
+
+const DRAFT_KEY = "delegate-studio-draft";
+
+function readDraft(): string {
+  try {
+    return window.localStorage.getItem(DRAFT_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeDraft(text: string): void {
+  try {
+    if (text === "") window.localStorage.removeItem(DRAFT_KEY);
+    else window.localStorage.setItem(DRAFT_KEY, text.slice(0, 4_000));
+  } catch {
+    return;
+  }
+}
 
 export const STUDIO_EXAMPLES: readonly string[] = [
   "A client portal where customers check order status",
@@ -61,6 +83,15 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
   const router = useRouter();
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [brief, setBrief] = useState("");
+  const hydrated = useHydrated();
+  const [draftRestored, setDraftRestored] = useState(false);
+  if (hydrated && !draftRestored) {
+    setDraftRestored(true);
+    setBrief(readDraft());
+  }
+  useEffect(() => {
+    if (draftRestored) writeDraft(brief);
+  }, [brief, draftRestored]);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<Notice | null>(null);
   const [modelError, setModelError] = useState<string | null>(null);
@@ -120,6 +151,7 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
       })
       .then((result) => {
         if (result.ok) {
+          writeDraft("");
           router.push(studioPath(result.data.projectId));
           return;
         }
@@ -363,6 +395,15 @@ export function ProjectsBrowser() {
   );
   useEffect(() => {
     void fetchList();
+    const refresh = () => {
+      if (document.visibilityState === "visible") void fetchList();
+    };
+    const timer = window.setInterval(refresh, 15_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
   }, [fetchList]);
   return (
     <ProjectListSection
@@ -442,7 +483,12 @@ function ProjectListSection({
       ) : (
         <ul className="auto-grid [--auto-grid-min:15rem]">
           {loaded.list.projects.map((project) => (
-            <ProjectCard key={project.id} project={project} now={now} />
+            <ProjectCard
+              key={project.id}
+              project={project}
+              card={loaded.list.cards?.[project.id]}
+              now={now}
+            />
           ))}
         </ul>
       )}
@@ -467,7 +513,15 @@ function initialsOf(name: string): string {
   return letters === "" ? "·" : letters.toLocaleUpperCase("en-GB");
 }
 
-function ProjectCard({ project, now }: { project: ProjectSummary; now: number }) {
+function ProjectCard({
+  project,
+  card,
+  now,
+}: {
+  project: ProjectSummary;
+  card: ProjectCardData | undefined;
+  now: number;
+}) {
   const expiry = expiryLabel(project.expiresAt, now);
   const building = project.activeRunId !== null;
   return (
@@ -476,16 +530,25 @@ function ProjectCard({ project, now }: { project: ProjectSummary; now: number })
         href={studioPath(project.id)}
         className="card card-interactive flex h-full min-w-0 flex-col overflow-hidden"
       >
-        <ProjectThumb
-          initials={initialsOf(project.name)}
-          kind={archetypeKind(project.archetype)}
+        <ProjectPreview
+          card={card}
+          versionKey={project.headVersionId}
+          name={project.name}
+          fallback={initialsOf(project.name)}
           building={building}
         />
         <span className="flex min-w-0 flex-1 flex-col gap-2 p-3.5">
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="title-card truncate">{project.name}</span>
-            <span className="truncate text-xs text-text-subtle">
-              {archetypeLabel(project.archetype)}
+          <span className="flex min-w-0 items-center gap-2.5">
+            <ProjectIcon
+              brand={card?.brand ?? null}
+              fallback={initialsOf(project.name)}
+              className="size-8 text-xs"
+            />
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="title-card truncate">{project.name}</span>
+              <span className="truncate text-xs text-text-subtle">
+                {archetypeLabel(project.archetype)}
+              </span>
             </span>
           </span>
           <span className="flex min-w-0 flex-wrap gap-x-1.5 text-xs text-text-muted tabular">
@@ -497,137 +560,20 @@ function ProjectCard({ project, now }: { project: ProjectSummary; now: number })
             </span>
             <span className="min-w-0 truncate">Changed {relativeTime(project.updatedAt, now)}</span>
           </span>
-          {building || expiry !== null ? (
+          {expiry === null ? null : (
             <span className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5 pt-1">
-              {building ? (
-                <span className={badgeClass("accent")}>
-                  <span
-                    className="size-1.5 rounded-full bg-accent motion-safe:animate-pulse"
-                    aria-hidden="true"
-                  />
-                  Building
-                </span>
-              ) : null}
-              {expiry === null ? null : (
-                <span
-                  className={cn(
-                    badgeClass(expiry.urgent ? "warning" : "neutral"),
-                    "max-w-full truncate",
-                  )}
-                >
-                  {expiry.text}
-                </span>
-              )}
+              <span
+                className={cn(
+                  badgeClass(expiry.urgent ? "warning" : "neutral"),
+                  "max-w-full truncate",
+                )}
+              >
+                {expiry.text}
+              </span>
             </span>
-          ) : null}
+          )}
         </span>
       </Link>
     </li>
-  );
-}
-
-function ProjectThumb({
-  initials,
-  kind,
-  building,
-}: {
-  initials: string;
-  kind: string;
-  building: boolean;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className="relative block aspect-[16/10] overflow-hidden border-b border-border bg-surface-2"
-    >
-      <span className="absolute inset-x-[9%] top-[13%] bottom-0 flex flex-col overflow-hidden rounded-t-md border border-b-0 border-border bg-surface shadow-xs">
-        <span className="flex items-center gap-1 border-b border-border px-2 py-1.5">
-          <span className="size-1.5 rounded-full bg-border-strong" />
-          <span className="size-1.5 rounded-full bg-border-strong" />
-          <span
-            className={cn(
-              "size-1.5 rounded-full",
-              building ? "bg-accent motion-safe:animate-pulse" : "bg-border-strong",
-            )}
-          />
-          <span className="ml-auto text-2xs leading-none text-text-subtle">{kind}</span>
-        </span>
-        <span className="flex min-h-0 flex-1 gap-2.5 p-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-sm font-semibold tracking-heading text-text-muted">
-            {initials}
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-1.5 pt-0.5">
-            <Wireframe kind={kind} />
-          </span>
-        </span>
-      </span>
-    </span>
-  );
-}
-
-function Wireframe({ kind }: { kind: string }) {
-  const bar = "block h-1.5 rounded-full bg-surface-3";
-  if (kind === "dashboard")
-    return (
-      <>
-        <span className={cn(bar, "w-2/5")} />
-        <span className="mt-1 grid grid-cols-3 gap-1.5">
-          {[0, 1, 2].map((cell) => (
-            <span key={cell} className="h-5 rounded-sm border border-border bg-surface-2" />
-          ))}
-        </span>
-        <span className="mt-1 flex h-8 items-end gap-1">
-          {[45, 70, 55, 85, 60, 95, 75].map((height, index) => (
-            <span
-              key={index}
-              className="flex-1 rounded-t-xs bg-surface-3"
-              style={{ height: `${String(height)}%` }}
-            />
-          ))}
-        </span>
-      </>
-    );
-  if (kind === "app")
-    return (
-      <>
-        <span className={cn(bar, "w-1/2")} />
-        {[0, 1, 2, 3].map((row) => (
-          <span
-            key={row}
-            className="mt-0.5 flex items-center gap-1.5 rounded-sm border border-border px-1.5 py-1"
-          >
-            <span className="size-1.5 shrink-0 rounded-full bg-surface-3" />
-            <span className={cn(bar, row % 2 === 0 ? "w-3/5" : "w-2/5")} />
-          </span>
-        ))}
-      </>
-    );
-  if (kind === "docs")
-    return (
-      <span className="flex gap-2">
-        <span className="flex w-1/4 flex-col gap-1.5">
-          {[0, 1, 2, 3].map((row) => (
-            <span key={row} className={bar} />
-          ))}
-        </span>
-        <span className="flex flex-1 flex-col gap-1.5">
-          <span className={cn(bar, "h-2 w-3/5")} />
-          {["w-full", "w-11/12", "w-4/5", "w-full", "w-2/3"].map((width, index) => (
-            <span key={index} className={cn(bar, width)} />
-          ))}
-        </span>
-      </span>
-    );
-  return (
-    <>
-      <span className={cn(bar, "h-2 w-4/5")} />
-      <span className={cn(bar, "w-3/5")} />
-      <span className="mt-1 block h-3 w-12 rounded-sm bg-surface-3" />
-      <span className="mt-1.5 grid grid-cols-3 gap-1.5">
-        {[0, 1, 2].map((cell) => (
-          <span key={cell} className="h-6 rounded-sm border border-border bg-surface-2" />
-        ))}
-      </span>
-    </>
   );
 }

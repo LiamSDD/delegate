@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import type { ReactNode } from "react";
 
 import { AppSidebar, MobileBar } from "@/components/app-shell/app-sidebar";
+import { ShellMain } from "@/components/app-shell/shell-main";
 import { CommandPaletteProvider } from "@/components/command-palette";
 import { fontVariables } from "@/fonts";
 import { MotionProvider } from "@/components/motion-provider";
@@ -73,13 +74,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <AppSidebar {...shell} />
               <div className="flex min-w-0 flex-1 flex-col">
                 <MobileBar {...shell} />
-                <main
-                  id="main"
-                  tabIndex={-1}
-                  className="flex min-w-0 flex-1 flex-col bg-bg outline-none lg:my-(--shell-gap) lg:mr-(--shell-gap) lg:min-h-[calc(100dvh-2*var(--shell-gap))] lg:rounded-xl lg:border lg:border-border lg:shadow-sm"
-                >
-                  <div className="flex min-w-0 flex-1 flex-col">{children}</div>
-                </main>
+                <ShellMain>{children}</ShellMain>
               </div>
             </div>
           </CommandPaletteProvider>
