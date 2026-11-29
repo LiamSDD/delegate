@@ -237,8 +237,12 @@ export function CodeRunPanel({
             {view.version.status}
           </span>
           <span className="text-xs text-text-muted tabular">
-            {view.version.files.model} by a model · {view.version.files.default} code defaults ·{" "}
-            {view.version.files.template} from the template
+            {view.version.files.model} by a model ·{" "}
+            <span className={view.version.files.default > 0 ? "text-warning" : undefined}>
+              {view.version.files.default} {view.version.files.default === 1 ? "stub" : "stubs"}{" "}
+              written by code
+            </span>{" "}
+            · {view.version.files.template} from the template
           </span>
         </div>
       )}

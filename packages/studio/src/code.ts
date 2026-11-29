@@ -552,6 +552,14 @@ export const STUDIO_CODE_COPY = {
     "This preview runs on a temporary sandbox address that anyone holding the link could open. It uses made-up data only and stops within 30 minutes.",
   partial:
     "The fix loop stopped with errors still open. They are listed with the file and line; the last version that built is kept.",
+  stubbed:
+    "No model wrote some of the planned files, so code left stubs in their place: an empty component, an empty module or a skipped test. The version is kept as partial and cannot be hosted until they are written; ask for those parts again.",
   notPublic:
     "Code projects are never hosted as public links by Delegate. Download them or open a pull request in your own GitHub account.",
 } as const;
+
+export function codeStubNote(paths: readonly string[]): string {
+  const shown = paths.slice(0, 8).join(", ");
+  const more = paths.length > 8 ? ` and ${String(paths.length - 8)} more` : "";
+  return `${STUDIO_CODE_COPY.stubbed} Stubs: ${shown}${more}.`;
+}

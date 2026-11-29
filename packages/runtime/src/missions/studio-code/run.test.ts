@@ -538,6 +538,52 @@ describe("studio-code mission", () => {
     expect(units.every((unit) => unit.source === "default" && unit.modelsTried === 2)).toBe(true);
     expect(deps.runner.jobs[0]?.files).toEqual([codeFile("src/main.tsx", "export {};\n")]);
   });
+
+  it("commits a version whose files are code stubs as partial, never verified, even when every check passes", async () => {
+    const deps = await setup([(job) => passing(job)]);
+    const silent = scriptedProvider("fake", (request) =>
+      request.system.includes("You plan a small, real web project")
+        ? textTurn(JSON.stringify(PLAN))
+        : textTurn("not json"),
+    );
+    const { ctx, events } = context(silent);
+    const status = await runStudioCode({ ctx, input, deps });
+    expect(status).toBe("completed");
+    expect(deps.runner.jobs.at(-1)).toBeDefined();
+    const committed = types(events, "studio.code.version.committed")[0]?.payload as {
+      status: string;
+      files: { model: number; default: number };
+    };
+    expect(committed.status).toBe("partial");
+    expect(committed.files.model).toBe(0);
+    expect(committed.files.default).toBe(PLAN.files.length);
+    const project = await deps.store.getProject(PROJECT);
+    const head =
+      project?.headVersionId === null || project === null
+        ? null
+        : await deps.store.getVersion(PROJECT, project.headVersionId);
+    expect(head?.version.status).toBe("partial");
+    const test = head?.files.find((file) => file.path === "src/todos.test.ts");
+    expect(test?.content).toContain("it.skip(");
+    expect(test?.content).not.toContain("expect(true)");
+    const notes = types(events, "agent.message").map((event) => JSON.stringify(event.payload));
+    expect(notes.some((note) => note.includes(STUDIO_CODE_COPY.stubbed))).toBe(true);
+    expect(notes.some((note) => note.includes("src/App.tsx"))).toBe(true);
+    expect(notes.some((note) => note.includes(STUDIO_CODE_COPY.partial))).toBe(false);
+  });
+
+  it("keeps a version verified only when every non-template file was written by a model", async () => {
+    const deps = await setup([(job) => passing(job)]);
+    const writer: Writer = (path) =>
+      path === "src/todos.ts" ? { path, content: "" } : goodFile(path);
+    const { ctx, events } = context(models(PLAN, writer));
+    await runStudioCode({ ctx, input, deps });
+    const committed = types(events, "studio.code.version.committed")[0]?.payload as {
+      status: string;
+      files: { default: number };
+    };
+    expect(committed).toMatchObject({ status: "partial", files: { default: 1 } });
+  });
 });
 
 const manyFiles = (count: number) => ({

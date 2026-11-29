@@ -13,6 +13,7 @@ import {
   STUDIO_CODE_COPY,
   canonicalJson,
   codeBudgetsFor,
+  codeStubNote,
   type BuildFile,
   type CodeAudience,
   type CodeFile,
@@ -52,7 +53,9 @@ import {
   sanitisePlan,
   sanitiseTables,
   settledUnit,
+  stubbedPaths,
   unitId,
+  versionStatus,
   writeOrder,
   type SourcedFile,
 } from "./units";
@@ -674,8 +677,13 @@ export function createStudioCodeMission(
             build: lastBuilt?.report === last ? lastBuilt.build : null,
           }
         : lastBuilt;
-      const status = passed ? "verified" : lastBuilt !== undefined ? "partial" : "failed";
       const versionFiles = chosen?.files ?? [...files.values()];
+      const stubs = stubbedPaths(versionFiles);
+      const status = versionStatus({
+        passed,
+        builtBefore: lastBuilt !== undefined,
+        stubs: stubs.length,
+      });
       const build = chosen?.build ?? null;
       const buildHash =
         build !== null && chosen?.report.preview?.kind === "static"
@@ -792,15 +800,21 @@ export function createStudioCodeMission(
           },
         });
       }
-      if (status !== "verified")
+      const closing = [
+        passed
+          ? ""
+          : status === "partial"
+            ? STUDIO_CODE_COPY.partial
+            : STUDIO_CODE_COPY.fallbackToKit,
+        stubs.length === 0 ? "" : codeStubNote(stubs),
+      ].filter((text) => text !== "");
+      for (const text of closing)
         await emit({
           runId,
           type: "agent.message",
           stepId: "finalise",
           agentId: "editor",
-          payload: {
-            text: status === "partial" ? STUDIO_CODE_COPY.partial : STUDIO_CODE_COPY.fallbackToKit,
-          },
+          payload: { text: cut(text, 1500) },
         });
       return result(`Committed version ${String(committed.number)} (${status})`, [artifactId]);
     },

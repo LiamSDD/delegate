@@ -69,12 +69,25 @@ export function defaultContent(path: string, template: readonly CodeFile[]): str
   if (existing !== undefined) return existing.content;
   const name = path.split("/").at(-1) ?? path;
   if (/\.test\.tsx?$/.test(path))
-    return `import { describe, expect, it } from "vitest";\n\ndescribe("${name}", () => {\n  it("is a placeholder written by code because no model wrote this test", () => {\n    expect(true).toBe(true);\n  });\n});\n`;
+    return `import { describe, it } from "vitest";\n\ndescribe("${name}", () => {\n  it.skip("was not written: no model answered, so code left this test as a stub", () => {});\n});\n`;
   if (path.endsWith(".tsx")) return `export function ${pascal(name)}() {\n  return null;\n}\n`;
   if (path.endsWith(".ts")) return "export {};\n";
   if (path.endsWith(".css")) return "/* Default stylesheet written by code. */\n";
   if (path.endsWith(".json")) return "{}\n";
   return `# ${name}\n`;
+}
+
+export function stubbedPaths(files: readonly Pick<SourcedFile, "path" | "source">[]): string[] {
+  return files.filter((file) => file.source === "default").map((file) => file.path);
+}
+
+export function versionStatus(input: {
+  passed: boolean;
+  builtBefore: boolean;
+  stubs: number;
+}): "verified" | "partial" | "failed" {
+  if (input.passed) return input.stubs === 0 ? "verified" : "partial";
+  return input.builtBefore ? "partial" : "failed";
 }
 
 export function settledUnit(input: {
