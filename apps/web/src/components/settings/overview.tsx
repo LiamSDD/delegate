@@ -8,6 +8,7 @@ import type { WorkspaceOverview } from "@/server/control/workspace";
 import { SettingsBody, SettingsEmpty, settingsList } from "./section";
 import { SettingsFrame, SettingsSection, visibleSettingsPages } from "./settings-frame";
 import { ThemeChoice } from "./theme-choice";
+import { NEW_RUN_HREF } from "@/lib/runs/new-run";
 
 export const OVERVIEW_TITLE = "Your workspace, its rules and its data";
 export const OVERVIEW_SUMMARY =
@@ -84,7 +85,7 @@ function WorkspaceFacts({ workspace }: { workspace: WorkspaceOverview | null }) 
         <SettingsEmpty
           title="No workspace yet"
           action={
-            <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
+            <Link href={NEW_RUN_HREF} className="btn btn-secondary btn-sm">
               Start a run
             </Link>
           }
@@ -95,8 +96,19 @@ function WorkspaceFacts({ workspace }: { workspace: WorkspaceOverview | null }) 
       </SettingsBody>
     );
   const connected = workspace.tier === "connected";
+  const renamable = visibleSettingsPages().some((page) => page.href === "/settings/workspace");
   return (
     <dl className={settingsList}>
+      <Row label="Name">
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="min-w-0 font-medium break-words">{workspace.name}</span>
+          {renamable ? (
+            <Link href="/settings/workspace" className="link text-xs">
+              Rename
+            </Link>
+          ) : null}
+        </span>
+      </Row>
       <Row label="Workspace id">
         <span className="font-mono text-xs break-all">{workspace.id}</span>
       </Row>

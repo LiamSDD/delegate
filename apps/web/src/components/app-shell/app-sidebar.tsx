@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useCommandPalette } from "@/components/command-palette";
 import { Kbd } from "@/components/kbd";
 import { Monogram } from "@/components/monogram";
+import { NotificationBell } from "@/components/notifications/notifications";
 import { useModifierLabel } from "@/components/platform";
 import { ThemeToggle } from "@/components/theme-toggle";
 import type { NavItem } from "@/lib/nav";
@@ -20,7 +21,8 @@ import { SidebarRecents } from "./sidebar-recents";
 interface ShellNavProps {
   items: readonly NavItem[];
   statusPage: boolean;
-  version: string;
+  version: string | null;
+  workspaceName: string | null;
 }
 
 function subscribeToSidebar(onChange: () => void): () => void {
@@ -79,7 +81,7 @@ function SearchButton({ onOpen }: { onOpen?: (() => void) | undefined }) {
         onOpen?.();
         open();
       }}
-      aria-label="Open command palette"
+      aria-label="Search projects, runs, agents, settings and docs"
       aria-keyshortcuts="Meta+K Control+K"
       title="Search"
       className="flex h-9 w-full items-center gap-2.5 rounded-md border border-border bg-surface px-2.5 text-sm text-text-subtle shadow-xs transition-colors hover:border-border-strong hover:text-text collapsed:lg:justify-center collapsed:lg:px-0"
@@ -133,10 +135,40 @@ function NavLink({
   );
 }
 
+function WorkspaceLine({
+  name,
+  version,
+  onNavigate,
+}: {
+  name: string | null;
+  version: string | null;
+  onNavigate?: (() => void) | undefined;
+}) {
+  const tagline = version === null ? "$0, keyless" : `v${version} · $0, keyless`;
+  if (name === null)
+    return (
+      <span className="truncate pl-1 text-2xs text-text-subtle tabular collapsed:lg:hidden">
+        {tagline}
+      </span>
+    );
+  return (
+    <Link
+      href="/settings/workspace"
+      {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
+      title={`Workspace: ${name}. ${tagline}`}
+      className="flex min-w-0 flex-col rounded-md px-1 py-0.5 transition-colors hover:bg-surface-3/60 collapsed:lg:hidden"
+    >
+      <span className="truncate text-xs font-medium text-text">{name}</span>
+      <span className="truncate text-2xs text-text-subtle tabular">{tagline}</span>
+    </Link>
+  );
+}
+
 function ShellNav({
   items,
   statusPage,
   version,
+  workspaceName,
   onNavigate,
   pathname,
 }: ShellNavProps & { onNavigate?: (() => void) | undefined; pathname: string }) {
@@ -161,9 +193,7 @@ function ShellNav({
         </ul>
       </nav>
       <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2.5 collapsed:lg:flex-col">
-        <span className="truncate pl-1 text-2xs text-text-subtle tabular collapsed:lg:hidden">
-          v{version} · $0, keyless
-        </span>
+        <WorkspaceLine name={workspaceName} version={version} onNavigate={onNavigate} />
         <ThemeToggle />
       </div>
     </>
@@ -182,22 +212,25 @@ export function AppSidebar(props: ShellNavProps) {
     >
       <div className="flex items-center justify-between gap-1 px-3 pt-3 collapsed:lg:flex-col collapsed:lg:items-center">
         <Brand />
-        <button
-          type="button"
-          onClick={() => {
-            setCollapsed(!collapsed);
-          }}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-expanded={!collapsed}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="btn btn-ghost btn-sm btn-icon"
-        >
-          {collapsed ? (
-            <PanelLeftOpen strokeWidth={1.75} aria-hidden="true" />
-          ) : (
-            <PanelLeftClose strokeWidth={1.75} aria-hidden="true" />
-          )}
-        </button>
+        <span className="flex items-center gap-0.5 collapsed:lg:flex-col">
+          <NotificationBell />
+          <button
+            type="button"
+            onClick={() => {
+              setCollapsed(!collapsed);
+            }}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="btn btn-ghost btn-sm btn-icon"
+          >
+            {collapsed ? (
+              <PanelLeftOpen strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <PanelLeftClose strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </button>
+        </span>
       </div>
       <ShellNav {...props} pathname={pathname} />
     </aside>
@@ -239,11 +272,12 @@ export function MobileBar(props: ShellNavProps) {
         <Menu strokeWidth={1.75} aria-hidden="true" />
       </button>
       <Brand />
+      <NotificationBell align="end" className="ml-auto" />
       <button
         type="button"
         onClick={openPalette}
-        aria-label="Open command palette"
-        className="btn btn-ghost btn-icon ml-auto"
+        aria-label="Search projects, runs, agents, settings and docs"
+        className="btn btn-ghost btn-icon"
       >
         <Search strokeWidth={1.75} aria-hidden="true" />
       </button>

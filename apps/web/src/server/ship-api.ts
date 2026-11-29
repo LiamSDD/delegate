@@ -10,18 +10,16 @@ import {
   clientIp,
   guestFor,
   isSameOrigin,
+  mintableGuest,
   NO_STORE,
-  readCookie,
   readJson,
   retryAfterSeconds,
   runsPausedResponse,
-  serializeSessionCookie,
 } from "./api";
 import { isRunsPausedError } from "./control/pause";
 import { executeRun } from "./execute-run";
 import { createDbLease } from "./leases";
 import { createRunRecord, getRunRecord, isTerminalEventType } from "./runs";
-import { resolveGuest, SESSION_COOKIE, signSession } from "./session";
 import { pendingShipApproval, recordShipDecision, ShipDecisionError } from "./ship-approval";
 import { readRunsPaused } from "./workspace-settings";
 
@@ -76,15 +74,9 @@ export async function handleCreateShipRun(request: Request, deps: ApiDeps): Prom
 
   try {
     const app = await deps.app();
-    const secret = deps.secret();
-    const { session, issued } = await resolveGuest(
-      app,
-      readCookie(request, SESSION_COOKIE),
-      secret,
-    );
-    const cookieHeaders: Record<string, string> = issued
-      ? { "Set-Cookie": serializeSessionCookie(signSession(session, secret), deps.production) }
-      : {};
+    const guest = await mintableGuest(request, app, deps);
+    if (guest instanceof Response) return guest;
+    const { session, headers: cookieHeaders } = guest;
     if ((await readRunsPaused(app, session)) !== null) return runsPausedResponse(cookieHeaders);
     const quota = deps.guestLimiter.take(session.userId);
     if (!quota.ok)

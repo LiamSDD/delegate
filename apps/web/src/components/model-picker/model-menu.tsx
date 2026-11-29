@@ -6,7 +6,7 @@ import {
   modelDisplayName,
   type EffortLevel,
   type ProviderCatalog,
-} from "@delegate/runtime";
+} from "@delegate/runtime/catalog";
 import { ChevronLeft } from "lucide-react";
 import { useId, useState, type SyntheticEvent } from "react";
 

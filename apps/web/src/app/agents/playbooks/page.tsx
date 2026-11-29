@@ -13,6 +13,7 @@ import {
   loadEvolutionLogs,
   type PlaybookCard,
 } from "@/server/playbooks";
+import { NEW_RUN_HREF } from "@/lib/runs/new-run";
 
 export const metadata: Metadata = { title: "Playbooks" };
 
@@ -160,7 +161,7 @@ export default async function PlaybooksPage() {
             title="No playbooks yet"
             description="Lessons appear here after a run in this workspace finishes; the next run of the same mission starts with them."
             action={
-              <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
+              <Link href={NEW_RUN_HREF} className="btn btn-secondary btn-sm">
                 Start a mission
               </Link>
             }

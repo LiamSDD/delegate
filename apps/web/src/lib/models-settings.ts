@@ -7,7 +7,7 @@ import {
   type CatalogProvider,
   type EffortLevel,
   type KeyHint,
-} from "@delegate/runtime";
+} from "@delegate/runtime/catalog";
 
 export const MODELS_COPY = {
   title: "Models",
@@ -22,6 +22,12 @@ export const MODELS_COPY = {
   tokenCap: "Unknown-price models: token limit per run",
   anyModel:
     "Type any model id the provider serves, including ones released after this page was written.",
+  listStale:
+    "The change was saved, but the list could not be refreshed. Reload the page to see it.",
+  savingOff:
+    "This deployment cannot store keys, so adding one is switched off. The free models keep working for every run, chat and build.",
+  savingOffOperator:
+    "Set DELEGATE_ENCRYPTION_KEY (32 bytes, for example from openssl rand -hex 32) in the server environment and restart to turn key saving on.",
 } as const;
 
 export const BUILD_SANDBOX_COPY = {

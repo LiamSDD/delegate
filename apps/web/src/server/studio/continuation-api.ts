@@ -1,4 +1,3 @@
-import { type QuotaScope, STUDIO_QUOTAS } from "@delegate/studio";
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
@@ -9,6 +8,7 @@ import { bearerMatches } from "../cron-auth";
 import type { AppDatabase } from "../db";
 import type { DurableDeps } from "../durable";
 import { reviveOrSweep } from "../durable";
+import { takeGlobalQuota } from "../quota";
 import { getRunRecord } from "../runs";
 import {
   type ContinuationEnv,
@@ -38,23 +38,6 @@ async function definerRows<T extends z.ZodType>(
     const result = await tx.execute(query);
     return z.object({ rows: z.array(row) }).parse(result).rows;
   });
-}
-
-const quotaRow = z.object({ allowed: z.boolean(), resets_at: z.coerce.date() });
-
-export async function takeGlobalQuota(
-  app: AppDatabase,
-  scope: QuotaScope,
-  subject: string,
-): Promise<{ allowed: boolean; resetsAt: Date }> {
-  const rule = STUDIO_QUOTAS[scope];
-  const [row] = await definerRows(
-    app,
-    quotaRow,
-    sql`select allowed, resets_at from take_studio_quota(${scope}, ${subject}, ${rule.windowSeconds}, ${rule.limit}, 1)`,
-  );
-  if (row === undefined) throw new Error("take_studio_quota returned no row");
-  return { allowed: row.allowed, resetsAt: row.resets_at };
 }
 
 const targetRow = z.object({ workspace_id: z.uuid(), user_id: z.uuid(), mission: z.string() });

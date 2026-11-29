@@ -3,8 +3,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { MODELS_COPY } from "@/lib/models-settings";
+
 import { CredentialForm } from "./credential-form";
-import { CredentialList } from "./credential-list";
+import { CredentialList, deleteKeyWarning } from "./credential-list";
 import { ModelsPanel } from "./models-panel";
 
 const catalog = loadProviderCatalog();
@@ -107,5 +109,51 @@ describe("Models settings components", () => {
       }),
     );
     for (const label of ["Access token", "Team ID", "Project ID"]) expect(empty).toContain(label);
+  });
+
+  it("says before any typing that keys cannot be saved, and switches the form off", () => {
+    const render = (keysSaveable: boolean, operatorHints = false) =>
+      renderToStaticMarkup(
+        createElement(ModelsPanel, {
+          initial: {
+            credentials: [],
+            roles: { planner: [], worker: [], fast: [] },
+            settings: null,
+          },
+          keysSaveable,
+          operatorHints,
+        }),
+      );
+    const on = render(true);
+    expect(on).not.toContain(MODELS_COPY.savingOff);
+    expect(on).not.toContain("<fieldset disabled");
+    const off = render(false);
+    expect(off).toContain(MODELS_COPY.savingOff);
+    expect(off).toContain("<fieldset disabled");
+    expect(off).not.toContain("DELEGATE_ENCRYPTION_KEY");
+    expect(render(false, true)).toContain("DELEGATE_ENCRYPTION_KEY");
+  });
+
+  it("deletes a key only after a confirmation that says what changes", () => {
+    const html = renderToStaticMarkup(
+      createElement(CredentialList, {
+        credentials: [
+          {
+            id: "c1",
+            providerId: "openai",
+            label: "Work",
+            keyTail: "1234",
+            expiresAt: null,
+            lastStatus: "valid",
+          },
+        ],
+        onChanged: () => undefined,
+      }),
+    );
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("Delete key");
+    expect(deleteKeyWarning({ label: "Work", keyTail: "1234" })).toBe(
+      "Delete Work (…1234)? Every role that uses it drops it, and a role left without a key uses the free models. This cannot be undone.",
+    );
   });
 });

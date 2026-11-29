@@ -12,7 +12,17 @@ import {
 } from "../api";
 import { authenticateBearer, hasBearer } from "../api-tokens";
 import type { AppDatabase } from "../db";
-import { type GuestSession, resolveGuest, SESSION_COOKIE, signSession } from "../session";
+import { busyMessage } from "@/lib/busy";
+
+import {
+  GuestLimitError,
+  type GuestSession,
+  peekGuest,
+  resolveGuest,
+  SESSION_COOKIE,
+  signSession,
+  unsavedGuest,
+} from "../session";
 
 export type StudioErrorCode = StudioApiErrorCode;
 
@@ -60,14 +70,14 @@ export function guardStudio(env: StudioEnv, feature: StudioFeature = "enabled"):
 export interface StudioSession {
   app: AppDatabase;
   session: GuestSession;
-  via: "cookie" | "token";
+  via: "cookie" | "token" | "unsaved";
   headers: Record<string, string>;
 }
 
 export async function studioSession(
   request: Request,
   deps: Pick<ApiDeps, "app" | "secret" | "production">,
-  options: { write: boolean; tokens?: boolean },
+  options: { write: boolean; tokens?: boolean; mint?: boolean },
 ): Promise<StudioSession | Response> {
   const bearer = hasBearer(request);
   if (options.write && !bearer && !isSameOrigin(request))
@@ -80,15 +90,34 @@ export async function studioSession(
     return session === null ? unauthorized() : { app, session, via: "token", headers: {} };
   }
   const secret = deps.secret();
-  const { session, issued } = await resolveGuest(app, readCookie(request, SESSION_COOKIE), secret);
-  return {
-    app,
-    session,
-    via: "cookie",
-    headers: issued
+  const cookieHeaders = (session: GuestSession, issued: boolean) =>
+    issued
       ? { "Set-Cookie": serializeSessionCookie(signSession(session, secret), deps.production) }
-      : {},
-  };
+      : {};
+  if (!(options.mint ?? options.write)) {
+    const existing = await peekGuest(app, readCookie(request, SESSION_COOKIE), secret);
+    if (existing === null) return { app, session: unsavedGuest(), via: "unsaved", headers: {} };
+    return {
+      app,
+      session: existing.session,
+      via: "cookie",
+      headers: cookieHeaders(existing.session, existing.issued),
+    };
+  }
+  try {
+    const { session, issued } = await resolveGuest(
+      app,
+      readCookie(request, SESSION_COOKIE),
+      secret,
+      { address: studioClientAddress(request) },
+    );
+    return { app, session, via: "cookie", headers: cookieHeaders(session, issued) };
+  } catch (error: unknown) {
+    if (!(error instanceof GuestLimitError)) throw error;
+    return studioError(429, "rate_limited", busyMessage(error.retryAfterMs), {
+      headers: { "Retry-After": String(Math.max(1, Math.ceil(error.retryAfterMs / 1000))) },
+    });
+  }
 }
 
 export function studioClientAddress(request: Request): string {

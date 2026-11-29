@@ -18,7 +18,12 @@ import { isInteropEnabled } from "@/flags";
 import type { InteropSwitch } from "../agents/api";
 import { isWellFormedAgentApiKey, resolveAgentApiKey } from "@delegate/db/custom-agents";
 
-import { authenticateBearer, bearerToken, type TokenSession } from "../api-tokens";
+import {
+  authenticateBearer,
+  bearerToken,
+  type TokenSession,
+  UNAUTHORIZED_MESSAGE,
+} from "../api-tokens";
 import type { AppDatabase } from "../db";
 import { siteOrigin } from "../mcp-endpoint";
 import { flushSoon } from "../webhooks/dispatch";
@@ -161,11 +166,9 @@ export async function handleV1(
   const spec: OperationSpec = OPERATIONS[id];
   let headers: Record<string, string> = { [REQUEST_ID_HEADER]: requestId };
   try {
-    const unauthorized = new V1Error(
-      "unauthorized",
-      "The API token is missing, invalid or revoked.",
-      { headers: { "WWW-Authenticate": 'Bearer realm="delegate"' } },
-    );
+    const unauthorized = new V1Error("unauthorized", UNAUTHORIZED_MESSAGE, {
+      headers: { "WWW-Authenticate": 'Bearer realm="delegate"' },
+    });
     const token = bearerToken(request) ?? "";
     if (token === "") throw unauthorized;
     const app = await deps.api.app();

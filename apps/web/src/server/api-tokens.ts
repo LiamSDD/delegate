@@ -7,12 +7,21 @@ import type { GuestSession } from "./session";
 import { audienceAllows } from "./token-audience";
 
 export const MAX_ACTIVE_TOKENS = 10;
+export const TOKEN_LIFETIME_DAYS = [7, 30, 90] as const;
+export const DEFAULT_TOKEN_LIFETIME_DAYS = 90;
+export const READ_ONLY_SCOPE = "runs:read";
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+export const UNAUTHORIZED_MESSAGE =
+  "The API token is missing, invalid, revoked or expired, or it is read-only and this request changes something.";
 
 export interface TokenSession extends GuestSession {
   tokenId: string;
   scopes?: readonly string[] | null;
   agentId?: string;
 }
+
+export type TokenAccess = "full" | "read";
 
 export interface ApiTokenListing {
   id: string;
@@ -21,11 +30,26 @@ export interface ApiTokenListing {
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
+  expiresAt: string | null;
+  access: TokenAccess;
 }
 
 export const CreateTokenRequestSchema = z.strictObject({
   name: z.string().trim().min(1).max(80),
+  lifetimeDays: z
+    .union(TOKEN_LIFETIME_DAYS.map((days) => z.literal(days)))
+    .default(DEFAULT_TOKEN_LIFETIME_DAYS),
+  access: z.enum(["full", "read"]).default("full"),
 });
+export type CreateTokenRequest = z.infer<typeof CreateTokenRequestSchema>;
+
+export function isReadOnlyToken(scopes: readonly string[] | null | undefined): boolean {
+  return scopes?.length === 1 && scopes[0] === READ_ONLY_SCOPE;
+}
+
+function accessOf(scopes: readonly string[] | null): TokenAccess {
+  return isReadOnlyToken(scopes) ? "read" : "full";
+}
 
 export function bearerToken(request: Request): string | null {
   const header = request.headers.get("authorization");
@@ -41,13 +65,19 @@ export function hasBearer(request: Request): boolean {
 export async function authenticateBearer(
   app: AppDatabase,
   request: Request,
-  options: { audience?: string } = {},
+  options: { audience?: string; checksScopes?: boolean } = {},
 ): Promise<TokenSession | null> {
   const token = bearerToken(request);
   if (token === null || token === "") return null;
   const identity = await resolveApiToken(app.db, token);
   if (identity === null) return null;
   if (!audienceAllows(identity.audience, options.audience)) return null;
+  if (
+    options.checksScopes !== true &&
+    isReadOnlyToken(identity.scopes) &&
+    !SAFE_METHODS.has(request.method.toUpperCase())
+  )
+    return null;
   return {
     userId: identity.userId,
     workspaceId: identity.workspaceId,
@@ -64,8 +94,13 @@ export async function createApiToken(
   app: AppDatabase,
   session: GuestSession,
   name: string,
+  options: Partial<Omit<CreateTokenRequest, "name">> & { now?: Date } = {},
 ): Promise<{ token: string; listing: ApiTokenListing }> {
   const minted = mintApiToken();
+  const now = options.now ?? new Date();
+  const lifetimeDays = options.lifetimeDays ?? DEFAULT_TOKEN_LIFETIME_DAYS;
+  const expiresAt = new Date(now.getTime() + lifetimeDays * 86_400_000);
+  const scopes = options.access === "read" ? [READ_ONLY_SCOPE] : null;
   return withTenant(app.db, session.userId, async (tx) => {
     const active = await tx
       .select({ id: apiTokens.id })
@@ -86,6 +121,8 @@ export async function createApiToken(
         name,
         prefix: minted.prefix,
         tokenHash: minted.tokenHash,
+        expiresAt,
+        scopes,
       })
       .returning({
         id: apiTokens.id,
@@ -103,6 +140,8 @@ export async function createApiToken(
         createdAt: row.createdAt.toISOString(),
         lastUsedAt: null,
         revokedAt: null,
+        expiresAt: expiresAt.toISOString(),
+        access: accessOf(scopes),
       },
     };
   });
@@ -121,6 +160,8 @@ export async function listApiTokens(
         createdAt: apiTokens.createdAt,
         lastUsedAt: apiTokens.lastUsedAt,
         revokedAt: apiTokens.revokedAt,
+        expiresAt: apiTokens.expiresAt,
+        scopes: apiTokens.scopes,
       })
       .from(apiTokens)
       .where(
@@ -138,6 +179,8 @@ export async function listApiTokens(
     createdAt: row.createdAt.toISOString(),
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
     revokedAt: row.revokedAt?.toISOString() ?? null,
+    expiresAt: row.expiresAt?.toISOString() ?? null,
+    access: accessOf(row.scopes),
   }));
 }
 

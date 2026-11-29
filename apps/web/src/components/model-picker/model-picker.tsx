@@ -1,12 +1,12 @@
 "use client";
 
-import { loadProviderCatalog, type EffortLevel } from "@delegate/runtime";
+import { loadProviderCatalog, type EffortLevel } from "@delegate/runtime/catalog";
 import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { type SavedCredential } from "@/components/settings/models/credential-form";
-import { send } from "@/components/settings/models/shared";
+import { CheckReplySchema, send } from "@/components/settings/models/shared";
 import {
   applyBody,
   assignedFromBody,
@@ -22,7 +22,7 @@ import {
   type PickerOverview,
   type PickerRequestBody,
 } from "@/lib/model-picker";
-import { checkMessage, type CheckLike } from "@/lib/models-settings";
+import { checkMessage } from "@/lib/models-settings";
 import { cn } from "@/lib/utils";
 
 import { ITEM_SELECTOR } from "./menu-parts";
@@ -72,7 +72,7 @@ export function ModelPicker({
   const fetchOverview = useCallback(async () => {
     setLoad({ status: "loading" });
     try {
-      const overview = PickerOverviewSchema.parse(await send<unknown>(OVERVIEW_PATH, "GET"));
+      const overview = await send(OVERVIEW_PATH, "GET", PickerOverviewSchema);
       setLoad({ status: "ready", overview });
     } catch (failure) {
       setLoad({
@@ -152,7 +152,7 @@ export function ModelPicker({
     onError?.(null);
     close(true);
     try {
-      const saved = PickerOverviewSchema.parse(await send<unknown>(ROLES_PATH, "PUT", body));
+      const saved = await send(ROLES_PATH, "PUT", PickerOverviewSchema, body);
       setLoad({ status: "ready", overview: saved });
     } catch (failure) {
       const message = `${failurePrefix} ${failureText(failure, "")}`.trim();
@@ -177,9 +177,10 @@ export function ModelPicker({
   async function retest(credentialId: string) {
     setTesting((current) => ({ ...current, [credentialId]: "busy" }));
     try {
-      const { check } = await send<{ check: CheckLike }>(
+      const { check } = await send(
         `${OVERVIEW_PATH}/${credentialId}/test`,
         "POST",
+        CheckReplySchema,
       );
       setTesting((current) => ({ ...current, [credentialId]: checkMessage(check) }));
       setLoad((current) =>

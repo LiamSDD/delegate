@@ -24,9 +24,9 @@ import {
 } from "@delegate/studio";
 import { z } from "zod";
 
-import { type ApiDeps, apiError, isSameOrigin, readCookie, serializeSessionCookie } from "./api";
+import { type ApiDeps, apiError, isSameOrigin, mintableGuest, readCookie } from "./api";
 import type { AppDatabase } from "./db";
-import { resolveGuest, SESSION_COOKIE, signSession, type GuestSession } from "./session";
+import { type GuestSession, readGuest, SESSION_COOKIE, unsavedGuest } from "./session";
 import { tenantOf } from "./studio/guidance";
 
 const NO_STORE = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" };
@@ -39,6 +39,7 @@ export const WORKSPACE_COPY = {
   conflict: "A skill with this name already exists. Pick another name.",
   limit: `This workspace already has ${String(GUIDANCE_LIMITS.skillsPerWorkspace)} skills. Delete one to add another.`,
   notFound: "No such skill in this workspace.",
+  noWorkspace: "This browser has no workspace to export yet.",
   importFailed: "That page could not be read. Check the address and that it is public.",
   importType: "That address is not a text, Markdown or HTML page.",
   importEmpty: "That page has no text to turn into a skill.",
@@ -59,6 +60,7 @@ export interface WorkspaceProfileDeps {
 interface Opened {
   app: AppDatabase;
   session: GuestSession;
+  saved: boolean;
   headers: Record<string, string>;
 }
 
@@ -70,15 +72,12 @@ async function open(
   if (write && !isSameOrigin(request))
     return apiError(403, "forbidden_origin", "Cross-origin requests cannot change settings.");
   const app = await deps.api.app();
-  const secret = deps.api.secret();
-  const { session, issued } = await resolveGuest(app, readCookie(request, SESSION_COOKIE), secret);
-  return {
-    app,
-    session,
-    headers: issued
-      ? { "Set-Cookie": serializeSessionCookie(signSession(session, secret), deps.api.production) }
-      : {},
-  };
+  if (!write) {
+    const existing = await readGuest(app, readCookie(request, SESSION_COOKIE), deps.api.secret());
+    return { app, session: existing ?? unsavedGuest(), saved: existing !== null, headers: {} };
+  }
+  const guest = await mintableGuest(request, app, deps.api);
+  return guest instanceof Response ? guest : { app, ...guest, saved: true };
 }
 
 function json(status: number, body: unknown, headers: Record<string, string>): Response {
@@ -374,6 +373,7 @@ export async function handleExportWorkspace(
 ): Promise<Response> {
   const opened = await open(request, deps, false);
   if (opened instanceof Response) return opened;
+  if (!opened.saved) return apiError(404, "not_found", WORKSPACE_COPY.noWorkspace);
   const tenant = tenantOf(opened.session);
   const [profile, studio] = await Promise.all([
     getWorkspaceProfile(opened.app.db, tenant),

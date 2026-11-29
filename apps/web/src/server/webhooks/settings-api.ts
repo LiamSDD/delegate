@@ -128,7 +128,9 @@ export async function handleAddWebhookEndpoint(
     return endpointErrorResponse(
       new WebhookEndpointError("encryption_key_missing", WEBHOOK_ENCRYPTION_KEY_MISSING_MESSAGE),
     );
-  const { app, session, headers } = await ensuredSession(request, deps);
+  const opened = await ensuredSession(request, deps);
+  if (opened instanceof Response) return opened;
+  const { app, session, headers } = opened;
   try {
     const created = await addWebhookEndpoint(app, session, parsed.data, siteOrigin(request), {
       box,

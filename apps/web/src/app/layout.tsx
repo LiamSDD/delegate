@@ -6,15 +6,19 @@ import { connection } from "next/server";
 import type { ReactNode } from "react";
 
 import { AppSidebar, MobileBar } from "@/components/app-shell/app-sidebar";
+import { primaryLinks, secondaryLinks } from "@/components/app-shell/nav-model";
+import { visibleSettingsPages } from "@/components/settings/settings-frame";
+import type { PaletteContext } from "@/lib/commands";
 import { ShellMain } from "@/components/app-shell/shell-main";
 import { CommandPaletteProvider } from "@/components/command-palette";
+import { NotificationsProvider } from "@/components/notifications/notifications";
+import { HeadInitScript } from "@/components/head-init-script";
 import { fontVariables } from "@/fonts";
 import { MotionProvider } from "@/components/motion-provider";
 import { EMBED_REQUEST_HEADER } from "@/lib/security-headers";
 import { navItems } from "@/lib/nav";
-import { sidebarInitScript } from "@/lib/sidebar";
-import { APP_VERSION } from "@/lib/site";
-import { themeInitScript } from "@/lib/theme";
+import { APP_VERSION, displayVersion } from "@/lib/site";
+import { shellWorkspaceName } from "@/server/shell";
 import { isHealthEnabled, isStudioEnabled } from "@/flags";
 
 export const metadata: Metadata = {
@@ -45,21 +49,30 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     return (
       <html lang="en" className={fontVariables} suppressHydrationWarning>
         <head>
-          <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+          <HeadInitScript variant="theme" />
         </head>
         <body className="h-dvh overflow-hidden bg-surface text-text">{children}</body>
       </html>
     );
   }
+  const studio = isStudioEnabled(process.env);
   const shell = {
-    items: navItems({ studio: isStudioEnabled(process.env) }),
+    items: navItems({ studio }),
     statusPage: isHealthEnabled(process.env, "statusPage"),
-    version: APP_VERSION,
+    version: displayVersion(APP_VERSION),
+    workspaceName: await shellWorkspaceName(),
+  };
+  const palette: PaletteContext = {
+    features: { studio },
+    navigation: [...primaryLinks(shell.items), ...secondaryLinks(shell.statusPage)].map(
+      ({ href, label }) => ({ href, label }),
+    ),
+    settings: visibleSettingsPages().map(({ href, label, summary }) => ({ href, label, summary })),
   };
   return (
     <html lang="en" className={fontVariables} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript + sidebarInitScript }} />
+        <HeadInitScript variant="shell" />
       </head>
       <body className="min-h-dvh bg-canvas text-text">
         <a
@@ -69,14 +82,16 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           Skip to content
         </a>
         <MotionProvider>
-          <CommandPaletteProvider>
-            <div className="flex min-h-dvh">
-              <AppSidebar {...shell} />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <MobileBar {...shell} />
-                <ShellMain>{children}</ShellMain>
+          <CommandPaletteProvider context={palette}>
+            <NotificationsProvider>
+              <div className="flex min-h-dvh">
+                <AppSidebar {...shell} />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <MobileBar {...shell} />
+                  <ShellMain>{children}</ShellMain>
+                </div>
               </div>
-            </div>
+            </NotificationsProvider>
           </CommandPaletteProvider>
         </MotionProvider>
       </body>

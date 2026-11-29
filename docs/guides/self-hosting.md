@@ -44,10 +44,10 @@ Later, `sh scripts/neon-migrate.sh` applies new migrations without touching the 
 
 **Two connection strings, never shared.**
 
-| Variable | Role | Used by |
-|---|---|---|
-| `DATABASE_URL_UNPOOLED` | The migration owner, over a direct connection | Migrations only: `pnpm db:migrate` and the two scripts above |
-| `DATABASE_URL` | `delegate_app_login`, over the pooled connection | The running app |
+| Variable                | Role                                             | Used by                                                      |
+| ----------------------- | ------------------------------------------------ | ------------------------------------------------------------ |
+| `DATABASE_URL_UNPOOLED` | The migration owner, over a direct connection    | Migrations only: `pnpm db:migrate` and the two scripts above |
+| `DATABASE_URL`          | `delegate_app_login`, over the pooled connection | The running app                                              |
 
 The app checks its own login when it connects. If that login is a superuser or can bypass row-level security, the app refuses to start and names the role to use. The migration owner needs `CREATEROLE`, because the first migration creates the application roles. It does not need to be a superuser or `BYPASSRLS`, but it must own the tables the migrations created: a migration that rewrites rows (such as `0026`) lifts `FORCE ROW LEVEL SECURITY` on those tables for the length of its transaction, which only the owner may do, and fails loudly if a row was left behind.
 
@@ -63,13 +63,13 @@ ALTER ROLE delegate_app_login PASSWORD '<from your secret manager>';
 
 `.env.example` at the repository root lists every variable with a comment.
 
-| Variable | Needed | Purpose |
-|---|---|---|
-| `DELEGATE_SESSION_SECRET` | Always in production | Signs the session cookie. At least 32 characters. |
-| `DATABASE_URL` | For a hosted database | The app login's pooled connection string. Unset means the embedded database. |
-| `NVIDIA_API_KEY` and the other provider keys | Optional | Adds faster models to the chains. With no key at all the app uses the keyless endpoint, which is slow. |
-| `DELEGATE_SHIP_A_PR`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_SLUG` | For Ship-a-PR | See [Connect GitHub and Ship-a-PR](github-and-ship-a-pr.md). |
-| `DELEGATE_ENCRYPTION_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` | For connections | Connector secrets and Connect GitHub. |
+| Variable                                                   | Needed                           | Purpose                                                                                                |
+| ---------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `DELEGATE_SESSION_SECRET`                                  | Always in production             | Signs the session cookie. At least 32 characters.                                                      |
+| `DATABASE_URL`                                             | For a hosted database            | The app login's pooled connection string. Unset means the embedded database.                           |
+| `NVIDIA_API_KEY` and the other provider keys               | Optional                         | Adds faster models to the chains. With no key at all the app uses the keyless endpoint, which is slow. |
+| `DELEGATE_SHIP_A_PR` and the five `GITHUB_APP_*` variables | For Ship-a-PR and Connect GitHub | One GitHub App; follow the [deployment checklist](github-and-ship-a-pr.md#deployment-checklist).       |
+| `DELEGATE_ENCRYPTION_KEY`                                  | For saved secrets                | Encrypts connector secrets, webhook secrets and saved model keys.                                      |
 
 `DELEGATE_FAKE_RUNNER` and `DELEGATE_OWNER_MODE` are ignored when `NODE_ENV=production`.
 

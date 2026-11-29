@@ -21,46 +21,17 @@ import {
 } from "@delegate/studio";
 import { z } from "zod";
 
-export type SettingsResult<T> = { ok: true; data: T } | { ok: false; message: string };
+import {
+  NETWORK_MESSAGE as NETWORK,
+  requestJson as request,
+  type RequestResult,
+} from "../client-request";
+
+export type SettingsResult<T> = RequestResult<T>;
 
 const ErrorSchema = z.object({
   error: z.object({ message: z.string().min(1), issues: z.array(z.string()).optional() }),
 });
-
-const NETWORK = "Could not reach Delegate. Check your connection and try again.";
-
-async function request<T>(
-  path: string,
-  schema: z.ZodType<T>,
-  init: RequestInit = {},
-): Promise<SettingsResult<T>> {
-  let response: Response;
-  try {
-    response = await fetch(path, { cache: "no-store", ...init });
-  } catch {
-    return { ok: false, message: NETWORK };
-  }
-  if (response.status === 204) {
-    const empty = schema.safeParse(null);
-    return empty.success
-      ? { ok: true, data: empty.data }
-      : { ok: false, message: "Unexpected reply." };
-  }
-  const body: unknown = await response.json().catch(() => null);
-  if (response.ok) {
-    const parsed = schema.safeParse(body);
-    return parsed.success
-      ? { ok: true, data: parsed.data }
-      : { ok: false, message: "The server sent a reply this page does not understand." };
-  }
-  const failure = ErrorSchema.safeParse(body);
-  return {
-    ok: false,
-    message: failure.success
-      ? failure.data.error.message
-      : `The server answered HTTP ${String(response.status)}.`,
-  };
-}
 
 function send(method: string, body: unknown): RequestInit {
   return {

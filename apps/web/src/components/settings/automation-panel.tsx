@@ -74,9 +74,10 @@ export function AutomationPanel({ initial }: { initial: AutomationState }) {
               <span className="text-sm text-text">Approve mission plans automatically</span>
               <span className="field-hint max-w-2xl text-pretty">
                 Applies to every run in this workspace, however it is started: the web app, the API,
-                MCP clients and the steps of an Autopilot run. With it off, each plan waits in the
-                approvals inbox and is rejected if nobody answers before its deadline. An automatic
-                approval is still written to the run log.
+                MCP clients and the steps of an Autopilot run. The Auto-approve plans switch under
+                the goal box on Studio changes this same setting. With it off, each plan waits in
+                the approvals inbox and is rejected if nobody answers before its deadline. An
+                automatic approval is still written to the run log.
               </span>
             </span>
           </label>

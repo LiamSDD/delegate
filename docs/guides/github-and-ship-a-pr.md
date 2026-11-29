@@ -6,13 +6,31 @@ Ship-a-PR takes one improvement from a Repo X-ray, implements it in a sandbox, r
 
 Ship-a-PR and Connect GitHub are optional parts of a deployment. [Deploy on Vercel and Neon](../DEPLOY.md) has the click-by-click setup for both.
 
-| Feature | Needs |
-|---|---|
-| Ship-a-PR | `DELEGATE_SHIP_A_PR=1`. Without it the mission answers 503 and no sandbox time is spent. |
-| Pull requests | A GitHub App you own: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` and `GITHUB_APP_SLUG`. |
-| Connect GitHub | The same App's `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`. |
+| Feature        | Needs                                                                                    |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| Ship-a-PR      | `DELEGATE_SHIP_A_PR=1`. Without it the mission answers 503 and no sandbox time is spent. |
+| Pull requests  | A GitHub App you own: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` and `GITHUB_APP_SLUG`.   |
+| Connect GitHub | The same App's `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`.                    |
 
 When the App is not configured, the GitHub section of the Connections page says so, and pull requests fall back to downloadable patches.
+
+### Deployment checklist
+
+One GitHub App does both jobs. Outside production, Settings and Settings › Connections show this same checklist with a Set or Missing mark next to each variable.
+
+1. Create the App on GitHub (Settings › Developer settings › GitHub Apps › New GitHub App). Permissions: Contents read and write, Pull requests read and write, Metadata read. Webhook off. No Workflows permission.
+2. Callback URL: `https://<your host>/api/github/callback`. Setup URL: `https://<your host>/api/github/setup`, with **Redirect on update** turned on.
+3. Generate a private key and a client secret, then set all five variables in the server environment, never in the repository:
+
+   | Variable                   | Used for                                                       |
+   | -------------------------- | -------------------------------------------------------------- |
+   | `GITHUB_APP_ID`            | Opening pull requests                                          |
+   | `GITHUB_APP_PRIVATE_KEY`   | Opening pull requests (PEM; literal `\n` escapes are accepted) |
+   | `GITHUB_APP_CLIENT_ID`     | Connect GitHub                                                 |
+   | `GITHUB_APP_CLIENT_SECRET` | Connect GitHub                                                 |
+   | `GITHUB_APP_SLUG`          | The install link and Connect GitHub                            |
+
+4. Restart, open Settings › Connections › GitHub, choose **Connect GitHub** and install the App on only the repositories Delegate may open pull requests on.
 
 ## Connect GitHub
 

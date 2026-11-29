@@ -26,7 +26,7 @@ import {
   listAgents,
   runAgent,
 } from "./agents/api";
-import { authenticateBearer, bearerToken, type TokenSession } from "./api-tokens";
+import { authenticateBearer, bearerToken, READ_ONLY_SCOPE, type TokenSession } from "./api-tokens";
 import { createRateLimiter, type RateLimiter } from "./session";
 import type { AppDatabase } from "./db";
 import { reviveOrSweep, wakeRun } from "./durable";
@@ -200,9 +200,16 @@ export function hasScope(session: TokenSession, scope: string): boolean {
 export function scopedBackend(backend: DelegateBackend, session: TokenSession): DelegateBackend {
   const missions = hasScope(session, MISSION_SCOPE);
   const agents = hasScope(session, AGENT_SCOPE);
+  const reads = missions || hasScope(session, READ_ONLY_SCOPE);
   if (missions && agents) return backend;
   const refuse = () =>
-    Promise.reject(new BackendError(`This token was not granted ${MISSION_SCOPE}.`));
+    Promise.reject(
+      new BackendError(
+        reads && !agents
+          ? "This token is read-only: it can list and read runs, not start or change them."
+          : `This token was not granted ${MISSION_SCOPE}.`,
+      ),
+    );
   const agentRun = async (runId: string) => {
     const view = await backend.getRun(runId);
     return view?.mission === AGENT_MISSION_ID ? view : null;
@@ -212,14 +219,14 @@ export function scopedBackend(backend: DelegateBackend, session: TokenSession): 
     startMission: missions ? (request) => backend.startMission(request) : refuse,
     startAutopilot: missions ? (request) => backend.startAutopilot(request) : refuse,
     decidePlan: missions ? (runId, decision) => backend.decidePlan(runId, decision) : refuse,
-    getRun: missions ? (runId) => backend.getRun(runId) : agentRun,
-    listRuns: missions
+    getRun: reads ? (runId) => backend.getRun(runId) : agentRun,
+    listRuns: reads
       ? (limit) => backend.listRuns(limit)
       : async (limit) =>
           (await backend.listRuns(50))
             .filter((run) => run.mission === AGENT_MISSION_ID)
             .slice(0, limit),
-    getArtifact: missions
+    getArtifact: reads
       ? (runId, artifactId) => backend.getArtifact(runId, artifactId)
       : async (runId, artifactId) =>
           (await agentRun(runId)) === null ? null : backend.getArtifact(runId, artifactId),
@@ -228,7 +235,9 @@ export function scopedBackend(backend: DelegateBackend, session: TokenSession): 
   if (cancel !== undefined)
     scoped.cancelRun = missions
       ? cancel
-      : async (runId) => ((await agentRun(runId)) === null ? null : cancel(runId));
+      : agents
+        ? async (runId) => ((await agentRun(runId)) === null ? null : cancel(runId))
+        : refuse;
   if (missions && backend.studio !== undefined) scoped.studio = backend.studio;
   const list = backend.listAgents?.bind(backend);
   const run = backend.runAgent?.bind(backend);
@@ -257,7 +266,10 @@ export async function handleMcp(
   if (request.method !== "POST") return mcpMethodNotAllowed();
   const app = await deps.app();
   const origin = siteOrigin(request);
-  const session = await authenticateBearer(app, request, { audience: mcpResource(origin) });
+  const session = await authenticateBearer(app, request, {
+    audience: mcpResource(origin),
+    checksScopes: true,
+  });
   if (session === null) return unauthorized(request, origin, interop);
   const quota = limiter.take(session.tokenId);
   if (!quota.ok)

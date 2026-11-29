@@ -3,8 +3,7 @@ import Link from "next/link";
 import { Monogram } from "@/components/monogram";
 import { isHealthEnabled } from "@/flags";
 import { docsHref } from "@/lib/docs/manifest";
-import { APP_VERSION, DOCS_URL } from "@/lib/site";
-import { CURRENT_MILESTONE, milestoneById } from "@/lib/roadmap";
+import { APP_VERSION, displayVersion, DOCS_URL } from "@/lib/site";
 
 export const FOOTER_LINKS = [
   { href: DOCS_URL, label: "Docs" },
@@ -12,18 +11,19 @@ export const FOOTER_LINKS = [
   { href: docsHref("docs/SECURITY.md"), label: "Security" },
 ] as const;
 
-export function SiteFooter() {
-  const milestone = milestoneById(CURRENT_MILESTONE);
+export function SiteFooter({ version = displayVersion(APP_VERSION) }: { version?: string | null }) {
   return (
     <footer data-print="hide" className="mt-auto border-t border-border">
       <div className="page flex flex-col gap-3 py-4 text-xs text-text-subtle sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Monogram className="size-3.5" />
           <span className="font-serif text-sm leading-none font-medium text-text">Delegate</span>
-          <span className="tabular">
-            v{APP_VERSION} · {milestone.id} {milestone.title}
-          </span>
-          <span aria-hidden="true">·</span>
+          {version === null ? null : (
+            <>
+              <span className="tabular">v{version}</span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
           <span>
             <span className="font-medium text-text-muted">$0</span>, keyless by default
           </span>

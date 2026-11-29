@@ -1,10 +1,11 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { createGuestWorkspace, withTenant, workspaces } from "@delegate/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { AppDatabase } from "./db";
+import { msUntil, takeGlobalQuota } from "./quota";
 import {
   type GuestSession,
   MIN_SECRET_LENGTH,
@@ -62,25 +63,62 @@ export interface RateLimiter {
   take(key: string): { ok: true; remaining: number } | { ok: false; retryAfterMs: number };
 }
 
+export const RATE_LIMITER_MAX_KEYS = 10_000;
+
+export interface InspectableRateLimiter extends RateLimiter {
+  size(): number;
+}
+
 export function createRateLimiter(options: {
   limit: number;
   windowMs: number;
   now?: () => number;
-}): RateLimiter {
+  maxKeys?: number;
+}): InspectableRateLimiter {
   const now = options.now ?? Date.now;
+  const maxKeys = options.maxKeys ?? RATE_LIMITER_MAX_KEYS;
   const hits = new Map<string, number[]>();
+  let lastSweep = now();
+  const live = (times: readonly number[], at: number) =>
+    times.filter((time) => at - time < options.windowMs);
+
+  const sweep = (at: number) => {
+    lastSweep = at;
+    for (const [key, times] of hits) {
+      const recent = live(times, at);
+      if (recent.length === 0) hits.delete(key);
+      else hits.set(key, recent);
+    }
+  };
+
+  const makeRoom = (at: number) => {
+    sweep(at);
+    while (hits.size >= maxKeys) {
+      const oldest = hits.keys().next();
+      if (oldest.done === true) return;
+      hits.delete(oldest.value);
+    }
+  };
+
   return {
     take(key) {
       const at = now();
-      const recent = (hits.get(key) ?? []).filter((time) => at - time < options.windowMs);
+      if (at - lastSweep >= options.windowMs) sweep(at);
+      const stored = hits.get(key);
+      const recent = live(stored ?? [], at);
       if (recent.length >= options.limit) {
         hits.set(key, recent);
         const oldest = recent[0] ?? at;
         return { ok: false, retryAfterMs: oldest + options.windowMs - at };
       }
+      if (stored === undefined && hits.size >= maxKeys) makeRoom(at);
       recent.push(at);
+      hits.delete(key);
       hits.set(key, recent);
       return { ok: true, remaining: options.limit - recent.length };
+    },
+    size() {
+      return hits.size;
     },
   };
 }
@@ -120,17 +158,52 @@ export async function isLiveSession(app: AppDatabase, session: GuestSession): Pr
   return rows.length === 1;
 }
 
+export class GuestLimitError extends Error {
+  constructor(readonly retryAfterMs: number) {
+    super("too many new workspaces from this address");
+    this.name = "GuestLimitError";
+  }
+}
+
+export interface ResolveGuestOptions {
+  now?: Date;
+  address?: string;
+}
+
+export interface ResolvedGuest {
+  session: GuestSession;
+  issued: boolean;
+}
+
+export async function peekGuest(
+  app: AppDatabase,
+  cookieValue: string | undefined,
+  secret: string,
+  now: Date = new Date(),
+): Promise<ResolvedGuest | null> {
+  const claims = readSessionClaims(cookieValue, secret);
+  if (claims === null || !(await isLiveSession(app, claims.session))) return null;
+  return { session: claims.session, issued: needsRefresh(claims, now) };
+}
+
 export async function resolveGuest(
   app: AppDatabase,
   cookieValue: string | undefined,
   secret: string,
-  now = new Date(),
-): Promise<{ session: GuestSession; issued: boolean }> {
-  const claims = readSessionClaims(cookieValue, secret);
-  if (claims !== null && (await isLiveSession(app, claims.session))) {
-    return { session: claims.session, issued: needsRefresh(claims, now) };
+  options: ResolveGuestOptions = {},
+): Promise<ResolvedGuest> {
+  const now = options.now ?? new Date();
+  const existing = await peekGuest(app, cookieValue, secret, now);
+  if (existing !== null) return existing;
+  if (options.address !== undefined) {
+    const quota = await takeGlobalQuota(app, "workspace.ip.day", options.address);
+    if (!quota.allowed) throw new GuestLimitError(msUntil(quota.resetsAt, now));
   }
   return { session: await createGuest(app), issued: true };
+}
+
+export function unsavedGuest(): GuestSession {
+  return { userId: randomUUID(), workspaceId: randomUUID() };
 }
 
 export async function readGuest(

@@ -177,6 +177,29 @@ describe("OAuth access tokens", () => {
       /api_tokens_oauth_fields/,
     );
   });
+
+  it("let a static token carry an expiry and the read-only scope, and nothing broader", async () => {
+    const owner = await guest();
+    const row = (prefix: string, scopes: string[] | null) => ({
+      workspaceId: owner.workspaceId,
+      createdBy: owner.userId,
+      name: "laptop",
+      prefix,
+      tokenHash: "e".repeat(64),
+      expiresAt: new Date(Date.now() + 86_400_000),
+      scopes,
+    });
+    await db.insert(apiTokens).values(row("dlg_expires1", null));
+    await db.insert(apiTokens).values(row("dlg_readonl1", ["runs:read"]));
+    await expectDatabaseError(
+      db.insert(apiTokens).values(row("dlg_tooward1", ["missions:run"])),
+      /api_tokens_oauth_fields/,
+    );
+    await expectDatabaseError(
+      db.insert(apiTokens).values(row("dlg_unknown1", ["runs:write"])),
+      /api_tokens_(scopes_known|oauth_fields)/,
+    );
+  });
 });
 
 describe("OAuth clients registered dynamically", () => {

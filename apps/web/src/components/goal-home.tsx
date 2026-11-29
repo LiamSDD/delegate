@@ -1,8 +1,7 @@
-import { cookies } from "next/headers";
-
 import { type ExampleTarget, MissionInput } from "@/components/mission-input";
 import { isByokEnabled } from "@/flags";
-import { AUTO_APPROVE_COOKIE } from "@/lib/runs/preferences";
+import { currentGuest } from "@/server/page-session";
+import { readAutomation } from "@/server/workspace-settings";
 
 const EXAMPLES: readonly ExampleTarget[] = [
   { label: "stripe.com", value: "https://stripe.com" },
@@ -14,7 +13,8 @@ const EXAMPLES: readonly ExampleTarget[] = [
 ];
 
 export async function GoalHome() {
-  const autoApprove = (await cookies()).get(AUTO_APPROVE_COOKIE)?.value === "1";
+  const guest = await currentGuest();
+  const automation = guest === null ? null : await readAutomation(guest.app, guest.session);
   return (
     <div className="page flex flex-1 flex-col justify-center py-[clamp(2rem,1rem+4vw,4rem)]">
       <section
@@ -34,7 +34,7 @@ export async function GoalHome() {
         </header>
         <MissionInput
           examples={EXAMPLES}
-          initialAutoApprove={autoApprove}
+          initialAutoApprove={automation?.autoApprovePlans ?? false}
           models={isByokEnabled(process.env)}
         />
       </section>

@@ -9,7 +9,8 @@ import { createFakeRunner } from "./fake-runner";
 import type { MissionRunner } from "./mission-runner";
 import { createRunRegistry } from "./run-registry";
 import { artifactContent, type EventDraft, getRunRecord, readAllEvents } from "./runs";
-import { createRateLimiter, readGuest, SESSION_COOKIE } from "./session";
+import { createRateLimiter, readGuest, resolveGuest, SESSION_COOKIE, signSession } from "./session";
+import { updateAutomation } from "./workspace-settings";
 
 const ORIGIN = "http://localhost:3000";
 const secret = "s".repeat(32);
@@ -60,15 +61,13 @@ function cookieFrom(response: Response): string {
 }
 
 async function finishedRun(d: ReturnType<typeof deps>, missionId = "company-xray") {
+  const { session } = await resolveGuest(app, undefined, secret);
+  await updateAutomation(app, session, { autoApprovePlans: true });
+  const cookie = `${SESSION_COOKIE}=${signSession(session, secret)}`;
   const created = await handleCreateRun(
-    request(
-      "/api/runs",
-      { missionId, input: { url: "acme.com" } },
-      { cookie: "delegate_auto_approve=1" },
-    ),
+    request("/api/runs", { missionId, input: { url: "acme.com" } }, { cookie }),
     d,
   );
-  const cookie = cookieFrom(created);
   const { runId } = (await created.json()) as { runId: string };
   await d.tasks.shift()?.();
   return { runId, cookie };

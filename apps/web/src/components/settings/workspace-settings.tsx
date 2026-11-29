@@ -3,10 +3,12 @@
 import { GUIDANCE_LIMITS, STUDIO_SETTINGS_API, type Skill } from "@delegate/studio";
 import { ChevronRight, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useId, useState, type ReactNode } from "react";
 
 import { settingsClient, type WorkspaceView } from "@/lib/studio/settings-client";
 
+import { ConfirmStrip } from "./confirm-strip";
 import {
   callout,
   fieldGrid,
@@ -38,6 +40,10 @@ const EMPTY_FORM: SkillForm = {
   note: null,
 };
 
+export function deleteSkillWarning(skill: Pick<Skill, "name">): string {
+  return `Delete /${skill.name}? Chats and builds stop using it, and typing /${skill.name} no longer works. This cannot be undone.`;
+}
+
 function triggersOf(text: string): string[] {
   return [
     ...new Set(
@@ -56,6 +62,7 @@ export function WorkspaceSettings({
   initial: WorkspaceView;
   deleteForm: ReactNode;
 }) {
+  const router = useRouter();
   const [view, setView] = useState(initial);
   const [name, setName] = useState(initial.profile.name);
   const [instructions, setInstructions] = useState(initial.profile.instructions);
@@ -66,6 +73,8 @@ export function WorkspaceSettings({
   const [skillError, setSkillError] = useState<string | null>(null);
   const [importUrl, setImportUrl] = useState("");
   const [importing, setImporting] = useState(false);
+  const [confirmingSkill, setConfirmingSkill] = useState<string | null>(null);
+  const [deletingSkill, setDeletingSkill] = useState(false);
   const ids = { name: useId(), instructions: useId(), url: useId() };
   const dirty =
     name.trim() !== view.profile.name || instructions.trim() !== view.profile.instructions.trim();
@@ -88,6 +97,7 @@ export function WorkspaceSettings({
         setName(result.data.profile.name);
         setInstructions(result.data.profile.instructions);
         setSaved({ tone: "ok", text: "Saved." });
+        router.refresh();
       });
   };
 
@@ -127,11 +137,14 @@ export function WorkspaceSettings({
 
   const removeSkill = (skill: Skill) => {
     setSkillError(null);
+    setDeletingSkill(true);
     void settingsClient.deleteSkill(skill.id).then((result) => {
+      setDeletingSkill(false);
       if (!result.ok) {
         setSkillError(result.message);
         return;
       }
+      setConfirmingSkill(null);
       setView((current) => ({
         ...current,
         skills: current.skills.filter((entry) => entry.id !== skill.id),
@@ -307,9 +320,10 @@ export function WorkspaceSettings({
                     <button
                       type="button"
                       aria-label={`Delete /${skill.name}`}
+                      aria-expanded={confirmingSkill === skill.id}
                       className="btn btn-danger-ghost btn-icon btn-sm"
                       onClick={() => {
-                        removeSkill(skill);
+                        setConfirmingSkill(skill.id);
                       }}
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
@@ -320,6 +334,19 @@ export function WorkspaceSettings({
                   <p className="text-sm break-words text-text-muted">{skill.description}</p>
                 )}
                 <p className="line-clamp-2 text-xs break-words text-text-subtle">{skill.body}</p>
+                {confirmingSkill === skill.id ? (
+                  <ConfirmStrip
+                    message={deleteSkillWarning(skill)}
+                    confirmLabel="Delete skill"
+                    busy={deletingSkill}
+                    onCancel={() => {
+                      setConfirmingSkill(null);
+                    }}
+                    onConfirm={() => {
+                      removeSkill(skill);
+                    }}
+                  />
+                ) : null}
               </li>
             ))}
           </ul>

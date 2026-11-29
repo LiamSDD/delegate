@@ -54,7 +54,7 @@ export const apiTokens = pgTable(
     index("api_tokens_workspace_idx").on(t.workspaceId, t.createdAt),
     check(
       "api_tokens_oauth_fields",
-      sql`(${t.audience} is null) = (${t.expiresAt} is null) and (${t.audience} is null) = (${t.scopes} is null)`,
+      sql`(${t.audience} is null and (${t.scopes} is null or ${t.scopes} = array['runs:read']::text[])) or (${t.audience} is not null and ${t.expiresAt} is not null and ${t.scopes} is not null)`,
     ),
     check(
       "api_tokens_audience_format",
@@ -62,7 +62,7 @@ export const apiTokens = pgTable(
     ),
     check(
       "api_tokens_scopes_known",
-      sql`${t.scopes} is null or (cardinality(${t.scopes}) between 1 and 2 and ${t.scopes} <@ array['missions:run', 'agents:run']::text[])`,
+      sql`${t.scopes} is null or (cardinality(${t.scopes}) between 1 and 3 and ${t.scopes} <@ array['missions:run', 'agents:run', 'runs:read']::text[])`,
     ),
     check("api_tokens_name_length", sql`char_length(${t.name}) between 1 and 80`),
     check("api_tokens_prefix_format", sql`${t.prefix} ~ '^dlg_[A-Za-z0-9_-]{8}$'`),

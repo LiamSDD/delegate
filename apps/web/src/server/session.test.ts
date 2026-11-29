@@ -113,6 +113,30 @@ describe("createRateLimiter", () => {
     now = 1001;
     expect(limiter.take("guest")).toEqual({ ok: true, remaining: 0 });
   });
+
+  it("forgets keys whose window has passed", () => {
+    let now = 0;
+    const limiter = createRateLimiter({ limit: 3, windowMs: 1000, now: () => now });
+    for (let i = 0; i < 50; i++) limiter.take(`ip-${String(i)}`);
+    expect(limiter.size()).toBe(50);
+    now = 1500;
+    limiter.take("late");
+    expect(limiter.size()).toBe(1);
+  });
+
+  it("never holds more than its key cap, evicting the least recently used first", () => {
+    let now = 0;
+    const limiter = createRateLimiter({ limit: 2, windowMs: 60_000, now: () => now, maxKeys: 3 });
+    for (const key of ["a", "b", "c"]) {
+      limiter.take(key);
+      now += 1;
+    }
+    limiter.take("a");
+    limiter.take("d");
+    expect(limiter.size()).toBe(3);
+    expect(limiter.take("a")).toEqual({ ok: false, retryAfterMs: 60_000 - 3 });
+    expect(limiter.take("b")).toEqual({ ok: true, remaining: 1 });
+  });
 });
 
 describe("guest provisioning", () => {
@@ -150,14 +174,14 @@ describe("session cookie refresh", () => {
       const guest = await createGuest(app);
       const now = new Date("2026-11-28T12:00:00Z");
       const old = signSession(guest, secret, new Date(now.getTime() - 3 * 86_400_000));
-      const refreshed = await resolveGuest(app, old, secret, now);
+      const refreshed = await resolveGuest(app, old, secret, { now });
       expect(refreshed).toEqual({ session: guest, issued: true });
       const header = serializeSessionCookie(signSession(refreshed.session, secret, now), true);
       expect(header).toContain(`Max-Age=${String(SESSION_MAX_AGE_SECONDS)}`);
       expect(SESSION_MAX_AGE_SECONDS).toBe(90 * 86_400);
 
       const recent = signSession(guest, secret, new Date(now.getTime() - 3_600_000));
-      expect(await resolveGuest(app, recent, secret, now)).toEqual({
+      expect(await resolveGuest(app, recent, secret, { now })).toEqual({
         session: guest,
         issued: false,
       });

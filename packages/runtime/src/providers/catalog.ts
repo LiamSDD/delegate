@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import providersJson from "../../../../config/providers.json";
-import { ModelRoleSchema } from "../events";
+import { ModelRoleSchema } from "../model-roles";
 import { ModelPriceSchema } from "../pricing";
 import { EFFORT_LEVELS, type EffortLevel } from "./types";
 

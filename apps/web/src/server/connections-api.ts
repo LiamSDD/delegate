@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { type ApiDeps, apiError, isSameOrigin, readCookie, serializeSessionCookie } from "./api";
+import { type ApiDeps, apiError, isSameOrigin, mintableGuest, readCookie } from "./api";
 import {
   CreateTokenRequestSchema,
   createApiToken,
@@ -35,7 +35,7 @@ import {
   verifyInstallation,
 } from "./github-connect";
 import { SecretStoreError } from "./secrets";
-import { type GuestSession, readGuest, resolveGuest, SESSION_COOKIE, signSession } from "./session";
+import { type GuestSession, readGuest, SESSION_COOKIE } from "./session";
 import {
   AutomationError,
   AutomationUpdateSchema,
@@ -106,17 +106,12 @@ export async function existingSession(
 export async function ensuredSession(
   request: Request,
   deps: SessionDeps,
-): Promise<{ app: AppDatabase; session: GuestSession; headers: Record<string, string> }> {
+): Promise<
+  { app: AppDatabase; session: GuestSession; headers: Record<string, string> } | Response
+> {
   const app = await deps.api.app();
-  const secret = deps.api.secret();
-  const { session, issued } = await resolveGuest(app, readCookie(request, SESSION_COOKIE), secret);
-  return {
-    app,
-    session,
-    headers: issued
-      ? { "Set-Cookie": serializeSessionCookie(signSession(session, secret), deps.api.production) }
-      : {},
-  };
+  const guest = await mintableGuest(request, app, deps.api);
+  return guest instanceof Response ? guest : { app, ...guest };
 }
 
 export interface ConnectionsOverview {
@@ -189,9 +184,12 @@ export async function handleCreateToken(request: Request, deps: ConnectionsDeps)
     return apiError(400, "invalid_request", "The token request is not valid.", {
       issues: issues(parsed.error),
     });
-  const { app, session, headers } = await ensuredSession(request, deps);
+  const opened = await ensuredSession(request, deps);
+  if (opened instanceof Response) return opened;
+  const { app, session, headers } = opened;
   try {
-    const created = await createApiToken(app, session, parsed.data.name);
+    const { name, ...options } = parsed.data;
+    const created = await createApiToken(app, session, name, options);
     return Response.json(created, { status: 201, headers: { ...NO_STORE, ...headers } });
   } catch (failure) {
     if (failure instanceof TokenLimitError)
@@ -236,7 +234,9 @@ export async function handleAddConnector(request: Request, deps: ConnectionsDeps
     return apiError(400, "invalid_request", "The connector is not valid.", {
       issues: issues(parsed.error),
     });
-  const { app, session, headers } = await ensuredSession(request, deps);
+  const opened = await ensuredSession(request, deps);
+  if (opened instanceof Response) return opened;
+  const { app, session, headers } = opened;
   try {
     const connector = await addConnector(app, session, parsed.data, deps.connectors());
     return Response.json({ connector }, { status: 201, headers: { ...NO_STORE, ...headers } });
@@ -290,7 +290,9 @@ export async function handleUpdateAutomation(request: Request, deps: Connections
     return apiError(400, "invalid_request", "The automation settings are not valid.", {
       issues: issues(parsed.error),
     });
-  const { app, session, headers } = await ensuredSession(request, deps);
+  const opened = await ensuredSession(request, deps);
+  if (opened instanceof Response) return opened;
+  const { app, session, headers } = opened;
   try {
     const automation = await updateAutomation(app, session, parsed.data);
     return Response.json({ automation }, { headers: { ...NO_STORE, ...headers } });
@@ -357,7 +359,9 @@ async function startAuthorization(
 ): Promise<Response> {
   const config = deps.github();
   if (config === null) return settingsRedirect(request, "not_configured");
-  const { session, headers } = await ensuredSession(request, deps);
+  const opened = await ensuredSession(request, deps);
+  if (opened instanceof Response) return opened;
+  const { session, headers } = opened;
   const { state, nonce } = issueGithubState(session, deps.api.secret(), {
     ...(installationId === undefined ? {} : { installationId }),
   });

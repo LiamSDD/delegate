@@ -38,8 +38,8 @@ import {
   readCookie,
   readJson,
   retryAfterSeconds,
+  mintableGuest,
   runsPausedResponse,
-  serializeSessionCookie,
   type StartRunResult,
   startRunForSession,
   unauthorized,
@@ -53,13 +53,7 @@ import { siteOrigin } from "../origin";
 import { createRunRecord, type RunContext } from "../runs";
 import { type AgentLimits, agentLimits } from "./limits";
 import { agentMemoryAccess } from "./memory";
-import {
-  type GuestSession,
-  readGuest,
-  resolveGuest,
-  SESSION_COOKIE,
-  signSession,
-} from "../session";
+import { type GuestSession, readGuest, SESSION_COOKIE } from "../session";
 import { readAutomation, readRunsPaused } from "../workspace-settings";
 import {
   AgentLimitError,
@@ -569,24 +563,11 @@ async function caller(
   }
   if (mode !== "read" && !isSameOrigin(request))
     return apiError(403, "forbidden_origin", "Cross-origin requests cannot change agents.");
-  const secret = deps.api.secret();
   if (mode === "create") {
-    const { session, issued } = await resolveGuest(
-      app,
-      readCookie(request, SESSION_COOKIE),
-      secret,
-    );
-    return {
-      app,
-      session,
-      headers: issued
-        ? {
-            "Set-Cookie": serializeSessionCookie(signSession(session, secret), deps.api.production),
-          }
-        : {},
-    };
+    const guest = await mintableGuest(request, app, deps.api);
+    return guest instanceof Response ? guest : { app, ...guest };
   }
-  const session = await readGuest(app, readCookie(request, SESSION_COOKIE), secret);
+  const session = await readGuest(app, readCookie(request, SESSION_COOKIE), deps.api.secret());
   return session === null ? failure(agentNotFound()) : { app, session, headers: {} };
 }
 

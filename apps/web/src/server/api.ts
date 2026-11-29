@@ -6,11 +6,12 @@ import {
   MAX_FORK_OBJECTIVE_CHARS,
   parseGithubRepoUrl,
 } from "@delegate/runtime";
-import type {
-  StudioCodeMissionDeps,
-  StudioEmbedMissionDeps,
-  StudioMissionDeps,
-  StudioPublicMissionDeps,
+import {
+  quotaAddress,
+  type StudioCodeMissionDeps,
+  type StudioEmbedMissionDeps,
+  type StudioMissionDeps,
+  type StudioPublicMissionDeps,
 } from "@delegate/studio";
 import { z } from "zod";
 
@@ -23,10 +24,9 @@ import { busyMessage } from "@/lib/busy";
 import { COMPANY_URL_REJECTION_MESSAGES, normaliseCompanyUrl } from "@/lib/runs/company-url";
 import { validatePlanEdit } from "@/lib/runs/plan";
 import { runTarget } from "@/lib/runs/target";
-import { AUTO_APPROVE_COOKIE } from "@/lib/runs/preferences";
 
 import type { AgentLimits } from "./agents/limits";
-import { authenticateBearer, hasBearer } from "./api-tokens";
+import { authenticateBearer, hasBearer, UNAUTHORIZED_MESSAGE } from "./api-tokens";
 import { autopilotGraph, cancelAutopilotChildren, createAutopilotRun } from "./autopilot";
 import { isRunsPausedError, RUNS_PAUSED_MESSAGE } from "./control/pause";
 import type { AppDatabase } from "./db";
@@ -53,6 +53,7 @@ import {
   type RunRecord,
 } from "./runs";
 import {
+  GuestLimitError,
   type GuestSession,
   type RateLimiter,
   readGuest,
@@ -300,6 +301,43 @@ export function retryAfterSeconds(ms: number): string {
   return String(Math.max(1, Math.ceil(ms / 1000)));
 }
 
+export function guestLimitResponse(error: GuestLimitError): Response {
+  return apiError(429, "rate_limited", busyMessage(error.retryAfterMs), {
+    headers: { "Retry-After": retryAfterSeconds(error.retryAfterMs) },
+  });
+}
+
+export function guestAddress(request: Request): string {
+  return quotaAddress(clientIp(request));
+}
+
+export async function mintableGuest(
+  request: Request,
+  app: AppDatabase,
+  deps: Pick<ApiDeps, "secret" | "production">,
+): Promise<{ session: GuestSession; headers: Record<string, string> } | Response> {
+  const secret = deps.secret();
+  try {
+    const { session, issued } = await resolveGuest(
+      app,
+      readCookie(request, SESSION_COOKIE),
+      secret,
+      {
+        address: guestAddress(request),
+      },
+    );
+    return {
+      session,
+      headers: issued
+        ? { "Set-Cookie": serializeSessionCookie(signSession(session, secret), deps.production) }
+        : {},
+    };
+  } catch (error: unknown) {
+    if (error instanceof GuestLimitError) return guestLimitResponse(error);
+    throw error;
+  }
+}
+
 export async function readJson(
   request: Request,
   maxBytes = MAX_BODY_BYTES,
@@ -324,7 +362,7 @@ function allowedOrigin(request: Request): boolean {
 }
 
 export function unauthorized(): Response {
-  return apiError(401, "unauthorized", "The API token is missing, invalid or revoked.", {
+  return apiError(401, "unauthorized", UNAUTHORIZED_MESSAGE, {
     headers: { "WWW-Authenticate": 'Bearer realm="delegate"' },
   });
 }
@@ -474,17 +512,11 @@ export async function handleCreateRun(request: Request, deps: ApiDeps): Promise<
       if (!started.ok) return started.response;
       return Response.json({ runId: started.runId }, { status: 201, headers: NO_STORE });
     }
-    const secret = deps.secret();
-    const { session, issued } = await resolveGuest(
-      app,
-      readCookie(request, SESSION_COOKIE),
-      secret,
-    );
-    const cookieHeaders: Record<string, string> = issued
-      ? { "Set-Cookie": serializeSessionCookie(signSession(session, secret), deps.production) }
-      : {};
+    const guest = await mintableGuest(request, app, deps);
+    if (guest instanceof Response) return guest;
+    const { session, headers: cookieHeaders } = guest;
     const started = await startRunForSession(app, session, parsed.data, deps, {
-      autoApprovePlan: readCookie(request, AUTO_APPROVE_COOKIE) === "1",
+      autoApprovePlan: false,
       headers: cookieHeaders,
     });
     if (!started.ok) return started.response;

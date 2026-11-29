@@ -15,6 +15,7 @@ import { AuditLink, RecentDecisions } from "./recent-decisions";
 import { SafetySwitches } from "./safety-switches";
 import { ControlSection, SkeletonCard } from "./section";
 import { UsagePanel } from "./usage-panel";
+import { NEW_RUN_HREF } from "@/lib/runs/new-run";
 
 export const CONTROL_TITLE = "Everything running, and what is waiting on you";
 export const CONTROL_SUMMARY =
@@ -153,7 +154,7 @@ export function MissionControlView({ control }: { control: MissionControl }) {
             This browser has no workspace yet, so every section below is empty. A workspace is
             created with your first run.
           </p>
-          <Link href="/?focus=mission" className="btn btn-primary btn-sm">
+          <Link href={NEW_RUN_HREF} className="btn btn-primary btn-sm">
             Start a run
           </Link>
         </div>

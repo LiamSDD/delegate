@@ -199,7 +199,9 @@ export async function handleAuthorizeDecision(
       },
       { headers: NO_STORE },
     );
-  const { app, session, headers } = await ensuredSession(request, deps);
+  const opened = await ensuredSession(request, deps);
+  if (opened instanceof Response) return opened;
+  const { app, session, headers } = opened;
   const code = mintOAuthCode();
   const now = deps.now?.() ?? new Date();
   try {

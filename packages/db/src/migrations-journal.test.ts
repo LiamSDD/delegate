@@ -46,6 +46,7 @@ describe("migration journal", () => {
       "0040_hosted_apps",
       "0041_project_data",
       "0042_project_app_services",
+      "0043_api_token_lifetimes",
     ]);
     const whens = entries.map((e) => e.when);
     expect([...whens].sort((a, b) => a - b)).toEqual(whens);
