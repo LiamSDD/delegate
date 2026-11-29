@@ -442,37 +442,15 @@ export function createDbStudioStore(db: Database, scope: StudioScope): StudioSto
       return guarded(async (tx) => {
         if (!isUuid(projectId) || !isUuid(move.versionId) || !isUuid(move.expectedHeadId))
           return refuse("not_found");
-        const current = await liveProject(tx, projectId);
-        if (current?.status !== "active") return refuse("not_found");
-        if (current.headVersionId !== move.expectedHeadId) return refuse("stale_parent");
-        const moved = await rows(
-          z.object({ id: z.uuid() }),
+        const [row] = await rows(
+          z.object({ outcome: z.enum(["moved", "stale", "run_active", "not_found"]) }),
           tx,
-          sql`update studio_projects p
-              set head_version_id = v.id,
-                  name = left(coalesce(nullif(btrim(v.spec->>'name'), ''), p.name), 80),
-                  updated_at = now()
-              from studio_versions v
-              where p.id = ${projectId}::uuid and ${LIVE} and p.status = 'active'
-                and v.id = ${move.versionId}::uuid and v.project_id = p.id
-                and p.head_version_id = ${move.expectedHeadId}::uuid
-                and (
-                  p.active_run_id is null
-                  or exists (
-                    select 1 from runs r
-                    where r.id = p.active_run_id and r.status in ('completed', 'failed')
-                  )
-                  or not exists (select 1 from runs r where r.id = p.active_run_id)
-                )
-              returning p.id`,
+          sql`select studio_move_head(${projectId}::uuid, ${move.versionId}::uuid,
+                                      ${move.expectedHeadId}::uuid) as outcome`,
         );
-        if (moved.length === 0) {
-          const again = await liveProject(tx, projectId);
-          if (again?.headVersionId !== move.expectedHeadId) return refuse("stale_parent");
-          if ((await versionById(tx, projectId, move.versionId)) === null)
-            return refuse("not_found");
-          return refuse("run_active");
-        }
+        if (row?.outcome === "stale") return refuse("stale_parent");
+        if (row?.outcome === "run_active") return refuse("run_active");
+        if (row?.outcome !== "moved") return refuse("not_found");
         const project = await liveProject(tx, projectId);
         return project === null ? refuse("not_found") : { ok: true, value: project };
       });

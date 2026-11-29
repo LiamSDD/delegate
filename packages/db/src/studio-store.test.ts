@@ -713,7 +713,7 @@ describe.each(KINDS)("the studio store contract on %s", (_name, make) => {
 });
 
 describe("the Postgres studio store beyond the shared contract", () => {
-  it("refuses a head that is not one of the project's own versions, even in raw SQL", async () => {
+  it("moves the head only through studio_move_head, and records each move in the audit log", async () => {
     const tenant = await asAppLogin(db, () => createGuestWorkspace(db));
     const store = asLogin(createDbStudioStore(db, tenant));
     const runId = (
@@ -737,21 +737,40 @@ describe("the Postgres studio store beyond the shared contract", () => {
       if (!committed.ok) throw new Error(committed.refusal);
       versions.push(committed.value.id);
     }
-    const failure: unknown = await asAppLogin(db, () =>
+    const [first, second] = ids;
+    const [mine, theirs] = versions;
+    if (first === undefined || second === undefined || mine === undefined || theirs === undefined)
+      throw new Error("fixture");
+    const outcome = await asAppLogin(db, () =>
       withTenant(db, tenant.userId, (tx) =>
         tx.execute(
-          sql`update studio_projects set head_version_id = ${versions[1] ?? ""}::uuid
-              where id = ${ids[0] ?? ""}::uuid`,
+          sql`select studio_move_head(${first}::uuid, ${theirs}::uuid, ${mine}::uuid) as outcome`,
         ),
       ),
-    ).then(
-      () => null,
-      (error: unknown) => error,
     );
-    expect(failure).toBeInstanceOf(Error);
-    const cause = failure instanceof Error ? failure.cause : null;
-    expect(cause instanceof Error ? cause.message : String(failure)).toMatch(/its own versions/);
-    expect((await store.getProject(ids[0] ?? ""))?.headVersionId).toBe(versions[0]);
+    expect(JSON.stringify(outcome)).toContain("not_found");
+    expect((await store.getProject(first))?.headVersionId).toBe(mine);
+    const stranger = await asAppLogin(db, () => createGuestWorkspace(db));
+    const foreign = await asAppLogin(db, () =>
+      withTenant(db, stranger.userId, (tx) =>
+        tx.execute(
+          sql`select studio_move_head(${first}::uuid, ${mine}::uuid, ${mine}::uuid) as outcome`,
+        ),
+      ),
+    );
+    expect(JSON.stringify(foreign)).toContain("not_found");
+    const next = await store.commitVersion(
+      newVersion(first, runId, renamed(sampleSpec(first), "Paws, again"), mine),
+    );
+    if (!next.ok) throw new Error(next.refusal);
+    expect(
+      await store.moveHead(first, { versionId: mine, expectedHeadId: next.value.id }),
+    ).toMatchObject({ ok: true });
+    const audited = await db.execute(
+      sql`select count(*)::int as moves from audit_log
+          where action = 'studio.head_moved' and target = ${`studio-project:${first}`}`,
+    );
+    expect(JSON.stringify(audited)).toContain('"moves":1');
   });
 
   it("frees a claim whose run already finished, and only then", async () => {
