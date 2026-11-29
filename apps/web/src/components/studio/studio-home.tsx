@@ -156,36 +156,38 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                   · {brief.length}/{STUDIO_LIMITS.briefChars}
                 </span>
               </span>
-              {models ? (
-                <div className="ml-auto min-w-0 max-w-full sm:max-w-64">
-                  <ModelPicker
-                    onError={setModelError}
-                    {...(panelHost === null ? {} : { panelHost })}
-                  />
-                </div>
-              ) : null}
-              <button
-                type="submit"
-                aria-disabled={!canSubmit}
-                className={cn(
-                  "inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
-                  canSubmit
-                    ? "bg-accent text-accent-fg hover:bg-accent/90"
-                    : "cursor-not-allowed bg-surface-2 text-text-subtle",
-                )}
-              >
-                {starting ? (
-                  <>
-                    <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-                    Building the scaffold…
-                  </>
-                ) : (
-                  <>
-                    Build
-                    <CornerDownLeft className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  </>
-                )}
-              </button>
+              <div className="ml-auto flex min-w-0 max-w-full items-center gap-2">
+                {models ? (
+                  <div className="min-w-0 sm:max-w-64">
+                    <ModelPicker
+                      onError={setModelError}
+                      {...(panelHost === null ? {} : { panelHost })}
+                    />
+                  </div>
+                ) : null}
+                <button
+                  type="submit"
+                  aria-disabled={!canSubmit}
+                  className={cn(
+                    "inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
+                    canSubmit
+                      ? "bg-accent text-accent-fg hover:bg-accent/90"
+                      : "cursor-not-allowed bg-surface-2 text-text-subtle",
+                  )}
+                >
+                  {starting ? (
+                    <>
+                      <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+                      Building the scaffold…
+                    </>
+                  ) : (
+                    <>
+                      Build
+                      <CornerDownLeft className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </form>
         </div>
