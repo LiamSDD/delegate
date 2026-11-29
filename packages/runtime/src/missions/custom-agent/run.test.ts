@@ -464,4 +464,76 @@ describe("custom-agent mission", () => {
       error: { code: "empty_reply" },
     });
   });
+
+  it("continues the conversation: turn 2 sees turn 1 as earlier messages", async () => {
+    const agent = spec();
+    const queries: unknown[] = [];
+    const { status, events, workerRequests } = await setup({
+      agent,
+      agentInput: { ...input(agent, "And what is her phone number?"), contextId: "conv-1" },
+      deps: {
+        history: (query) => {
+          queries.push(query);
+          return Promise.resolve([
+            {
+              runId: "11111111-1111-4111-8111-111111111111",
+              message: "Who is our contact at Acme?",
+              reply: "Your Acme contact is Dana Ruiz.",
+            },
+          ]);
+        },
+      },
+      worker: [reply("I do not have Dana Ruiz's phone number.")],
+    });
+    expect(status).toBe("completed");
+    expect(queries).toEqual([
+      expect.objectContaining({ agentId: AGENT_ID, contextId: "conv-1", channel: "chat" }),
+    ]);
+    const messages = workerRequests[0]?.messages ?? [];
+    expect(messages.map((message) => message.role)).toEqual(["user", "assistant", "user"]);
+    expect(messages[0]?.content).toBe("Who is our contact at Acme?");
+    expect(messages[1]?.content).toBe("Your Acme contact is Dana Ruiz.");
+    expect(JSON.stringify(messages[2])).toContain("And what is her phone number?");
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "agent.message",
+        agentId: "conversation",
+        payload: { text: "Continued the conversation with 1 earlier turn." },
+      }),
+    );
+  });
+
+  it("asks for no history without a conversation id", async () => {
+    let asked = false;
+    const { workerRequests } = await setup({
+      agent: spec(),
+      deps: {
+        history: () => {
+          asked = true;
+          return Promise.resolve([]);
+        },
+      },
+      worker: [reply("Dana Ruiz.")],
+    });
+    expect(asked).toBe(false);
+    expect(workerRequests[0]?.messages).toHaveLength(1);
+  });
+
+  it("keeps a structured task reply intact for an agent with knowledge", async () => {
+    const agent = spec({
+      knowledge: [{ kind: "text", title: "Prices", body: "A croissant costs 2.50 EUR." }],
+    });
+    const json = '{\n  "items": 3,\n  "total_eur": 7.5\n}';
+    const { status, events } = await setup({
+      agent,
+      agentInput: {
+        ...input(agent, "Three croissants at 2.50 EUR. Reply with one JSON object."),
+        replyFormat: "json",
+      },
+      worker: [reply(json)],
+    });
+    expect(status).toBe("completed");
+    const artifact = events.find((event) => event.type === "artifact.created");
+    expect(artifact?.payload).toMatchObject({ content: { text: json } });
+  });
 });

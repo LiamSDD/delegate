@@ -220,9 +220,12 @@ async function createAgent(who: Visitor, spec: AgentSpec) {
   return CreatedAgentSchema.parse(await response.json());
 }
 
-async function chat(who: Visitor, agentId: string, message: string) {
+async function chat(who: Visitor, agentId: string, message: string, contextId?: string) {
   const response = await handleRunAgent(
-    browser("POST", `/api/agents/${agentId}/runs`, who, { message }),
+    browser("POST", `/api/agents/${agentId}/runs`, who, {
+      message,
+      ...(contextId === undefined ? {} : { contextId }),
+    }),
     agentId,
     deps(),
   );
@@ -483,6 +486,74 @@ describe("memory", () => {
     sent.length = 0;
     await chat(owner, agent.id, "Which loaf can I eat?");
     expect(mainCalls().at(0)?.text).not.toContain("sesame");
+  });
+});
+
+describe("conversation history", () => {
+  it("sends earlier turns of the same conversation, and only those", async () => {
+    const owner = await visitor();
+    const credentialId = await ownKey(owner);
+    const agent = await createAgent(
+      owner,
+      agentSpec("threads", {
+        model: { kind: "own", credentialId, providerId: "anthropic", model: MODEL },
+        share: { public: true },
+      }),
+    );
+    answer = () => "We have rye, spelt and a seeded sourdough.";
+    await chat(owner, agent.id, "Which breads do you bake?", "thread-a");
+    answer = () => "The spelt loaf is baked on Tuesdays.";
+    sent.length = 0;
+    await chat(owner, agent.id, "When is the second one baked?", "thread-a");
+    const followUp = z
+      .object({ messages: z.array(z.object({ role: z.string() })) })
+      .parse(mainCalls().at(0)?.body);
+    expect(followUp.messages.map((message) => message.role)).toEqual(["user", "assistant", "user"]);
+    expect(mainCalls().at(0)?.text).toContain("Which breads do you bake?");
+    expect(mainCalls().at(0)?.text).toContain("We have rye, spelt and a seeded sourdough.");
+
+    sent.length = 0;
+    await chat(owner, agent.id, "When is the second one baked?", "thread-b");
+    expect(mainCalls().at(0)?.text).not.toContain("Which breads do you bake?");
+
+    answer = () => "Rye and spelt.";
+    const first = await handleEmbedMessage(
+      browser("POST", `/api/embed/agents/${agent.id}/messages`, null, {
+        message: "Which breads are vegan?",
+        visitor: "visitor-one-1234",
+        contextId: "embed-thread",
+      }),
+      agent.id,
+      deps(),
+    );
+    await first.text();
+    await background.settle();
+    sent.length = 0;
+    const someoneElse = await handleEmbedMessage(
+      browser("POST", `/api/embed/agents/${agent.id}/messages`, null, {
+        message: "And the cheapest?",
+        visitor: "visitor-two-5678",
+        contextId: "embed-thread",
+      }),
+      agent.id,
+      deps(),
+    );
+    await someoneElse.text();
+    await background.settle();
+    expect(mainCalls().at(0)?.text).not.toContain("Which breads are vegan?");
+    sent.length = 0;
+    const same = await handleEmbedMessage(
+      browser("POST", `/api/embed/agents/${agent.id}/messages`, null, {
+        message: "And the cheapest?",
+        visitor: "visitor-one-1234",
+        contextId: "embed-thread",
+      }),
+      agent.id,
+      deps(),
+    );
+    await same.text();
+    await background.settle();
+    expect(mainCalls().at(0)?.text).toContain("Which breads are vegan?");
   });
 });
 

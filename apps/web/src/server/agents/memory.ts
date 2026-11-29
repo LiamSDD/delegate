@@ -15,7 +15,7 @@ export function agentMemoryAccess(
 ): AgentMemoryAccess {
   const tenant = { userId: session.userId, workspaceId: session.workspaceId };
   return {
-    async recall({ agentId, visitor, settings, limit }) {
+    async recall({ agentId, visitor, settings, limit, query }) {
       const rows = await recallAgentMemories(app.db, tenant, {
         agentId,
         visitorKey: visitor === null ? null : agentVisitorKey(agentId, visitor),
@@ -23,6 +23,7 @@ export function agentMemoryAccess(
         includeGlobal: settings.global,
         limit,
         now: now(),
+        query,
       });
       return rows.map((row) => ({
         id: row.id,

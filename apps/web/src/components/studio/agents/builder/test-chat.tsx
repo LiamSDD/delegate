@@ -3,7 +3,7 @@
 import { ArrowUp, MessageSquarePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { type ChatProgress, runTestChat } from "./client";
+import { type ChatProgress, newConversationId, runTestChat } from "./client";
 import { BUILDER_COPY } from "./draft";
 import { noticeClass, toneClass } from "./fields";
 
@@ -41,6 +41,7 @@ export function TestChat({
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController | null>(null);
+  const conversation = useRef<string | null>(null);
   const log = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -71,12 +72,14 @@ export function TestChat({
       { message: text, runUrl: null, progress: [], reply: null, failure: null, done: false },
     ]);
     controller.current = new AbortController();
+    conversation.current ??= newConversationId();
     try {
       for await (const step of runTestChat(
         fetchImpl ?? ((input, init) => fetch(input, init)),
         agentId,
         text,
         controller.current.signal,
+        conversation.current,
       )) {
         if (step.kind === "started")
           patchLast((turn) => ({ ...turn, runUrl: `/runs/${step.runId}` }));
@@ -108,7 +111,8 @@ export function TestChat({
           <div className="m-auto flex max-w-sm flex-col items-center gap-1.5 px-4 text-center">
             <p className="title-card">Try the saved agent</p>
             <p className="text-sm text-pretty text-text-muted">
-              Each message is a real run with its own event log.
+              Each message is a real run with its own event log. The agent sees the earlier messages
+              of this conversation.
             </p>
           </div>
         ) : (
@@ -196,6 +200,7 @@ export function TestChat({
                   className="btn btn-ghost btn-icon btn-sm"
                   disabled={busy}
                   onClick={() => {
+                    conversation.current = null;
                     setTurns([]);
                   }}
                 >

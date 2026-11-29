@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { withTenant, type Database } from "../client";
 import { hashApiToken } from "../connections";
+import { fullTextQuery } from "../knowledge-store";
 import {
   agentApiKeys,
   agentKnowledge,
@@ -232,9 +233,15 @@ export async function recallAgentMemories(
     includeGlobal: boolean;
     limit: number;
     now: Date;
+    query?: string | undefined;
   },
 ): Promise<AgentMemoryRow[]> {
   const agent = z.uuid().parse(request.agentId);
+  const terms = request.query === undefined ? undefined : fullTextQuery(request.query);
+  const rank =
+    terms === undefined
+      ? sql<number>`0`
+      : sql<number>`ts_rank(to_tsvector('english', ${agentMemories.fact}), to_tsquery('english', ${terms}))`;
   const scopes = [
     ...(request.includeVisitor && request.visitorKey !== null
       ? [and(eq(agentMemories.scope, "visitor"), eq(agentMemories.visitorKey, request.visitorKey))]
@@ -254,7 +261,12 @@ export async function recallAgentMemories(
           or(...scopes),
         ),
       )
-      .orderBy(desc(agentMemories.updatedAt))
+      .orderBy(
+        sql`(${rank} > 0) desc`,
+        sql`(${agentMemories.scope} = 'visitor') desc`,
+        sql`${rank} desc`,
+        desc(agentMemories.updatedAt),
+      )
       .limit(Math.max(1, Math.min(request.limit, 50))),
   );
 }

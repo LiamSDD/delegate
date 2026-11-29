@@ -9,6 +9,9 @@ export type AgentChannel = (typeof AGENT_CHANNELS)[number];
 
 export const AGENT_VISITOR_PATTERN = /^[A-Za-z0-9_-]{8,80}$/;
 
+export const AGENT_REPLY_FORMATS = ["text", "json"] as const;
+export type AgentReplyFormat = (typeof AGENT_REPLY_FORMATS)[number];
+
 export const CustomAgentInputSchema = z.strictObject({
   agentId: z.uuid(),
   specHash: z.string().regex(/^[0-9a-f]{64}$/),
@@ -17,6 +20,7 @@ export const CustomAgentInputSchema = z.strictObject({
   contextId: z.string().min(1).max(64).optional(),
   channel: z.enum(AGENT_CHANNELS).optional(),
   visitor: z.string().regex(AGENT_VISITOR_PATTERN).optional(),
+  replyFormat: z.enum(AGENT_REPLY_FORMATS).optional(),
 });
 export type CustomAgentInput = z.infer<typeof CustomAgentInputSchema>;
 

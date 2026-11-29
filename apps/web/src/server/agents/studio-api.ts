@@ -525,7 +525,10 @@ export async function handleEmbedMessage(
       app,
       session,
       agent,
-      { message: parsed.data.message },
+      {
+        message: parsed.data.message,
+        ...(parsed.data.contextId === undefined ? {} : { contextId: parsed.data.contextId }),
+      },
       deps.api,
       {},
       {

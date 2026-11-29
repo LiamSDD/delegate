@@ -193,6 +193,10 @@ async function startAttempt(
     taskMessage(task.spec, repair),
     deps.api,
     run.origin === "workflow" ? "workflow" : "task",
+    {
+      contextId: `task-run-${run.id}`,
+      replyFormat: task.spec.outputSchema === null ? "text" : "json",
+    },
   );
   const now = deps.now();
   if (!started.ok) {

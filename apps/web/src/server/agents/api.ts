@@ -1,5 +1,6 @@
 import {
   type AgentChannel,
+  type AgentReplyFormat,
   type AgentSpec,
   AgentSpecSchema,
   CustomAgentInputSchema,
@@ -51,6 +52,7 @@ import { type AgentRunSource, agentRunSettled, agentRunStarted } from "../flows/
 import { createDbLease } from "../leases";
 import { siteOrigin } from "../origin";
 import { createRunRecord, type RunContext } from "../runs";
+import { agentHistoryAccess } from "./conversation";
 import { type AgentLimits, agentLimits } from "./limits";
 import { agentMemoryAccess } from "./memory";
 import {
@@ -267,6 +269,7 @@ export interface AgentRunOrigin {
   channel: AgentChannel;
   visitor?: string | undefined;
   source?: AgentRunSource | undefined;
+  replyFormat?: AgentReplyFormat | undefined;
 }
 
 export function agentRunInput(
@@ -282,6 +285,7 @@ export function agentRunInput(
     ...(request.contextId === undefined ? {} : { contextId: request.contextId }),
     channel: origin.channel,
     ...(origin.visitor === undefined ? {} : { visitor: origin.visitor }),
+    ...(origin.replyFormat === undefined ? {} : { replyFormat: origin.replyFormat }),
   });
 }
 
@@ -548,6 +552,7 @@ export function customAgentDeps(
     },
     attachAssistant: (link) => attachAssistantToAgent(app, session, link),
     memory: agentMemoryAccess(app, session),
+    history: agentHistoryAccess(app, session),
   };
 }
 
