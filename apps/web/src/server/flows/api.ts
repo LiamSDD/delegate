@@ -14,6 +14,7 @@ import {
   type FormField,
   SecretInputSchema,
   type TriggerConfig,
+  triggerOf,
   WorkflowDraftSchema,
 } from "@/lib/flows/graph";
 import { TaskSpecSchema } from "@/lib/flows/task";
@@ -32,6 +33,7 @@ import {
 import { readAgent } from "../agents/api";
 import { authenticateBearer, hasBearer } from "../api-tokens";
 import type { AppDatabase } from "../db";
+import type { SecretBox } from "../secrets";
 import { siteOrigin } from "../origin";
 import {
   createRateLimiter,
@@ -42,6 +44,7 @@ import {
 } from "../session";
 import { type FlowDeps, flowDeps } from "./deps";
 import { cancelActiveWorkflowRuns, cancelWorkflowRun } from "./engine";
+import { verifyInboundSignature } from "./signature";
 import {
   archiveTask,
   createTask,
@@ -58,11 +61,14 @@ import {
   archiveWorkflow,
   createWorkflow,
   listWorkflows,
+  openSigningSecret,
   readWorkflow,
+  readWorkflowRow,
   rotateEntryToken,
   updateWorkflow,
   type Workflow,
   WorkflowInputError,
+  workflowOf,
 } from "./workflows";
 
 export const FLOW_BODY_MAX_BYTES = 256 * 1024;
@@ -668,16 +674,27 @@ interface EntryTarget {
   app: AppDatabase;
   session: GuestSession;
   workflow: Workflow;
+  signingSecret: () => string | null;
 }
 
-export async function resolveEntry(app: AppDatabase, token: string): Promise<EntryTarget | null> {
+export async function resolveEntry(
+  app: AppDatabase,
+  token: string,
+  box: () => SecretBox | null = () => null,
+): Promise<EntryTarget | null> {
   if (!isWellFormedWorkflowEntryToken(token)) return null;
   const identity = await resolveWorkflowEntry(app.db, token);
   if (identity === null) return null;
   const session = { userId: identity.userId, workspaceId: identity.workspaceId };
-  const workflow = await readWorkflow(app, session, identity.workflowId);
-  if (workflow?.enabled !== true) return null;
-  return { app, session, workflow };
+  const row = await readWorkflowRow(app, session, identity.workflowId);
+  const workflow = row === null ? null : workflowOf(row);
+  if (row === null || workflow?.enabled !== true) return null;
+  return {
+    app,
+    session,
+    workflow,
+    signingSecret: () => openSigningSecret(row, triggerOf(workflow.graph).id, box()),
+  };
 }
 
 async function entryRequest(
@@ -685,7 +702,7 @@ async function entryRequest(
   token: string,
   deps: FlowApiDeps,
   kind: "webhook" | "form",
-  payload: (request: Request, workflow: Workflow) => Promise<Record<string, unknown> | Response>,
+  payload: (request: Request, target: EntryTarget) => Promise<Record<string, unknown> | Response>,
 ): Promise<Response> {
   if (!isFlowsEnabled(deps.env ?? process.env)) return entryNotFound();
   const hit = entryLimiter(deps).take(clientIp(request));
@@ -700,9 +717,9 @@ async function entryRequest(
     );
   try {
     const app = await deps.api.app();
-    const target = await resolveEntry(app, token);
+    const target = await resolveEntry(app, token, () => flowsOf(deps).secrets());
     if (target?.workflow.trigger.kind !== kind) return entryNotFound();
-    const data = await payload(request, target.workflow);
+    const data = await payload(request, target);
     if (data instanceof Response) return data;
     const started = await startWorkflowRun(
       target.app,
@@ -732,9 +749,20 @@ export function handleWorkflowHook(
   token: string,
   deps: FlowApiDeps,
 ): Promise<Response> {
-  return entryRequest(request, token, deps, "webhook", async () => {
+  return entryRequest(request, token, deps, "webhook", async (_request, target) => {
     const text = await cappedText(request);
     if (text instanceof Response) return text;
+    if (target.workflow.trigger.kind === "webhook") {
+      const scheme = target.workflow.trigger.verify ?? "none";
+      const check = verifyInboundSignature({
+        scheme,
+        secret: scheme === "none" ? null : target.signingSecret(),
+        body: text,
+        headers: request.headers,
+        nowSeconds: Math.floor((deps.api.now?.() ?? new Date()).getTime() / 1000),
+      });
+      if (!check.ok) return apiError(401, "unauthorized", check.reason);
+    }
     const type = (request.headers.get("content-type") ?? "").toLowerCase();
     let parsedBody: unknown = text;
     if (type.startsWith("application/json") && text.trim() !== "") {
@@ -775,7 +803,7 @@ export function handleFormSubmit(
   token: string,
   deps: FlowApiDeps,
 ): Promise<Response> {
-  return entryRequest(request, token, deps, "form", async (incoming, workflow) => {
+  return entryRequest(request, token, deps, "form", async (incoming, { workflow }) => {
     if (workflow.trigger.kind !== "form") return entryNotFound();
     const type = (incoming.headers.get("content-type") ?? "").toLowerCase();
     let raw: Record<string, unknown>;

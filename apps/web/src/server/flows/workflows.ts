@@ -59,7 +59,11 @@ export class WorkflowInputError extends Error {
 
 const SealedSchema = z.record(
   z.string(),
-  z.strictObject({ url: z.string().optional(), headers: z.string().optional() }),
+  z.strictObject({
+    url: z.string().optional(),
+    headers: z.string().optional(),
+    signingSecret: z.string().optional(),
+  }),
 );
 type Sealed = z.infer<typeof SealedSchema>;
 
@@ -84,8 +88,64 @@ export function workflowOf(row: AgentWorkflowRow): Workflow | null {
   };
 }
 
-function sealContext(workspaceId: string, nodeId: string, field: "url" | "headers"): string {
+function sealContext(
+  workspaceId: string,
+  nodeId: string,
+  field: "url" | "headers" | "signing",
+): string {
   return `agent-flow:${workspaceId}:${nodeId}:${field}`;
+}
+
+export function openSigningSecret(
+  row: Pick<AgentWorkflowRow, "secrets" | "workspaceId">,
+  nodeId: string,
+  box: SecretBox | null,
+): string | null {
+  const sealed = SealedSchema.catch({}).parse(row.secrets)[nodeId]?.signingSecret;
+  if (sealed === undefined || box === null) return null;
+  return box.open(sealed, sealContext(row.workspaceId, nodeId, "signing"));
+}
+
+function secretHint(secret: string): string {
+  return `…${secret.slice(-4)}`;
+}
+
+function prepareSigningSecret(
+  workspaceId: string,
+  graph: FlowGraph,
+  input: SecretInput,
+  previous: { secrets: Sealed; hints: SecretHints },
+  box: SecretBox | null,
+  enabled: boolean,
+  issues: string[],
+): { nodeId: string; sealed: string; hint: string } | null {
+  const trigger = triggerOf(graph);
+  if (trigger.trigger.kind !== "webhook") return null;
+  const scheme = trigger.trigger.verify ?? "none";
+  if (scheme === "none") return null;
+  const fresh = input[trigger.id]?.signingSecret;
+  if (fresh !== undefined) {
+    if (box === null) {
+      issues.push(
+        `${trigger.label}: signing secrets cannot be saved because DELEGATE_ENCRYPTION_KEY is not set on this server.`,
+      );
+      return null;
+    }
+    return {
+      nodeId: trigger.id,
+      sealed: box.seal(fresh, sealContext(workspaceId, trigger.id, "signing")),
+      hint: secretHint(fresh),
+    };
+  }
+  const before = previous.secrets[trigger.id]?.signingSecret;
+  if (before !== undefined)
+    return {
+      nodeId: trigger.id,
+      sealed: before,
+      hint: previous.hints[trigger.id]?.signingSecret ?? "saved",
+    };
+  if (enabled) issues.push(`${trigger.label}: paste the signing secret the sender uses.`);
+  return null;
 }
 
 export function openNodeSecrets(
@@ -211,6 +271,11 @@ function prepareSecrets(
     }
     if (Object.keys(entry).length > 0) secrets[node.id] = entry;
     if (Object.keys(hint).length > 0) hints[node.id] = hint;
+  }
+  const signing = prepareSigningSecret(workspaceId, graph, input, previous, box, enabled, issues);
+  if (signing !== null) {
+    secrets[signing.nodeId] = { ...secrets[signing.nodeId], signingSecret: signing.sealed };
+    hints[signing.nodeId] = { ...hints[signing.nodeId], signingSecret: signing.hint };
   }
   if (issues.length > 0) throw new WorkflowInputError(issues);
   return { secrets, hints };

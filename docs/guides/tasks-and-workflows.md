@@ -20,7 +20,7 @@ A workflow belongs to an agent and is drawn on a canvas: one trigger, then steps
 | --- | --- |
 | Manual | You press Run (or call `POST /api/workflows/{id}/runs`). |
 | Schedule | A daily time in a time zone, hourly at a minute, or every N minutes (5 or more). |
-| Webhook | Something POSTs to the workflow's signed address. The address carries a secret token, stored only as a hash and shown once; creating a new one turns the old one off. |
+| Webhook | Something POSTs to the workflow's signed address. The address carries a secret token, stored only as a hash and shown once; creating a new one turns the old one off. You can also require the sender's signature (Standard Webhooks, GitHub `X-Hub-Signature-256` or Stripe `Stripe-Signature`): the shared secret is sealed like other workflow secrets, and a missing, wrong or older-than-5-minutes signature is refused with 401 before any run starts. |
 | Form submission | Someone submits the hosted form at its public link (same token rules as the webhook). |
 | Incoming message | The agent receives a message from chat, the API or MCP, or its own webhook. |
 | Delegate event | An agent run finishes, or a task finishes, optionally filtered by agent, task and outcome. Runs started by a workflow never fire events, so workflows cannot loop. |

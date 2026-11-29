@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 
 import { readWorkflowEvents } from "@delegate/db/agent-flows";
 import { createDbCodeProjectStore } from "@delegate/db/studio-code";
@@ -393,6 +393,105 @@ describe("workflow runs", () => {
     expect(server.received).toHaveLength(1);
     const wrap = events.find((event) => event.type === "step.succeeded" && event.nodeId === "wrap");
     expect(wrap?.payload.output).toEqual({ done: true });
+  });
+});
+
+describe("signed inbound webhooks", () => {
+  it("starts a run only for a request signed with the saved secret", async () => {
+    const { session, agent } = await workspace("signed-hook");
+    const deps = testFlowDeps(flowTestApi(app, background, () => "unused"));
+    const secret = ["github", "hook", "secret", "1"].join("-");
+    const workflow = await createWorkflow(
+      app,
+      session,
+      agent.id,
+      draft("Signed", {
+        nodes: [
+          {
+            id: "hook",
+            kind: "trigger",
+            label: "GitHub push",
+            position: at,
+            trigger: { kind: "webhook", verify: "github" },
+          },
+          {
+            id: "note",
+            kind: "step",
+            label: "Note",
+            position: at,
+            retries: 0,
+            step: { kind: "transform", fields: [{ name: "ref", value: "{{trigger.body.ref}}" }] },
+          },
+        ],
+        edges: [{ id: "e1", source: "hook", target: "note", port: "next" }],
+      }),
+      { hook: { signingSecret: secret } },
+      deps,
+    );
+    expect(workflow.secretHints.hook?.signingSecret).toBe("…et-1");
+    const token = (await rotateEntryToken(app, session, workflow.id)) ?? "";
+    const body = JSON.stringify({ ref: "refs/heads/main" });
+    const post = (headers: Record<string, string>) =>
+      handleWorkflowHook(
+        new Request(`${TEST_ORIGIN}/api/hooks/workflows/${token}`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-forwarded-for": "203.0.113.30",
+            ...headers,
+          },
+          body,
+        }),
+        token,
+        { api: deps.api, flows: deps, env: {} },
+      );
+    const unsigned = await post({});
+    expect(unsigned.status).toBe(401);
+    const forged = await post({
+      "x-hub-signature-256": `sha256=${createHmac("sha256", "wrong").update(body).digest("hex")}`,
+    });
+    expect(forged.status).toBe(401);
+    expect(await listWorkflowRuns(app.db, session, workflow.id, 10)).toHaveLength(0);
+    const signed = await post({
+      "x-hub-signature-256": `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`,
+    });
+    expect(signed.status).toBe(202);
+    await background.settle();
+    expect(await listWorkflowRuns(app.db, session, workflow.id, 10)).toHaveLength(1);
+  });
+
+  it("refuses to save signature checking without a secret", async () => {
+    const { session, agent } = await workspace("unsigned-hook");
+    const deps = testFlowDeps(flowTestApi(app, background, () => "unused"));
+    await expect(
+      createWorkflow(
+        app,
+        session,
+        agent.id,
+        draft("No secret", {
+          nodes: [
+            {
+              id: "hook",
+              kind: "trigger",
+              label: "Stripe",
+              position: at,
+              trigger: { kind: "webhook", verify: "stripe" },
+            },
+            {
+              id: "note",
+              kind: "step",
+              label: "Note",
+              position: at,
+              retries: 0,
+              step: { kind: "transform", fields: [{ name: "x", value: "1" }] },
+            },
+          ],
+          edges: [{ id: "e1", source: "hook", target: "note", port: "next" }],
+        }),
+        {},
+        deps,
+      ),
+    ).rejects.toThrow("Stripe: paste the signing secret the sender uses.");
   });
 });
 
