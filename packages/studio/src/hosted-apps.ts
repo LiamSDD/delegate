@@ -97,6 +97,8 @@ export const HOSTED_APP_COPY = {
   button: "Host your Project",
   notSetUp:
     "Hosting isn't set up on this Delegate yet: the owner has not added a hosting token. Nothing was deployed. You can still deploy to your own Vercel account under Advanced.",
+  notSetUpStatus:
+    "Hosting isn't set up on this Delegate yet: the owner has not added a hosting token, so the button will say so instead of deploying.",
   notStatic:
     "One-click hosting covers websites that build to static files (Studio sites and Vite apps). A server app can be deployed to your own Vercel account under Advanced.",
   notApproved: "Only a version whose checks passed can be hosted.",

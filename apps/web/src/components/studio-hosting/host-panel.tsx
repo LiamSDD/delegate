@@ -363,7 +363,7 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
       )}
       <Problem message={error} />
       {!state.available && state.eligible ? (
-        <p className="max-w-prose text-2xs text-text-subtle">{HOSTED_APP_COPY.notSetUp}</p>
+        <p className="max-w-prose text-2xs text-text-subtle">{HOSTED_APP_COPY.notSetUpStatus}</p>
       ) : null}
       {app === null || app.status === "claimed" ? null : (
         <>
