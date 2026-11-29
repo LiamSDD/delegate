@@ -338,6 +338,19 @@ export function createVercelClient(options: VercelClientOptions) {
           failed[0]?.error.code ?? null,
         );
     },
+    async listEnv(projectId: string) {
+      const listed = await json(
+        z.object({
+          envs: z.array(z.object({ id: z.string().min(1).max(100), key: z.string().max(256) })),
+        }),
+        "GET",
+        `/v10/projects/${path(projectId)}/env`,
+      );
+      return listed.envs;
+    },
+    async removeEnv(projectId: string, envId: string) {
+      await send("DELETE", `/v9/projects/${path(projectId)}/env/${path(envId)}`);
+    },
     async uploadFile(bytes: Uint8Array, sha1: string) {
       await send("POST", "/v2/files", {
         body: bytes,

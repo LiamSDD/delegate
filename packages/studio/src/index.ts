@@ -33,3 +33,5 @@ export * from "./hosted-apps";
 export * from "./ports";
 export * from "./api";
 export * from "./project-data";
+export * from "./data-sql";
+export * from "./app-analytics";

@@ -51,7 +51,15 @@ export interface PublicReader {
   }): Promise<ReportOutcome>;
   resolveEmbed(embedId: string): Promise<ResolvedEmbed | null>;
   readEmbedFile(embedId: string, path: string): Promise<BuildFile | null>;
+  countEmbedView(input: {
+    projectId: string;
+    path: string;
+    address: string;
+    agent: string;
+  }): Promise<boolean>;
 }
+
+const CountRowSchema = z.object({ recorded: z.boolean().nullable() });
 
 export class ReaderMisconfiguredError extends Error {
   override readonly name = "ReaderMisconfiguredError";
@@ -197,6 +205,15 @@ export function createSqlReader(query: Query): PublicReader {
       await narrow();
       const rows = await query("select * from read_studio_embed_file($1, $2)", [embedId, path]);
       return rows.length === 0 ? null : parseEmbedFileRow(path, rows[0]);
+    },
+    async countEmbedView(input) {
+      if (!isUuid(input.projectId)) return false;
+      await narrow();
+      const rows = await query(
+        "select record_studio_app_view($1, 'embed', null, $2, $3, $4, null) as recorded",
+        [input.projectId, input.path, input.address, input.agent.slice(0, 300)],
+      );
+      return CountRowSchema.safeParse(rows[0]).data?.recorded === true;
     },
   };
 }

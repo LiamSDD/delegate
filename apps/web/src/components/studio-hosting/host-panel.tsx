@@ -8,7 +8,7 @@ import {
   type HostingTier,
 } from "@delegate/studio";
 import { ChevronRight, ExternalLink } from "lucide-react";
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { hostedClient, isHostedBusy } from "@/lib/studio/hosted-client";
 
@@ -27,6 +27,22 @@ export const HOST_PANEL_COPY = {
   host: HOSTED_APP_COPY.button,
   hosting: "Hosting…",
   redeploy: (number: number) => `Redeploy version ${String(number)}`,
+  deployHead: (number: number) => `Deploy version ${String(number)}`,
+  headBlocked: (head: number, live: number | null) =>
+    live === null
+      ? `Version ${String(head)} did not pass its checks, so it cannot be hosted.`
+      : `Version ${String(head)} did not pass its checks, so it cannot be hosted. The app stays on version ${String(live)}.`,
+  rollback: "Roll back to this",
+  rollbackConfirm: (number: number) =>
+    `Put version ${String(number)} back online at this address? It is built and checked again first.`,
+  rollbackNow: (number: number) => `Roll back to version ${String(number)}`,
+  confirmTitle: "Put this project online?",
+  confirmBody: (number: number) =>
+    `Version ${String(number)} goes to a permanent public address. Anyone with the link can open it, it stays online with no expiry, and it redeploys on every new approved version.`,
+  confirmName: "If that name is taken, a short suffix is added.",
+  confirmUndo:
+    "You can unhost it at any time in Deploy, which takes the address offline, or claim it into your own Vercel account.",
+  confirmHost: (number: number) => `Host version ${String(number)}`,
   intro:
     "One click puts this project online at its own permanent https://dlg-….vercel.app address. No account or sign-in is needed.",
   loading: "Loading hosting…",
@@ -105,10 +121,68 @@ function hostable(state: HostedAppState): boolean {
   return state.eligible && status !== "suspended" && status !== "claimed";
 }
 
+export function HostConfirm({
+  open,
+  version,
+  address,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  open: boolean;
+  version: number;
+  address: string;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement | null>(null);
+  const id = useId();
+  useEffect(() => {
+    const element = dialog.current;
+    if (element === null) return;
+    if (open && !element.open) element.showModal();
+    if (!open && element.open) element.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-body`}
+      onClose={onCancel}
+      onCancel={onCancel}
+      className="dialog m-auto w-[min(32rem,calc(100vw-2rem))] p-0 text-text backdrop:bg-overlay open:animate-pop-in"
+    >
+      {open ? (
+        <div className="flex flex-col gap-3 p-5 sm:p-6">
+          <h2 id={`${id}-title`} className="title-section">
+            {HOST_PANEL_COPY.confirmTitle}
+          </h2>
+          <p id={`${id}-body`} className="text-sm text-text-muted text-pretty">
+            {HOST_PANEL_COPY.confirmBody(version)}
+          </p>
+          <p className="code-block text-xs break-all whitespace-normal select-all">{address}</p>
+          <p className="field-hint text-pretty">{HOST_PANEL_COPY.confirmName}</p>
+          <p className="text-sm text-text-muted text-pretty">{HOST_PANEL_COPY.confirmUndo}</p>
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            <button type="button" className="btn btn-secondary" onClick={onCancel} autoFocus>
+              {HOST_PANEL_COPY.cancel}
+            </button>
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={onConfirm}>
+              {busy ? HOST_PANEL_COPY.hosting : HOST_PANEL_COPY.confirmHost(version)}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </dialog>
+  );
+}
+
 export function HostButton({ tier, projectId }: { tier: HostingTier; projectId: string }) {
   const { state, setState, error, setError } = useHostedState(tier, projectId);
   const [busy, setBusy] = useState(false);
-  if (state === null || !hostable(state)) return null;
+  const [asking, setAsking] = useState(false);
+  if (state === null || !hostable(state) || !state.available) return null;
   const url = state.app?.url ?? null;
   if (url !== null && state.app?.status === "live")
     return (
@@ -119,6 +193,8 @@ export function HostButton({ tier, projectId }: { tier: HostingTier; projectId: 
         </span>
       </span>
     );
+  const head = state.head;
+  if (head?.approved !== true) return null;
   return (
     <span className="inline-flex min-w-0 max-w-full flex-col items-start gap-1">
       <button
@@ -126,17 +202,30 @@ export function HostButton({ tier, projectId }: { tier: HostingTier; projectId: 
         className="btn btn-primary btn-sm"
         disabled={busy || isHostedBusy(state)}
         onClick={() => {
-          setBusy(true);
           setError(null);
-          void hostedClient.host(tier, projectId).then((result) => {
-            setBusy(false);
-            if (result.ok) setState(result.data);
-            else setError(result.message);
-          });
+          setAsking(true);
         }}
       >
         {busy || isHostedBusy(state) ? HOST_PANEL_COPY.hosting : HOST_PANEL_COPY.host}
       </button>
+      <HostConfirm
+        open={asking}
+        version={head.number}
+        address={state.address}
+        busy={busy}
+        onCancel={() => {
+          setAsking(false);
+        }}
+        onConfirm={() => {
+          setBusy(true);
+          void hostedClient.host(tier, projectId).then((result) => {
+            setBusy(false);
+            setAsking(false);
+            if (result.ok) setState(result.data);
+            else setError(result.message);
+          });
+        }}
+      />
       {error === null ? null : (
         <span role="alert" className="max-w-xs animate-fade-in text-xs break-words text-danger">
           {error}
@@ -146,8 +235,42 @@ export function HostButton({ tier, projectId }: { tier: HostingTier; projectId: 
   );
 }
 
-function DeployRows({ deploys }: { deploys: readonly HostedDeploy[] }) {
+const TRIGGER_LABEL: Readonly<Record<HostedDeploy["trigger"], string>> = {
+  auto: "automatic",
+  host: "first host",
+  manual: "manual",
+  rollback: "rollback",
+};
+
+export function rollbackTargets(
+  deploys: readonly HostedDeploy[],
+  liveVersionId: string | null,
+): Set<string> {
+  const seen = new Set<string>();
+  const targets = new Set<string>();
+  for (const deploy of deploys) {
+    if (deploy.status !== "ready" || deploy.versionId === liveVersionId) continue;
+    if (seen.has(deploy.versionId)) continue;
+    seen.add(deploy.versionId);
+    targets.add(deploy.id);
+  }
+  return targets;
+}
+
+function DeployRows({
+  deploys,
+  liveVersionId,
+  busy,
+  onRollback,
+}: {
+  deploys: readonly HostedDeploy[];
+  liveVersionId: string | null;
+  busy: boolean;
+  onRollback: ((versionId: string) => void) | null;
+}) {
+  const [asking, setAsking] = useState<string | null>(null);
   if (deploys.length === 0) return null;
+  const targets = rollbackTargets(deploys, liveVersionId);
   return (
     <ul className="stagger flex min-w-0 flex-col divide-y divide-border rounded-lg border border-border">
       {deploys.slice(0, 8).map((deploy) => (
@@ -157,19 +280,64 @@ function DeployRows({ deploys }: { deploys: readonly HostedDeploy[] }) {
               Version {deploy.versionNumber}
             </span>
             <StatusChip status={deploy.status} />
+            {deploy.versionId === liveVersionId && deploy.status === "ready" ? (
+              <span className="badge badge-success">live</span>
+            ) : null}
             <span className="text-xs text-text-subtle tabular @md:ml-auto">
-              {deploy.trigger === "auto"
-                ? "automatic"
-                : deploy.trigger === "host"
-                  ? "first host"
-                  : "manual"}
+              {TRIGGER_LABEL[deploy.trigger]}
               {" · "}
               {new Date(deploy.createdAt).toLocaleString()}
             </span>
+            {onRollback !== null && targets.has(deploy.id) && asking !== deploy.id ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                disabled={busy}
+                onClick={() => {
+                  setAsking(deploy.id);
+                }}
+              >
+                {HOST_PANEL_COPY.rollback}
+              </button>
+            ) : null}
           </div>
           {deploy.error === null ? null : (
             <span className="text-xs break-words text-text-muted">{deploy.error}</span>
           )}
+          {onRollback !== null && asking === deploy.id ? (
+            <div
+              role="group"
+              aria-label={HOST_PANEL_COPY.rollbackConfirm(deploy.versionNumber)}
+              className="flex min-w-0 animate-fade-in flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-surface-2 px-3 py-2"
+            >
+              <span className="min-w-0 text-xs text-text text-pretty">
+                {HOST_PANEL_COPY.rollbackConfirm(deploy.versionNumber)}
+              </span>
+              <span className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  disabled={busy}
+                  onClick={() => {
+                    setAsking(null);
+                    onRollback(deploy.versionId);
+                  }}
+                >
+                  {HOST_PANEL_COPY.rollbackNow(deploy.versionNumber)}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs"
+                  autoFocus
+                  onClick={() => {
+                    setAsking(null);
+                  }}
+                >
+                  {HOST_PANEL_COPY.cancel}
+                </button>
+              </span>
+            </div>
+          ) : null}
         </li>
       ))}
     </ul>
@@ -298,6 +466,7 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
     logs: true,
   });
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   if (state === null)
     return (
       <HostCard status={null}>
@@ -314,17 +483,20 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
       </HostCard>
     );
   const app = state.app;
-  const host = () => {
+  const host = (versionId?: string) => {
     setBusy(true);
     setError(null);
-    void hostedClient.host(tier, projectId).then((result) => {
+    void hostedClient.host(tier, projectId, versionId).then((result) => {
       setBusy(false);
+      setAsking(false);
       if (result.ok) setState(result.data);
       else setError(result.message);
     });
   };
   const deploying = busy || isHostedBusy(state);
   const latest = state.deploys[0] ?? null;
+  const head = state.head;
+  const live = app?.versionNumber ?? null;
   const manageable =
     app !== null && (app.status === "live" || app.status === "failed") && app.url !== null;
   const showLog = app !== null && (state.logs.length > 0 || app.status === "failed");
@@ -336,17 +508,40 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
         ) : app === null ? (
           <>
             <p className="text-sm text-text-muted text-pretty">{HOST_PANEL_COPY.intro}</p>
-            <div className="flex min-w-0 flex-col gap-2">
-              <button
-                type="button"
-                className="btn btn-primary self-start"
-                disabled={deploying}
-                onClick={host}
-              >
-                {deploying ? HOST_PANEL_COPY.hosting : HOST_PANEL_COPY.host}
-              </button>
-              <p className="field-hint text-pretty">{HOSTED_APP_COPY.lifetime}</p>
-            </div>
+            {!state.available ? null : head === null ? (
+              <p className="text-sm text-text-muted">{HOST_PANEL_COPY.noHead}</p>
+            ) : !head.approved ? (
+              <p className="text-sm text-text-muted text-pretty">
+                {HOST_PANEL_COPY.headBlocked(head.number, null)}
+              </p>
+            ) : (
+              <div className="flex min-w-0 flex-col gap-2">
+                <button
+                  type="button"
+                  className="btn btn-primary self-start"
+                  disabled={deploying}
+                  onClick={() => {
+                    setError(null);
+                    setAsking(true);
+                  }}
+                >
+                  {deploying ? HOST_PANEL_COPY.hosting : HOST_PANEL_COPY.host}
+                </button>
+                <p className="field-hint text-pretty">{HOSTED_APP_COPY.lifetime}</p>
+                <HostConfirm
+                  open={asking}
+                  version={head.number}
+                  address={state.address}
+                  busy={busy}
+                  onCancel={() => {
+                    setAsking(false);
+                  }}
+                  onConfirm={() => {
+                    host();
+                  }}
+                />
+              </div>
+            )}
           </>
         ) : app.status === "suspended" ? (
           <p className="text-sm text-text-muted text-pretty">{HOSTED_APP_COPY.suspended}</p>
@@ -369,18 +564,28 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
             {app.status === "live" ? (
               <p className="field-hint text-pretty">{HOSTED_APP_COPY.lifetime}</p>
             ) : null}
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={deploying}
-                onClick={host}
-              >
-                {deploying
-                  ? HOST_PANEL_COPY.hosting
-                  : HOST_PANEL_COPY.redeploy(latest?.versionNumber ?? app.versionNumber ?? 0)}
-              </button>
-            </div>
+            {!state.available || head === null ? null : head.approved ? (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={deploying}
+                  onClick={() => {
+                    host();
+                  }}
+                >
+                  {deploying
+                    ? HOST_PANEL_COPY.hosting
+                    : head.id === app.versionId
+                      ? HOST_PANEL_COPY.redeploy(head.number)
+                      : HOST_PANEL_COPY.deployHead(head.number)}
+                </button>
+              </div>
+            ) : (
+              <p className="text-sm text-text-muted text-pretty">
+                {HOST_PANEL_COPY.headBlocked(head.number, live)}
+              </p>
+            )}
           </div>
         )}
         <Problem message={error} />
@@ -420,7 +625,18 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
           title={HOST_PANEL_COPY.history}
           aside={<span className="badge tabular">{state.deploys.length}</span>}
         >
-          <DeployRows deploys={state.deploys} />
+          <DeployRows
+            deploys={state.deploys}
+            liveVersionId={app.versionId}
+            busy={deploying}
+            onRollback={
+              state.available && (app.status === "live" || app.status === "failed")
+                ? (versionId) => {
+                    host(versionId);
+                  }
+                : null
+            }
+          />
           {showLog ? (
             <details className="group min-w-0" open={app.status === "failed"}>
               <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md text-xs font-medium text-text-muted transition-colors hover:text-text [&::-webkit-details-marker]:hidden">

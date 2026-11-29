@@ -119,6 +119,7 @@ export const DataTableViewSchema = z.strictObject({
   name: DataTableNameSchema,
   columns: z.array(DataColumnSchema),
   publicRead: z.boolean(),
+  publicInsert: z.boolean(),
   ownedRows: z.boolean(),
   rows: z.number().int().nonnegative(),
   bytes: z.number().int().nonnegative(),
@@ -354,10 +355,24 @@ export function parseDataQuery(
 export const DATA_KEY_PREFIX = "dpd_" as const;
 export const DataKeyPrefixSchema = z.string().regex(/^dpd_[A-Za-z0-9_-]{8}$/);
 
+export const DATA_KEY_ACCESS = ["read", "read_write"] as const;
+export const DataKeyAccessSchema = z.enum(DATA_KEY_ACCESS);
+export type DataKeyAccess = z.infer<typeof DataKeyAccessSchema>;
+
+export const DataKeyTablesSchema = z
+  .array(DataTableNameSchema)
+  .min(1)
+  .max(PROJECT_DATA_LIMITS.tables)
+  .refine((names) => new Set(names).size === names.length, {
+    error: "Each table is named once",
+  });
+
 export const DataKeyViewSchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
   prefix: z.string(),
+  access: DataKeyAccessSchema,
+  tables: z.array(DataTableNameSchema).nullable(),
   createdAt: z.string(),
   lastUsedAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
@@ -655,11 +670,11 @@ export function describeProjectServices(context: ProjectServicesContext): string
     .map((table) => table.name);
   if (owned.length > 0)
     lines.push(
-      `Rows of ${owned.join(", ")} belong to the signed-in app user: read and write them with appAuth().forUser(sessionToken) so each user sees only their own rows.`,
+      `Rows of ${owned.join(", ")} belong to the signed-in app user: read and write them with appAuth().forUser(sessionToken) so each user changes only their own rows (and, unless the table is public, sees only their own).`,
     );
   if (context.appUsers === true)
     lines.push(
-      "Sign-in for the app's own users: appAuth() in lib/delegate-data.ts has signUp, signIn, me and signOut with email and password; keep the session token in an httpOnly cookie on the server.",
+      "Sign-in for the app's own users: appAuth({ clientIp }) in lib/delegate-data.ts has signUp, signIn, me and signOut with email and password; pass the visitor's address from the x-forwarded-for request header as clientIp so sign-in limits apply to each visitor, and keep the session token in an httpOnly cookie on the server.",
     );
   const buckets = context.buckets ?? [];
   if (buckets.length > 0)

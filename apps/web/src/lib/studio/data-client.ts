@@ -1,6 +1,7 @@
 import {
   DataColumnSchema,
   DataKeyViewSchema,
+  DataQueryResultSchema,
   DataTableViewSchema,
   DataUsageSchema,
   DataValueSchema,
@@ -10,6 +11,8 @@ import {
   type CsvUpload,
   type DataColumnInput,
   type DataFilterOp,
+  type DataKeyAccess,
+  type DataQueryResult,
   type DataRow,
   type DataValue,
   type IntegrationKind,
@@ -43,6 +46,8 @@ export const DataOverviewSchema = z.object({
   usage: DataUsageSchema,
   tables: z.array(DataTableViewSchema),
   keys: z.array(DataKeyViewSchema),
+  buildsKeyPrefix: z.string().nullable(),
+  expiresAt: z.string().nullable(),
   dataUrl: z.string(),
   encryption: z.boolean(),
   limits: z.object({
@@ -81,7 +86,8 @@ const KeyCreatedSchema = z.object({
 });
 export type KeyCreated = z.infer<typeof KeyCreatedSchema>;
 
-const RevokedReplySchema = z.object({ revoked: z.string() });
+const RevokedReplySchema = z.object({ revoked: z.string(), removedFromBuilds: z.boolean() });
+export type RevokedReply = z.infer<typeof RevokedReplySchema>;
 
 export const IntegrationFieldViewSchema = z.object({
   env: z.string(),
@@ -141,12 +147,25 @@ export const AppUserViewSchema = z.object({
 });
 export type AppUserView = z.infer<typeof AppUserViewSchema>;
 
+export const SIGNUP_MODES = ["open", "invite", "closed"] as const;
+export type SignupMode = (typeof SIGNUP_MODES)[number];
+
+export const AppInviteSchema = z.object({ email: z.string(), createdAt: z.string() });
+export type AppInvite = z.infer<typeof AppInviteSchema>;
+
 export const UsersOverviewSchema = z.object({
   users: z.array(AppUserViewSchema),
   resetAvailable: z.boolean(),
-  limits: z.object({ users: z.number().int() }),
+  signups: z.enum(SIGNUP_MODES),
+  invites: z.array(AppInviteSchema),
+  expiresAt: z.string().nullable(),
+  limits: z.object({ users: z.number().int(), invites: z.number().int() }),
 });
 export type UsersOverview = z.infer<typeof UsersOverviewSchema>;
+
+const SignupsReplySchema = z.object({ signups: z.enum(SIGNUP_MODES) });
+const InviteReplySchema = z.object({ invite: AppInviteSchema });
+const EndedReplySchema = z.object({ ended: z.number().int().nonnegative() });
 
 const UserReplySchema = z.object({ user: AppUserViewSchema });
 
@@ -179,6 +198,7 @@ export const StorageOverviewSchema = z.object({
   buckets: z.array(BucketViewSchema),
   usage: StorageUsageSchema,
   publicBase: z.string(),
+  expiresAt: z.string().nullable(),
 });
 export type StorageOverview = z.infer<typeof StorageOverviewSchema>;
 
@@ -267,12 +287,19 @@ async function call<T>(
           message: failure.data.error.message,
           issues: failure.data.error.issues ?? [],
         }
-      : {
-          status: response.status,
-          code: "unexpected",
-          message: `The server answered with an unexpected response (HTTP ${String(response.status)}).`,
-          issues: [],
-        },
+      : response.status === 413
+        ? {
+            status: 413,
+            code: "too_large",
+            message: "This request is larger than this deployment accepts, so it was refused.",
+            issues: [],
+          }
+        : {
+            status: response.status,
+            code: "unexpected",
+            message: `The server answered with an unexpected response (HTTP ${String(response.status)}).`,
+            issues: [],
+          },
   };
 }
 
@@ -289,6 +316,7 @@ export const integrationsPath = (projectId: string) =>
   `/api/studio/projects/${segment(projectId)}/integrations`;
 export const exportPath = (projectId: string, table: string) =>
   `${dataPath(projectId)}/${segment(table)}/export`;
+export const projectExportPath = (projectId: string) => `${dataPath(projectId)}/_export`;
 export const usersPath = (projectId: string) => `${dataPath(projectId)}/_users`;
 export const bucketsPath = (projectId: string) => `${dataPath(projectId)}/_buckets`;
 export const bucketFilesPath = (projectId: string, bucket: string) =>
@@ -317,7 +345,7 @@ export interface DataClient {
   updateTable(
     projectId: string,
     table: string,
-    input: { name?: string; publicRead?: boolean; ownedRows?: boolean },
+    input: { name?: string; publicRead?: boolean; publicInsert?: boolean; ownedRows?: boolean },
   ): Promise<DataResult<z.infer<typeof TableReplySchema>>>;
   deleteTable(projectId: string, table: string): Promise<DataResult<{ deleted: string }>>;
   addColumn(
@@ -352,9 +380,14 @@ export interface DataClient {
   importCsv(projectId: string, table: string, csv: CsvUpload): Promise<DataResult<ImportReply>>;
   createKey(
     projectId: string,
-    input: { name: string; saveForBuilds: boolean },
+    input: {
+      name: string;
+      saveForBuilds: boolean;
+      access: DataKeyAccess;
+      tables: string[] | null;
+    },
   ): Promise<DataResult<KeyCreated>>;
-  revokeKey(projectId: string, keyId: string): Promise<DataResult<{ revoked: string }>>;
+  revokeKey(projectId: string, keyId: string): Promise<DataResult<RevokedReply>>;
   integrations(projectId: string): Promise<DataResult<IntegrationsOverview>>;
   connect(
     projectId: string,
@@ -380,7 +413,12 @@ export interface DataClient {
     disabled: boolean,
   ): Promise<DataResult<{ user: AppUserView }>>;
   deleteUser(projectId: string, userId: string): Promise<DataResult<RemovedReply>>;
+  setSignups(projectId: string, signups: SignupMode): Promise<DataResult<{ signups: SignupMode }>>;
+  invite(projectId: string, email: string): Promise<DataResult<{ invite: AppInvite }>>;
+  removeInvite(projectId: string, email: string): Promise<DataResult<RemovedReply>>;
+  signOutUser(projectId: string, userId: string): Promise<DataResult<{ ended: number }>>;
   storage(projectId: string): Promise<DataResult<StorageOverview>>;
+  runQuery(projectId: string, sql: string): Promise<DataResult<DataQueryResult>>;
   createBucket(projectId: string, input: BucketInput): Promise<DataResult<{ bucket: BucketView }>>;
   updateBucket(
     projectId: string,
@@ -517,8 +555,33 @@ export function createDataClient(
         ...send("DELETE"),
         expect: [200, 204],
       }),
+    setSignups: (projectId, signups) =>
+      call(fetcher, usersPath(projectId), SignupsReplySchema, {
+        ...send("PATCH", { signups }),
+        expect: [200],
+      }),
+    invite: (projectId, email) =>
+      call(fetcher, `${usersPath(projectId)}/_invites`, InviteReplySchema, {
+        ...send("POST", { email }),
+        expect: [201],
+      }),
+    removeInvite: (projectId, email) =>
+      call(fetcher, `${usersPath(projectId)}/_invites/${segment(email)}`, RemovedReplySchema, {
+        ...send("DELETE"),
+        expect: [200],
+      }),
+    signOutUser: (projectId, userId) =>
+      call(fetcher, `${usersPath(projectId)}/${segment(userId)}/signout`, EndedReplySchema, {
+        ...send("POST"),
+        expect: [200],
+      }),
     storage: (projectId) =>
       call(fetcher, bucketsPath(projectId), StorageOverviewSchema, { expect: [200] }),
+    runQuery: (projectId, sql) =>
+      call(fetcher, `${dataPath(projectId)}/_query`, DataQueryResultSchema, {
+        ...send("POST", { sql }),
+        expect: [200],
+      }),
     createBucket: (projectId, input) =>
       call(fetcher, bucketsPath(projectId), BucketReplySchema, {
         ...send("POST", input),

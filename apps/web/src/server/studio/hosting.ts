@@ -1,5 +1,7 @@
 import { createServer } from "node:net";
 
+import { createAppServicesStore, createDbProjectDataStore } from "@delegate/db/studio-data";
+import { getProjectSettings } from "@delegate/db/studio-settings";
 import {
   createDbDeployStore,
   DeployStoreError,
@@ -29,6 +31,7 @@ import {
   startLivePreview,
   stopLivePreview,
   systemResolveDns,
+  withBeacon,
   type DeployKind,
   type LivePreviewPlan,
   type HostedWaits,
@@ -37,6 +40,8 @@ import {
   type VercelClient,
 } from "@delegate/runtime/server";
 import {
+  DATA_CLIENT_TEMPLATES,
+  DATA_ENV,
   DomainNameSchema,
   EXPORT_ONLY_PATHS,
   HOSTED_PREVIEW_MS,
@@ -62,6 +67,7 @@ import { createKitCompiler } from "@delegate/studio-kit";
 import { z } from "zod";
 
 import { isStudioEnabled } from "@/flags";
+import { deploymentOrigin } from "@/lib/public-host";
 
 import type { ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
@@ -69,7 +75,9 @@ import { secretBoxFromEnv, type SecretBox } from "../secrets";
 import type { GuestSession } from "../session";
 import { codeProjectStore, sandboxMeter } from "./code-store";
 import { projectEnv } from "./data/secrets";
-import { autoRedeployHosted, handleHostedApp } from "./hosted-apps";
+import { beaconUrl } from "./analytics";
+import { tenantOf } from "./guidance";
+import { autoRedeployHosted, handleHostedApp, trustedDomains } from "./hosted-apps";
 import { guardStudio, studioError, studioSession, type StudioSession } from "./http";
 import { studioStore } from "./store";
 
@@ -443,14 +451,26 @@ async function projectContext(
   return { studio, project, store: deployStore(studio.app, studio.session) };
 }
 
+async function usesProjectBackend(studio: StudioSession, project: ProjectInfo): Promise<boolean> {
+  if (project.templateId === null || !DATA_CLIENT_TEMPLATES.includes(project.templateId))
+    return false;
+  const tenant = { userId: studio.session.userId };
+  const [usage, counts] = await Promise.all([
+    createDbProjectDataStore(studio.app.db, tenant).usage(project.projectId),
+    createAppServicesStore(studio.app.db, tenant).counts(project.projectId),
+  ]);
+  return (usage?.tables ?? 0) > 0 || counts.users > 0 || counts.buckets > 0;
+}
+
 async function hostingState(deps: HostingDeps, context: ProjectContext): Promise<ProjectHosting> {
   const { project, store, studio } = context;
-  const [connection, target, deploys, preview, env] = await Promise.all([
+  const [connection, target, deploys, preview, env, backend] = await Promise.all([
     store.connection(),
     store.target(project.projectId),
     store.listDeploys(project.projectId, HISTORY_LIMIT),
     store.latestPreview(project.projectId),
     envFor(deps, project),
+    usesProjectBackend(studio, project),
   ]);
   const head =
     project.headVersionId === null
@@ -466,6 +486,12 @@ async function hostingState(deps: HostingDeps, context: ProjectContext): Promise
     connection,
     target,
     envNames: Object.keys(env).sort(),
+    dataEnvMissing: backend && (env[DATA_ENV.key] === undefined || env[DATA_ENV.url] === undefined),
+    expiresAt: backend
+      ? await createDbProjectDataStore(studio.app.db, {
+          userId: studio.session.userId,
+        }).expiresAt(project.projectId)
+      : null,
     deploys,
     preview,
     head:
@@ -499,7 +525,16 @@ async function deployVersion(
   if (connected === null) return fail(409, "hosting_not_connected", HOSTING_API_COPY.notConnected);
   const files = await version.files();
   if (files === null) return fail(409, "invalid_request", HOSTING_API_COPY.noBuild);
-  const bundle = deployBundle(version.deployKind, files);
+  const counted =
+    version.deployKind === "static" &&
+    (await getProjectSettings(studio.app.db, tenantOf(studio.session), project.projectId))
+      ?.analytics === true;
+  const bundle = deployBundle(
+    version.deployKind,
+    counted
+      ? withBeacon(files, beaconUrl(deploymentOrigin(deps.env), project.projectId), "deploy")
+      : files,
+  );
   const deploy = await startDeploy(
     { client: connected.client, history: store },
     {
@@ -666,9 +701,12 @@ async function domainRoute(
   }
   const client = connected.client;
   const list = async () => {
-    const domains = (await client.listDomains(linked.id)).filter(
-      (domain) => !domain.name.endsWith(".vercel.app"),
-    );
+    const listed = await client.listDomains(linked.id);
+    const synced = await createDbProjectDataStore(studio.app.db, {
+      userId: studio.session.userId,
+    }).syncDomains(context.project.projectId, "deploy", trustedDomains(listed));
+    if (!synced.ok) throw new Error(synced.message);
+    const domains = listed.filter((domain) => !domain.name.endsWith(".vercel.app"));
     return json(studio.headers, {
       defaultUrl,
       domains: await Promise.all(

@@ -50,18 +50,19 @@ export function connectFlowsToProjectData(app: () => Promise<AppDatabase>): void
         const body = InsertSchema.parse(request.payload);
         const rows = "rows" in body && Array.isArray(body.rows) ? body.rows : [body];
         const inserted = valueOf(await store.insertRows(projectId, table, rows));
-        for (const row of inserted.rows) emitProjectDataChange(projectId, table, "insert", row);
+        for (const row of inserted.rows)
+          await emitProjectDataChange(projectId, table, "insert", row);
         return { rows: inserted.rows };
       }
       if (request.action === "update") {
         const body = UpdateSchema.parse(request.payload);
         const updated = valueOf(await store.updateRow(projectId, table, body.id, body.row));
-        emitProjectDataChange(projectId, table, "update", updated.row);
+        await emitProjectDataChange(projectId, table, "update", updated.row);
         return { row: updated.row };
       }
       const body = RowIdSchema.parse(request.payload);
       const deleted = valueOf(await store.deleteRow(projectId, table, body.id));
-      emitProjectDataChange(projectId, table, "delete", deleted.row);
+      await emitProjectDataChange(projectId, table, "delete", deleted.row);
       return { row: deleted.row };
     },
   });

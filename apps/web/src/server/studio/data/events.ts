@@ -1,4 +1,5 @@
 import type { DataRow } from "@delegate/studio";
+import { after } from "next/server";
 
 export type DataChangeOp = "insert" | "update" | "delete";
 
@@ -29,15 +30,27 @@ export function emitDataChange(
   table: string,
   op: DataChangeOp,
   row: DataRow,
-): void {
+): Promise<void> {
   const change: DataChange = { projectId, table, op, row };
+  const pending: Promise<void>[] = [];
   for (const listener of listeners) {
     try {
       const result = listener(change);
-      if (result instanceof Promise) result.catch(reportFailure);
+      if (result instanceof Promise) pending.push(result.catch(reportFailure));
     } catch (error) {
       reportFailure(error);
     }
+  }
+  return Promise.all(pending).then(() => undefined);
+}
+
+export type KeepAlive = (work: Promise<void>) => void;
+
+export function keepAfterResponse(work: Promise<void>): void {
+  try {
+    after(work);
+  } catch {
+    return;
   }
 }
 

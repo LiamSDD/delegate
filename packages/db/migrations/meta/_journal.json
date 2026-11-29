@@ -246,6 +246,13 @@
       "when": 1795980843986,
       "tag": "0044_studio_move_head",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795981130908,
+      "tag": "0045_project_backend_controls",
+      "breakpoints": true
     }
   ]
 }

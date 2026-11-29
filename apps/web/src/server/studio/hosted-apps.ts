@@ -11,6 +11,7 @@ import {
   type HostedAppRecord,
 } from "@delegate/db/hosted-apps";
 import { isDbCodeStoreReady } from "@delegate/db/studio-code";
+import { createDbProjectDataStore } from "@delegate/db/studio-data";
 import { createDbDeployStore } from "@delegate/db/studio-deploys";
 import { collectStaticBuild } from "@delegate/runtime";
 import {
@@ -40,6 +41,7 @@ import {
   HOSTED_APP_COPY,
   HOSTED_APP_LIMITS,
   ReportRequestSchema,
+  hostedAppName,
   hostedAppUrl,
   hostedLimitMessage,
   isApprovedVersion,
@@ -50,7 +52,6 @@ import {
   type HostedDeployTrigger,
   type HostingTier,
   type LogLine,
-  type ProjectEnvSource,
 } from "@delegate/studio";
 import { createKitCompiler } from "@delegate/studio-kit";
 import { z } from "zod";
@@ -62,6 +63,7 @@ import { isSameOrigin, type ApiDeps } from "../api";
 import type { AppDatabase } from "../db";
 import { secretBoxFromEnv } from "../secrets";
 import type { GuestSession } from "../session";
+import { beaconUrl } from "./analytics";
 import { codeProjectStore } from "./code-store";
 import {
   guardStudio,
@@ -77,16 +79,12 @@ type Env = Record<string, string | undefined>;
 export interface HostedAppDeps {
   api: Pick<ApiDeps, "app" | "secret" | "production" | "schedule">;
   env: Env;
-  projectEnv: ProjectEnvSource;
   fetchImpl?: typeof fetch;
   hostedWaits?: HostedWaits;
   nameSuffix?: () => string;
 }
 
-export type HostedRuntime = Pick<
-  HostedAppDeps,
-  "env" | "projectEnv" | "fetchImpl" | "hostedWaits" | "nameSuffix"
->;
+export type HostedRuntime = Pick<HostedAppDeps, "env" | "fetchImpl" | "hostedWaits" | "nameSuffix">;
 
 const PRIVATE = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" };
 const CLAIM_CONTEXT = "hosted-claim:";
@@ -243,19 +241,6 @@ async function buildFiles(
   return result.ok ? result.files : null;
 }
 
-async function projectEnvVars(
-  deps: Pick<HostedRuntime, "projectEnv">,
-  projectId: string,
-  userId: string,
-): Promise<Record<string, string>> {
-  const raw = await deps.projectEnv(projectId, userId);
-  return Object.fromEntries(
-    Object.entries(raw).filter(
-      ([key, value]) => /^[A-Za-z_][A-Za-z0-9_]{0,199}$/.test(key) && typeof value === "string",
-    ),
-  );
-}
-
 interface Refusal {
   ok: false;
   status: number;
@@ -409,8 +394,8 @@ async function deployVersion(
             homeUrl: origin(runtime.env),
             connectOrigins: [origin(runtime.env)],
             siteUrl: hostedAppUrl(project.name),
+            beaconUrl: beaconUrl(origin(runtime.env), source.projectId),
           }),
-          env: await projectEnvVars(runtime, source.projectId, studio.session.userId),
           meta: {
             delegateProjectId: source.projectId,
             delegateVersionId: version.id,
@@ -467,6 +452,63 @@ async function deployVersion(
         .catch(() => null);
     return known;
   }
+}
+
+async function rollbackTo(
+  runtime: HostedRuntime,
+  context: DeployContext,
+  record: HostedAppRecord,
+  versionId: string,
+  address: string,
+): Promise<DeployOutcome> {
+  const { studio, source, store, client } = context;
+  const version = await loadVersion(studio, source, versionId);
+  if (version === null) return refusal(404, "not_found", "That version is not in this project.");
+  if (!version.approved) return refusal(409, "invalid_request", HOSTED_APP_COPY.notApproved);
+  const earlier = (await store.listDeploys(record.app.id)).find(
+    (deploy) =>
+      deploy.versionId === versionId && deploy.status === "ready" && deploy.deploymentId !== null,
+  );
+  const deploymentId = earlier?.deploymentId ?? null;
+  if (earlier === undefined || deploymentId === null || record.vercelProjectId === null)
+    return deployVersion(runtime, context, versionId, "rollback", address);
+  const deploy = await store.beginDeploy({
+    appId: record.app.id,
+    versionId,
+    versionNumber: version.number,
+    trigger: "rollback",
+    address,
+    blockedReason: null,
+  });
+  if (deploy === null) return { ok: true, app: record, deploy: null };
+  try {
+    await client.promote(record.vercelProjectId, deploymentId);
+  } catch (error) {
+    const message =
+      error instanceof VercelApiError
+        ? error.message.slice(0, 500)
+        : "The rollback stopped because of an unexpected error.";
+    const failed = await store.updateDeploy(deploy.id, { status: "failed", error: message });
+    const app = await store.update(record.app.id, { lastError: message });
+    return { ok: true, app: app ?? record, deploy: failed ?? deploy };
+  }
+  const url = record.app.url ?? earlier.url;
+  const done = await store.updateDeploy(deploy.id, {
+    status: "ready",
+    deploymentId,
+    url,
+    error: null,
+  });
+  const app = await store.update(record.app.id, {
+    status: "live",
+    deploymentId,
+    lastError: null,
+    url,
+    versionId,
+    versionNumber: version.number,
+    deployed: true,
+  });
+  return { ok: true, app: app ?? record, deploy: done ?? deploy };
 }
 
 async function refreshActive(
@@ -573,10 +615,14 @@ async function hostedState(
         (line) => ({ at: line.at, stream: line.stream, text: line.text }),
       );
   }
+  const head =
+    source.headVersionId === null ? null : await loadVersion(studio, source, source.headVersionId);
   return {
     available: client !== null,
     eligible: source.eligible,
     ineligibleReason: source.eligible ? null : HOSTED_APP_COPY.notStatic,
+    address: hostedAppUrl(record?.app.name ?? hostedAppName(source.name, null)),
+    head: head === null ? null : { id: head.id, number: head.number, approved: head.approved },
     app: record?.app ?? null,
     deploys,
     logs,
@@ -595,6 +641,7 @@ function failure(studio: StudioSession, outcome: Refusal | Blocked): Response {
 }
 
 const DomainBodySchema = z.strictObject({ name: DomainNameSchema });
+const HostBodySchema = z.strictObject({ versionId: z.uuid().optional() });
 
 export async function handleHostedApp(
   request: Request,
@@ -643,14 +690,25 @@ export async function handleHostedApp(
         return studioError(409, "invalid_request", HOSTED_APP_COPY.claimed, {
           headers: studio.headers,
         });
-      if (source.headVersionId === null) return notFound();
-      const outcome = await deployVersion(
-        deps,
-        { studio, source, store, client },
-        source.headVersionId,
-        existing === null ? "host" : "manual",
-        studioClientAddress(request),
-      );
+      const body = HostBodySchema.safeParse(await readBody(request));
+      if (!body.success)
+        return studioError(400, "invalid_request", "Name the version to host by its id.", {
+          headers: studio.headers,
+        });
+      const versionId = body.data.versionId ?? source.headVersionId;
+      if (versionId === null) return notFound();
+      const context = { studio, source, store, client };
+      const address = studioClientAddress(request);
+      const outcome =
+        existing !== null && versionId !== source.headVersionId
+          ? await rollbackTo(deps, context, existing, versionId, address)
+          : await deployVersion(
+              deps,
+              context,
+              versionId,
+              existing === null ? "host" : "manual",
+              address,
+            );
       if (!outcome.ok) return failure(studio, outcome);
       return json(studio.headers, await hostedState(deps, studio, source, true), 201);
     }
@@ -664,6 +722,11 @@ export async function handleHostedApp(
       if (record.app.status !== "claimed" && record.vercelProjectId !== null)
         await client.deleteProject(record.vercelProjectId);
       await store.unhost(record.app.id);
+      await createDbProjectDataStore(studio.app.db, { userId: studio.session.userId }).syncDomains(
+        source.projectId,
+        "hosted",
+        [],
+      );
       return json(studio.headers, await hostedState(deps, studio, source, false));
     }
     if (route[0] === "claim" && route.length === 1 && method === "POST")
@@ -751,7 +814,12 @@ async function domainRoute(
   const own = (name: string) =>
     name === `${record.app.name}.vercel.app` || name.endsWith(".vercel.app");
   const list = async () => {
-    const domains = (await client.listDomains(projectId)).filter((domain) => !own(domain.name));
+    const listed = await client.listDomains(projectId);
+    const synced = await createDbProjectDataStore(studio.app.db, {
+      userId: studio.session.userId,
+    }).syncDomains(record.app.projectId, "hosted", trustedDomains(listed));
+    if (!synced.ok) throw new Error(synced.message);
+    const domains = listed.filter((domain) => !own(domain.name));
     return json(studio.headers, {
       defaultUrl: record.app.url,
       domains: await Promise.all(
@@ -805,6 +873,15 @@ async function domainRoute(
   });
 }
 
+export function trustedDomains(
+  domains: readonly { name: string; verified: boolean }[],
+): { host: string; verified: boolean }[] {
+  return domains
+    .map((domain) => ({ host: domain.name.toLowerCase(), verified: domain.verified }))
+    .filter((domain) => DomainNameSchema.safeParse(domain.host).success)
+    .slice(0, 50);
+}
+
 export async function autoRedeployHosted(
   runtime: HostedRuntime,
   app: AppDatabase,
@@ -824,7 +901,10 @@ export async function autoRedeployHosted(
   const source = await loadSource(studio, tier, projectId);
   if (source?.eligible !== true || source.headVersionId === null) return null;
   if (source.headVersionId === record.app.versionId) return null;
-  const version = await loadVersion(studio, source, source.headVersionId);
+  const headVersionId = source.headVersionId;
+  const deploys = await store.listDeploys(record.app.id);
+  if (deploys.some((deploy) => deploy.versionId === headVersionId)) return null;
+  const version = await loadVersion(studio, source, headVersionId);
   if (version?.approved !== true) return null;
   const outcome = await deployVersion(
     runtime,

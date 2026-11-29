@@ -10,6 +10,7 @@ import {
   type DataColumnInput,
   type DataColumnType,
   type DataFilterOp,
+  type DataKeyAccess,
   type DataKeyView,
   type DataRow,
   type DataTableView,
@@ -31,6 +32,7 @@ import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from
 import {
   createDataClient,
   exportPath,
+  projectExportPath,
   type DataClient,
   type DataClientError,
   type DataOverview,
@@ -44,6 +46,7 @@ import { cn } from "@/lib/utils";
 
 import { useNow } from "../run/primitives";
 import { CsvButton, CsvPreviewCard, useCsvPick } from "./csv-preview";
+import { QueryRunner, ReferenceInput, SchemaView, useReferenceLabels } from "./data-explore";
 import { StudioNotice } from "./notice";
 
 export const DATABASE_COPY = {
@@ -52,17 +55,30 @@ export const DATABASE_COPY = {
   noTables: "No tables yet. Create one, then add columns or import a CSV.",
   tableName: "Lowercase letters, digits and underscores, starting with a letter.",
   publicRead:
-    "Anyone can read its rows from the Data API without a key. Adding, changing and deleting rows still needs a key.",
+    "Anyone, signed in or not, can read every row from the Data API without a key. Adding, changing and deleting rows still needs a key or, with owned rows, the row's owner.",
   ownedRowsLabel: "Rows belong to the signed-in app user",
   ownedRows:
-    "With it on, app users reach only their own rows through the Data API; the project key still sees every row.",
+    "App users add rows they own and change or delete only their own. Unless the table is public, they read only their own rows too. The project key sees every row.",
+  confirmPublic: (table: string) =>
+    `Make every row of ${table} readable by anyone on the internet, without a key?`,
+  confirmPublicOwned: (table: string) =>
+    `Make every row of ${table} readable by anyone on the internet, including the rows app users own? Signed-in app users will also see everyone's rows.`,
   noColumns:
     "No columns yet. Add one, or import a CSV and its header becomes the columns of this empty table.",
   importIntro: "CSV columns are matched to this table's columns by name; others are skipped.",
   dataApi:
-    "Your app reads and writes these tables over HTTPS, sending a project key as a Bearer token.",
+    "Your app's server reads and writes these tables over HTTPS, sending a project key as a Bearer token. Keep keys on your server and never put one in browser code: anyone who sees a key can use it.",
+  publicInsertLabel: "Public insert",
+  publicInsert:
+    "Anyone can add a row without a key, for example from a sign-up or contact form, up to 30 an hour from one address. They cannot read, change or delete rows.",
+  readOnly: "Read only: lists and reads rows, and cannot add, change or delete them.",
+  readWrite: "Read and write: full access to the tables it covers.",
+  allTables: "All tables and file storage",
+  someTables: "Only the tables chosen below (no file storage)",
   keyOnce: "Delegate keeps only a hash of this key, so this is the only time it is shown.",
   saveForBuilds: "Also save as DELEGATE_DATA_KEY for builds and deploys",
+  noBuildsKey:
+    "Builds and deploys from Delegate get no data key now. Create a key with “Also save as DELEGATE_DATA_KEY” on, or set DELEGATE_DATA_KEY in your deployment yourself.",
   encryptionOff:
     "Saving for builds needs DELEGATE_ENCRYPTION_KEY, which is not set on this deployment. The key is still shown here once.",
 } as const;
@@ -219,6 +235,48 @@ export function SettingToggle({
         </span>
       </span>
     </label>
+  );
+}
+
+export const RETENTION_COPY = {
+  title: (date: string) => `This project's data is deleted on ${date}`,
+  body: "Its database, app users and stored files are deleted that day with the Studio project, and an app that uses them stops working. A project with a hosted app is kept with no expiry. Download everything to keep a copy.",
+  download: "Download everything",
+  keyNote: (date: string) =>
+    `This key and the data it reaches are deleted on ${date} with the project, unless it is hosted.`,
+} as const;
+
+export function retentionDate(expiresAt: string): string {
+  const at = new Date(expiresAt);
+  return Number.isNaN(at.getTime())
+    ? expiresAt
+    : at.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+export function RetentionNotice({
+  projectId,
+  expiresAt,
+}: {
+  projectId: string;
+  expiresAt: string | null;
+}) {
+  const now = useNow(true, 3_600_000);
+  if (expiresAt === null) return null;
+  const soon = new Date(expiresAt).getTime() - now < 14 * 86_400_000;
+  return (
+    <StudioNotice
+      role="status"
+      tone={soon ? "warning" : "neutral"}
+      compact
+      title={RETENTION_COPY.title(retentionDate(expiresAt))}
+      action={
+        <a href={projectExportPath(projectId)} className="btn btn-secondary btn-sm" download>
+          {RETENTION_COPY.download}
+        </a>
+      }
+    >
+      {RETENTION_COPY.body}
+    </StudioNotice>
   );
 }
 
@@ -798,6 +856,7 @@ export function DatabasePanel({ projectId }: { projectId: string }) {
 
   return (
     <div className="@container flex min-w-0 flex-col gap-6">
+      <RetentionNotice projectId={projectId} expiresAt={overview.expiresAt} />
       <UsageSummary usage={overview.usage} />
       {state.refreshError === null ? null : (
         <RequestError error={state.refreshError} title="The latest figures could not be loaded" />
@@ -869,6 +928,7 @@ export function DatabasePanel({ projectId }: { projectId: string }) {
           client={client}
           projectId={projectId}
           table={current}
+          tables={overview.tables}
           tableNames={overview.tables.map((table) => table.name)}
           columnLimit={overview.limits.columns}
           importLimit={overview.limits.importRows}
@@ -883,6 +943,8 @@ export function DatabasePanel({ projectId }: { projectId: string }) {
           }}
         />
       )}
+      <SchemaView tables={overview.tables} />
+      <QueryRunner client={client} projectId={projectId} tables={overview.tables} />
       <DataApiSection
         client={client}
         projectId={projectId}
@@ -897,6 +959,7 @@ function TableDetail({
   client,
   projectId,
   table,
+  tables,
   tableNames,
   columnLimit,
   importLimit,
@@ -907,6 +970,7 @@ function TableDetail({
   client: DataClient;
   projectId: string;
   table: DataTableView;
+  tables: readonly DataTableView[];
   tableNames: readonly string[];
   columnLimit: number;
   importLimit: number;
@@ -919,6 +983,7 @@ function TableDetail({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ title: string; error: DataClientError } | null>(null);
   const [rowsToken, setRowsToken] = useState(0);
+  const [confirmingPublic, setConfirmingPublic] = useState(false);
 
   const rename = (raw: string) => {
     if (raw === table.name) {
@@ -943,7 +1008,9 @@ function TableDetail({
     });
   };
 
-  const changeSetting = (change: { publicRead: boolean } | { ownedRows: boolean }) => {
+  const changeSetting = (
+    change: { publicRead: boolean } | { publicInsert: boolean } | { ownedRows: boolean },
+  ) => {
     setBusy(true);
     setError(null);
     void client.updateTable(projectId, table.name, change).then((result) => {
@@ -1022,10 +1089,20 @@ function TableDetail({
           <SettingToggle
             label="Public read"
             help={DATABASE_COPY.publicRead}
-            checked={table.publicRead}
-            disabled={busy}
+            checked={table.publicRead || confirmingPublic}
+            disabled={busy || confirmingPublic}
             onChange={(publicRead) => {
-              changeSetting({ publicRead });
+              if (publicRead) setConfirmingPublic(true);
+              else changeSetting({ publicRead });
+            }}
+          />
+          <SettingToggle
+            label={DATABASE_COPY.publicInsertLabel}
+            help={DATABASE_COPY.publicInsert}
+            checked={table.publicInsert}
+            disabled={busy}
+            onChange={(publicInsert) => {
+              changeSetting({ publicInsert });
             }}
           />
           <SettingToggle
@@ -1038,6 +1115,42 @@ function TableDetail({
             }}
           />
         </div>
+        {confirmingPublic ? (
+          <div
+            role="group"
+            aria-label="Confirm public read"
+            className="flex min-w-0 animate-fade-in flex-col gap-2.5 rounded-lg border border-warning/30 bg-warning-soft p-3"
+          >
+            <p className="text-sm text-text text-pretty">
+              {table.ownedRows
+                ? DATABASE_COPY.confirmPublicOwned(table.name)
+                : DATABASE_COPY.confirmPublic(table.name)}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={busy}
+                onClick={() => {
+                  setConfirmingPublic(false);
+                  changeSetting({ publicRead: true });
+                }}
+              >
+                Make public
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                autoFocus
+                onClick={() => {
+                  setConfirmingPublic(false);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
         {error === null ? null : <RequestError error={error.error} title={error.title} />}
       </header>
       <div className={detailSection}>
@@ -1055,6 +1168,7 @@ function TableDetail({
           client={client}
           projectId={projectId}
           table={table}
+          tables={tables}
           reloadToken={rowsToken}
           onChanged={onChanged}
         />
@@ -1439,11 +1553,13 @@ function CellInput({
   column,
   value,
   disabled,
+  reference,
   onChange,
 }: {
   column: DataColumn;
   value: string;
   disabled: boolean;
+  reference: { client: DataClient; projectId: string; target: DataTableView | undefined };
   onChange: (value: string) => void;
 }) {
   const label = `${column.name}, ${TYPE_LABELS[column.type]}${column.required ? ", required" : ""}`;
@@ -1506,18 +1622,15 @@ function CellInput({
       );
     case "reference":
       return (
-        <input
-          type="text"
-          aria-label={label}
-          className={cn(cellField, "min-w-68 font-mono")}
-          placeholder="Row id"
-          spellCheck={false}
-          autoComplete="off"
+        <ReferenceInput
+          client={reference.client}
+          projectId={reference.projectId}
+          column={column}
+          target={reference.target}
           value={value}
+          label={label}
           disabled={disabled}
-          onChange={(event) => {
-            onChange(event.target.value);
-          }}
+          onChange={onChange}
         />
       );
     case "text":
@@ -1728,12 +1841,14 @@ function RowsGrid({
   client,
   projectId,
   table,
+  tables,
   reloadToken,
   onChanged,
 }: {
   client: DataClient;
   projectId: string;
   table: DataTableView;
+  tables: readonly DataTableView[];
   reloadToken: number;
   onChanged: () => void;
 }) {
@@ -1748,6 +1863,7 @@ function RowsGrid({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ title: string; error: DataClientError } | null>(null);
   const [status, setStatus] = useState("");
+  const labels = useReferenceLabels(client, projectId, columns, tables, reloadToken + refresh);
 
   const sort = sortable(columns, query.sort.column) ? query.sort : DEFAULT_SORT;
   const wanted = query.filter;
@@ -1928,6 +2044,11 @@ function RowsGrid({
             column={column}
             value={current.draft[column.name] ?? ""}
             disabled={busy}
+            reference={{
+              client,
+              projectId,
+              target: tables.find((entry) => entry.name === column.references),
+            }}
             onChange={(next) => {
               setEditing((latest) =>
                 latest === null
@@ -2054,7 +2175,12 @@ function RowsGrid({
                     </td>
                   ) : null}
                   {columns.map((column) => {
-                    const shown = displayCell(column, row[column.name]);
+                    const raw = row[column.name];
+                    const linked =
+                      column.type === "reference" && typeof raw === "string"
+                        ? labels.get(column.references ?? "")?.get(raw)
+                        : undefined;
+                    const shown = linked ?? displayCell(column, raw);
                     return (
                       <td
                         key={column.name}
@@ -2063,7 +2189,8 @@ function RowsGrid({
                           column.type === "number" || column.type === "integer"
                             ? "text-right tabular"
                             : "",
-                          column.type === "json" || column.type === "reference"
+                          column.type === "json" ||
+                            (column.type === "reference" && linked === undefined)
                             ? "font-mono text-xs"
                             : "",
                         )}
@@ -2074,7 +2201,14 @@ function RowsGrid({
                             <span className="sr-only">empty</span>
                           </span>
                         ) : (
-                          <span className="block truncate" title={shown}>
+                          <span
+                            className="block truncate"
+                            title={
+                              linked === undefined
+                                ? shown
+                                : `${shown} (${displayCell(column, raw)})`
+                            }
+                          >
                             {shown}
                           </span>
                         )}
@@ -2272,11 +2406,13 @@ function KeyRow({
   dataKey,
   now,
   busy,
+  usedByBuilds,
   onRevoke,
 }: {
   dataKey: DataKeyView;
   now: number;
   busy: boolean;
+  usedByBuilds: boolean;
   onRevoke: (keyId: string) => void;
 }) {
   const revoked = dataKey.revokedAt !== null;
@@ -2300,7 +2436,15 @@ function KeyRow({
           ) : (
             <span className="badge badge-success">live</span>
           )}
+          {usedByBuilds && !revoked ? <span className="badge">used by builds</span> : null}
+          {dataKey.access === "read" ? <span className="badge">read only</span> : null}
         </div>
+        {dataKey.tables === null ? null : (
+          <p className="text-xs text-text-muted">
+            Tables:{" "}
+            <span className="font-mono break-all text-text">{dataKey.tables.join(", ")}</span>
+          </p>
+        )}
         <p className="text-xs text-text-subtle">
           Created {shortDate(dataKey.createdAt)} ·{" "}
           {dataKey.lastUsedAt === null
@@ -2313,7 +2457,11 @@ function KeyRow({
         <span className="ml-auto max-w-full">
           <ConfirmAction
             label="Revoke"
-            prompt="Revoke this key? Apps using it lose access at once."
+            prompt={
+              usedByBuilds
+                ? "Revoke this key? Apps using it lose access at once, and builds and deploys stop receiving it."
+                : "Revoke this key? Apps using it lose access at once."
+            }
             confirmLabel="Revoke key"
             busy={busy}
             onConfirm={() => {
@@ -2324,6 +2472,16 @@ function KeyRow({
       )}
     </li>
   );
+}
+
+export function serverSample(dataUrl: string, table: string): string {
+  return [
+    `const response = await fetch(\`\${process.env.DELEGATE_DATA_URL}/${table}?limit=20\`, {`,
+    "  headers: { Authorization: `Bearer ${process.env.DELEGATE_DATA_KEY}` },",
+    "});",
+    `// DELEGATE_DATA_URL is ${dataUrl}`,
+    "const { rows } = await response.json();",
+  ].join("\n");
 }
 
 function DataApiSection({
@@ -2341,9 +2499,13 @@ function DataApiSection({
   const now = useNow(true, 60_000);
   const [name, setName] = useState("");
   const [saveForBuilds, setSaveForBuilds] = useState(true);
+  const [access, setAccess] = useState<DataKeyAccess>("read_write");
+  const [limited, setLimited] = useState(false);
+  const [chosen, setChosen] = useState<readonly string[]>([]);
   const [created, setCreated] = useState<KeyCreated | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ title: string; error: DataClientError } | null>(null);
+  const [buildsCleared, setBuildsCleared] = useState(false);
   const live = overview.keys.filter((key) => key.revokedAt === null).length;
   const full = live >= overview.limits.keys;
   const saving = saveForBuilds && overview.encryption;
@@ -2351,19 +2513,31 @@ function DataApiSection({
   const create = () => {
     const trimmed = name.trim();
     if (trimmed === "") return;
+    const tables = limited
+      ? overview.tables.map((t) => t.name).filter((t) => chosen.includes(t))
+      : null;
+    if (tables !== null && tables.length === 0) {
+      setError({
+        title: "The key was not created",
+        error: localError("Choose at least one table, or let the key reach all tables."),
+      });
+      return;
+    }
     setBusy(true);
     setError(null);
     setCreated(null);
-    void client.createKey(projectId, { name: trimmed, saveForBuilds: saving }).then((result) => {
-      setBusy(false);
-      if (!result.ok) {
-        setError({ title: "The key was not created", error: result.error });
-        return;
-      }
-      setName("");
-      setCreated(result.data);
-      onChanged();
-    });
+    void client
+      .createKey(projectId, { name: trimmed, saveForBuilds: saving, access, tables })
+      .then((result) => {
+        setBusy(false);
+        if (!result.ok) {
+          setError({ title: "The key was not created", error: result.error });
+          return;
+        }
+        setName("");
+        setCreated(result.data);
+        onChanged();
+      });
   };
 
   const revoke = (keyId: string) => {
@@ -2375,6 +2549,7 @@ function DataApiSection({
         setError({ title: "The key was not revoked", error: result.error });
         return;
       }
+      setBuildsCleared(result.data.removedFromBuilds);
       onChanged();
     });
   };
@@ -2390,6 +2565,18 @@ function DataApiSection({
         count={`${String(live)} of ${String(overview.limits.keys)} live keys`}
         description={DATABASE_COPY.dataApi}
       />
+      <details className="group min-w-0">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-text-muted transition-colors hover:text-text [&::-webkit-details-marker]:hidden">
+          <ChevronRight
+            className="size-3.5 shrink-0 transition-transform group-open:rotate-90"
+            aria-hidden="true"
+          />
+          Call it from your server
+        </summary>
+        <pre className={cn(codeBlock, "mt-2 animate-fade-in whitespace-pre")}>
+          {serverSample(overview.dataUrl, overview.tables[0]?.name ?? "orders")}
+        </pre>
+      </details>
       <div className="flex min-w-0 flex-col gap-1.5">
         <span className="field-label">Data URL</span>
         <div className="flex min-w-0 flex-col gap-2 @sm:flex-row @sm:items-start">
@@ -2402,10 +2589,22 @@ function DataApiSection({
       ) : (
         <ul aria-label="Data API keys" className={cn(listBox, "card stagger")}>
           {overview.keys.map((key) => (
-            <KeyRow key={key.id} dataKey={key} now={now} busy={busy} onRevoke={revoke} />
+            <KeyRow
+              key={key.id}
+              dataKey={key}
+              now={now}
+              busy={busy}
+              usedByBuilds={key.prefix === overview.buildsKeyPrefix}
+              onRevoke={revoke}
+            />
           ))}
         </ul>
       )}
+      {buildsCleared || (live > 0 && overview.buildsKeyPrefix === null && overview.encryption) ? (
+        <p role="status" className="text-xs text-text-muted text-pretty">
+          {DATABASE_COPY.noBuildsKey}
+        </p>
+      ) : null}
       {created === null ? null : (
         <div className="flex min-w-0 animate-fade-in flex-col gap-2.5 rounded-lg border border-warning/30 bg-warning-soft p-3 @sm:p-4">
           <p role="status" className="flex items-center gap-2 text-sm font-medium text-text">
@@ -2420,6 +2619,11 @@ function DataApiSection({
           <p className="min-w-0 text-xs text-text-muted">
             Data URL: <code className="font-mono break-all text-text">{created.dataUrl}</code>
           </p>
+          {overview.expiresAt === null ? null : (
+            <p className="text-xs text-text-muted text-pretty">
+              {RETENTION_COPY.keyNote(retentionDate(overview.expiresAt))}
+            </p>
+          )}
           <p className="text-xs text-text-muted text-pretty">
             {created.savedForBuilds
               ? "Saved as DELEGATE_DATA_KEY and DELEGATE_DATA_URL, so builds and deploys of this project use it."
@@ -2490,6 +2694,72 @@ function DataApiSection({
               {DATABASE_COPY.encryptionOff}
             </p>
           )}
+          <fieldset className="mt-2 flex min-w-0 flex-col gap-1.5">
+            <legend className="field-label">Access</legend>
+            {(["read_write", "read"] as const).map((option) => (
+              <label
+                key={option}
+                className="flex cursor-pointer items-start gap-2 text-sm text-text"
+              >
+                <input
+                  type="radio"
+                  name={`${id}-access`}
+                  className={checkbox}
+                  checked={access === option}
+                  onChange={() => {
+                    setAccess(option);
+                  }}
+                />
+                {option === "read" ? DATABASE_COPY.readOnly : DATABASE_COPY.readWrite}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="mt-2 flex min-w-0 flex-col gap-1.5">
+            <legend className="field-label">Reach</legend>
+            {([false, true] as const).map((option) => (
+              <label
+                key={String(option)}
+                className="flex cursor-pointer items-start gap-2 text-sm text-text has-disabled:cursor-not-allowed has-disabled:opacity-70"
+              >
+                <input
+                  type="radio"
+                  name={`${id}-reach`}
+                  className={checkbox}
+                  checked={limited === option}
+                  disabled={option && overview.tables.length === 0}
+                  onChange={() => {
+                    setLimited(option);
+                  }}
+                />
+                {option ? DATABASE_COPY.someTables : DATABASE_COPY.allTables}
+              </label>
+            ))}
+            {limited ? (
+              <div className="flex min-w-0 animate-fade-in flex-wrap gap-x-4 gap-y-1.5 pl-6">
+                {overview.tables.map((table) => (
+                  <label
+                    key={table.id}
+                    className="flex cursor-pointer items-center gap-2 font-mono text-xs text-text"
+                  >
+                    <input
+                      type="checkbox"
+                      className={checkbox}
+                      checked={chosen.includes(table.name)}
+                      onChange={(event) => {
+                        const on = event.target.checked;
+                        setChosen((current) =>
+                          on
+                            ? [...current, table.name]
+                            : current.filter((entry) => entry !== table.name),
+                        );
+                      }}
+                    />
+                    {table.name}
+                  </label>
+                ))}
+              </div>
+            ) : null}
+          </fieldset>
         </form>
       )}
       {error === null ? null : <RequestError error={error.error} title={error.title} />}

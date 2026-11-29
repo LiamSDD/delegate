@@ -2,6 +2,7 @@ import {
   createDbProjectDataStore,
   createPublicDataReader,
   projectDataOrigins,
+  resolveAppActor,
   resolveDataKey,
   type AppSession,
   type ResolvedDataKey,
@@ -9,6 +10,7 @@ import {
 import {
   DataTableNameSchema,
   parseDataQuery,
+  retryAfterSeconds,
   STUDIO_QUOTAS,
   type DataRow,
   type QuotaStore,
@@ -24,7 +26,7 @@ import { requestOrigin, studioClientAddress } from "../http";
 import { studioPublicOrigin } from "../public-origin";
 import { studioQuotas } from "../store";
 import { resolveSessionToken, serveAppAuth, serveAppStorage, type AppApiContext } from "./app-api";
-import { emitDataChange } from "./events";
+import { emitDataChange, type KeepAlive } from "./events";
 import { dataError, readBody, refusalResponse } from "./http";
 import { DEFAULT_INTEGRATION_PARTS, type IntegrationParts } from "./integrations";
 import { bearerKey, dataKeyLookup } from "./keys";
@@ -42,6 +44,7 @@ export interface DataApiDeps {
   ) => Promise<ResolvedDataKey | null>;
   box?: () => SecretBox | null;
   outbound?: Pick<IntegrationParts, "fetch" | "resolveDns">;
+  keepAlive?: KeepAlive;
 }
 
 const MAX_BODY_BYTES = 262_144;
@@ -145,16 +148,45 @@ export async function serveDataApi(
       : caller.kind === "session"
         ? `session:${caller.session.sessionId}`
         : studioClientAddress(request);
-  const limited = await quotas.take({
-    scope,
-    subject,
-    limit: STUDIO_QUOTAS[scope].limit,
-    windowSeconds: STUDIO_QUOTAS[scope].windowSeconds,
-  });
-  if (!limited.allowed)
-    return dataError(429, "rate_limited", "Too many requests; wait a minute.", {
-      headers: { ...headers, "Retry-After": "60" },
-    });
+  const limited = await quotas.takeAll([
+    {
+      scope,
+      subject,
+      limit: STUDIO_QUOTAS[scope].limit,
+      windowSeconds: STUDIO_QUOTAS[scope].windowSeconds,
+    },
+    {
+      scope: "data.project.day",
+      subject: projectId,
+      limit: STUDIO_QUOTAS["data.project.day"].limit,
+      windowSeconds: STUDIO_QUOTAS["data.project.day"].windowSeconds,
+    },
+  ]);
+  if (!limited.allowed) {
+    const daily = limited.refused?.scope === "data.project.day";
+    const retry =
+      limited.refused === null ? 60 : Math.max(1, retryAfterSeconds(limited.refused, Date.now()));
+    return dataError(
+      429,
+      "rate_limited",
+      daily
+        ? "This app's backend is busy; try again later."
+        : "Busy right now; try again in a minute.",
+      { headers: { ...headers, "Retry-After": String(daily ? retry : 60) } },
+    );
+  }
+
+  if (caller.kind === "key" && section === "storage") {
+    if (caller.key.tables !== null)
+      return dataError(
+        403,
+        "forbidden",
+        "This key is limited to some tables, so it cannot reach file storage.",
+        { headers },
+      );
+    if (caller.key.access === "read" && method !== "GET")
+      return dataError(403, "forbidden", "This key is read-only.", { headers });
+  }
 
   if (section === "auth" || section === "storage") {
     const context: AppApiContext = {
@@ -179,8 +211,50 @@ export async function serveDataApi(
     return dataError(404, "not_found", "Name a table: /api/data/v1/{project}/{table}.", {
       headers,
     });
+  const changed = (op: "insert" | "update" | "delete", row: DataRow) => {
+    const dispatched = emitDataChange(projectId, table.data, op, row);
+    deps.keepAlive?.(dispatched);
+  };
+  const publicInsert = async (): Promise<Response | null> => {
+    if (method !== "POST" || rowId !== undefined) return null;
+    const actor = await resolveAppActor(app.db, projectId);
+    if (actor === null) return null;
+    const store = createDbProjectDataStore(app.db, { userId: actor.actorId });
+    const stored = await store.table(projectId, table.data).catch(() => null);
+    if (stored?.publicInsert !== true) return null;
+    const rule = STUDIO_QUOTAS["data.insert.ip.hour"];
+    const allowance = await quotas.take({
+      scope: "data.insert.ip.hour",
+      subject: `${projectId}:${studioClientAddress(request)}`,
+      limit: rule.limit,
+      windowSeconds: rule.windowSeconds,
+    });
+    if (!allowance.allowed)
+      return dataError(429, "rate_limited", "Busy right now; try again later.", {
+        headers: { ...headers, "Retry-After": "600" },
+      });
+    const body = await readBody(request, PatchSchema, MAX_BODY_BYTES, headers);
+    if (!body.ok) return body.response;
+    const inserted = await store.insertRows(projectId, table.data, [body.value], null);
+    if (!inserted.ok) return refusalResponse(inserted, headers);
+    const row = inserted.value.rows[0];
+    if (row === undefined) return dataError(500, "invalid", "The row was not added.", { headers });
+    changed("insert", row);
+    return json({ row: { id: row.id, created_at: row.created_at } }, 201);
+  };
+
+  if (caller.kind === "key") {
+    if (caller.key.tables !== null && !caller.key.tables.includes(table.data))
+      return dataError(403, "forbidden", `This key does not cover the ${table.data} table.`, {
+        headers,
+      });
+    if (caller.key.access === "read" && method !== "GET")
+      return dataError(403, "forbidden", "This key is read-only.", { headers });
+  }
 
   if (caller.kind === "public") {
+    const added = await publicInsert();
+    if (added !== null) return added;
     if (method !== "GET")
       return dataError(
         401,
@@ -225,6 +299,8 @@ export async function serveDataApi(
   let owner: string | null = null;
   if (caller.kind === "session") {
     if (!stored.ownedRows) {
+      const added = await publicInsert();
+      if (added !== null) return added;
       if (method === "GET" && stored.publicRead) {
         const reader = createPublicDataReader(app.db);
         const visible = await reader.table(projectId, table.data);
@@ -258,6 +334,29 @@ export async function serveDataApi(
       );
     }
     owner = caller.session.userId;
+    if (method === "GET" && stored.publicRead) {
+      const self = caller.session.userId;
+      const visible = (row: DataRow) => (row.owner_id === self ? row : publicRow(row));
+      if (rowId !== undefined) {
+        const row = await store.getRow(projectId, table.data, rowId);
+        return row.ok ? json({ row: visible(row.value) }) : refusalResponse(row, headers);
+      }
+      const query = parseDataQuery(stored.columns, new URL(request.url).searchParams);
+      if (!query.ok)
+        return dataError(400, "invalid_request", "The query is not valid.", {
+          issues: query.issues,
+          headers,
+        });
+      const page = await store.listRows(projectId, table.data, query.query);
+      return page.ok
+        ? json({
+            ...page.value,
+            rows: page.value.rows.map(visible),
+            limit: query.query.limit,
+            offset: query.query.offset,
+          })
+        : refusalResponse(page, headers);
+    }
   }
 
   if (method === "GET") {
@@ -287,7 +386,7 @@ export async function serveDataApi(
       owner,
     );
     if (!inserted.ok) return refusalResponse(inserted, headers);
-    for (const row of inserted.value.rows) emitDataChange(projectId, table.data, "insert", row);
+    for (const row of inserted.value.rows) changed("insert", row);
     return json(many ? { rows: inserted.value.rows } : { row: inserted.value.rows[0] }, 201);
   }
   if (method === "PATCH" && rowId !== undefined) {
@@ -295,13 +394,13 @@ export async function serveDataApi(
     if (!body.ok) return body.response;
     const updated = await store.updateRow(projectId, table.data, rowId, body.value, owner);
     if (!updated.ok) return refusalResponse(updated, headers);
-    emitDataChange(projectId, table.data, "update", updated.value.row);
+    changed("update", updated.value.row);
     return json({ row: updated.value.row });
   }
   if (method === "DELETE" && rowId !== undefined) {
     const deleted = await store.deleteRow(projectId, table.data, rowId, owner);
     if (!deleted.ok) return refusalResponse(deleted, headers);
-    emitDataChange(projectId, table.data, "delete", deleted.value.row);
+    changed("delete", deleted.value.row);
     return json({ row: deleted.value.row });
   }
   return dataError(

@@ -38,6 +38,10 @@ export const QUOTA_SCOPES = [
   "workspace.ip.day",
   "ask.ip.hour",
   "ask.global.minute",
+  "data.project.day",
+  "data.insert.ip.hour",
+  "analytics.ip.minute",
+  "data.query.minute",
 ] as const;
 export const QuotaScopeSchema = z.enum(QUOTA_SCOPES);
 export type QuotaScope = z.infer<typeof QuotaScopeSchema>;
@@ -74,7 +78,7 @@ export const STUDIO_QUOTAS: Record<QuotaScope, QuotaRule> = {
   "public.report.reporter.day": { windowSeconds: DAY, limit: 5 },
   "public.view.link.day": { windowSeconds: DAY, limit: 5_000 },
   "data.owner.minute": { windowSeconds: MINUTE, limit: 300 },
-  "data.key.minute": { windowSeconds: MINUTE, limit: 240 },
+  "data.key.minute": { windowSeconds: MINUTE, limit: 600 },
   "data.public.minute": { windowSeconds: MINUTE, limit: 120 },
   "data.auth.ip.minute": { windowSeconds: MINUTE, limit: 20 },
   "data.auth.email.hour": { windowSeconds: HOUR, limit: 20 },
@@ -82,6 +86,10 @@ export const STUDIO_QUOTAS: Record<QuotaScope, QuotaRule> = {
   "workspace.ip.day": { windowSeconds: DAY, limit: 60 },
   "ask.ip.hour": { windowSeconds: HOUR, limit: 120 },
   "ask.global.minute": { windowSeconds: MINUTE, limit: 120 },
+  "data.project.day": { windowSeconds: DAY, limit: 100_000 },
+  "data.insert.ip.hour": { windowSeconds: HOUR, limit: 30 },
+  "analytics.ip.minute": { windowSeconds: MINUTE, limit: 120 },
+  "data.query.minute": { windowSeconds: MINUTE, limit: 30 },
 };
 
 export const AI_GATEWAY_QUOTA_ORDER = [

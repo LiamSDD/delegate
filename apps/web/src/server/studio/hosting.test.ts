@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { runs, withTenant } from "@delegate/db";
+import { createDbProjectDataStore } from "@delegate/db/studio-data";
 import { sql } from "drizzle-orm";
 import { embedOutputHash, sha256Hex } from "@delegate/studio/node";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -259,5 +260,38 @@ describe("hosting API", () => {
       target: "production",
       files: expect.arrayContaining([expect.objectContaining({ file: "index.html" })]) as unknown,
     });
+  });
+
+  it("warns when a server app with a database has no data key saved for deploys", async () => {
+    const owner = await guest();
+    const projectId = randomUUID();
+    const created = await codeProjectStore(app, owner.session).createProject({
+      id: projectId,
+      name: "Shop",
+      templateId: "next-fullstack",
+    });
+    expect(created.ok).toBe(true);
+    const fake = vercelFake();
+    const stateWith = async (env: Record<string, string>) => {
+      const deps = { ...hostingDeps(fake.fetchImpl), projectEnv: () => Promise.resolve(env) };
+      const response = await handleProjectHosting(
+        request(owner, `/api/studio/hosting/code/${projectId}`),
+        deps,
+        { tier: "code", id: projectId, rest: [] },
+      );
+      return (await response.json()) as { dataEnvMissing: boolean };
+    };
+    expect(await stateWith({})).toMatchObject({ dataEnvMissing: false });
+    const table = await createDbProjectDataStore(app.db, {
+      userId: owner.session.userId,
+    }).createTable(projectId, { name: "orders", columns: [] });
+    expect(table.ok).toBe(true);
+    expect(await stateWith({})).toMatchObject({ dataEnvMissing: true });
+    expect(
+      await stateWith({
+        DELEGATE_DATA_URL: `https://delegate.example/api/data/v1/${projectId}`,
+        DELEGATE_DATA_KEY: `dpd_abcdefgh_${"k".repeat(32)}`,
+      }),
+    ).toMatchObject({ dataEnvMissing: false });
   });
 });

@@ -5,7 +5,6 @@ import {
   SITE_DESCRIPTION_CHARS,
   PROJECT_CATEGORIES,
   STUDIO_API,
-  type PageViews,
   type ProjectCategory,
   type ProjectSettings,
   type ProjectSettingsUpdate,
@@ -14,10 +13,18 @@ import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 
+import { hostedClient } from "@/lib/studio/hosted-client";
 import { settingsClient, type Unpublished } from "@/lib/studio/settings-client";
 import { cn } from "@/lib/utils";
 
+import { AppAnalyticsView } from "./analytics-view";
 import { StudioNotice } from "./notice";
+
+export const UNPUBLISH_COPY = {
+  hostedNote: "A hosted app and its custom domains stay online; unhost them here or in Deploy.",
+  hostedStays: "Your hosted app stays online at",
+  alsoUnhost: "Also unhost it: delete its Vercel project and take the address offline",
+} as const;
 
 export const CATEGORY_LABELS: Readonly<Record<ProjectCategory, string>> = {
   business: "Business",
@@ -48,12 +55,14 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
   const [draft, setDraft] = useState<ProjectSettings | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
-  const [views, setViews] = useState<PageViews | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
   const [unpublished, setUnpublished] = useState<Unpublished | null>(null);
   const [unpublishing, setUnpublishing] = useState(false);
+  const [hostedUrl, setHostedUrl] = useState<string | null>(null);
+  const [alsoUnhost, setAlsoUnhost] = useState(false);
+  const [unhosted, setUnhosted] = useState<string | null>(null);
   const ids = { name: useId(), description: useId(), category: useId(), instructions: useId() };
 
   const load = useCallback(() => {
@@ -74,12 +83,6 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
   const settings = loaded.kind === "ready" ? loaded.settings : null;
   const analyticsOn = settings?.analytics === true;
   const tier = settings?.tier ?? null;
-  useEffect(() => {
-    if (!analyticsOn || tier !== "kit") return;
-    void settingsClient.views(projectId).then((result) => {
-      if (result.ok) setViews(result.data);
-    });
-  }, [analyticsOn, projectId, tier]);
 
   if (loaded.kind === "loading" || draft === null)
     return loaded.kind === "error" ? (
@@ -183,11 +186,24 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
 
   const unpublish = () => {
     setUnpublishing(true);
-    void settingsClient.unpublishAll(projectId).then((result) => {
+    void settingsClient.unpublishAll(projectId).then(async (result) => {
+      if (!result.ok) {
+        setUnpublishing(false);
+        setConfirmUnpublish(false);
+        setNotice({ tone: "danger", text: result.message });
+        return;
+      }
+      if (alsoUnhost && hostedUrl !== null && tier !== null) {
+        const gone = await hostedClient.unhost(tier, projectId);
+        setUnhosted(
+          gone.ok
+            ? `The hosted app at ${hostedUrl.replace(/^https:\/\//, "")} is offline.`
+            : `The hosted app is still online: ${gone.message}`,
+        );
+      }
       setUnpublishing(false);
       setConfirmUnpublish(false);
-      if (result.ok) setUnpublished(result.data);
-      else setNotice({ tone: "danger", text: result.message });
+      setUnpublished(result.data);
     });
   };
 
@@ -321,25 +337,31 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
               </label>
             ))}
           </fieldset>
-          <label className="flex cursor-pointer items-start gap-2.5 border-t border-border pt-4 text-sm text-text">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4 shrink-0 accent-accent"
-              checked={draft.analytics}
-              onChange={(event) => {
-                update({ analytics: event.target.checked });
-              }}
-            />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              Count visits to share and public links
-              <span className="field-hint text-pretty">
-                One counter per day. No cookies, no addresses, nothing about the visitor is kept.
-              </span>
-            </span>
-          </label>
-          {analyticsOn && views !== null ? <ViewsChart views={views} /> : null}
         </Section>
       ) : null}
+
+      <Section title="Analytics">
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm text-text">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-accent"
+            checked={draft.analytics}
+            onChange={(event) => {
+              update({ analytics: event.target.checked });
+            }}
+          />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            Count visits to this project&apos;s links, hosted app, embeds and static deploys
+            <span className="field-hint text-pretty">
+              No cookies and no third-party tracker. Delegate counts page views, pages and script
+              errors, and each visitor once a day from a hash of their address and browser that
+              changes every day; the address itself is never stored. Off: nothing is counted. A
+              deploy to your own Vercel counts visits only if this was on when it was deployed.
+            </span>
+          </span>
+        </label>
+        {analyticsOn ? <AppAnalyticsView projectId={projectId} /> : null}
+      </Section>
 
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
         <button type="submit" className="btn btn-primary btn-sm" disabled={!dirty || saving}>
@@ -405,25 +427,52 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
           Danger zone
         </h3>
         <div className="flex min-w-0 flex-col divide-y divide-danger/15">
-          {isKit ? (
+          {tier !== null ? (
             <div className="flex min-w-0 flex-col gap-3 px-4 py-4 @lg:flex-row @lg:items-start @lg:justify-between">
               <div className="flex min-w-0 flex-col gap-1">
                 <p className="text-sm font-medium text-text">Unpublish all links</p>
                 <p className="field-hint text-pretty">
-                  Revokes every share link, public page and embed of this project.
+                  {isKit
+                    ? "Revokes every share link, public page and embed of this project."
+                    : "Revokes every embed of this project."}{" "}
+                  {UNPUBLISH_COPY.hostedNote}
                 </p>
                 {unpublished === null ? null : (
                   <span role="status" className="text-xs text-text-muted">
                     Revoked {unpublished.shareLinks} share, {unpublished.publicLinks} public and{" "}
                     {unpublished.embeds} embed links.
+                    {unhosted === null ? "" : ` ${unhosted}`}
                   </span>
                 )}
               </div>
               {confirmUnpublish ? (
                 <div className="flex min-w-0 animate-fade-in flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3 @lg:max-w-xs">
                   <span className="text-sm text-text text-pretty">
-                    Revoke every share link, public page and embed of this project?
+                    {isKit
+                      ? "Revoke every share link, public page and embed of this project?"
+                      : "Revoke every embed of this project?"}
                   </span>
+                  {hostedUrl === null ? null : (
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                      <p className="text-xs text-text text-pretty">
+                        {UNPUBLISH_COPY.hostedStays}{" "}
+                        <span className="font-mono break-all">
+                          {hostedUrl.replace(/^https:\/\//, "")}
+                        </span>
+                      </p>
+                      <label className="flex cursor-pointer items-start gap-2 text-xs text-text">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 size-4 shrink-0 accent-accent"
+                          checked={alsoUnhost}
+                          onChange={(event) => {
+                            setAlsoUnhost(event.target.checked);
+                          }}
+                        />
+                        {UNPUBLISH_COPY.alsoUnhost}
+                      </label>
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
@@ -451,6 +500,18 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
                   onClick={() => {
                     setConfirmUnpublish(true);
                     setUnpublished(null);
+                    setUnhosted(null);
+                    setAlsoUnhost(false);
+                    void hostedClient.state(tier, projectId).then((result) => {
+                      const app = result.ok ? result.data.app : null;
+                      setHostedUrl(
+                        app !== null &&
+                          app.url !== null &&
+                          (app.status === "live" || app.status === "failed")
+                          ? app.url
+                          : null,
+                      );
+                    });
                   }}
                 >
                   Unpublish all links
@@ -530,95 +591,4 @@ function Section({
       {children}
     </section>
   );
-}
-
-function ViewsChart({ views }: { views: PageViews }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const days = lastDays(views, 30);
-  const max = Math.max(1, ...days.map((day) => day.views));
-  const focused = hover === null ? null : days[hover];
-  return (
-    <figure
-      className="card-muted flex min-w-0 animate-fade-in flex-col gap-2 p-3"
-      aria-label="Visits per day, last 30 days"
-    >
-      <figcaption className="flex items-baseline justify-between gap-2 text-xs text-text-muted">
-        <span>Visits per day, last 30 days</span>
-        <span className="text-text tabular">
-          {focused === null || focused === undefined
-            ? `${String(views.total)} in total`
-            : `${focused.day}: ${String(focused.views)}`}
-        </span>
-      </figcaption>
-      <div
-        className="flex h-20 items-end gap-0.5 border-b border-border"
-        onMouseLeave={() => {
-          setHover(null);
-        }}
-      >
-        {days.map((day, index) => (
-          <button
-            key={day.day}
-            type="button"
-            aria-label={`${day.day}: ${String(day.views)} visits`}
-            onMouseEnter={() => {
-              setHover(index);
-            }}
-            onFocus={() => {
-              setHover(index);
-            }}
-            onBlur={() => {
-              setHover(null);
-            }}
-            className="flex h-full flex-1 items-end focus-visible:outline-none"
-          >
-            <span
-              className={cn(
-                "w-full rounded-t-xs transition-colors",
-                hover === index ? "bg-accent" : "bg-accent/60",
-              )}
-              style={{
-                height: day.views === 0 ? 1 : `${String(Math.max(4, (day.views / max) * 100))}%`,
-              }}
-            />
-          </button>
-        ))}
-      </div>
-      <div className="flex justify-between text-2xs text-text-subtle tabular">
-        <span>{days[0]?.day}</span>
-        <span>{days.at(-1)?.day}</span>
-      </div>
-      <table className="sr-only">
-        <caption>Visits per day</caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            <th scope="col">Visits</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((day) => (
-            <tr key={day.day}>
-              <td>{day.day}</td>
-              <td>{day.views}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </figure>
-  );
-}
-
-function lastDays(views: PageViews, count: number): { day: string; views: number }[] {
-  const byDay = new Map(views.days.map((entry) => [entry.day, entry.views]));
-  const today = new Date();
-  const out: { day: string; views: number }[] = [];
-  for (let back = count - 1; back >= 0; back -= 1) {
-    const date = new Date(
-      Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - back),
-    );
-    const day = date.toISOString().slice(0, 10);
-    out.push({ day, views: byDay.get(day) ?? 0 });
-  }
-  return out;
 }

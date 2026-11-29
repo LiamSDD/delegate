@@ -50,12 +50,19 @@ const ACTIVE: ResolvedEmbed = {
 
 interface Recorder extends PublicReader {
   reads: string[];
+  views: string[];
 }
 
 function reader(embeds: ResolvedEmbed[] = [ACTIVE], files: BuildFile[] = FILES): Recorder {
   const reads: string[] = [];
+  const views: string[] = [];
   return {
     reads,
+    views,
+    countEmbedView(input) {
+      views.push(`${input.projectId}${input.path}`);
+      return Promise.resolve(true);
+    },
     resolve: () => Promise.resolve(null),
     access: () => Promise.resolve({ visible: true, counted: false }),
     report: () => Promise.resolve({ recorded: false, suspended: false, limited: false }),
@@ -85,6 +92,18 @@ function request(path: string, headers: Record<string, string> = {}, method = "G
 const framed = { "sec-fetch-dest": "iframe" };
 
 describe("handleEmbedContent", () => {
+  it("counts a view of the embed's page, not of its assets or a HEAD request", async () => {
+    const source = reader();
+    await handleEmbedContent(request(`/e/${EMBED}/`, framed), EMBED, undefined, deps(source));
+    await handleEmbedContent(
+      request(`/e/${EMBED}/`, framed, "HEAD"),
+      EMBED,
+      undefined,
+      deps(source),
+    );
+    expect(source.views).toEqual([`${ACTIVE.projectId}/`]);
+  });
+
   it("serves an active static embed into a frame with the isolation headers and its origin list", async () => {
     const response = await handleEmbedContent(
       request(`/e/${EMBED}/`, framed),

@@ -1,4 +1,5 @@
 import {
+  AppAnalyticsSchema,
   PageViewsSchema,
   ProjectSettingsSchema,
   SkillSchema,
@@ -87,6 +88,8 @@ export const settingsClient = {
   unpublishAll: (projectId: string) =>
     request(STUDIO_SETTINGS_API.unpublish(projectId), UnpublishedSchema, send("POST", {})),
   views: (projectId: string) => request(STUDIO_SETTINGS_API.views(projectId), PageViewsSchema),
+  analytics: (projectId: string) =>
+    request(`/api/studio/projects/${encodeURIComponent(projectId)}/analytics`, AppAnalyticsSchema),
   bookmarks: (projectId: string) =>
     request(
       STUDIO_SETTINGS_API.bookmarks(projectId),

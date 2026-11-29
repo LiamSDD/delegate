@@ -6,7 +6,7 @@ export const HOSTED_APP_STATUSES = ["deploying", "live", "failed", "suspended", 
 export const HostedAppStatusSchema = z.enum(HOSTED_APP_STATUSES);
 export type HostedAppStatus = z.infer<typeof HostedAppStatusSchema>;
 
-export const HOSTED_DEPLOY_TRIGGERS = ["host", "auto", "manual"] as const;
+export const HOSTED_DEPLOY_TRIGGERS = ["host", "auto", "manual", "rollback"] as const;
 export const HostedDeployTriggerSchema = z.enum(HOSTED_DEPLOY_TRIGGERS);
 export type HostedDeployTrigger = z.infer<typeof HostedDeployTriggerSchema>;
 
@@ -81,6 +81,10 @@ export const HostedAppStateSchema = z.strictObject({
   available: z.boolean(),
   eligible: z.boolean(),
   ineligibleReason: z.string().nullable(),
+  address: z.string(),
+  head: z
+    .strictObject({ id: z.uuid(), number: z.number().int().nonnegative(), approved: z.boolean() })
+    .nullable(),
   app: HostedAppSchema.nullable(),
   deploys: z.array(HostedDeploySchema),
   logs: z.array(LogLineSchema),
@@ -98,7 +102,7 @@ export const HOSTED_APP_COPY = {
   notSetUp:
     "Hosting isn't set up on this Delegate yet: the owner has not added a hosting token. Nothing was deployed. You can still deploy to your own Vercel account under Advanced.",
   notSetUpStatus:
-    "Hosting isn't set up on this Delegate yet: the owner has not added a hosting token, so the button will say so instead of deploying.",
+    "One-click hosting isn't set up on this Delegate: its owner has not added a hosting token (DELEGATE_HOSTING_TOKEN), so nothing can be hosted here yet. You can still deploy to your own Vercel account under Advanced.",
   notStatic:
     "One-click hosting covers websites that build to static files (Studio sites and Vite apps). A server app can be deployed to your own Vercel account under Advanced.",
   notApproved: "Only a version whose checks passed can be hosted.",

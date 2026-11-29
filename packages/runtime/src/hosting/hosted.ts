@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import {
+  beaconScript,
   hostedAppName,
   hostedAppUrl,
   type BuildFile,
@@ -12,6 +13,7 @@ import { DeployError } from "./deploy";
 import { VercelApiError, type VercelClient, type VercelReadyState } from "./vercel-api";
 
 export const HOSTED_BADGE_PATH = "_delegate/badge.css";
+export const BEACON_PATH = "_delegate/beacon.js";
 export const HOSTED_GENERATED_PREFIX = "_delegate/";
 const UPLOAD_CONCURRENCY = 4;
 const NAME_ATTEMPTS = 5;
@@ -28,6 +30,34 @@ export interface HostedBundleOptions {
   homeUrl: string;
   connectOrigins: readonly string[];
   siteUrl?: string;
+  beaconUrl: string | null;
+}
+
+export function injectBeacon(html: string): string {
+  const tag = `<script src="/${BEACON_PATH}" defer></script>`;
+  const head = /<\/head\s*>/i.exec(html);
+  return head === null
+    ? `${tag}${html}`
+    : `${html.slice(0, head.index)}${tag}${html.slice(head.index)}`;
+}
+
+export function withBeacon(
+  files: readonly SourceFile[],
+  beaconUrl: string,
+  source: "hosted" | "deploy",
+): SourceFile[] {
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  return [
+    ...files
+      .filter((file) => file.path !== BEACON_PATH)
+      .map((file) =>
+        /\.html?$/i.test(file.path)
+          ? { path: file.path, bytes: encoder.encode(injectBeacon(decoder.decode(file.bytes))) }
+          : file,
+      ),
+    { path: BEACON_PATH, bytes: encoder.encode(beaconScript(beaconUrl, source)) },
+  ];
 }
 
 function attribute(value: string): string {
@@ -44,9 +74,9 @@ export function hostedContentSecurityPolicy(connectOrigins: readonly string[]): 
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self'",
-    "img-src 'self' data:",
+    `img-src ${["'self'", "data:", ...origins].join(" ")}`,
     "font-src 'self'",
-    "media-src 'self'",
+    `media-src ${["'self'", ...origins].join(" ")}`,
     `connect-src ${["'self'", ...origins].join(" ")}`,
     "form-action 'self'",
     "base-uri 'self'",
@@ -82,7 +112,10 @@ export function hostedVercelJson(connectOrigins: readonly string[]): string {
   )}\n`;
 }
 
-export function injectBadge(html: string, options: Omit<HostedBundleOptions, "connectOrigins">) {
+export function injectBadge(
+  html: string,
+  options: Pick<HostedBundleOptions, "reportUrl" | "homeUrl">,
+) {
   const link = `<link rel="stylesheet" href="/${HOSTED_BADGE_PATH}">`;
   const badge = `<div class="__dlg-badge" role="note"><a href="${attribute(options.homeUrl)}" target="_blank" rel="noopener">Made with Delegate</a><span>·</span><a href="${attribute(options.reportUrl)}" target="_blank" rel="noopener nofollow">Report</a></div>`;
   const head = /<\/head\s*>/i.exec(html);
@@ -170,7 +203,10 @@ export function hostedBundle(
     if (!kept.some((file) => file.path === "robots.txt"))
       sources.push({ path: "robots.txt", bytes: encoder.encode(hostedRobots(options.siteUrl)) });
   }
-  return deployBundle("static", sources);
+  return deployBundle(
+    "static",
+    options.beaconUrl === null ? sources : withBeacon(sources, options.beaconUrl, "hosted"),
+  );
 }
 
 export type ReserveName = (name: string) => Promise<boolean>;
@@ -249,17 +285,22 @@ function outcome(
   };
 }
 
+export async function clearHostedEnv(client: VercelClient, projectId: string): Promise<number> {
+  const envs = await client.listEnv(projectId);
+  await inBatches(envs, UPLOAD_CONCURRENCY, (env) => client.removeEnv(projectId, env.id));
+  return envs.length;
+}
+
 export async function deployHostedApp(
   client: VercelClient,
   input: {
     project: { id: string; name: string };
     bundle: DeployBundle;
-    env: Readonly<Record<string, string>>;
     meta: Record<string, string>;
   },
   waits: HostedWaits,
 ): Promise<HostedDeployOutcome> {
-  await client.upsertEnv(input.project.id, input.env);
+  await clearHostedEnv(client, input.project.id);
   await inBatches(input.bundle.files, UPLOAD_CONCURRENCY, (file) =>
     client.uploadFile(file.bytes, file.sha1),
   );

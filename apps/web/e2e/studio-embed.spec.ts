@@ -64,6 +64,7 @@ function deps(state: Origin) {
         Promise.resolve(
           live()?.embedId === id ? (FILES.find((entry) => entry.path === path) ?? null) : null,
         ),
+      countEmbedView: () => Promise.resolve(false),
     }),
     kit: () => ({
       compiler: createFakeCompiler(),

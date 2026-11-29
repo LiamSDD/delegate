@@ -1,12 +1,17 @@
 import {
   APP_SERVICE_LIMITS,
+  AppSignupModeSchema,
   createAppServicesStore,
   createDbProjectDataStore,
+  runProjectQuery,
   type ProjectDataStore,
 } from "@delegate/db/studio-data";
 import {
   CsvUploadSchema,
   DATA_ENV,
+  DataQueryRequestSchema,
+  DataKeyAccessSchema,
+  DataKeyTablesSchema,
   DataColumnSchema,
   DataTableNameSchema,
   parseDataQuery,
@@ -25,23 +30,29 @@ import type { ApiDeps } from "../../api";
 import type { AppDatabase } from "../../db";
 import { boxFromEnvironment } from "../../webhooks/runtime";
 import type { SecretBox } from "../../secrets";
-import { isFormulaLike, parseCsv } from "../csv";
+import { parseCsv } from "../csv";
 import { guardStudio, requestOrigin, studioSession } from "../http";
 import { studioQuotas } from "../store";
-import { appRefusal, fileResponse, readUpload } from "./app-api";
-import { emitDataChange } from "./events";
+import { appRefusal, fileResponse, readUpload, uploadLimit } from "./app-api";
+import { emitDataChange, keepAfterResponse, type KeepAlive } from "./events";
+import { projectExport, rowsToCsv } from "./export";
 import { dataError, NO_STORE, readBody, refusalResponse } from "./http";
 import { newDataKey } from "./keys";
-import { dataApiUrl, sealSecrets } from "./secrets";
+import { dataApiUrl, sealSecrets, secretContext } from "./secrets";
 
 type Env = Record<string, string | undefined>;
 
 export interface OwnerDataParts {
   box: () => SecretBox | null;
   quotas: (app: AppDatabase) => QuotaStore;
+  keepAlive: KeepAlive;
 }
 
-export const OWNER_DATA_PARTS: OwnerDataParts = { box: boxFromEnvironment, quotas: studioQuotas };
+export const OWNER_DATA_PARTS: OwnerDataParts = {
+  box: boxFromEnvironment,
+  quotas: studioQuotas,
+  keepAlive: keepAfterResponse,
+};
 
 const MAX_JSON_BYTES = 262_144;
 
@@ -55,14 +66,27 @@ const UpdateTableSchema = z
   .strictObject({
     name: DataTableNameSchema.optional(),
     publicRead: z.boolean().optional(),
+    publicInsert: z.boolean().optional(),
     ownedRows: z.boolean().optional(),
   })
   .refine(
     (value) =>
-      value.name !== undefined || value.publicRead !== undefined || value.ownedRows !== undefined,
-    { error: "Change the name, the public setting or row ownership" },
+      value.name !== undefined ||
+      value.publicRead !== undefined ||
+      value.publicInsert !== undefined ||
+      value.ownedRows !== undefined,
+    { error: "Change the name, a public setting or row ownership" },
   );
 const UserChangeSchema = z.strictObject({ disabled: z.boolean() });
+const SignupsSchema = z.strictObject({ signups: AppSignupModeSchema });
+const InviteSchema = z.strictObject({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254)
+    .pipe(z.email({ error: "Enter a valid email address" })),
+});
 const BucketSchema = z.strictObject({
   name: z.string().regex(/^[a-z][a-z0-9_-]{0,47}$/, {
     error: "Use lowercase letters, digits, _ and -, starting with a letter (48 at most)",
@@ -80,6 +104,8 @@ const ImportSchema = CsvUploadSchema;
 const CreateKeySchema = z.strictObject({
   name: z.string().trim().min(1).max(60),
   saveForBuilds: z.boolean().default(true),
+  access: DataKeyAccessSchema.default("read_write"),
+  tables: DataKeyTablesSchema.nullable().default(null),
 });
 
 function snakeName(label: string): string {
@@ -118,28 +144,30 @@ function coerceCell(column: DataColumn, cell: string | number | boolean | null):
   }
 }
 
-function csvCell(value: DataValue | undefined): string {
-  if (value === null || value === undefined) return "";
-  const text = typeof value === "object" ? JSON.stringify(value) : String(value);
-  const safe = typeof value === "string" && isFormulaLike(text) ? `'${text}` : text;
-  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
-export function rowsToCsv(columns: readonly DataColumn[], rows: readonly DataRow[]): string {
-  const names = ["id", ...columns.map((column) => column.name), "created_at", "updated_at"];
-  return (
-    [names.join(","), ...rows.map((row) => names.map((name) => csvCell(row[name])).join(","))].join(
-      "\r\n",
-    ) + "\r\n"
-  );
-}
-
 const CSV_TYPES: Readonly<Record<string, DataColumn["type"]>> = {
   text: "text",
   number: "number",
   boolean: "boolean",
   date: "datetime",
 };
+
+async function buildsKeyPrefix(
+  store: ProjectDataStore,
+  box: SecretBox | null,
+  projectId: string,
+): Promise<string | null> {
+  if (box === null) return null;
+  const sealed = (await store.sealedSecrets(projectId)).find(
+    (secret) => secret.name === DATA_ENV.key,
+  );
+  if (sealed === undefined) return null;
+  try {
+    const value = box.open(sealed.ciphertext, secretContext(projectId, DATA_ENV.key));
+    return /^dpd_[A-Za-z0-9_-]{8}(?=_)/.exec(value)?.[0] ?? null;
+  } catch {
+    return null;
+  }
+}
 
 async function exportAll(store: ProjectDataStore, projectId: string, table: string) {
   const rows: DataRow[] = [];
@@ -186,6 +214,9 @@ export async function serveProjectData(
     });
   const store = createDbProjectDataStore(auth.app.db, { userId: auth.session.userId });
   const json = (body: unknown, status = 200) => Response.json(body, { status, headers });
+  const changed = (tableName: string, op: "insert" | "update" | "delete", row: DataRow) => {
+    parts.keepAlive(emitDataChange(projectId, tableName, op, row));
+  };
   const [first, second, third] = path;
 
   if (first === undefined) {
@@ -201,6 +232,8 @@ export async function serveProjectData(
         usage,
         tables,
         keys,
+        expiresAt: await store.expiresAt(projectId),
+        buildsKeyPrefix: await buildsKeyPrefix(store, parts.box(), projectId),
         dataUrl: dataApiUrl(requestOrigin(request), projectId),
         encryption: parts.box() !== null,
         limits: PROJECT_DATA_LIMITS,
@@ -227,15 +260,87 @@ export async function serveProjectData(
     return dataError(405, "method_not_allowed", "Use GET or POST.", { headers });
   }
 
+  if (first === "_query" && second === undefined && method === "POST") {
+    const body = await readBody(request, DataQueryRequestSchema, 16_384, headers);
+    if (!body.ok) return body.response;
+    const rule = STUDIO_QUOTAS["data.query.minute"];
+    const allowance = await parts.quotas(auth.app).take({
+      scope: "data.query.minute",
+      subject: auth.session.userId,
+      limit: rule.limit,
+      windowSeconds: rule.windowSeconds,
+    });
+    if (!allowance.allowed)
+      return dataError(429, "rate_limited", "Busy right now; run the query again in a minute.", {
+        headers: { ...headers, "Retry-After": "60" },
+      });
+    const outcome = await runProjectQuery(
+      auth.app.db,
+      { userId: auth.session.userId },
+      projectId,
+      body.value.sql,
+    );
+    if (outcome.ok) return json(outcome.result);
+    if (outcome.reason === "not_found")
+      return dataError(404, "not_found", outcome.message, { headers });
+    if (outcome.reason === "invalid")
+      return dataError(400, "invalid_request", outcome.message, { headers });
+    return dataError(
+      422,
+      outcome.reason === "timeout" ? "query_timeout" : "query_failed",
+      outcome.message,
+      { headers },
+    );
+  }
+
+  if (first === "_export" && second === undefined && method === "GET") {
+    const ref = await store.project(projectId);
+    if (ref === null) return dataError(404, "not_found", "There is no such project.", { headers });
+    const rule = STUDIO_QUOTAS["export.workspace.hour"];
+    const allowance = await parts.quotas(auth.app).take({
+      scope: "export.workspace.hour",
+      subject: ref.workspaceId,
+      limit: rule.limit,
+      windowSeconds: rule.windowSeconds,
+    });
+    if (!allowance.allowed)
+      return dataError(429, "rate_limited", "Busy right now; try the download again later.", {
+        headers: { ...headers, "Retry-After": "600" },
+      });
+    const services = createAppServicesStore(auth.app.db, { userId: auth.session.userId });
+    const day = new Date().toISOString().slice(0, 10);
+    return new Response(
+      projectExport(store, services, projectId, {
+        users: isStudioEnabled(env, "appUsers"),
+        files: isStudioEnabled(env, "appStorage"),
+      }),
+      {
+        status: 200,
+        headers: {
+          ...headers,
+          "Content-Type": "application/zip",
+          "Content-Disposition": `attachment; filename="project-data-${day}.zip"`,
+          "X-Content-Type-Options": "nosniff",
+        },
+      },
+    );
+  }
+
   if (first === "_keys") {
     if (method === "POST" && second === undefined) {
       const body = await readBody(request, CreateKeySchema, 4_096, headers);
       if (!body.ok) return body.response;
+      const existing = new Set(((await store.listTables(projectId)) ?? []).map((t) => t.name));
+      const unknown = (body.value.tables ?? []).filter((name) => !existing.has(name));
+      if (unknown.length > 0)
+        return dataError(400, "invalid", `There is no table ${unknown.join(", ")}.`, { headers });
       const fresh = newDataKey();
       const created = await store.createKey(projectId, {
         name: body.value.name,
         prefix: fresh.prefix,
         keyHash: fresh.keyHash,
+        access: body.value.access,
+        tables: body.value.tables,
       });
       if (!created.ok) return refusalResponse(created, headers);
       const box = parts.box();
@@ -251,8 +356,16 @@ export async function serveProjectData(
       return json({ key: created.value, secret: fresh.key, dataUrl, savedForBuilds }, 201);
     }
     if (method === "DELETE" && second !== undefined) {
+      const target = (await store.listKeys(projectId))?.find((entry) => entry.id === second);
+      const saved = await buildsKeyPrefix(store, parts.box(), projectId);
       const revoked = await store.revokeKey(projectId, second);
-      return revoked.ok ? json({ revoked: second }) : refusalResponse(revoked, headers);
+      if (!revoked.ok) return refusalResponse(revoked, headers);
+      let removedFromBuilds = false;
+      if (saved !== null && saved === target?.prefix) {
+        const removed = await store.deleteSecrets(projectId, [DATA_ENV.key]);
+        removedFromBuilds = removed.ok && removed.value.includes(DATA_ENV.key);
+      }
+      return json({ revoked: second, removedFromBuilds });
     }
     return dataError(
       405,
@@ -277,8 +390,44 @@ export async function serveProjectData(
           resetAvailable:
             resend?.envNames.includes("RESEND_API_KEY") === true &&
             resend.envNames.includes("RESEND_FROM"),
-          limits: { users: APP_SERVICE_LIMITS.users },
+          signups: await services.signupMode(projectId),
+          invites: await services.listInvites(projectId),
+          expiresAt: await store.expiresAt(projectId),
+          limits: { users: APP_SERVICE_LIMITS.users, invites: APP_SERVICE_LIMITS.invites },
         });
+      }
+      if (method === "PATCH" && second === undefined) {
+        const body = await readBody(request, SignupsSchema, 1_024, headers);
+        if (!body.ok) return body.response;
+        const ensured = await store.ensure(projectId);
+        if (!ensured.ok) return refusalResponse(ensured, headers);
+        const changed = await services.setSignupMode(ensured.value, body.value.signups);
+        return changed.ok ? json({ signups: changed.value }) : appRefusal(changed, headers);
+      }
+      if (second === "_invites") {
+        if (method === "POST" && third === undefined) {
+          const body = await readBody(request, InviteSchema, 1_024, headers);
+          if (!body.ok) return body.response;
+          const ensured = await store.ensure(projectId);
+          if (!ensured.ok) return refusalResponse(ensured, headers);
+          const invited = await services.invite(ensured.value, body.value.email);
+          return invited.ok ? json({ invite: invited.value }, 201) : appRefusal(invited, headers);
+        }
+        const email = InviteSchema.shape.email.safeParse(third ?? "");
+        if (method === "DELETE" && email.success) {
+          const removed = await services.removeInvite(projectId, email.data);
+          return removed.ok ? json({ deleted: removed.value }) : appRefusal(removed, headers);
+        }
+        return dataError(404, "not_found", "There is no such invite.", { headers });
+      }
+      if (
+        second !== undefined &&
+        third === "signout" &&
+        method === "POST" &&
+        z.uuid().safeParse(second).success
+      ) {
+        const ended = await services.endAllSessions(projectId, second);
+        return ended.ok ? json({ ended: ended.value }) : appRefusal(ended, headers);
       }
       if (second !== undefined && z.uuid().safeParse(second).success) {
         if (method === "PATCH") {
@@ -300,7 +449,8 @@ export async function serveProjectData(
       if (method === "GET")
         return json({
           buckets: await services.listBuckets(projectId),
-          usage: await services.usage(projectId),
+          usage: { ...(await services.usage(projectId)), fileLimit: uploadLimit(env) },
+          expiresAt: await store.expiresAt(projectId),
           publicBase: `${dataApiUrl(requestOrigin(request), projectId)}/storage`,
         });
       if (method === "POST") {
@@ -335,7 +485,7 @@ export async function serveProjectData(
       return listed.ok ? json({ files: listed.value }) : appRefusal(listed, headers);
     }
     if (fileId === undefined && method === "POST") {
-      const upload = await readUpload(request, APP_SERVICE_LIMITS.fileBytes);
+      const upload = await readUpload(request, uploadLimit(env));
       if (!upload.ok)
         return dataError(
           upload.status,
@@ -376,6 +526,7 @@ export async function serveProjectData(
       const updated = await store.updateTable(projectId, table, {
         ...(body.value.name === undefined ? {} : { name: body.value.name }),
         ...(body.value.publicRead === undefined ? {} : { publicRead: body.value.publicRead }),
+        ...(body.value.publicInsert === undefined ? {} : { publicInsert: body.value.publicInsert }),
         ...(body.value.ownedRows === undefined ? {} : { ownedRows: body.value.ownedRows }),
       });
       return updated.ok ? json({ table: updated.value }) : refusalResponse(updated, headers);
@@ -446,7 +597,7 @@ export async function serveProjectData(
       if (!body.ok) return body.response;
       const inserted = await store.insertRows(projectId, table, [body.value.row]);
       if (!inserted.ok) return refusalResponse(inserted, headers);
-      for (const row of inserted.value.rows) emitDataChange(projectId, table, "insert", row);
+      for (const row of inserted.value.rows) changed(table, "insert", row);
       return json({ row: inserted.value.rows[0] }, 201);
     }
     if (third === undefined)
@@ -456,13 +607,13 @@ export async function serveProjectData(
       if (!body.ok) return body.response;
       const updated = await store.updateRow(projectId, table, third, body.value.row);
       if (!updated.ok) return refusalResponse(updated, headers);
-      emitDataChange(projectId, table, "update", updated.value.row);
+      changed(table, "update", updated.value.row);
       return json({ row: updated.value.row });
     }
     if (method === "DELETE") {
       const deleted = await store.deleteRow(projectId, table, third);
       if (!deleted.ok) return refusalResponse(deleted, headers);
-      emitDataChange(projectId, table, "delete", deleted.value.row);
+      changed(table, "delete", deleted.value.row);
       return json({ row: deleted.value.row });
     }
     return dataError(405, "method_not_allowed", "Use PATCH or DELETE.", { headers });
@@ -510,7 +661,7 @@ export async function serveProjectData(
     });
     const inserted = await store.insertRows(projectId, table, rows);
     if (!inserted.ok) return refusalResponse(inserted, headers);
-    for (const row of inserted.value.rows) emitDataChange(projectId, table, "insert", row);
+    for (const row of inserted.value.rows) changed(table, "insert", row);
     return json(
       {
         imported: inserted.value.rows.length,
