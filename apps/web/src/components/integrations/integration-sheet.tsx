@@ -10,6 +10,7 @@ import {
   type ExportDownload,
   exportDownloads,
   type Integration,
+  integrationSteps,
   integrationValues,
   METHOD_LABELS,
   missingFeatures,
@@ -70,6 +71,7 @@ export function IntegrationSheet({
   const note = unconfirmedNote(integration);
   const missing = missingFeatures(integration, enabled);
   const values = integrationValues(integration, ctx);
+  const steps = integrationSteps(integration, enabled);
   const files = missing.length === 0 ? exportDownloads(integration, ctx) : [];
   return (
     <article
@@ -94,7 +96,7 @@ export function IntegrationSheet({
           </p>
         )}
         <ol className="flex min-w-0 flex-col gap-3">
-          {integration.steps.map((step, index) => (
+          {steps.map((step, index) => (
             <li key={step} className="flex min-w-0 gap-3 text-sm text-text-muted">
               <span
                 aria-hidden="true"
@@ -150,6 +152,14 @@ export function IntegrationSheet({
             Create an API token
           </Link>{" "}
           ·{" "}
+          {integration.guide === undefined ? null : (
+            <>
+              <Link href={integration.guide.href} className="link">
+                {integration.guide.label}
+              </Link>{" "}
+              ·{" "}
+            </>
+          )}
           <a href={integration.docUrl} target="_blank" rel="noreferrer" className="link">
             {integration.name} docs
           </a>

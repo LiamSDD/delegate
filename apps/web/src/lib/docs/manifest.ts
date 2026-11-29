@@ -66,6 +66,14 @@ export const DOC_MANIFEST: readonly ManifestEntry[] = [
     summary: "Give an agent tasks, chain agents in workflows, and how schedules really fire.",
   },
   {
+    source: "docs/integrations/gohighlevel.md",
+    slug: ["guides", "gohighlevel"],
+    section: "guides",
+    label: "Connect GoHighLevel",
+    summary:
+      "Call Delegate from a HighLevel AI Agent, pause a workflow on an agent, or react to runs.",
+  },
+  {
     source: "docs/guides/connect-mcp-servers.md",
     slug: ["guides", "mcp-servers"],
     section: "guides",

@@ -29,11 +29,18 @@ export const METHOD_HEADINGS: Record<IntegrationMethod, string> = {
   webhook: "Webhooks and HTTP steps",
 };
 
+export interface FeatureStep {
+  requires: InteropFeature;
+  text: string;
+}
+
 export interface Integration {
   id: string;
   name: string;
   method: IntegrationMethod;
   steps: readonly string[];
+  featureSteps?: readonly FeatureStep[];
+  guide?: { href: string; label: string };
   artifact?: ExporterId;
   mcpClient?: McpClientId;
   requires?: readonly InteropFeature[];
@@ -188,8 +195,14 @@ export const INTEGRATIONS: readonly Integration[] = [
       "In a HighLevel AI Agent, open Tools, MCP and add a server.",
       MCP_STEP,
       "Choose Bearer authentication with <DELEGATE_TOKEN>.",
-      "For a workflow step that waits for a saved agent's reply, use the custom workflow action in docs/integrations/gohighlevel.md.",
     ],
+    featureSteps: [
+      {
+        requires: "gohighlevel",
+        text: "For a workflow step that waits for a saved agent's reply, create a HighLevel Marketplace app with Delegate's custom workflow action; the guide has the action's fields.",
+      },
+    ],
+    guide: { href: "/docs/guides/gohighlevel", label: "Delegate's GoHighLevel guide" },
     confirmed: true,
     docUrl: "https://marketplace.gohighlevel.com/docs/marketplace-modules/CustomActions",
   },
@@ -444,6 +457,15 @@ export function unconfirmedNote(integration: Integration): string | null {
   return integration.confirmed
     ? null
     : `Not yet confirmed: uses ${METHOD_LABELS[integration.method]}, check their docs`;
+}
+
+export function integrationSteps(integration: Integration, enabled: EnabledFeatures): string[] {
+  return [
+    ...integration.steps,
+    ...(integration.featureSteps ?? []).flatMap((step) =>
+      enabled[step.requires] === true ? [step.text] : [],
+    ),
+  ];
 }
 
 export function missingFeatures(
