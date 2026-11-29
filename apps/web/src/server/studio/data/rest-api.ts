@@ -181,7 +181,8 @@ export async function serveDataApi(
       headers,
     });
   const changed = (op: "insert" | "update" | "delete", row: DataRow) => {
-    deps.keepAlive?.(emitDataChange(projectId, table.data, op, row));
+    const dispatched = emitDataChange(projectId, table.data, op, row);
+    deps.keepAlive?.(dispatched);
   };
 
   if (caller.kind === "public") {

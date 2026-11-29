@@ -43,6 +43,7 @@ export const DataOverviewSchema = z.object({
   usage: DataUsageSchema,
   tables: z.array(DataTableViewSchema),
   keys: z.array(DataKeyViewSchema),
+  buildsKeyPrefix: z.string().nullable(),
   dataUrl: z.string(),
   encryption: z.boolean(),
   limits: z.object({
@@ -81,7 +82,8 @@ const KeyCreatedSchema = z.object({
 });
 export type KeyCreated = z.infer<typeof KeyCreatedSchema>;
 
-const RevokedReplySchema = z.object({ revoked: z.string() });
+const RevokedReplySchema = z.object({ revoked: z.string(), removedFromBuilds: z.boolean() });
+export type RevokedReply = z.infer<typeof RevokedReplySchema>;
 
 export const IntegrationFieldViewSchema = z.object({
   env: z.string(),
@@ -361,7 +363,7 @@ export interface DataClient {
     projectId: string,
     input: { name: string; saveForBuilds: boolean },
   ): Promise<DataResult<KeyCreated>>;
-  revokeKey(projectId: string, keyId: string): Promise<DataResult<{ revoked: string }>>;
+  revokeKey(projectId: string, keyId: string): Promise<DataResult<RevokedReply>>;
   integrations(projectId: string): Promise<DataResult<IntegrationsOverview>>;
   connect(
     projectId: string,

@@ -32,7 +32,7 @@ import { appRefusal, fileResponse, readUpload, uploadLimit } from "./app-api";
 import { emitDataChange, keepAfterResponse, type KeepAlive } from "./events";
 import { dataError, NO_STORE, readBody, refusalResponse } from "./http";
 import { newDataKey } from "./keys";
-import { dataApiUrl, sealSecrets } from "./secrets";
+import { dataApiUrl, sealSecrets, secretContext } from "./secrets";
 
 type Env = Record<string, string | undefined>;
 
@@ -146,6 +146,24 @@ const CSV_TYPES: Readonly<Record<string, DataColumn["type"]>> = {
   date: "datetime",
 };
 
+async function buildsKeyPrefix(
+  store: ProjectDataStore,
+  box: SecretBox | null,
+  projectId: string,
+): Promise<string | null> {
+  if (box === null) return null;
+  const sealed = (await store.sealedSecrets(projectId)).find(
+    (secret) => secret.name === DATA_ENV.key,
+  );
+  if (sealed === undefined) return null;
+  try {
+    const value = box.open(sealed.ciphertext, secretContext(projectId, DATA_ENV.key));
+    return /^dpd_[A-Za-z0-9_-]{8}(?=_)/.exec(value)?.[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function exportAll(store: ProjectDataStore, projectId: string, table: string) {
   const rows: DataRow[] = [];
   for (let offset = 0; offset < PROJECT_DATA_LIMITS.rows; offset += PROJECT_DATA_LIMITS.pageMax) {
@@ -209,6 +227,7 @@ export async function serveProjectData(
         usage,
         tables,
         keys,
+        buildsKeyPrefix: await buildsKeyPrefix(store, parts.box(), projectId),
         dataUrl: dataApiUrl(requestOrigin(request), projectId),
         encryption: parts.box() !== null,
         limits: PROJECT_DATA_LIMITS,
@@ -259,8 +278,16 @@ export async function serveProjectData(
       return json({ key: created.value, secret: fresh.key, dataUrl, savedForBuilds }, 201);
     }
     if (method === "DELETE" && second !== undefined) {
+      const target = (await store.listKeys(projectId))?.find((entry) => entry.id === second);
+      const saved = await buildsKeyPrefix(store, parts.box(), projectId);
       const revoked = await store.revokeKey(projectId, second);
-      return revoked.ok ? json({ revoked: second }) : refusalResponse(revoked, headers);
+      if (!revoked.ok) return refusalResponse(revoked, headers);
+      let removedFromBuilds = false;
+      if (saved !== null && saved === target?.prefix) {
+        const removed = await store.deleteSecrets(projectId, [DATA_ENV.key]);
+        removedFromBuilds = removed.ok && removed.value.includes(DATA_ENV.key);
+      }
+      return json({ revoked: second, removedFromBuilds });
     }
     return dataError(
       405,

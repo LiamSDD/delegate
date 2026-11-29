@@ -63,6 +63,8 @@ export const DATABASE_COPY = {
     "Your app reads and writes these tables over HTTPS, sending a project key as a Bearer token.",
   keyOnce: "Delegate keeps only a hash of this key, so this is the only time it is shown.",
   saveForBuilds: "Also save as DELEGATE_DATA_KEY for builds and deploys",
+  noBuildsKey:
+    "Builds and deploys from Delegate get no data key now. Create a key with “Also save as DELEGATE_DATA_KEY” on, or set DELEGATE_DATA_KEY in your deployment yourself.",
   encryptionOff:
     "Saving for builds needs DELEGATE_ENCRYPTION_KEY, which is not set on this deployment. The key is still shown here once.",
 } as const;
@@ -2272,11 +2274,13 @@ function KeyRow({
   dataKey,
   now,
   busy,
+  usedByBuilds,
   onRevoke,
 }: {
   dataKey: DataKeyView;
   now: number;
   busy: boolean;
+  usedByBuilds: boolean;
   onRevoke: (keyId: string) => void;
 }) {
   const revoked = dataKey.revokedAt !== null;
@@ -2300,6 +2304,7 @@ function KeyRow({
           ) : (
             <span className="badge badge-success">live</span>
           )}
+          {usedByBuilds && !revoked ? <span className="badge">used by builds</span> : null}
         </div>
         <p className="text-xs text-text-subtle">
           Created {shortDate(dataKey.createdAt)} ·{" "}
@@ -2313,7 +2318,11 @@ function KeyRow({
         <span className="ml-auto max-w-full">
           <ConfirmAction
             label="Revoke"
-            prompt="Revoke this key? Apps using it lose access at once."
+            prompt={
+              usedByBuilds
+                ? "Revoke this key? Apps using it lose access at once, and builds and deploys stop receiving it."
+                : "Revoke this key? Apps using it lose access at once."
+            }
             confirmLabel="Revoke key"
             busy={busy}
             onConfirm={() => {
@@ -2344,6 +2353,7 @@ function DataApiSection({
   const [created, setCreated] = useState<KeyCreated | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ title: string; error: DataClientError } | null>(null);
+  const [buildsCleared, setBuildsCleared] = useState(false);
   const live = overview.keys.filter((key) => key.revokedAt === null).length;
   const full = live >= overview.limits.keys;
   const saving = saveForBuilds && overview.encryption;
@@ -2375,6 +2385,7 @@ function DataApiSection({
         setError({ title: "The key was not revoked", error: result.error });
         return;
       }
+      setBuildsCleared(result.data.removedFromBuilds);
       onChanged();
     });
   };
@@ -2402,10 +2413,22 @@ function DataApiSection({
       ) : (
         <ul aria-label="Data API keys" className={cn(listBox, "card stagger")}>
           {overview.keys.map((key) => (
-            <KeyRow key={key.id} dataKey={key} now={now} busy={busy} onRevoke={revoke} />
+            <KeyRow
+              key={key.id}
+              dataKey={key}
+              now={now}
+              busy={busy}
+              usedByBuilds={key.prefix === overview.buildsKeyPrefix}
+              onRevoke={revoke}
+            />
           ))}
         </ul>
       )}
+      {buildsCleared || (live > 0 && overview.buildsKeyPrefix === null && overview.encryption) ? (
+        <p role="status" className="text-xs text-text-muted text-pretty">
+          {DATABASE_COPY.noBuildsKey}
+        </p>
+      ) : null}
       {created === null ? null : (
         <div className="flex min-w-0 animate-fade-in flex-col gap-2.5 rounded-lg border border-warning/30 bg-warning-soft p-3 @sm:p-4">
           <p role="status" className="flex items-center gap-2 text-sm font-medium text-text">
