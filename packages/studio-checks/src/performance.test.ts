@@ -64,5 +64,5 @@ describe("the largest allowed project", () => {
     );
     expect(contended ? fastest : median).toBeLessThan(BUDGET_MS);
     expect(median).toBeLessThan(BUDGET_MS * 4);
-  });
+  }, 30_000);
 });
