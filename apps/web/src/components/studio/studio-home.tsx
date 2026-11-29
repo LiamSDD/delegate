@@ -12,7 +12,7 @@ import {
 import { ArrowUp, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { ModelPicker } from "@/components/model-picker/model-picker";
 import { EmptyState } from "@/components/ui/page";
@@ -21,7 +21,14 @@ import { createStudioClient } from "@/lib/studio/api-client";
 import { ATTACHMENT_UI_COPY } from "@/lib/studio/attachments";
 import { archetypeLabel, expiryLabel, relativeTime } from "@/lib/studio/labels";
 import { errorNotice, WORKBENCH_COPY, type Notice } from "@/lib/studio/notices";
+import {
+  codeAllowance,
+  projectEntries,
+  type ProjectEntry,
+  type ProjectListState,
+} from "@/lib/studio/project-list-store";
 import { listState } from "@/lib/studio/workbench-model";
+import { CODE_TEMPLATE_LABELS, codeStatus } from "@/lib/studio-code/labels";
 import { STUDIO_SETTINGS } from "@/flags";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +42,7 @@ import {
   useFileDrop,
 } from "./attachments";
 import { CsvButton, CsvPreviewCard, useCsvPick } from "./csv-preview";
+import { useProjectList } from "./use-project-list";
 import { badgeClass, StudioNotice } from "./notice";
 import {
   ChatTurns,
@@ -75,13 +83,10 @@ export const STUDIO_EXAMPLES: readonly string[] = [
   "A booking page with a request form for a clinic",
 ];
 
-type Loaded =
-  { kind: "loading" } | { kind: "error"; notice: Notice } | { kind: "ready"; list: ProjectList };
-
 export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean }) {
   const client = useMemo(() => createStudioClient(), []);
   const router = useRouter();
-  const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
+  const { state: listed } = useProjectList();
   const [brief, setBrief] = useState("");
   const hydrated = useHydrated();
   const [draftRestored, setDraftRestored] = useState(false);
@@ -109,23 +114,7 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
   const shortcut = usePromptModeShortcut(mode, setMode);
   const menu = useSkillMenu(brief, setBrief, inputRef, skills);
 
-  const fetchList = useCallback(
-    () =>
-      client.listProjects().then((result) => {
-        setLoaded(
-          result.ok
-            ? { kind: "ready", list: result.data }
-            : { kind: "error", notice: errorNotice(result.error, "list") },
-        );
-      }),
-    [client],
-  );
-
-  useEffect(() => {
-    void fetchList();
-  }, [fetchList]);
-
-  const state = loaded.kind === "ready" ? listState(loaded.list) : null;
+  const state = listed.kind === "ready" ? listState(listed.list) : null;
   const blocked = state?.create.kind === "at_limit" || state?.create.kind === "storage_full";
   const drop = useFileDrop(files.add, blocked);
   const trimmed = brief.trim();
@@ -379,39 +368,14 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
 }
 
 export function ProjectsBrowser() {
-  const client = useMemo(() => createStudioClient(), []);
-  const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
+  const { state, refresh } = useProjectList({ live: true });
   const now = useNow(true, 30_000);
-  const fetchList = useCallback(
-    () =>
-      client.listProjects().then((result) => {
-        setLoaded(
-          result.ok
-            ? { kind: "ready", list: result.data }
-            : { kind: "error", notice: errorNotice(result.error, "list") },
-        );
-      }),
-    [client],
-  );
-  useEffect(() => {
-    void fetchList();
-    const refresh = () => {
-      if (document.visibilityState === "visible") void fetchList();
-    };
-    const timer = window.setInterval(refresh, 15_000);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [fetchList]);
   return (
     <ProjectListSection
-      loaded={loaded}
+      loaded={state}
       now={now}
       onRetry={() => {
-        setLoaded({ kind: "loading" });
-        void fetchList();
+        void refresh();
       }}
     />
   );
@@ -422,10 +386,13 @@ function ProjectListSection({
   now,
   onRetry,
 }: {
-  loaded: Loaded;
+  loaded: ProjectListState;
   now: number;
   onRetry: () => void;
 }) {
+  const notice = loaded.kind === "error" ? errorNotice(loaded.error, "list") : null;
+  const entries = loaded.kind === "ready" ? projectEntries(loaded.list) : [];
+  const code = loaded.kind === "ready" ? codeAllowance(loaded.list) : null;
   return (
     <section
       aria-labelledby="studio-projects"
@@ -437,8 +404,15 @@ function ProjectListSection({
           Your projects
         </h2>
         {loaded.kind === "ready" ? (
-          <span className="text-xs text-text-subtle tabular">
-            {loaded.list.allowance.projects.used} of {loaded.list.allowance.projects.limit}
+          <span className="flex flex-wrap gap-x-3 text-xs text-text-subtle tabular">
+            <span>
+              Sites {loaded.list.allowance.projects.used} of {loaded.list.allowance.projects.limit}
+            </span>
+            {code === null ? null : (
+              <span>
+                Code projects {code.used} of {code.limit}
+              </span>
+            )}
           </span>
         ) : null}
       </div>
@@ -455,22 +429,22 @@ function ProjectListSection({
             </li>
           ))}
         </ul>
-      ) : loaded.kind === "error" ? (
+      ) : notice !== null ? (
         <StudioNotice
           role="alert"
-          tone={loaded.notice.tone}
-          title={loaded.notice.title}
+          tone={notice.tone}
+          title={notice.title}
           action={
-            loaded.notice.retryable ? (
+            notice.retryable ? (
               <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
                 Try again
               </button>
             ) : undefined
           }
         >
-          {loaded.notice.body}
+          {notice.body}
         </StudioNotice>
-      ) : loaded.list.projects.length === 0 ? (
+      ) : entries.length === 0 ? (
         <EmptyState
           title="No projects yet."
           description="Describe one on the home page: the first version appears in seconds."
@@ -482,14 +456,13 @@ function ProjectListSection({
         />
       ) : (
         <ul className="auto-grid [--auto-grid-min:15rem]">
-          {loaded.list.projects.map((project) => (
-            <ProjectCard
-              key={project.id}
-              project={project}
-              card={loaded.list.cards?.[project.id]}
-              now={now}
-            />
-          ))}
+          {entries.map((entry) =>
+            entry.tier === "kit" ? (
+              <ProjectCard key={entry.id} project={entry.project} card={entry.card} now={now} />
+            ) : (
+              <CodeProjectCard key={entry.id} project={entry.project} now={now} />
+            ),
+          )}
         </ul>
       )}
       {loaded.kind === "ready" && loaded.list.allowance.tier !== "member" ? (
@@ -572,6 +545,69 @@ function ProjectCard({
               </span>
             </span>
           )}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function CodeProjectCard({
+  project,
+  now,
+}: {
+  project: Extract<ProjectEntry, { tier: "code" }>["project"];
+  now: number;
+}) {
+  const expiry = expiryLabel(project.expiresAt, now);
+  const status = codeStatus(project.head);
+  const fallback = initialsOf(project.name);
+  return (
+    <li className="min-w-0">
+      <Link
+        href={studioPath(project.id)}
+        className="card card-interactive flex h-full min-w-0 flex-col overflow-hidden"
+      >
+        <ProjectPreview
+          card={{ previewPath: project.previewPath, brand: null }}
+          versionKey={project.headVersionId}
+          name={project.name}
+          fallback={fallback}
+          building={project.activeRunId !== null}
+        />
+        <span className="flex min-w-0 flex-1 flex-col gap-2 p-3.5">
+          <span className="flex min-w-0 items-center gap-2.5">
+            <ProjectIcon brand={null} fallback={fallback} className="size-8 text-xs" />
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="title-card truncate">{project.name}</span>
+              <span className="truncate text-xs text-text-subtle">
+                Code · {CODE_TEMPLATE_LABELS[project.templateId]}
+              </span>
+            </span>
+          </span>
+          <span className="flex min-w-0 flex-wrap gap-x-1.5 text-xs text-text-muted tabular">
+            <span>
+              {project.versions} {project.versions === 1 ? "version" : "versions"}
+            </span>
+            <span aria-hidden="true" className="text-text-subtle">
+              ·
+            </span>
+            <span className="min-w-0 truncate">Changed {relativeTime(project.updatedAt, now)}</span>
+          </span>
+          <span className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5 pt-1">
+            <span className={cn(badgeClass(status.tone), "max-w-full truncate")}>
+              {status.label}
+            </span>
+            {expiry === null ? null : (
+              <span
+                className={cn(
+                  badgeClass(expiry.urgent ? "warning" : "neutral"),
+                  "max-w-full truncate",
+                )}
+              >
+                {expiry.text}
+              </span>
+            )}
+          </span>
         </span>
       </Link>
     </li>

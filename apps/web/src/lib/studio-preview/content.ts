@@ -123,9 +123,10 @@ const ASSET_MEDIA: Readonly<Record<string, string>> = {
   style: "text/css; charset=utf-8",
 };
 
-type RequestCheck = { ok: true; kind: ContentKind; path: string } | { ok: false; refusal: Refusal };
+export type RequestCheck =
+  { ok: true; kind: ContentKind; path: string } | { ok: false; refusal: Refusal };
 
-function checkRequest(request: ContentRequest): RequestCheck {
+export function checkRequest(request: ContentRequest): RequestCheck {
   const path = contentPath(request.segments);
   const decision = decideContentRequest({
     method: request.method,

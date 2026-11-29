@@ -1,6 +1,7 @@
 import {
   CodeFileEntrySchema,
   CodeProjectSchema,
+  CodeProjectSummarySchema,
   CodeVersionSchema,
   SandboxReservationRefusalSchema,
   SandboxTierSchema,
@@ -8,6 +9,7 @@ import {
   type CodeFile,
   type CodeProject,
   type CodeProjectStore,
+  type CodeProjectSummary,
   type CodeStoreRefusal,
   type CodeStoreResult,
   type CodeVersion,
@@ -153,6 +155,51 @@ function version(row: z.infer<typeof VersionRow>): { version: CodeVersion; files
 
 const PROJECT_COLUMNS = sql`id, workspace_id, name, template_id, head_version_id, active_run_id, expires_at, created_at`;
 
+const count = z.union([z.number(), z.string(), z.bigint()]).transform((value) => Number(value));
+
+const SummaryRow = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  template_id: z.string(),
+  head_version_id: z.uuid().nullable(),
+  active_run_id: z.uuid().nullable(),
+  versions: count,
+  head_number: z.number().int().nullable(),
+  head_status: z.string().nullable(),
+  head_stubs: count.nullable(),
+  head_built: z.boolean().nullable(),
+  created_at: iso,
+  updated_at: iso,
+  expires_at: isoOrNull,
+});
+
+function summary(row: z.infer<typeof SummaryRow>): CodeProjectSummary {
+  return CodeProjectSummarySchema.parse({
+    id: row.id,
+    name: row.name,
+    templateId: row.template_id,
+    headVersionId: row.head_version_id,
+    activeRunId: row.active_run_id,
+    versions: row.versions,
+    head:
+      row.head_number === null || row.head_status === null
+        ? null
+        : {
+            number: row.head_number,
+            status: row.head_status,
+            stubs: row.head_stubs ?? 0,
+            built: row.head_built === true,
+          },
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    expiresAt: row.expires_at,
+  });
+}
+
+const VersionEntryRow = VersionRow.omit({ sources: true }).extend({
+  entries: z.array(CodeFileEntrySchema),
+});
+
 export function createDbCodeProjectStore(db: Database, tenant: CodeTenant): CodeProjectStore {
   const as = <T>(fn: (tx: TenantTx) => Promise<T>) => withTenant(db, tenant.userId, fn);
   const guarded = async <T>(fn: (tx: TenantTx) => Promise<T>): Promise<CodeStoreResult<T>> => {
@@ -190,6 +237,66 @@ export function createDbCodeProjectStore(db: Database, tenant: CodeTenant): Code
     async getProject(projectId) {
       const row = await as((tx) => one(tx, projectId));
       return row === undefined ? null : project(row);
+    },
+    async listProjects(limit) {
+      const bounded = Math.min(20, Math.max(1, Math.floor(limit)));
+      const found = await as((tx) =>
+        rows(
+          SummaryRow,
+          tx,
+          sql`select p.id, p.name, p.template_id, p.head_version_id, p.active_run_id,
+                     p.created_at, p.updated_at, p.expires_at,
+                     (select count(*) from studio_code_versions v where v.project_id = p.id) as versions,
+                     h.number as head_number, h.status as head_status,
+                     (h.build_hash is not null and exists (
+                       select 1 from studio_code_builds b
+                        where b.project_id = p.id and b.version_id = h.id)) as head_built,
+                     (select count(*) from jsonb_array_elements(h.sources) e
+                       where e ->> 'source' = 'default') as head_stubs
+                from studio_code_projects p
+                left join studio_code_versions h on h.id = p.head_version_id and h.project_id = p.id
+               where p.workspace_id = ${tenant.workspaceId} and p.status = 'active'
+                 and (p.expires_at is null or p.expires_at > now())
+               order by p.updated_at desc, p.id
+               limit ${bounded}`,
+        ),
+      );
+      return found.map(summary);
+    },
+    async listVersions(projectId) {
+      if (!z.uuid().safeParse(projectId).success) return [];
+      const found = await as((tx) =>
+        rows(
+          VersionEntryRow,
+          tx,
+          sql`select v.id, v.project_id, v.number, v.parent_version_id, v.run_id, v.template_id,
+                     v.template_version, v.source_hash, v.status, v.build_hash, v.created_at,
+                     coalesce((select jsonb_agg(jsonb_build_object(
+                         'path', e ->> 'path', 'sha256', e ->> 'sha256',
+                         'bytes', (e ->> 'bytes')::integer, 'source', e ->> 'source')
+                       order by e ->> 'path')
+                       from jsonb_array_elements(v.sources) e), '[]'::jsonb) as entries
+                from studio_code_versions v
+               where v.project_id = ${projectId}
+               order by v.number`,
+        ),
+      );
+      return found.map((row) =>
+        CodeVersionSchema.parse({
+          id: row.id,
+          projectId: row.project_id,
+          number: row.number,
+          parentVersionId: row.parent_version_id,
+          templateId: row.template_id,
+          templateVersion: row.template_version,
+          sourceHash: row.source_hash,
+          files: row.entries,
+          status: row.status,
+          buildHash: row.build_hash,
+          runId: row.run_id,
+          createdAt: row.created_at,
+        }),
+      );
     },
     async claimRun(projectId, runId) {
       return as(async (tx): Promise<CodeStoreResult<CodeProject>> => {

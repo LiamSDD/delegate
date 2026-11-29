@@ -268,7 +268,7 @@ export function MobileBar(props: ShellNavProps) {
             <X strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
-        <ShellNav {...props} pathname={pathname} onNavigate={close} />
+        {open ? <ShellNav {...props} pathname={pathname} onNavigate={close} /> : null}
       </dialog>
     </header>
   );

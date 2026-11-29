@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { createDbCodeProjectStore } from "@delegate/db/studio-code";
 import { yieldMarkerDraft } from "@delegate/runtime";
 import { runMission, resumeMission } from "@delegate/runtime/server";
 import {
@@ -763,6 +764,47 @@ describe("changes", () => {
 });
 
 describe("reads", () => {
+  it("lists kit and code projects in one response without reading each head version", async () => {
+    const owner = await guest();
+    const counted = { headVersion: 0, listProjects: 0 };
+    const deps = apiDeps(recordingRunner().runner, (parts) => ({
+      ...parts,
+      store: {
+        ...parts.store,
+        headVersion: (projectId) => {
+          counted.headVersion += 1;
+          return parts.store.headVersion(projectId);
+        },
+        listProjects: (limit) => {
+          counted.listProjects += 1;
+          return parts.store.listProjects(limit);
+        },
+      },
+    }));
+    const started = await created(owner, deps);
+    const codeId = randomUUID();
+    const code = await createDbCodeProjectStore(app.db, owner.session).createProject({
+      id: codeId,
+      name: "Booking app",
+      templateId: "next-fullstack",
+    });
+    expect(code.ok).toBe(true);
+    counted.headVersion = 0;
+    counted.listProjects = 0;
+    const list = ProjectListSchema.parse(
+      await (await handleListProjects(call("/api/studio/projects", owner), deps, STUDIO_ON)).json(),
+    );
+    expect(list.projects.map((project) => project.id)).toEqual([started.projectId]);
+    expect(list.cards?.[started.projectId]?.brand?.initials).toBeTruthy();
+    expect(list.cards?.[started.projectId]?.previewPath).toMatch(/^\/api\/studio\/preview\//);
+    expect(list.allowance.projects.used).toBe(1);
+    expect(list.code).toMatchObject({ used: 1, limit: 1 });
+    expect(list.code?.projects).toMatchObject([
+      { id: codeId, name: "Booking app", templateId: "next-fullstack", head: null, versions: 0 },
+    ]);
+    expect(counted).toEqual({ headVersion: 0, listProjects: 0 });
+  });
+
   it("resumes a yielded run when the project is read, without counting a worker-lost resume", async () => {
     const owner = await guest();
     const recorder = recordingRunner("yielded");

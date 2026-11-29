@@ -115,6 +115,7 @@ function dbStudio(session: GuestSession): StudioStore {
     createProject: unused,
     getProject: unused,
     listProjects: unused,
+    listProjectCards: unused,
     archiveProject: unused,
     claimRun: unused,
     releaseRun: unused,

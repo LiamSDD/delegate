@@ -431,6 +431,27 @@ export const CodeProjectSchema = z.strictObject({
 });
 export type CodeProject = z.infer<typeof CodeProjectSchema>;
 
+export const CodeProjectSummarySchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string().min(1).max(80),
+  templateId: CodeTemplateIdSchema,
+  headVersionId: z.uuid().nullable(),
+  activeRunId: z.uuid().nullable(),
+  versions: z.number().int().nonnegative(),
+  head: z
+    .strictObject({
+      number: z.number().int().nonnegative(),
+      status: CodeVersionStatusSchema,
+      stubs: z.number().int().nonnegative(),
+      built: z.boolean(),
+    })
+    .nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+  expiresAt: z.iso.datetime({ offset: true }).nullable(),
+});
+export type CodeProjectSummary = z.infer<typeof CodeProjectSummarySchema>;
+
 export const CodeCreateInputSchema = z.strictObject({
   mode: z.literal("create"),
   projectId: z.uuid(),

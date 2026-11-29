@@ -172,6 +172,37 @@ export function createMemoryCodeStore(options: MemoryCodeStoreOptions = {}): Mem
     getProject(projectId) {
       return Promise.resolve(projects.get(projectId) ?? null);
     },
+    listProjects(limit) {
+      return Promise.resolve(
+        [...projects.values()].slice(0, limit).map((project) => {
+          const chain = versions.get(project.id) ?? [];
+          const head = chain.find((entry) => entry.version.id === project.headVersionId);
+          return {
+            id: project.id,
+            name: project.name,
+            templateId: project.templateId,
+            headVersionId: project.headVersionId,
+            activeRunId: project.activeRunId,
+            versions: chain.length,
+            head:
+              head === undefined
+                ? null
+                : {
+                    number: head.version.number,
+                    status: head.version.status,
+                    stubs: head.version.files.filter((file) => file.source === "default").length,
+                    built: builds.has(`${project.id}/${head.version.id}`),
+                  },
+            createdAt: project.createdAt,
+            updatedAt: head?.version.createdAt ?? project.createdAt,
+            expiresAt: project.expiresAt,
+          };
+        }),
+      );
+    },
+    listVersions(projectId) {
+      return Promise.resolve((versions.get(projectId) ?? []).map((entry) => entry.version));
+    },
     claimRun(projectId, runId) {
       const project = projects.get(projectId);
       if (project === undefined) return Promise.resolve(refuse("not_found"));

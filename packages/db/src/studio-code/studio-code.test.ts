@@ -157,6 +157,57 @@ describe("0016 studio code tables", () => {
     expect((await inApp(() => store(a).getProject(id)))?.templateId).toBe("vite-react");
   });
 
+  it("lists active code projects with their head status and stubs, and version entries without contents", async () => {
+    const member = await connected();
+    const first = await project(member);
+    const second = await project(member);
+    await commit(member, first, app(1), { status: "scaffold" });
+    const runId = await newRun(member);
+    const head = await inApp(() => store(member).getProject(second));
+    const stubbed = await inApp(() =>
+      store(member).commitVersion({
+        id: crypto.randomUUID(),
+        projectId: second,
+        parentVersionId: head?.headVersionId ?? null,
+        runId,
+        templateId: "vite-react",
+        templateVersion: "1.0.0",
+        files: [
+          {
+            ...codeFile("src/App.tsx", "export function App() {\n  return null;\n}\n"),
+            source: "default",
+          },
+          { ...codeFile("src/list.ts", "export const items = [];\n"), source: "model" },
+        ],
+        status: "partial",
+        buildHash: null,
+      }),
+    );
+    expect(stubbed.ok).toBe(true);
+    const listed = await inApp(() => store(member).listProjects(20));
+    expect(listed.map((entry) => entry.id).sort()).toEqual([first, second].sort());
+    const summary = listed.find((entry) => entry.id === second);
+    expect(summary).toMatchObject({
+      templateId: "vite-react",
+      versions: 1,
+      head: { number: 0, status: "partial", stubs: 1, built: false },
+    });
+    expect(listed.find((entry) => entry.id === first)?.head).toMatchObject({
+      status: "scaffold",
+      stubs: 0,
+    });
+    const stranger = await guest();
+    expect(await inApp(() => store(stranger).listProjects(20))).toEqual([]);
+    const versions = await inApp(() => store(member).listVersions(second));
+    expect(versions).toHaveLength(1);
+    expect(versions[0]?.files.map((file) => [file.path, file.source])).toEqual([
+      ["src/App.tsx", "default"],
+      ["src/list.ts", "model"],
+    ]);
+    expect(JSON.stringify(versions)).not.toContain("return null");
+    expect(await inApp(() => store(member).listVersions("not-a-uuid"))).toEqual([]);
+  });
+
   it("allows one code project for a guest and three for a connected workspace", async () => {
     const visitor = await guest();
     await project(visitor);
