@@ -13,6 +13,7 @@ import {
 import { Check, ChevronRight, Copy, ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 
+import { StudioNotice } from "@/components/studio/notice";
 import { EmptyState } from "@/components/ui/page";
 import { hostingClient, isActiveDeploy, type HostingResult } from "@/lib/studio/hosting-client";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,9 @@ export const DEPLOY_PANEL_COPY = {
   copy: "Copy",
   copied: "Copied",
   advanced: "Advanced: deploy to your own Vercel",
+  dataEnvTitle: "No data key for this deploy",
+  dataEnvMissing:
+    "This project has tables, app users or files, but DELEGATE_DATA_KEY and DELEGATE_DATA_URL are not saved for deploys. The deployed app stops with “DELEGATE_DATA_URL and DELEGATE_DATA_KEY are not set” instead of keeping data. Open Database, create a data key with “Also save as DELEGATE_DATA_KEY” on, then deploy.",
 } as const;
 
 const STATUS_BADGE: Record<string, string> = {
@@ -832,6 +836,16 @@ export function DeployPanel({
               }
             >
               <p className="field-hint text-pretty">{HOSTING_COPY.autoDeploy}</p>
+              {state.dataEnvMissing ? (
+                <StudioNotice
+                  role="status"
+                  tone="warning"
+                  compact
+                  title={DEPLOY_PANEL_COPY.dataEnvTitle}
+                >
+                  {DEPLOY_PANEL_COPY.dataEnvMissing}
+                </StudioNotice>
+              ) : null}
               {head === null ? (
                 <p className="text-sm text-text-muted">{DEPLOY_PANEL_COPY.noHead}</p>
               ) : !head.approved ? (

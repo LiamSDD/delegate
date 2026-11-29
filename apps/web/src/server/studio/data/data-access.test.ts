@@ -1,9 +1,14 @@
 import { randomBytes } from "node:crypto";
 
+import { previewEnvValue } from "@delegate/studio";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { type AppDatabase, createPgliteAppDatabase } from "../../db";
 import { createSecretBox } from "../../secrets";
+import {
+  dataClient,
+  MISSING_DATA_ENV,
+} from "../../../../../../templates/studio/next-fullstack/lib/delegate-data";
 import { STUDIO_ON } from "../testing";
 import { uploadLimit } from "./app-api";
 import { dataHarness } from "./data-testing";
@@ -117,5 +122,20 @@ describe("revoking the key saved for builds", () => {
     expect(await (await harness.ownerCall(who, "GET", [])).json()).toMatchObject({
       buildsKeyPrefix: null,
     });
+  });
+});
+
+describe("generated app data client", () => {
+  it("refuses to keep production data in memory when the data key is missing", () => {
+    expect(() => dataClient({ NODE_ENV: "production" })).toThrow(MISSING_DATA_ENV);
+    expect(() =>
+      dataClient({ NODE_ENV: "production", DELEGATE_DATA_URL: "https://x.example/api/data/v1/p" }),
+    ).toThrow(MISSING_DATA_ENV);
+    const preview = dataClient({
+      NODE_ENV: "production",
+      DELEGATE_DATA_URL: previewEnvValue("DELEGATE_DATA_URL", "1"),
+      DELEGATE_DATA_KEY: previewEnvValue("DELEGATE_DATA_KEY", "1"),
+    });
+    expect(preview).toBe(dataClient({ NODE_ENV: "development" }));
   });
 });

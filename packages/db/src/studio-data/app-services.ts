@@ -377,6 +377,18 @@ export function createAppServicesStore(db: Database, actor: { userId: string }) 
       return row === undefined ? null : userView(row);
     },
 
+    async counts(projectId: string): Promise<{ users: number; buckets: number }> {
+      const [row] = await as((tx) =>
+        rows(
+          z.object({ users: count, buckets: count }),
+          tx,
+          sql`select (select count(*) from studio_app_users where project_id = ${projectId}) as users,
+                     (select count(*) from studio_app_buckets where project_id = ${projectId}) as buckets`,
+        ),
+      );
+      return { users: row?.users ?? 0, buckets: row?.buckets ?? 0 };
+    },
+
     async listUsers(projectId: string): Promise<AppUserView[]> {
       const found = await as((tx) =>
         rows(

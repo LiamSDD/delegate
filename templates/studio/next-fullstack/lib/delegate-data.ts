@@ -240,12 +240,20 @@ export function createMemoryDataClient(now: () => Date = () => new Date()): Data
 
 let fallback: DataClient | null = null;
 
-export function dataClient(): DataClient {
-  const url = process.env.DELEGATE_DATA_URL;
-  const key = process.env.DELEGATE_DATA_KEY;
+export const MISSING_DATA_ENV =
+  "DELEGATE_DATA_URL and DELEGATE_DATA_KEY are not set, so this app cannot reach its database. In Delegate, open Database, create a data key with “Also save as DELEGATE_DATA_KEY” on, then deploy again.";
+
+export function dataClient(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): DataClient {
+  const url = env.DELEGATE_DATA_URL;
+  const key = env.DELEGATE_DATA_KEY;
   const usable = (value: string | undefined): value is string =>
     value !== undefined && value.trim() !== "" && !value.startsWith(PREVIEW_PREFIX);
+  const preview = (value: string | undefined) => value?.startsWith(PREVIEW_PREFIX) === true;
   if (usable(url) && usable(key)) return createDataClient({ url, key });
+  if (env.NODE_ENV === "production" && !preview(url) && !preview(key))
+    throw new Error(MISSING_DATA_ENV);
   fallback ??= createMemoryDataClient();
   return fallback;
 }
