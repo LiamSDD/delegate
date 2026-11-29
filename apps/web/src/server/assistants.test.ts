@@ -1,9 +1,17 @@
-import { createMemoryKnowledgeStore, type RunMissionOptions } from "@delegate/runtime/server";
+import { artifacts, withTenant } from "@delegate/db";
+import {
+  createMemoryAssistantStore,
+  createMemoryKnowledgeStore,
+  type RunMissionOptions,
+} from "@delegate/runtime/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { workspaceKnowledge } from "./assistants";
+import { ASSISTANT_KIND, AssistantArtifactSchema } from "@/lib/m3-contract";
+
+import { workspaceAssistants, workspaceKnowledge } from "./assistants";
 import { type ChatDeps, handleAssistantChat } from "./chat";
 import { type AppDatabase, createPgliteAppDatabase } from "./db";
+import { createRunRecord } from "./runs";
 import { createRuntimeRunner, loadRepoPrompts } from "./runtime-runner";
 import { createRateLimiter, resolveGuest } from "./session";
 
@@ -124,5 +132,107 @@ describe("assistant knowledge across server instances", () => {
       await response.text();
     }
     expect(asked).toEqual([scope, scope]);
+  });
+
+  it("keeps a website assistant after a restart or on another instance", async () => {
+    const { session } = await resolveGuest(app, undefined, "s".repeat(32));
+    const scope = { userId: session.userId, workspaceId: session.workspaceId };
+    const assistantId = "1c7a52d0-7b0e-4a3b-9d1e-5f2c8a4b6e01";
+    const { runId } = await createRunRecord(app, session, {
+      missionId: "build-agent",
+      input: { url: "https://docs.acme.test/" },
+      execution: "live",
+    });
+    const config = {
+      id: assistantId,
+      name: "Acme Help",
+      url: "https://docs.acme.test/",
+      collection: `build-agent:${assistantId}`,
+      goal: "Answer questions about Acme",
+      systemPrompt: "rules",
+      persona: "You help.",
+      scope: { covers: ["docs"], excludes: [] },
+      refusalPolicy: "Contact us.",
+      starterQuestions: ["How do I start?"],
+      corpusStats: {
+        pages: 1,
+        chunks: 1,
+        flaggedChunks: 0,
+        embeddedChunks: 0,
+        tokens: 6,
+        bytes: 900,
+        skippedPages: 0,
+      },
+      retrieval: { mode: "hybrid", rerank: false },
+      modelChain: { answer: [], rerank: [] },
+      prompts: { "assistant.answer": 1 },
+      status: "ready",
+    };
+    await withTenant(app.db, session.userId, (tx) =>
+      tx.insert(artifacts).values({
+        runId,
+        workspaceId: session.workspaceId,
+        kind: ASSISTANT_KIND,
+        title: "Acme Help",
+        content: config,
+      }),
+    );
+
+    const restarted = workspaceAssistants(
+      () => Promise.resolve(app),
+      scope,
+      createMemoryAssistantStore(),
+    );
+    expect((await restarted.get(assistantId))?.collection).toBe(`build-agent:${assistantId}`);
+
+    const freshCache = createMemoryAssistantStore();
+    const other = workspaceAssistants(() => Promise.resolve(app), scope, freshCache);
+    await other.save({
+      id: assistantId,
+      runId,
+      name: "Acme Help v2",
+      collection: `build-agent:${assistantId}`,
+      config: AssistantArtifactSchema.parse(config),
+    });
+    const third = workspaceAssistants(
+      () => Promise.resolve(app),
+      scope,
+      createMemoryAssistantStore(),
+    );
+    expect((await third.get(assistantId))?.name).toBe("Acme Help v2");
+    expect(freshCache.records.has(assistantId)).toBe(true);
+
+    const stranger = await resolveGuest(app, undefined, "s".repeat(32));
+    const theirs = workspaceAssistants(
+      () => Promise.resolve(app),
+      { userId: stranger.session.userId, workspaceId: stranger.session.workspaceId },
+      createMemoryAssistantStore(),
+    );
+    expect(await theirs.get(assistantId)).toBeNull();
+  });
+
+  it("gives missions the workspace assistant store when one is configured", async () => {
+    const calls: RunMissionOptions[] = [];
+    const assistants = createMemoryAssistantStore();
+    const runner = createRuntimeRunner({
+      env: { NODE_ENV: "production" },
+      loadPrompts: loadRepoPrompts,
+      assistants: () => assistants,
+      runMission: (options) => {
+        calls.push(options);
+        return Promise.resolve({ status: "completed" });
+      },
+    });
+    await runner({
+      runId: "run-2",
+      missionId: "custom-agent",
+      input: {},
+      emit: () => Promise.resolve(),
+      signal: new AbortController().signal,
+      awaitPlanApproval: () => Promise.resolve({ decision: "approved" }),
+      planApprover: { type: "guest", id: "g-1" },
+      scope: { workspaceId: "w-1", userId: "u-1" },
+    });
+    expect(calls[0]?.assistants).toBe(assistants);
   });
 });

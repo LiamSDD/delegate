@@ -22,7 +22,12 @@ import type { ApiDeps } from "./api";
 import type { ConnectionsDeps } from "./connections-api";
 import { defaultOpenEndpoint, loadMissionConnections } from "./connectors";
 import { connectedInstallations, githubAppConfig } from "./github-connect";
-import { assistantStores, mirroredKnowledge, workspaceKnowledge } from "./assistants";
+import {
+  assistantStores,
+  mirroredKnowledge,
+  workspaceAssistants,
+  workspaceKnowledge,
+} from "./assistants";
 import { getAppDatabase } from "./db";
 import { createHealthSnapshotLoader } from "./health/snapshot";
 import { createScheduler } from "./invocation";
@@ -58,6 +63,7 @@ export function selectRunner(env: Record<string, string | undefined>): {
       playbooks: dbPlaybooks,
       knowledge: (scope) =>
         mirroredKnowledge(workspaceKnowledge(getAppDatabase, scope), assistantStores().knowledge),
+      assistants: (scope) => workspaceAssistants(getAppDatabase, scope),
       byok: (scope, assigned) =>
         getAppDatabase().then((app) =>
           loadRunCredentials(
