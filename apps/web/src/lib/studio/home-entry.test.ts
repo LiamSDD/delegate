@@ -74,6 +74,7 @@ describe("the shipped flags", () => {
       publicLinks: true,
       embeds: true,
       ownSandbox: true,
+      hosting: true,
     });
   });
 
