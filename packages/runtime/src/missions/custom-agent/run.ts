@@ -38,6 +38,7 @@ import { citedIndexes } from "../build-agent/answer";
 import { type AgentAssistantLink } from "../build-agent/run";
 import { type AssistantStore } from "../build-agent/schema";
 import { MISSIONS } from "../index";
+import { groundReply } from "./grounding";
 import { agentPolicySpec, type CustomAgentInput } from "./input";
 import { CUSTOM_AGENT_LIMITS, CUSTOM_AGENT_STEP_ID, customAgentPlan } from "./plan";
 import { AGENT_REPLY_KIND, AgentReplySchema, type AgentReply } from "./schema";
@@ -616,9 +617,38 @@ export async function runCustomAgentTurn(
     return fail(failure);
   }
 
+  const spec = input.spec;
+  const grounded = groundReply({
+    reply: text,
+    passages: knowledge.chunks,
+    evidence: [
+      input.message,
+      ...remembered.map((fact) => fact.text),
+      ...result.messages.flatMap((message) => (message.role === "tool" ? [message.content] : [])),
+      ...spec.knowledge.flatMap((source) => (source.kind === "text" ? [source.body] : [])),
+      spec.instructions,
+      spec.description,
+      spec.identityPrompt ?? "",
+      spec.knowledgePrompt ?? "",
+      ...(spec.workField === undefined
+        ? []
+        : [spec.workField.domain, spec.workField.scope, ...spec.workField.responsibilities]),
+    ],
+    strict: knowledge.chunks.length > 0 || spec.knowledge.length > 0,
+  });
+  if (grounded.removed.length > 0 || grounded.remapped > 0)
+    await emit({
+      runId,
+      type: "agent.message",
+      stepId: CUSTOM_AGENT_STEP_ID,
+      agentId: "grounding-guard",
+      payload: {
+        text: `Left out ${String(grounded.removed.length)} unsupported sentence(s) and corrected ${String(grounded.remapped)} citation(s) before replying.`,
+      },
+    });
   const reply = AgentReplySchema.parse({
-    text: text.slice(0, 20_000),
-    citations: citationsOf(text, knowledge.chunks),
+    text: grounded.text.slice(0, 20_000),
+    citations: citationsOf(grounded.text, knowledge.chunks),
     toolCalls: toolCallsOf(result.messages).slice(0, 32),
     ...(input.spec.workField === undefined
       ? {}
@@ -638,10 +668,12 @@ export async function runCustomAgentTurn(
       content: reply,
     },
   });
-  const stored = await rememberTurn(dependencies, text, remembered).catch((error: unknown) => {
-    if (error instanceof Error && error.name === "AbortError") throw error;
-    return -1;
-  });
+  const stored = await rememberTurn(dependencies, reply.text, remembered).catch(
+    (error: unknown) => {
+      if (error instanceof Error && error.name === "AbortError") throw error;
+      return -1;
+    },
+  );
   if (memoryEnabled(input.spec))
     await emit({
       runId,
@@ -659,9 +691,9 @@ export async function runCustomAgentTurn(
     runId,
     type: "step.completed",
     stepId: CUSTOM_AGENT_STEP_ID,
-    payload: { outcome: "succeeded", summary: text.slice(0, 280), artifactIds: [artifactId] },
+    payload: { outcome: "succeeded", summary: reply.text.slice(0, 280), artifactIds: [artifactId] },
   });
-  await emit({ runId, type: "run.completed", payload: { summary: text.slice(0, 280) } });
+  await emit({ runId, type: "run.completed", payload: { summary: reply.text.slice(0, 280) } });
   await ctx.emitter.flush();
   return "completed";
 }
