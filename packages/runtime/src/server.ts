@@ -828,7 +828,9 @@ export {
   type SandboxProvider,
   type VercelSandboxCredentials,
   type VercelSdkLoader,
+  VERCEL_SANDBOX_LIMITS,
 } from "./sandbox";
+export * from "./hosting";
 export {
   LEARNED_ROUTING_FILE,
   checkLearnedRouting,

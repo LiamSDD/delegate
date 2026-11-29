@@ -89,7 +89,7 @@ function settledOnClose(
     resolve: (path) => sandbox.resolve(path),
     readFile: (path, maxBytes) => sandbox.readFile(path, maxBytes),
     writeFile: (path, content) => sandbox.writeFile(path, content),
-    setNetwork: (phase) => sandbox.setNetwork(phase),
+    setNetwork: (phase, allowHosts) => sandbox.setNetwork(phase, allowHosts),
     extend: (ms) => sandbox.extend(ms),
     close,
     ...(previewUrl === undefined ? {} : { previewUrl }),

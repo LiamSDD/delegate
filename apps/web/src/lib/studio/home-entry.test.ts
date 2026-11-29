@@ -58,6 +58,7 @@ const FLAGS_OFF = {
   publicLinks: false,
   embeds: false,
   ownSandbox: false,
+  hosting: false,
 } as const;
 
 describe("the shipped flags", () => {
@@ -73,6 +74,7 @@ describe("the shipped flags", () => {
       publicLinks: true,
       embeds: true,
       ownSandbox: true,
+      hosting: true,
     });
   });
 

@@ -35,7 +35,9 @@ export * from "./paths";
 export { createLocalSandboxProvider, scrubbedEnv } from "./local";
 export {
   NETWORK_POLICIES,
+  VERCEL_SANDBOX_LIMITS,
   createVercelSandboxProvider,
+  servePolicy,
   sanitiseProviderError,
   type VercelSandboxCredentials,
   type VercelSdkLoader,

@@ -26,6 +26,7 @@ import { buildBatchMissionDeps } from "./studio/build-from-api";
 import { studioCodeMissionDeps } from "./studio/code-deps";
 import { studioMissionDeps } from "./studio/deps";
 import { studioEmbedMissionDeps } from "./studio/embed-deps";
+import { defaultProjectEnv, type HostingDeps } from "./studio/hosting";
 import { studioPublicMissionDeps } from "./studio/public-deps";
 import { loadRunCredentials } from "./model-credentials";
 import type { ModelSettingsDeps } from "./model-settings-api";
@@ -121,6 +122,10 @@ export function apiDeps(): ApiDeps {
   };
   deps.buildBatch = (app, ctx) => Promise.resolve(buildBatchMissionDeps(app, ctx, deps));
   return deps;
+}
+
+export function hostingDeps(): HostingDeps {
+  return { api: apiDeps(), env: process.env, projectEnv: defaultProjectEnv() };
 }
 
 export function agentsDeps(): AgentsDeps {
