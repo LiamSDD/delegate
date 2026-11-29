@@ -305,7 +305,6 @@ export function CodeWorkbench({
 
   const workspace = loaded.kind === "ready" ? loaded.workspace : null;
   const head = workspace?.head ?? null;
-  const activeRunId = workspace?.project.activeRunId ?? pending?.runId ?? null;
   const selectedId =
     requested !== null && workspace?.versions.some((version) => version.id === requested) === true
       ? requested
@@ -341,6 +340,8 @@ export function CodeWorkbench({
       ? [...entries, pending]
       : entries;
   }, [workspace?.thread, pending]);
+  const liveRunId = thread.findLast((entry) => !entry.finished)?.runId ?? null;
+  const activeRunId = workspace?.project.activeRunId ?? liveRunId;
 
   useEffect(() => {
     threadEnd.current?.scrollIntoView({ block: "end" });
@@ -691,7 +692,7 @@ export function CodeWorkbench({
         ) : (
           <ol className="flex min-w-0 flex-col gap-7 [content-visibility:auto]">
             {thread.map((entry) =>
-              entry.runId === activeRunId && !entry.finished ? (
+              entry.runId === liveRunId ? (
                 <LiveCodeTurn
                   key={entry.runId}
                   entry={entry}
