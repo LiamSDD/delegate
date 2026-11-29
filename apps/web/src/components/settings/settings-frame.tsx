@@ -50,6 +50,18 @@ export const SETTINGS_PAGES = [
   },
 ] as const;
 
+export const USAGE_SETTINGS_PAGE = {
+  href: "/settings/usage",
+  label: "Usage",
+  summary: "Runs, model calls, tokens, fallbacks and run time, per project and per model.",
+} as const;
+
+export const NOTIFICATIONS_SETTINGS_PAGE = {
+  href: "/settings/notifications",
+  label: "Notifications",
+  summary: "Which finished builds, waiting approvals and failed runs the bell shows, per browser.",
+} as const;
+
 export const MODELS_SETTINGS_PAGE = {
   href: "/settings/models",
   label: "Models",
@@ -86,6 +98,8 @@ export function visibleSettingsPages(
     overview,
     ...(isByokEnabled(env) ? [MODELS_SETTINGS_PAGE] : []),
     ...(isStudioSettingsEnabled(env, "workspaceSettings") ? [WORKSPACE_SETTINGS_PAGE] : []),
+    USAGE_SETTINGS_PAGE,
+    NOTIFICATIONS_SETTINGS_PAGE,
     connections,
     ...(isStudioEnabled(env, "hosting") ? [HOSTING_SETTINGS_PAGE] : []),
     ...integrations,
@@ -97,6 +111,8 @@ export type SettingsHref = (typeof SETTINGS_PAGES)[number]["href"];
 
 export type SettingsNavHref =
   | SettingsHref
+  | (typeof USAGE_SETTINGS_PAGE)["href"]
+  | (typeof NOTIFICATIONS_SETTINGS_PAGE)["href"]
   | (typeof MODELS_SETTINGS_PAGE)["href"]
   | (typeof WORKSPACE_SETTINGS_PAGE)["href"]
   | (typeof INTEGRATIONS_SETTINGS_PAGE)["href"]
@@ -211,7 +227,7 @@ export function SettingsLoading({
   reading,
   sections,
 }: {
-  current: SettingsHref;
+  current: SettingsNavHref;
   title: string;
   summary: string;
   reading: string;

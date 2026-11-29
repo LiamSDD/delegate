@@ -11,6 +11,7 @@ import { visibleSettingsPages } from "@/components/settings/settings-frame";
 import type { PaletteContext } from "@/lib/commands";
 import { ShellMain } from "@/components/app-shell/shell-main";
 import { CommandPaletteProvider } from "@/components/command-palette";
+import { NotificationsProvider } from "@/components/notifications/notifications";
 import { HeadInitScript } from "@/components/head-init-script";
 import { fontVariables } from "@/fonts";
 import { MotionProvider } from "@/components/motion-provider";
@@ -82,13 +83,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         </a>
         <MotionProvider>
           <CommandPaletteProvider context={palette}>
-            <div className="flex min-h-dvh">
-              <AppSidebar {...shell} />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <MobileBar {...shell} />
-                <ShellMain>{children}</ShellMain>
+            <NotificationsProvider>
+              <div className="flex min-h-dvh">
+                <AppSidebar {...shell} />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <MobileBar {...shell} />
+                  <ShellMain>{children}</ShellMain>
+                </div>
               </div>
-            </div>
+            </NotificationsProvider>
           </CommandPaletteProvider>
         </MotionProvider>
       </body>

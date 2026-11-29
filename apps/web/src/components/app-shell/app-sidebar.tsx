@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useCommandPalette } from "@/components/command-palette";
 import { Kbd } from "@/components/kbd";
 import { Monogram } from "@/components/monogram";
+import { NotificationBell } from "@/components/notifications/notifications";
 import { useModifierLabel } from "@/components/platform";
 import { ThemeToggle } from "@/components/theme-toggle";
 import type { NavItem } from "@/lib/nav";
@@ -211,22 +212,25 @@ export function AppSidebar(props: ShellNavProps) {
     >
       <div className="flex items-center justify-between gap-1 px-3 pt-3 collapsed:lg:flex-col collapsed:lg:items-center">
         <Brand />
-        <button
-          type="button"
-          onClick={() => {
-            setCollapsed(!collapsed);
-          }}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-expanded={!collapsed}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="btn btn-ghost btn-sm btn-icon"
-        >
-          {collapsed ? (
-            <PanelLeftOpen strokeWidth={1.75} aria-hidden="true" />
-          ) : (
-            <PanelLeftClose strokeWidth={1.75} aria-hidden="true" />
-          )}
-        </button>
+        <span className="flex items-center gap-0.5 collapsed:lg:flex-col">
+          <NotificationBell />
+          <button
+            type="button"
+            onClick={() => {
+              setCollapsed(!collapsed);
+            }}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="btn btn-ghost btn-sm btn-icon"
+          >
+            {collapsed ? (
+              <PanelLeftOpen strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <PanelLeftClose strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </button>
+        </span>
       </div>
       <ShellNav {...props} pathname={pathname} />
     </aside>
@@ -268,11 +272,12 @@ export function MobileBar(props: ShellNavProps) {
         <Menu strokeWidth={1.75} aria-hidden="true" />
       </button>
       <Brand />
+      <NotificationBell align="end" className="ml-auto" />
       <button
         type="button"
         onClick={openPalette}
         aria-label="Search projects, runs, agents, settings and docs"
-        className="btn btn-ghost btn-icon ml-auto"
+        className="btn btn-ghost btn-icon"
       >
         <Search strokeWidth={1.75} aria-hidden="true" />
       </button>
