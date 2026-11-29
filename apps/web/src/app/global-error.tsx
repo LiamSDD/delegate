@@ -3,14 +3,14 @@
 import "./globals.css";
 
 import { fontVariables } from "@/fonts";
-import { themeInitScript } from "@/lib/theme";
+import { HeadInitScript } from "@/components/head-init-script";
 
 export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
   return (
     <html lang="en" className={fontVariables} suppressHydrationWarning>
       <head>
         <title>Delegate is unavailable</title>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <HeadInitScript variant="theme" />
       </head>
       <body className="flex min-h-dvh items-center bg-bg text-text">
         <main

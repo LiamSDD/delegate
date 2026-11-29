@@ -2,14 +2,18 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { STACKBLITZ_RUN_URL } from "@delegate/studio";
 
-import { themeInitScript } from "./theme";
+import { HEAD_INIT_SCRIPTS } from "./head-scripts";
 
 export const CSP_HEADER = "Content-Security-Policy";
 export const NONCE_REQUEST_HEADER = "x-nonce";
 
-export const THEME_INIT_SCRIPT_HASH = `'sha256-${createHash("sha256")
-  .update(themeInitScript, "utf8")
-  .digest("base64")}'`;
+export function inlineScriptHash(source: string): string {
+  return `'sha256-${createHash("sha256").update(source, "utf8").digest("base64")}'`;
+}
+
+export const INLINE_SCRIPT_HASHES: readonly string[] = [
+  ...new Set(Object.values(HEAD_INIT_SCRIPTS).map(inlineScriptHash)),
+];
 
 const NONCE_PATTERN = /^[A-Za-z0-9+/]+=*$/;
 
@@ -40,7 +44,7 @@ export function buildContentSecurityPolicy({
   handOff = false,
 }: CspOptions): string {
   if (!NONCE_PATTERN.test(nonce)) throw new Error("CSP nonce must be base64");
-  const scriptSrc = ["'self'", `'nonce-${nonce}'`, THEME_INIT_SCRIPT_HASH, "'strict-dynamic'"];
+  const scriptSrc = ["'self'", `'nonce-${nonce}'`, ...INLINE_SCRIPT_HASHES, "'strict-dynamic'"];
   if (isDev) scriptSrc.push("'unsafe-eval'");
   return [
     "default-src 'self'",

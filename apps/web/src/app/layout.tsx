@@ -8,13 +8,12 @@ import type { ReactNode } from "react";
 import { AppSidebar, MobileBar } from "@/components/app-shell/app-sidebar";
 import { ShellMain } from "@/components/app-shell/shell-main";
 import { CommandPaletteProvider } from "@/components/command-palette";
+import { HeadInitScript } from "@/components/head-init-script";
 import { fontVariables } from "@/fonts";
 import { MotionProvider } from "@/components/motion-provider";
 import { EMBED_REQUEST_HEADER } from "@/lib/security-headers";
 import { navItems } from "@/lib/nav";
-import { sidebarInitScript } from "@/lib/sidebar";
 import { APP_VERSION } from "@/lib/site";
-import { themeInitScript } from "@/lib/theme";
 import { isHealthEnabled, isStudioEnabled } from "@/flags";
 
 export const metadata: Metadata = {
@@ -45,7 +44,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     return (
       <html lang="en" className={fontVariables} suppressHydrationWarning>
         <head>
-          <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+          <HeadInitScript variant="theme" />
         </head>
         <body className="h-dvh overflow-hidden bg-surface text-text">{children}</body>
       </html>
@@ -59,7 +58,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en" className={fontVariables} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript + sidebarInitScript }} />
+        <HeadInitScript variant="shell" />
       </head>
       <body className="min-h-dvh bg-canvas text-text">
         <a

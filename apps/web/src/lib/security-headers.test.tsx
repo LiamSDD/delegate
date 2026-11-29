@@ -1,14 +1,15 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { HeadInitScript } from "@/components/head-init-script";
+
 import nextConfig from "../../next.config";
-import {
-  buildContentSecurityPolicy,
-  createNonce,
-  THEME_INIT_SCRIPT_HASH,
-} from "./security-headers";
-import { themeInitScript } from "./theme";
+import { HEAD_INIT_SCRIPTS, type HeadInitVariant } from "./head-scripts";
+import { buildContentSecurityPolicy, createNonce, INLINE_SCRIPT_HASHES } from "./security-headers";
 
 function directives(policy: string): Map<string, string[]> {
   const map = new Map<string, string[]>();
@@ -19,24 +20,57 @@ function directives(policy: string): Map<string, string[]> {
   return map;
 }
 
-describe("THEME_INIT_SCRIPT_HASH", () => {
-  it("is the sha256 of the exact inline theme script", () => {
-    const expected = createHash("sha256").update(themeInitScript, "utf8").digest("base64");
-    expect(THEME_INIT_SCRIPT_HASH).toBe(`'sha256-${expected}'`);
+function renderedScript(variant: HeadInitVariant): string {
+  const html = renderToStaticMarkup(<HeadInitScript variant={variant} />);
+  const match = /^<script>([\s\S]*)<\/script>$/.exec(html);
+  if (match?.[1] === undefined) throw new Error(`unexpected markup: ${html}`);
+  return match[1];
+}
+
+function sha256(source: string): string {
+  return `'sha256-${createHash("sha256").update(source, "utf8").digest("base64")}'`;
+}
+
+describe("inline head scripts", () => {
+  const scriptSrc =
+    directives(buildContentSecurityPolicy({ nonce: "bm9uY2U=", isDev: false })).get("script-src") ??
+    [];
+
+  it.each(Object.keys(HEAD_INIT_SCRIPTS) as HeadInitVariant[])(
+    "the %s script exactly as rendered is allowed by its hash",
+    (variant) => {
+      expect(scriptSrc).toContain(sha256(renderedScript(variant)));
+    },
+  );
+
+  it("the shell script restores both the theme and the collapsed sidebar", () => {
+    const shell = renderedScript("shell");
+    expect(shell).toContain("delegate-theme");
+    expect(shell).toContain("delegate-sidebar");
   });
+
+  it.each(["app/layout.tsx", "app/global-error.tsx"])(
+    "%s renders inline scripts only through HeadInitScript",
+    (file) => {
+      const source = readFileSync(path.join(import.meta.dirname, "..", file), "utf8");
+      expect(source).not.toContain("dangerouslySetInnerHTML");
+      expect(source).toContain("<HeadInitScript");
+    },
+  );
 });
 
 describe("buildContentSecurityPolicy", () => {
   const nonce = "bm9uY2UtdmFsdWU=";
   const policy = directives(buildContentSecurityPolicy({ nonce, isDev: false }));
 
-  it("allows scripts only by nonce and the theme script hash", () => {
+  it("allows scripts only by nonce and the head script hashes", () => {
     expect(policy.get("script-src")).toEqual([
       "'self'",
       `'nonce-${nonce}'`,
-      THEME_INIT_SCRIPT_HASH,
+      ...INLINE_SCRIPT_HASHES,
       "'strict-dynamic'",
     ]);
+    expect(INLINE_SCRIPT_HASHES).toHaveLength(2);
     expect(policy.get("script-src")).not.toContain("'unsafe-inline'");
     expect(policy.get("script-src")).not.toContain("'unsafe-eval'");
   });
