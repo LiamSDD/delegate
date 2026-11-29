@@ -10,12 +10,12 @@ describe("navItems", () => {
     );
   });
 
-  it("adds Studio after Runs when it is on, and nothing else changes", () => {
+  it("puts Studio first and Runs second when it is on, and nothing else changes", () => {
     const items = navItems({ studio: true });
     expect(items.map((item) => item.href)).toEqual([
-      "/runs",
       "/studio",
-      ...NAV_ITEMS.map((item) => item.href).filter((href) => href !== "/runs"),
+      ...NAV_ITEMS.map((item) => item.href),
     ]);
+    expect(items.slice(0, 2).map((item) => item.label)).toEqual(["Studio", "Runs"]);
   });
 });
