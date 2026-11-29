@@ -10,6 +10,7 @@ import {
   type CsvUpload,
   type DataColumnInput,
   type DataFilterOp,
+  type DataKeyAccess,
   type DataRow,
   type DataValue,
   type IntegrationKind,
@@ -326,7 +327,7 @@ export interface DataClient {
   updateTable(
     projectId: string,
     table: string,
-    input: { name?: string; publicRead?: boolean; ownedRows?: boolean },
+    input: { name?: string; publicRead?: boolean; publicInsert?: boolean; ownedRows?: boolean },
   ): Promise<DataResult<z.infer<typeof TableReplySchema>>>;
   deleteTable(projectId: string, table: string): Promise<DataResult<{ deleted: string }>>;
   addColumn(
@@ -361,7 +362,12 @@ export interface DataClient {
   importCsv(projectId: string, table: string, csv: CsvUpload): Promise<DataResult<ImportReply>>;
   createKey(
     projectId: string,
-    input: { name: string; saveForBuilds: boolean },
+    input: {
+      name: string;
+      saveForBuilds: boolean;
+      access: DataKeyAccess;
+      tables: string[] | null;
+    },
   ): Promise<DataResult<KeyCreated>>;
   revokeKey(projectId: string, keyId: string): Promise<DataResult<RevokedReply>>;
   integrations(projectId: string): Promise<DataResult<IntegrationsOverview>>;

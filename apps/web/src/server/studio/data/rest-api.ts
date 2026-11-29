@@ -2,6 +2,7 @@ import {
   createDbProjectDataStore,
   createPublicDataReader,
   projectDataOrigins,
+  resolveAppActor,
   resolveDataKey,
   type AppSession,
   type ResolvedDataKey,
@@ -175,6 +176,18 @@ export async function serveDataApi(
     );
   }
 
+  if (caller.kind === "key" && section === "storage") {
+    if (caller.key.tables !== null)
+      return dataError(
+        403,
+        "forbidden",
+        "This key is limited to some tables, so it cannot reach file storage.",
+        { headers },
+      );
+    if (caller.key.access === "read" && method !== "GET")
+      return dataError(403, "forbidden", "This key is read-only.", { headers });
+  }
+
   if (section === "auth" || section === "storage") {
     const context: AppApiContext = {
       app,
@@ -202,8 +215,46 @@ export async function serveDataApi(
     const dispatched = emitDataChange(projectId, table.data, op, row);
     deps.keepAlive?.(dispatched);
   };
+  const publicInsert = async (): Promise<Response | null> => {
+    if (method !== "POST" || rowId !== undefined) return null;
+    const actor = await resolveAppActor(app.db, projectId);
+    if (actor === null) return null;
+    const store = createDbProjectDataStore(app.db, { userId: actor.actorId });
+    const stored = await store.table(projectId, table.data).catch(() => null);
+    if (stored?.publicInsert !== true) return null;
+    const rule = STUDIO_QUOTAS["data.insert.ip.hour"];
+    const allowance = await quotas.take({
+      scope: "data.insert.ip.hour",
+      subject: `${projectId}:${studioClientAddress(request)}`,
+      limit: rule.limit,
+      windowSeconds: rule.windowSeconds,
+    });
+    if (!allowance.allowed)
+      return dataError(429, "rate_limited", "Busy right now; try again later.", {
+        headers: { ...headers, "Retry-After": "600" },
+      });
+    const body = await readBody(request, PatchSchema, MAX_BODY_BYTES, headers);
+    if (!body.ok) return body.response;
+    const inserted = await store.insertRows(projectId, table.data, [body.value], null);
+    if (!inserted.ok) return refusalResponse(inserted, headers);
+    const row = inserted.value.rows[0];
+    if (row === undefined) return dataError(500, "invalid", "The row was not added.", { headers });
+    changed("insert", row);
+    return json({ row: { id: row.id, created_at: row.created_at } }, 201);
+  };
+
+  if (caller.kind === "key") {
+    if (caller.key.tables !== null && !caller.key.tables.includes(table.data))
+      return dataError(403, "forbidden", `This key does not cover the ${table.data} table.`, {
+        headers,
+      });
+    if (caller.key.access === "read" && method !== "GET")
+      return dataError(403, "forbidden", "This key is read-only.", { headers });
+  }
 
   if (caller.kind === "public") {
+    const added = await publicInsert();
+    if (added !== null) return added;
     if (method !== "GET")
       return dataError(
         401,
@@ -248,6 +299,8 @@ export async function serveDataApi(
   let owner: string | null = null;
   if (caller.kind === "session") {
     if (!stored.ownedRows) {
+      const added = await publicInsert();
+      if (added !== null) return added;
       if (method === "GET" && stored.publicRead) {
         const reader = createPublicDataReader(app.db);
         const visible = await reader.table(projectId, table.data);

@@ -290,3 +290,98 @@ describe("browser calls from the project's own sites", () => {
     expect(pending.headers.get("access-control-allow-origin")).toBeNull();
   });
 });
+
+describe("key scopes and public insert", () => {
+  it("keeps read-only and table-limited keys to what they were made for", async () => {
+    const who = await harness.owner();
+    for (const name of ["orders", "notes"])
+      await harness.ownerCall(who, "POST", [], { name, columns: [{ name: "body", type: "text" }] });
+    const reader = await harness.createKey(who, {
+      name: "reader",
+      saveForBuilds: false,
+      access: "read",
+      tables: ["orders"],
+    });
+    expect((await harness.api([who.projectId, "orders"], { token: reader.secret })).status).toBe(
+      200,
+    );
+    const write = await harness.api([who.projectId, "orders"], {
+      method: "POST",
+      token: reader.secret,
+      body: { body: "x" },
+    });
+    expect(write.status).toBe(403);
+    expect(await write.json()).toMatchObject({ error: { message: "This key is read-only." } });
+    expect((await harness.api([who.projectId, "notes"], { token: reader.secret })).status).toBe(
+      403,
+    );
+    expect(
+      (await harness.api([who.projectId, "storage", "photos"], { token: reader.secret })).status,
+    ).toBe(403);
+    const unknown = await harness.ownerCall(who, "POST", ["_keys"], {
+      name: "bad",
+      tables: ["missing"],
+    });
+    expect(unknown.status).toBe(400);
+    const listed = (await (await harness.ownerCall(who, "GET", [])).json()) as {
+      keys: { name: string; access: string; tables: string[] | null }[];
+    };
+    expect(listed.keys.find((key) => key.name === "reader")).toMatchObject({
+      access: "read",
+      tables: ["orders"],
+    });
+  });
+
+  it("lets anyone add one row to a public-insert table, without reading it back", async () => {
+    const who = await harness.owner();
+    await harness.ownerCall(who, "POST", [], {
+      name: "waitlist",
+      columns: [{ name: "email", type: "text", required: true }],
+    });
+    const closed = await harness.api([who.projectId, "waitlist"], {
+      method: "POST",
+      body: { email: "a@example.com" },
+    });
+    expect(closed.status).toBe(401);
+    expect(
+      (await harness.ownerCall(who, "PATCH", ["waitlist"], { publicInsert: true })).status,
+    ).toBe(200);
+    const added = await harness.api([who.projectId, "waitlist"], {
+      method: "POST",
+      address: "198.51.100.40",
+      body: { email: "a@example.com" },
+    });
+    expect(added.status).toBe(201);
+    const body = z
+      .object({ row: z.object({ id: z.uuid(), created_at: z.string() }).strict() })
+      .parse(await added.json());
+    expect(body.row.id).toBeTruthy();
+    expect((await harness.api([who.projectId, "waitlist"])).status).toBe(401);
+    const batch = await harness.api([who.projectId, "waitlist"], {
+      method: "POST",
+      address: "198.51.100.40",
+      body: [{ email: "b@example.com" }],
+    });
+    expect(batch.status).toBe(400);
+    for (let n = 0; n < 28; n += 1)
+      expect(
+        (
+          await harness.api([who.projectId, "waitlist"], {
+            method: "POST",
+            address: "198.51.100.40",
+            body: { email: `p${String(n)}@example.com` },
+          })
+        ).status,
+      ).toBe(201);
+    const limited = await harness.api([who.projectId, "waitlist"], {
+      method: "POST",
+      address: "198.51.100.40",
+      body: { email: "late@example.com" },
+    });
+    expect(limited.status).toBe(429);
+    const rows = await harness.ownerCall(who, "GET", ["waitlist", "rows"], undefined, {
+      query: "?limit=200",
+    });
+    expect(await rows.json()).toMatchObject({ total: 29 });
+  });
+});

@@ -10,6 +10,7 @@ import {
   type DataColumnInput,
   type DataColumnType,
   type DataFilterOp,
+  type DataKeyAccess,
   type DataKeyView,
   type DataRow,
   type DataTableView,
@@ -64,7 +65,14 @@ export const DATABASE_COPY = {
     "No columns yet. Add one, or import a CSV and its header becomes the columns of this empty table.",
   importIntro: "CSV columns are matched to this table's columns by name; others are skipped.",
   dataApi:
-    "Your app reads and writes these tables over HTTPS, sending a project key as a Bearer token.",
+    "Your app's server reads and writes these tables over HTTPS, sending a project key as a Bearer token. Keep keys on your server and never put one in browser code: anyone who sees a key can use it.",
+  publicInsertLabel: "Public insert",
+  publicInsert:
+    "Anyone can add a row without a key, for example from a sign-up or contact form, up to 30 an hour from one address. They cannot read, change or delete rows.",
+  readOnly: "Read only: lists and reads rows, and cannot add, change or delete them.",
+  readWrite: "Read and write: full access to the tables it covers.",
+  allTables: "All tables and file storage",
+  someTables: "Only the tables chosen below (no file storage)",
   keyOnce: "Delegate keeps only a hash of this key, so this is the only time it is shown.",
   saveForBuilds: "Also save as DELEGATE_DATA_KEY for builds and deploys",
   noBuildsKey:
@@ -950,7 +958,9 @@ function TableDetail({
     });
   };
 
-  const changeSetting = (change: { publicRead: boolean } | { ownedRows: boolean }) => {
+  const changeSetting = (
+    change: { publicRead: boolean } | { publicInsert: boolean } | { ownedRows: boolean },
+  ) => {
     setBusy(true);
     setError(null);
     void client.updateTable(projectId, table.name, change).then((result) => {
@@ -1034,6 +1044,15 @@ function TableDetail({
             onChange={(publicRead) => {
               if (publicRead) setConfirmingPublic(true);
               else changeSetting({ publicRead });
+            }}
+          />
+          <SettingToggle
+            label={DATABASE_COPY.publicInsertLabel}
+            help={DATABASE_COPY.publicInsert}
+            checked={table.publicInsert}
+            disabled={busy}
+            onChange={(publicInsert) => {
+              changeSetting({ publicInsert });
             }}
           />
           <SettingToggle
@@ -2347,7 +2366,14 @@ function KeyRow({
             <span className="badge badge-success">live</span>
           )}
           {usedByBuilds && !revoked ? <span className="badge">used by builds</span> : null}
+          {dataKey.access === "read" ? <span className="badge">read only</span> : null}
         </div>
+        {dataKey.tables === null ? null : (
+          <p className="text-xs text-text-muted">
+            Tables:{" "}
+            <span className="font-mono break-all text-text">{dataKey.tables.join(", ")}</span>
+          </p>
+        )}
         <p className="text-xs text-text-subtle">
           Created {shortDate(dataKey.createdAt)} ·{" "}
           {dataKey.lastUsedAt === null
@@ -2377,6 +2403,16 @@ function KeyRow({
   );
 }
 
+export function serverSample(dataUrl: string, table: string): string {
+  return [
+    `const response = await fetch(\`\${process.env.DELEGATE_DATA_URL}/${table}?limit=20\`, {`,
+    "  headers: { Authorization: `Bearer ${process.env.DELEGATE_DATA_KEY}` },",
+    "});",
+    `// DELEGATE_DATA_URL is ${dataUrl}`,
+    "const { rows } = await response.json();",
+  ].join("\n");
+}
+
 function DataApiSection({
   client,
   projectId,
@@ -2392,6 +2428,9 @@ function DataApiSection({
   const now = useNow(true, 60_000);
   const [name, setName] = useState("");
   const [saveForBuilds, setSaveForBuilds] = useState(true);
+  const [access, setAccess] = useState<DataKeyAccess>("read_write");
+  const [limited, setLimited] = useState(false);
+  const [chosen, setChosen] = useState<readonly string[]>([]);
   const [created, setCreated] = useState<KeyCreated | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ title: string; error: DataClientError } | null>(null);
@@ -2403,19 +2442,31 @@ function DataApiSection({
   const create = () => {
     const trimmed = name.trim();
     if (trimmed === "") return;
+    const tables = limited
+      ? overview.tables.map((t) => t.name).filter((t) => chosen.includes(t))
+      : null;
+    if (tables !== null && tables.length === 0) {
+      setError({
+        title: "The key was not created",
+        error: localError("Choose at least one table, or let the key reach all tables."),
+      });
+      return;
+    }
     setBusy(true);
     setError(null);
     setCreated(null);
-    void client.createKey(projectId, { name: trimmed, saveForBuilds: saving }).then((result) => {
-      setBusy(false);
-      if (!result.ok) {
-        setError({ title: "The key was not created", error: result.error });
-        return;
-      }
-      setName("");
-      setCreated(result.data);
-      onChanged();
-    });
+    void client
+      .createKey(projectId, { name: trimmed, saveForBuilds: saving, access, tables })
+      .then((result) => {
+        setBusy(false);
+        if (!result.ok) {
+          setError({ title: "The key was not created", error: result.error });
+          return;
+        }
+        setName("");
+        setCreated(result.data);
+        onChanged();
+      });
   };
 
   const revoke = (keyId: string) => {
@@ -2443,6 +2494,18 @@ function DataApiSection({
         count={`${String(live)} of ${String(overview.limits.keys)} live keys`}
         description={DATABASE_COPY.dataApi}
       />
+      <details className="group min-w-0">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-text-muted transition-colors hover:text-text [&::-webkit-details-marker]:hidden">
+          <ChevronRight
+            className="size-3.5 shrink-0 transition-transform group-open:rotate-90"
+            aria-hidden="true"
+          />
+          Call it from your server
+        </summary>
+        <pre className={cn(codeBlock, "mt-2 animate-fade-in whitespace-pre")}>
+          {serverSample(overview.dataUrl, overview.tables[0]?.name ?? "orders")}
+        </pre>
+      </details>
       <div className="flex min-w-0 flex-col gap-1.5">
         <span className="field-label">Data URL</span>
         <div className="flex min-w-0 flex-col gap-2 @sm:flex-row @sm:items-start">
@@ -2555,6 +2618,72 @@ function DataApiSection({
               {DATABASE_COPY.encryptionOff}
             </p>
           )}
+          <fieldset className="mt-2 flex min-w-0 flex-col gap-1.5">
+            <legend className="field-label">Access</legend>
+            {(["read_write", "read"] as const).map((option) => (
+              <label
+                key={option}
+                className="flex cursor-pointer items-start gap-2 text-sm text-text"
+              >
+                <input
+                  type="radio"
+                  name={`${id}-access`}
+                  className={checkbox}
+                  checked={access === option}
+                  onChange={() => {
+                    setAccess(option);
+                  }}
+                />
+                {option === "read" ? DATABASE_COPY.readOnly : DATABASE_COPY.readWrite}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="mt-2 flex min-w-0 flex-col gap-1.5">
+            <legend className="field-label">Reach</legend>
+            {([false, true] as const).map((option) => (
+              <label
+                key={String(option)}
+                className="flex cursor-pointer items-start gap-2 text-sm text-text has-disabled:cursor-not-allowed has-disabled:opacity-70"
+              >
+                <input
+                  type="radio"
+                  name={`${id}-reach`}
+                  className={checkbox}
+                  checked={limited === option}
+                  disabled={option && overview.tables.length === 0}
+                  onChange={() => {
+                    setLimited(option);
+                  }}
+                />
+                {option ? DATABASE_COPY.someTables : DATABASE_COPY.allTables}
+              </label>
+            ))}
+            {limited ? (
+              <div className="flex min-w-0 animate-fade-in flex-wrap gap-x-4 gap-y-1.5 pl-6">
+                {overview.tables.map((table) => (
+                  <label
+                    key={table.id}
+                    className="flex cursor-pointer items-center gap-2 font-mono text-xs text-text"
+                  >
+                    <input
+                      type="checkbox"
+                      className={checkbox}
+                      checked={chosen.includes(table.name)}
+                      onChange={(event) => {
+                        const on = event.target.checked;
+                        setChosen((current) =>
+                          on
+                            ? [...current, table.name]
+                            : current.filter((entry) => entry !== table.name),
+                        );
+                      }}
+                    />
+                    {table.name}
+                  </label>
+                ))}
+              </div>
+            ) : null}
+          </fieldset>
         </form>
       )}
       {error === null ? null : <RequestError error={error.error} title={error.title} />}

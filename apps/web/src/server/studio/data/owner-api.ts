@@ -7,6 +7,8 @@ import {
 import {
   CsvUploadSchema,
   DATA_ENV,
+  DataKeyAccessSchema,
+  DataKeyTablesSchema,
   DataColumnSchema,
   DataTableNameSchema,
   parseDataQuery,
@@ -60,12 +62,16 @@ const UpdateTableSchema = z
   .strictObject({
     name: DataTableNameSchema.optional(),
     publicRead: z.boolean().optional(),
+    publicInsert: z.boolean().optional(),
     ownedRows: z.boolean().optional(),
   })
   .refine(
     (value) =>
-      value.name !== undefined || value.publicRead !== undefined || value.ownedRows !== undefined,
-    { error: "Change the name, the public setting or row ownership" },
+      value.name !== undefined ||
+      value.publicRead !== undefined ||
+      value.publicInsert !== undefined ||
+      value.ownedRows !== undefined,
+    { error: "Change the name, a public setting or row ownership" },
   );
 const UserChangeSchema = z.strictObject({ disabled: z.boolean() });
 const BucketSchema = z.strictObject({
@@ -85,6 +91,8 @@ const ImportSchema = CsvUploadSchema;
 const CreateKeySchema = z.strictObject({
   name: z.string().trim().min(1).max(60),
   saveForBuilds: z.boolean().default(true),
+  access: DataKeyAccessSchema.default("read_write"),
+  tables: DataKeyTablesSchema.nullable().default(null),
 });
 
 function snakeName(label: string): string {
@@ -258,11 +266,17 @@ export async function serveProjectData(
     if (method === "POST" && second === undefined) {
       const body = await readBody(request, CreateKeySchema, 4_096, headers);
       if (!body.ok) return body.response;
+      const existing = new Set(((await store.listTables(projectId)) ?? []).map((t) => t.name));
+      const unknown = (body.value.tables ?? []).filter((name) => !existing.has(name));
+      if (unknown.length > 0)
+        return dataError(400, "invalid", `There is no table ${unknown.join(", ")}.`, { headers });
       const fresh = newDataKey();
       const created = await store.createKey(projectId, {
         name: body.value.name,
         prefix: fresh.prefix,
         keyHash: fresh.keyHash,
+        access: body.value.access,
+        tables: body.value.tables,
       });
       if (!created.ok) return refusalResponse(created, headers);
       const box = parts.box();
@@ -411,6 +425,7 @@ export async function serveProjectData(
       const updated = await store.updateTable(projectId, table, {
         ...(body.value.name === undefined ? {} : { name: body.value.name }),
         ...(body.value.publicRead === undefined ? {} : { publicRead: body.value.publicRead }),
+        ...(body.value.publicInsert === undefined ? {} : { publicInsert: body.value.publicInsert }),
         ...(body.value.ownedRows === undefined ? {} : { ownedRows: body.value.ownedRows }),
       });
       return updated.ok ? json({ table: updated.value }) : refusalResponse(updated, headers);
