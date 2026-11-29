@@ -1,6 +1,8 @@
+import { ChevronRight, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { EmptyState, PageHeader, PageShell } from "@/components/ui/page";
 import { missionLabel } from "@/lib/m2-contract";
 import { RETENTION_NOTE } from "@/lib/retention";
 import { formatDuration } from "@/lib/runs/run-view";
@@ -51,97 +53,140 @@ export default async function RunsPage() {
   const runs = guest === null ? [] : await listRuns(guest.app, guest.session);
   const now = new Date().getTime();
 
+  const inProgress = runs.filter((run) => run.finishedAt === null).length;
+
   return (
-    <div className="page flex flex-col gap-6 py-8 sm:py-10">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-2">
-          <h1 className="font-serif text-display-sm tracking-display text-balance">
-            Your recent runs
-          </h1>
-          <p className="max-w-xl text-sm text-pretty text-text-muted">
-            Runs started from this browser. Each one replays from its event log. {RETENTION_NOTE}
-          </p>
-        </div>
-        <Link href="/?focus=mission" className="btn btn-primary self-start sm:self-auto">
-          New run
-        </Link>
-      </header>
+    <PageShell>
+      <PageHeader
+        title="Your recent runs"
+        description={
+          <>Runs started from this browser. Each one replays from its event log. {RETENTION_NOTE}</>
+        }
+        actions={
+          <Link href="/?focus=mission" className="btn btn-primary">
+            <Plus aria-hidden="true" />
+            New run
+          </Link>
+        }
+        meta={
+          runs.length === 0 ? undefined : (
+            <span className="tabular">
+              {runs.length} run{runs.length === 1 ? "" : "s"}
+              {inProgress === 0 ? "" : ` · ${String(inProgress)} in progress`}
+            </span>
+          )
+        }
+      />
 
       {runs.length === 0 ? (
-        <div className="card flex flex-col items-start gap-3 p-6">
-          <h2 className="text-sm font-medium text-text">No runs yet</h2>
-          <p className="max-w-lg text-sm text-text-muted">
-            Paste a company URL, a GitHub repository or a goal on the home page to start a run.
-          </p>
-          <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
-            Start a run
-          </Link>
-        </div>
+        <EmptyState
+          title="No runs yet"
+          description="Paste a company URL, a GitHub repository or a goal on the home page to start a run."
+          action={
+            <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
+              Start a run
+            </Link>
+          }
+        />
       ) : (
-        <div className="card overflow-x-auto">
-          <table className="table-ui min-w-[40rem]">
-            <caption className="sr-only">Recent runs, newest first</caption>
-            <thead>
-              <tr>
-                <th scope="col" className="px-4">
-                  Target
-                </th>
-                <th scope="col" className="px-4">
-                  Mission
-                </th>
-                <th scope="col" className="px-4">
-                  Status
-                </th>
-                <th scope="col" className="px-4">
-                  Duration
-                </th>
-                <th scope="col" className="px-4">
-                  Created
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.map((run) => {
-                const status = STATUS[run.status];
-                return (
-                  <tr key={run.id}>
-                    <td className="max-w-80 px-4 py-3 align-middle">
+        <div className="@container">
+          <ul
+            aria-label="Recent runs, newest first"
+            className="card divide-y divide-border overflow-hidden @2xl:hidden"
+          >
+            {runs.map((run) => {
+              const status = STATUS[run.status];
+              return (
+                <li key={run.id}>
+                  <Link
+                    href={`/runs/${run.id}`}
+                    className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-surface-2/60"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="flex min-w-0 items-center gap-2">
-                        <Link
-                          href={`/runs/${run.id}`}
-                          className="truncate font-medium text-text transition-colors hover:text-accent"
-                        >
+                        <span className="title-card truncate">
                           {run.target ?? run.id.slice(0, 8)}
-                        </Link>
+                        </span>
                         {run.execution === "simulated" ? (
                           <span className="badge badge-warning">Simulated</span>
                         ) : null}
                       </span>
-                    </td>
-                    <td className="px-4 py-3 align-middle text-text-muted">
-                      {missionLabel(run.mission)}
-                    </td>
-                    <td className="px-4 py-3 align-middle">
-                      <span className={`badge ${status.className}`}>{status.label}</span>
-                    </td>
-                    <td className="px-4 py-3 align-middle text-text-muted tabular">
-                      {duration(run)}
-                    </td>
-                    <td className="px-4 py-3 align-middle text-text-muted tabular">
-                      <time
-                        dateTime={run.createdAt.toISOString()}
-                        title={`${dateFormat.format(run.createdAt)} UTC`}
-                      >
-                        {created(run.createdAt, now)}
-                      </time>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-text-subtle tabular">
+                        <span>{missionLabel(run.mission)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{duration(run)}</span>
+                        <span aria-hidden="true">·</span>
+                        <time
+                          dateTime={run.createdAt.toISOString()}
+                          title={`${dateFormat.format(run.createdAt)} UTC`}
+                        >
+                          {created(run.createdAt, now)}
+                        </time>
+                      </span>
+                    </span>
+                    <span className={`badge shrink-0 ${status.className}`}>{status.label}</span>
+                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-subtle" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="table-wrap hidden @2xl:block">
+            <table className="table-ui">
+              <caption className="sr-only">Recent runs, newest first</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="w-[38%]">
+                    Target
+                  </th>
+                  <th scope="col">Mission</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Duration</th>
+                  <th scope="col" className="text-right">
+                    Created
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((run) => {
+                  const status = STATUS[run.status];
+                  return (
+                    <tr key={run.id}>
+                      <td className="max-w-0 align-middle">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Link
+                            href={`/runs/${run.id}`}
+                            className="title-card truncate transition-colors hover:text-accent"
+                          >
+                            {run.target ?? run.id.slice(0, 8)}
+                          </Link>
+                          {run.execution === "simulated" ? (
+                            <span className="badge badge-warning">Simulated</span>
+                          ) : null}
+                        </span>
+                      </td>
+                      <td className="align-middle text-text-muted">{missionLabel(run.mission)}</td>
+                      <td className="align-middle">
+                        <span className={`badge ${status.className}`}>{status.label}</span>
+                      </td>
+                      <td className="align-middle text-text-muted tabular">{duration(run)}</td>
+                      <td className="text-right align-middle text-text-muted tabular">
+                        <time
+                          dateTime={run.createdAt.toISOString()}
+                          title={`${dateFormat.format(run.createdAt)} UTC`}
+                        >
+                          {created(run.createdAt, now)}
+                        </time>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
-    </div>
+    </PageShell>
   );
 }

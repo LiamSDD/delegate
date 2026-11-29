@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { EmptyState } from "@/components/ui/page";
+
 import { agentApi } from "./agent-client";
 import { AgentBuilder } from "./builder/agent-builder";
 import { noticeClass, toneClass } from "./builder/fields";
@@ -17,32 +19,86 @@ export interface AgentRow {
   description: string;
   version: number;
   shared: boolean;
+  updatedAt?: string;
 }
 
 export function agentPath(id: string): string {
   return `/studio/agents/${id}`;
 }
 
+const updatedFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+
+function initials(name: string): string {
+  const [first = "", second = ""] = name.trim().split(/\s+/);
+  const letters = second === "" ? first.slice(0, 2) : `${first.charAt(0)}${second.charAt(0)}`;
+  return letters === "" ? "A" : letters.toUpperCase();
+}
+
+function AgentInitials({ name }: { name: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-medium text-text-muted ring-1 ring-border"
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
 export function AgentRows({ agents }: { agents: readonly AgentRow[] }) {
   return (
-    <ul className="card flex flex-col divide-y divide-border overflow-hidden">
+    <ul className="auto-grid [--auto-grid-min:16rem]">
       {agents.map((agent) => (
-        <li key={agent.id}>
+        <li key={agent.id} className="min-w-0">
           <Link
             href={agentPath(agent.id)}
-            className="flex min-w-0 items-center gap-4 px-4 py-3 transition-colors -outline-offset-2 hover:bg-surface-2"
+            className="card card-interactive flex h-full min-w-0 flex-col gap-3 p-4"
           >
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="truncate text-sm font-medium text-text">{agent.name}</span>
-              <span className="truncate text-xs text-text-muted">
-                {agent.description === "" ? agent.slug : agent.description}
+            <span className="flex min-w-0 items-start gap-3">
+              <AgentInitials name={agent.name} />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="title-card truncate">{agent.name}</span>
+                <code className="truncate text-xs text-text-subtle">{agent.slug}</code>
               </span>
             </span>
-            <span className="flex shrink-0 items-center gap-1.5">
+            {agent.description === "" ? null : (
+              <span className="line-clamp-2 text-sm text-pretty break-words text-text-muted">
+                {agent.description}
+              </span>
+            )}
+            <span className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5 pt-1">
               {agent.shared ? <span className="badge badge-success">Public</span> : null}
               <span className="badge">{`v${String(agent.version)}`}</span>
+              {agent.updatedAt === undefined ? null : (
+                <span className="ml-auto text-xs text-text-subtle tabular">
+                  Updated{" "}
+                  <time dateTime={agent.updatedAt}>
+                    {updatedFormat.format(new Date(agent.updatedAt))}
+                  </time>
+                </span>
+              )}
             </span>
           </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function AgentCardsLoading() {
+  return (
+    <ul aria-hidden="true" className="auto-grid [--auto-grid-min:16rem]">
+      {[0, 1, 2].map((card) => (
+        <li key={card} className="card flex flex-col gap-3 p-4">
+          <span className="flex items-start gap-3">
+            <span className="skeleton size-9 shrink-0 rounded-full" />
+            <span className="flex flex-1 flex-col gap-1.5">
+              <span className="skeleton h-4 w-32 max-w-full" />
+              <span className="skeleton h-3 w-20 max-w-full" />
+            </span>
+          </span>
+          <span className="skeleton h-3 w-full" />
+          <span className="skeleton h-5 w-10" />
         </li>
       ))}
     </ul>
@@ -70,6 +126,7 @@ export function StudioAgentsSection() {
             description: agent.description,
             version: agent.version,
             shared: agent.spec.share?.public === true,
+            updatedAt: agent.updatedAt,
           })),
         } as const;
       })
@@ -86,10 +143,10 @@ export function StudioAgentsSection() {
     <section
       aria-labelledby="studio-agents"
       aria-busy={loaded.kind === "loading"}
-      className="flex flex-col gap-4"
+      className="flex min-w-0 flex-col gap-4"
     >
-      <div className="flex items-center justify-between gap-4">
-        <h2 id="studio-agents" className="font-serif text-xl tracking-heading text-text">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <h2 id="studio-agents" className="title-section">
           Your agents
         </h2>
         <Link href="/studio/agents" className="btn btn-ghost btn-sm">
@@ -97,31 +154,21 @@ export function StudioAgentsSection() {
         </Link>
       </div>
       {loaded.kind === "loading" ? (
-        <ul aria-hidden="true" className="card flex flex-col divide-y divide-border">
-          {[0, 1].map((row) => (
-            <li key={row} className="flex items-center gap-4 px-4 py-3">
-              <span className="flex flex-1 flex-col gap-1.5">
-                <span className="skeleton h-4 w-40" />
-                <span className="skeleton h-3 w-64 max-w-full" />
-              </span>
-              <span className="skeleton h-5 w-8" />
-            </li>
-          ))}
-        </ul>
+        <AgentCardsLoading />
       ) : loaded.kind === "error" ? (
         <p className={`${noticeClass} ${toneClass.error}`} role="alert">
           Your agents could not be loaded.
         </p>
       ) : loaded.agents.length === 0 ? (
-        <div className="card flex flex-col items-start gap-3 p-4">
-          <p className="max-w-xl text-sm text-pretty text-text-muted">
-            No agents yet. An agent answers on your site, in an app or over the API with its own
-            identity, knowledge and memory.
-          </p>
-          <Link href="/studio/agents/new" className="btn btn-secondary btn-sm">
-            Build one
-          </Link>
-        </div>
+        <EmptyState
+          title="No agents yet"
+          description="An agent answers on your site, in an app or over the API with its own identity, knowledge and memory."
+          action={
+            <Link href="/studio/agents/new" className="btn btn-secondary btn-sm">
+              Build one
+            </Link>
+          }
+        />
       ) : (
         <AgentRows agents={loaded.agents.slice(0, 6)} />
       )}

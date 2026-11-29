@@ -2,8 +2,10 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Section, Stat } from "@/components/ui/page";
 import type { WorkspaceOverview } from "@/server/control/workspace";
 
+import { SettingsBody, SettingsEmpty, settingsList } from "./section";
 import { SettingsFrame, SettingsSection, visibleSettingsPages } from "./settings-frame";
 import { ThemeChoice } from "./theme-choice";
 
@@ -17,9 +19,13 @@ const createdFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
+const dayFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+
+const timeFormat = new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone: "UTC" });
+
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 gap-1 border-b border-border px-4 py-3 last:border-b-0 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
+    <div className="grid min-w-0 grid-cols-1 gap-1 px-4 py-3 @lg:grid-cols-[9rem_minmax(0,1fr)] @lg:gap-4 @lg:px-5">
       <dt className="text-sm text-text-muted">{label}</dt>
       <dd className="min-w-0 text-sm text-text">{children}</dd>
     </div>
@@ -35,30 +41,67 @@ function retention(workspace: WorkspaceOverview): string {
   return `${days}. A run, with its events, artifacts and audit entries, is removed once it is older than ${days}.`;
 }
 
+function linked(workspace: WorkspaceOverview): number {
+  return workspace.connectors + workspace.githubInstallations;
+}
+
+function WorkspaceStats({ workspace }: { workspace: WorkspaceOverview }) {
+  const keeps = workspace.demo && workspace.retentionDays !== null;
+  return (
+    <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
+      <Stat
+        label="Kind"
+        value={workspace.tier === "connected" ? "Connected" : "This browser"}
+        hint={workspace.tier === "connected" ? "Linked to your tools" : "Identified by a cookie"}
+      />
+      <Stat
+        label="Created"
+        value={dayFormat.format(workspace.createdAt)}
+        hint={`${timeFormat.format(workspace.createdAt)} UTC`}
+      />
+      <Stat
+        label="Retention"
+        value={
+          keeps
+            ? `${String(workspace.retentionDays)} ${workspace.retentionDays === 1 ? "day" : "days"}`
+            : "Until deleted"
+        }
+        hint={keeps ? "Then runs are removed" : "No automatic deletion"}
+      />
+      <Stat
+        label="Linked tools"
+        value={String(linked(workspace))}
+        hint={`${String(workspace.connectors)} MCP · ${String(workspace.githubInstallations)} GitHub`}
+      />
+    </div>
+  );
+}
+
 function WorkspaceFacts({ workspace }: { workspace: WorkspaceOverview | null }) {
   if (workspace === null)
     return (
-      <div data-empty-state="" className="card flex flex-col items-start gap-3 p-4">
-        <div className="flex max-w-2xl flex-col gap-1">
-          <p className="text-sm font-medium text-text">No workspace yet</p>
-          <p className="text-sm text-text-muted text-pretty">
-            Delegate creates a workspace with your first run, kept in this browser by a cookie. No
-            account is needed. Its id, kind, creation date and retention period will be listed here.
-          </p>
-        </div>
-        <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
-          Start a run
-        </Link>
-      </div>
+      <SettingsBody>
+        <SettingsEmpty
+          title="No workspace yet"
+          action={
+            <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
+              Start a run
+            </Link>
+          }
+        >
+          Delegate creates a workspace with your first run, kept in this browser by a cookie. No
+          account is needed. Its id, kind, creation date and retention period will be listed here.
+        </SettingsEmpty>
+      </SettingsBody>
     );
   const connected = workspace.tier === "connected";
   return (
-    <dl className="card flex flex-col">
+    <dl className={settingsList}>
       <Row label="Workspace id">
         <span className="font-mono text-xs break-all">{workspace.id}</span>
       </Row>
       <Row label="Kind">
-        <span className="flex flex-col items-start gap-1.5">
+        <span className="flex min-w-0 flex-col items-start gap-1.5">
           <span className={connected ? "badge badge-accent" : "badge"}>
             {connected ? "Connected" : "This browser"}
           </span>
@@ -91,40 +134,49 @@ export function SettingsOverview({
 }) {
   return (
     <SettingsFrame current="/settings" title={OVERVIEW_TITLE} summary={OVERVIEW_SUMMARY}>
-      <SettingsSection id="workspace" title="Workspace">
+      {workspace === null ? null : <WorkspaceStats workspace={workspace} />}
+
+      <SettingsSection
+        id="workspace"
+        title="Workspace"
+        lede="What this browser's workspace is, and how long Delegate keeps what it produces."
+      >
         <WorkspaceFacts workspace={workspace} />
       </SettingsSection>
 
-      <SettingsSection id="sections" title="Settings pages">
-        <ul className="card flex flex-col overflow-hidden">
+      <Section id="sections" title="Settings pages" className="pt-2">
+        <ul className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
           {visibleSettingsPages()
             .filter((page) => page.href !== "/settings")
             .map((page) => (
-              <li key={page.href} className="border-b border-border last:border-b-0">
+              <li key={page.href} className="flex min-w-0">
                 <Link
                   href={page.href}
-                  className="group flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-surface-2"
+                  className="card card-interactive group flex min-w-0 flex-1 items-start justify-between gap-3 p-4"
                 >
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-sm font-medium text-text">{page.label}</span>
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <span className="title-card">{page.label}</span>
                     <span className="text-sm text-text-muted text-pretty">{page.summary}</span>
                   </span>
                   <ChevronRight
-                    className="size-4 shrink-0 text-text-subtle group-hover:text-text"
+                    className="mt-0.5 size-4 shrink-0 text-text-subtle transition-[color,transform] group-hover:translate-x-0.5 group-hover:text-text"
                     aria-hidden="true"
                   />
                 </Link>
               </li>
             ))}
         </ul>
-      </SettingsSection>
+      </Section>
 
-      <SettingsSection id="theme" title="Theme">
-        <ThemeChoice />
-      </SettingsSection>
+      <SettingsSection
+        id="theme"
+        title="Theme"
+        lede="Stored in this browser only. It is not part of your workspace data."
+        actions={<ThemeChoice />}
+      />
 
       {deployment === undefined ? null : (
-        <div className="flex min-w-0 flex-col border-t border-border pt-6">{deployment}</div>
+        <div className="@container card flex min-w-0 flex-col p-4 @lg:p-5">{deployment}</div>
       )}
     </SettingsFrame>
   );

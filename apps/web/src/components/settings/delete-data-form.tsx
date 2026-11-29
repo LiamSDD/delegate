@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { postJson, readError } from "@/components/control/http";
 
-import { callout } from "./section";
+import { callout, SettingsBody, SettingsFooter } from "./section";
 
 const receiptSchema = z.object({
   deleted: z.literal(true),
@@ -69,30 +69,32 @@ export function DeleteDataForm({ phrase, disabled }: { phrase: string; disabled:
   if (receipt !== null) {
     const removed = Object.entries(receipt).filter(([, count]) => count > 0);
     return (
-      <div role="status" className="card flex min-w-0 flex-col items-start gap-3 p-4">
-        <p className="text-sm font-medium text-text">
-          Your data is deleted and this browser is signed out of the workspace.
-        </p>
-        {removed.length === 0 ? (
-          <p className="text-sm text-text-muted">The workspace held nothing to remove.</p>
-        ) : (
-          <ul className="grid w-full grid-cols-1 gap-x-8 gap-y-1 text-sm text-text-muted sm:grid-cols-2">
-            {removed.map(([name, count]) => (
-              <li key={name}>
-                <span className="font-medium text-text tabular">{count}</span>{" "}
-                {removedLabel(name, count)}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="text-sm text-text-muted">
-          One audit entry recording this deletion, with these counts and no content, is kept until
-          the retention period ends.
-        </p>
-        <Link href="/" prefetch={false} className="btn btn-secondary btn-sm">
-          Back to the home page
-        </Link>
-      </div>
+      <SettingsBody divided>
+        <div role="status" className="flex min-w-0 flex-col items-start gap-3">
+          <p className="title-card">
+            Your data is deleted and this browser is signed out of the workspace.
+          </p>
+          {removed.length === 0 ? (
+            <p className="text-sm text-text-muted">The workspace held nothing to remove.</p>
+          ) : (
+            <ul className="grid w-full grid-cols-1 gap-x-8 gap-y-1 text-sm text-text-muted @md:grid-cols-2">
+              {removed.map(([name, count]) => (
+                <li key={name}>
+                  <span className="font-medium text-text tabular">{count}</span>{" "}
+                  {removedLabel(name, count)}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-sm text-text-muted">
+            One audit entry recording this deletion, with these counts and no content, is kept until
+            the retention period ends.
+          </p>
+          <Link href="/" prefetch={false} className="btn btn-secondary btn-sm">
+            Back to the home page
+          </Link>
+        </div>
+      </SettingsBody>
     );
   }
 
@@ -101,41 +103,43 @@ export function DeleteDataForm({ phrase, disabled }: { phrase: string; disabled:
       onSubmit={(event) => {
         void submit(event);
       }}
-      className="flex min-w-0 flex-col gap-3 rounded-lg border border-danger/30 bg-surface p-4"
+      className="contents"
     >
-      <div className="flex max-w-sm min-w-0 flex-col gap-1.5">
-        <label htmlFor={inputId} className="field-label">
-          Type <span className="font-mono">{phrase}</span> to confirm
-        </label>
-        <input
-          id={inputId}
-          value={typed}
-          maxLength={100}
-          disabled={disabled || busy}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          onChange={(event) => {
-            setTyped(event.target.value);
-          }}
-          className="field font-mono"
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <SettingsBody>
+        <div className="flex max-w-sm min-w-0 flex-col gap-1.5">
+          <label htmlFor={inputId} className="field-label">
+            Type <span className="font-mono">{phrase}</span> to confirm
+          </label>
+          <input
+            id={inputId}
+            value={typed}
+            maxLength={100}
+            disabled={disabled || busy}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(event) => {
+              setTyped(event.target.value);
+            }}
+            className="field font-mono"
+          />
+        </div>
+        {error === null ? null : (
+          <p role="alert" className={callout.danger}>
+            {error}
+          </p>
+        )}
+      </SettingsBody>
+      <SettingsFooter
+        tone="danger"
+        hint={
+          disabled ? "There is no workspace in this browser, so there is nothing to delete." : null
+        }
+      >
         <button type="submit" disabled={disabled || busy || !confirmed} className="btn btn-danger">
           {busy ? "Deleting…" : "Delete my data permanently"}
         </button>
-        {disabled ? (
-          <span className="field-hint">
-            There is no workspace in this browser, so there is nothing to delete.
-          </span>
-        ) : null}
-      </div>
-      {error === null ? null : (
-        <p role="alert" className={callout.danger}>
-          {error}
-        </p>
-      )}
+      </SettingsFooter>
     </form>
   );
 }

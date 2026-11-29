@@ -19,20 +19,14 @@ export const POLICIES_SUMMARY =
 export function PoliciesView({ facts }: { facts: PolicyFacts }) {
   return (
     <SettingsFrame current="/settings/policies" title={POLICIES_TITLE} summary={POLICIES_SUMMARY}>
-      <SettingsSection
-        id="dry-run"
-        title="Dry run"
-        lede="Describe a tool call. The server resolves it the way the runtime would and asks the real policy engine. No model is called and nothing leaves Delegate."
-      >
-        <PolicySimulator
-          options={{
-            missions: SIMULATED_MISSION_IDS.map((id) => ({ id, label: missionLabel(id) })),
-            capabilities: [...CAPABILITY_IDS],
-            sideEffectCapabilities: [...SIDE_EFFECT_CAPABILITIES],
-            knownTools: [GITHUB_OPEN_PR_TOOL, ...facts.connectorTools.map((tool) => tool.name)],
-          }}
-        />
-      </SettingsSection>
+      <PolicySimulator
+        options={{
+          missions: SIMULATED_MISSION_IDS.map((id) => ({ id, label: missionLabel(id) })),
+          capabilities: [...CAPABILITY_IDS],
+          sideEffectCapabilities: [...SIDE_EFFECT_CAPABILITIES],
+          knownTools: [GITHUB_OPEN_PR_TOOL, ...facts.connectorTools.map((tool) => tool.name)],
+        }}
+      />
       <SettingsSection
         id="policy-sets"
         title="Policy sets that apply"

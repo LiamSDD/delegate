@@ -51,18 +51,15 @@ function question(item: InboxItem): string {
 
 function PlanDetails({ item }: { item: PlanInboxItem }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2.5">
       <p className="text-sm text-text-muted">
         Approving here approves exactly these steps. To edit, reorder or switch steps off, open the
         run.
       </p>
-      <ol className="flex flex-col rounded-md border border-border">
+      <ol className="card-muted flex flex-col divide-y divide-border">
         {item.steps.map((step, index) => (
-          <li
-            key={step.id}
-            className="flex min-w-0 gap-3 border-b border-border px-3 py-2 last:border-b-0"
-          >
-            <span className="w-5 shrink-0 text-xs leading-5 text-text-subtle tabular">
+          <li key={step.id} className="flex min-w-0 gap-3 px-3 py-2.5">
+            <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-2xs text-text-muted tabular">
               {index + 1}
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -102,7 +99,7 @@ function ShipDetails({ item }: { item: ShipInboxItem }) {
       {item.reason === null ? null : (
         <p className="text-sm break-words text-text-muted">{policyLabel(item.reason)}</p>
       )}
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-md border border-border px-3 py-3 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="card-muted grid grid-cols-1 gap-x-6 gap-y-3 p-3 @md:grid-cols-2 @3xl:grid-cols-4">
         <Fact label="Repository">{item.repo}</Fact>
         <Fact label={item.mode === "pull_request" ? "Branch → base" : "Branch"}>
           {item.branch === null
@@ -120,7 +117,7 @@ function ShipDetails({ item }: { item: ShipInboxItem }) {
           {testResult(item.baseline)} → {testResult(item.after)}
         </Fact>
       </dl>
-      <p className="rounded-md bg-surface-2 px-3 py-2 text-sm text-text-muted">
+      <p className="rounded-md border border-dashed border-border-strong px-3 py-2 text-sm text-text-muted">
         This is a summary. {SHIP_NEEDS_THE_DIFF} Rejecting needs no diff, so it is offered here.
       </p>
     </div>
@@ -129,7 +126,7 @@ function ShipDetails({ item }: { item: ShipInboxItem }) {
 
 function ToolDetails({ item }: { item: ToolInboxItem }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="badge badge-warning">side effects</span>
         {item.capability === null ? null : (
@@ -146,7 +143,7 @@ function ToolDetails({ item }: { item: ToolInboxItem }) {
       <pre
         tabIndex={0}
         aria-label={`Full arguments for ${item.action}`}
-        className="max-h-80 overflow-auto rounded-md border border-border bg-surface-2 p-3 font-mono text-xs break-all whitespace-pre-wrap text-text"
+        className="code-block max-h-80 overflow-auto text-xs break-all whitespace-pre-wrap"
       >
         {prettyArguments(item.argsJson)}
       </pre>
@@ -199,80 +196,86 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
     setSubmission("idle");
   };
 
+  const deadlineTone = current.expired ? "danger" : leftMs <= URGENT_MS ? "warning" : "neutral";
+
   return (
     <li
       data-approval={item.kind}
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-col gap-4 border-b border-border p-4 last:border-b-0"
+      className="panel @container flex min-w-0 flex-col overflow-hidden"
     >
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
-          <span className="eyebrow">
-            {kind.label} approval · {missionLabel(item.mission)}
+      <div className="flex min-w-0 flex-col gap-4 p-4 @lg:p-5">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-subtle">
+              <span className="badge">{kind.label} approval</span>
+              <span className="min-w-0">{missionLabel(item.mission)}</span>
+            </div>
+            <h3 id={headingId} className="text-base font-medium break-words text-text">
+              {question(item)}
+            </h3>
+            <p className="text-sm text-text-muted">
+              For{" "}
+              <Link href={runHref(item.runId)} className={`${textLink} break-all`}>
+                {name}
+              </Link>
+            </p>
+          </div>
+          <span className={`shrink-0 ${toneBadge(deadlineTone)}`}>
+            {deadlineTone === "neutral" ? null : (
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+            )}
+            {current.expired ? "Past its deadline" : `${formatSpan(leftMs)} left`}
           </span>
-          <h3 id={headingId} className="text-base font-medium break-words text-text">
-            {question(item)}
-          </h3>
-          <p className="text-sm text-text-muted">
-            For{" "}
-            <Link href={runHref(item.runId)} className={`${textLink} break-all`}>
-              {name}
-            </Link>
-          </p>
         </div>
-        <span
-          className={`shrink-0 ${toneBadge(
-            current.expired ? "danger" : leftMs <= URGENT_MS ? "warning" : "neutral",
-          )}`}
-        >
-          {current.expired ? "Past its deadline" : `${formatSpan(leftMs)} left`}
-        </span>
+
+        {item.kind === "plan" ? <PlanDetails item={item} /> : null}
+        {item.kind === "ship" ? <ShipDetails item={item} /> : null}
+        {item.kind === "tool" ? <ToolDetails item={item} /> : null}
+
+        {errors === null ? null : (
+          <ul
+            role="alert"
+            className="flex flex-col gap-1 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+          >
+            {errors.map((line) => (
+              <li key={line} className="break-words">
+                {line}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {rejecting && reject.via === "request" && submission !== "sent" ? (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={`${headingId}-reason`} className="field-label">
+              Reason{" "}
+              <span className="font-normal text-text-muted">
+                (optional, recorded in the run log)
+              </span>
+            </label>
+            <input
+              id={`${headingId}-reason`}
+              value={reason}
+              maxLength={500}
+              disabled={busy}
+              onChange={(event) => {
+                setReason(event.target.value);
+              }}
+              className="field max-w-xl"
+            />
+          </div>
+        ) : null}
       </div>
 
-      {item.kind === "plan" ? <PlanDetails item={item} /> : null}
-      {item.kind === "ship" ? <ShipDetails item={item} /> : null}
-      {item.kind === "tool" ? <ToolDetails item={item} /> : null}
-
-      {errors === null ? null : (
-        <ul
-          role="alert"
-          className="flex flex-col gap-1 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
-        >
-          {errors.map((line) => (
-            <li key={line} className="break-words">
-              {line}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {rejecting && reject.via === "request" && submission !== "sent" ? (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${headingId}-reason`} className="field-label">
-            Reason{" "}
-            <span className="font-normal text-text-muted">(optional, recorded in the run log)</span>
-          </label>
-          <input
-            id={`${headingId}-reason`}
-            value={reason}
-            maxLength={500}
-            disabled={busy}
-            onChange={(event) => {
-              setReason(event.target.value);
-            }}
-            className="field max-w-xl"
-          />
-        </div>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border bg-surface-2/50 px-4 py-3 @lg:px-5">
         {submission === "sent" ? (
-          <p role="status" className="text-sm text-text-muted">
+          <p role="status" className="min-w-0 text-sm text-text-muted">
             {sent === "approved" ? "Approved." : "Rejected."} The run picks the decision up within a
             few seconds.
           </p>
         ) : current.expired ? (
-          <p className="text-sm text-text-muted">
+          <p className="min-w-0 flex-1 basis-48 text-sm text-text-muted">
             {approve.via === "run_page" ? approve.why : null}
           </p>
         ) : rejecting && reject.via === "request" ? (
@@ -336,7 +339,7 @@ function Item({ item, now }: { item: InboxItem; now: number }) {
         )}
         <Link
           href={runHref(item.runId)}
-          className="btn btn-ghost btn-sm sm:ml-auto"
+          className="btn btn-ghost btn-sm ml-auto"
           aria-label={`Open run ${name}`}
         >
           Open run
@@ -368,7 +371,7 @@ export function ApprovalsInbox({
     );
   return (
     <div className="flex flex-col gap-3">
-      <ol className="card flex flex-col">
+      <ol className="flex flex-col gap-3">
         {items.map((item) => (
           <Item key={item.approvalRowId} item={item} now={now} />
         ))}

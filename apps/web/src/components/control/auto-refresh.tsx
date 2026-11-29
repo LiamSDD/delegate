@@ -8,13 +8,38 @@ import { cn } from "@/lib/utils";
 
 import { utcClock } from "./format";
 
-export function AutoRefresh({
+export function RefreshStatus({
   renderedAt,
   intervalMs,
 }: {
   renderedAt: string;
   intervalMs: number;
 }) {
+  return (
+    <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="dot text-success" aria-hidden="true" />
+      <span>
+        Read at{" "}
+        <time dateTime={renderedAt} className="text-text-muted tabular">
+          {utcClock.format(new Date(renderedAt))} UTC
+        </time>
+      </span>
+      <span aria-hidden="true">·</span>
+      <span>refreshes every {Math.round(intervalMs / 1000)} s while this tab is visible</span>
+    </p>
+  );
+}
+
+export function RefreshButton({ disabled = false }: { disabled?: boolean }) {
+  return (
+    <button type="button" disabled={disabled} className="btn btn-secondary">
+      <RefreshCw aria-hidden="true" />
+      Refresh now
+    </button>
+  );
+}
+
+export function AutoRefresh({ intervalMs }: { intervalMs: number }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
 
@@ -34,31 +59,18 @@ export function AutoRefresh({
   }, [router, intervalMs]);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-subtle">
-      <p role="status">
-        Read at{" "}
-        <time dateTime={renderedAt} className="text-text-muted tabular">
-          {utcClock.format(new Date(renderedAt))} UTC
-        </time>{" "}
-        <span aria-hidden="true">·</span> refreshes every {Math.round(intervalMs / 1000)} s while
-        this tab is visible
-      </p>
-      <button
-        type="button"
-        disabled={refreshing}
-        onClick={() => {
-          startRefresh(() => {
-            router.refresh();
-          });
-        }}
-        className="btn btn-secondary btn-xs"
-      >
-        <RefreshCw
-          className={cn("size-3.5", refreshing && "motion-safe:animate-spin")}
-          aria-hidden="true"
-        />
-        {refreshing ? "Refreshing" : "Refresh now"}
-      </button>
-    </div>
+    <button
+      type="button"
+      disabled={refreshing}
+      onClick={() => {
+        startRefresh(() => {
+          router.refresh();
+        });
+      }}
+      className="btn btn-secondary"
+    >
+      <RefreshCw className={cn(refreshing && "motion-safe:animate-spin")} aria-hidden="true" />
+      {refreshing ? "Refreshing" : "Refresh now"}
+    </button>
   );
 }

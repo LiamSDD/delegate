@@ -226,13 +226,13 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="dialog fixed inset-x-0 top-[12vh] bottom-auto m-0 mx-auto h-fit w-[min(38rem,calc(100vw-2rem))] max-w-none overflow-hidden p-0 text-text backdrop:bg-overlay open:animate-pop-in"
+      className="dialog fixed inset-x-0 top-[clamp(1rem,12vh,8rem)] bottom-auto m-0 mx-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-2rem))] max-w-none flex-col overflow-hidden p-0 text-text backdrop:bg-overlay open:animate-pop-in"
     >
       <h2 id={titleId} className="sr-only">
         Search the docs
       </h2>
-      <div className="flex h-12 items-center gap-3 border-b border-border px-4">
-        <Search className="size-4 shrink-0 text-text-subtle" strokeWidth={1.5} aria-hidden="true" />
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 sm:px-5">
+        <Search className="size-5 shrink-0 text-text-subtle" strokeWidth={1.5} aria-hidden="true" />
         <input
           ref={inputRef}
           value={query}
@@ -251,15 +251,15 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
           autoComplete="off"
           spellCheck={false}
           maxLength={120}
-          className="h-full min-w-0 flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-subtle focus-visible:outline-none"
+          className="h-full min-w-0 flex-1 bg-transparent text-md text-text outline-none placeholder:text-text-subtle focus-visible:outline-none"
         />
-        <Kbd>esc</Kbd>
+        <Kbd className="shrink-0">esc</Kbd>
       </div>
       <ul
         id={listId}
         role="listbox"
         aria-label="Results"
-        className="max-h-[min(24rem,60vh)] overflow-y-auto p-1.5 empty:hidden"
+        className="max-h-[min(24rem,60dvh)] min-h-0 overflow-y-auto overscroll-contain p-2 empty:hidden"
       >
         {hits.map((hit, position) => {
           const selected = position === activeIndex;
@@ -276,7 +276,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
               onClick={() => {
                 go(hit.href);
               }}
-              className={cn("menu-item gap-3 py-2", selected ? null : "text-text-muted")}
+              className={cn("menu-item gap-3 px-2.5 py-2", selected ? null : "text-text-muted")}
             >
               <Icon
                 className="size-4 shrink-0 text-text-subtle"
@@ -290,21 +290,21 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
                 </span>
               </span>
               {selected ? (
-                <CornerDownLeft
-                  className="size-3.5 shrink-0 text-text-subtle"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
+                <span aria-hidden="true" className="inline-flex shrink-0">
+                  <Kbd>
+                    <CornerDownLeft className="size-3" strokeWidth={1.75} />
+                  </Kbd>
+                </span>
               ) : null}
             </li>
           );
         })}
       </ul>
       {status === null ? null : loading ? (
-        <div role="status" className="flex flex-col gap-1 p-1.5">
+        <div role="status" className="flex flex-col gap-1 p-2">
           <span className="sr-only">{status}</span>
           {[0, 1, 2].map((row) => (
-            <div key={row} aria-hidden="true" className="flex items-center gap-3 px-2 py-2">
+            <div key={row} aria-hidden="true" className="flex items-center gap-3 px-2.5 py-2">
               <span className="skeleton size-4 shrink-0" />
               <span className="flex flex-1 flex-col gap-1.5">
                 <span className="skeleton h-3.5 w-2/5" />
@@ -314,11 +314,11 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
           ))}
         </div>
       ) : (
-        <p role="status" className="px-4 py-8 text-center text-sm text-text-muted">
+        <p role="status" className="px-4 py-10 text-center text-sm break-words text-text-muted">
           {status}
         </p>
       )}
-      <div className="flex h-9 items-center gap-4 border-t border-border px-4 text-xs text-text-subtle">
+      <div className="flex h-10 shrink-0 items-center gap-4 border-t border-border bg-surface-2/60 px-4 text-xs text-text-subtle sm:px-5">
         <span className="flex items-center gap-1.5">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd>

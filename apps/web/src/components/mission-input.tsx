@@ -22,6 +22,13 @@ import { AUTO_APPROVE_COOKIE, writeClientCookie } from "@/lib/runs/preferences";
 import { startRun } from "@/lib/runs/start-run";
 import { cn } from "@/lib/utils";
 
+const SEGMENT_CLASS =
+  "inline-flex h-6.5 items-center rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition-colors";
+const SEGMENT_ON_CLASS = "bg-surface text-text shadow-xs ring-1 ring-border";
+const SEGMENT_OFF_CLASS = "text-text-muted hover:text-text";
+const SWITCH_CLASS =
+  "relative h-4 w-7 shrink-0 rounded-full bg-border-strong transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-focus after:absolute after:top-0.5 after:left-0.5 after:size-3 after:rounded-full after:bg-surface after:shadow-xs after:transition-transform peer-checked:after:translate-x-3";
+
 export interface ExampleTarget {
   label: string;
   value: string;
@@ -69,8 +76,11 @@ export function MissionInput({
   }, []);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div ref={setPanelHost} className="relative">
+    <div className="flex min-w-0 flex-col gap-4 @container">
+      <div
+        ref={setPanelHost}
+        className="panel relative min-w-0 shadow-md transition-colors focus-within:border-accent"
+      >
         <Form
           action="/runs/new"
           onSubmit={(event) => {
@@ -112,7 +122,7 @@ export function MissionInput({
               inputRef.current?.focus();
             });
           }}
-          className="group rounded-xl border border-border-strong bg-surface shadow-sm transition-colors focus-within:border-accent"
+          className="flex min-w-0 flex-col"
         >
           <label id={labelId} htmlFor={MISSION_INPUT_ID} className="sr-only">
             Company URL, GitHub repo or goal
@@ -137,18 +147,18 @@ export function MissionInput({
             spellCheck={false}
             enterKeyHint="go"
             aria-describedby={statusId}
-            className="h-14 w-full rounded-t-xl bg-transparent px-4 text-base text-text outline-none placeholder:text-text-subtle focus-visible:outline-none sm:text-md"
+            className="h-14 w-full min-w-0 rounded-t-xl bg-transparent px-4 text-base text-text outline-none placeholder:text-text-subtle focus-visible:outline-none @lg:h-16 @lg:px-5 @lg:text-md"
           />
           <div
             className={cn(
-              "flex items-center gap-3 border-t border-border pr-2 pl-4",
-              models ? "min-h-12 flex-wrap gap-y-1 py-2 sm:h-12 sm:flex-nowrap sm:py-0" : "h-12",
+              "flex min-h-11 min-w-0 items-center gap-3 pr-2.5 pb-2.5 pl-4 @lg:pl-5",
+              models ? "flex-wrap gap-y-1.5 @lg:flex-nowrap" : null,
             )}
           >
             <div
               id={statusId}
               aria-live="polite"
-              className={cn("min-w-0 flex-1 text-sm", models ? "basis-full sm:basis-auto" : null)}
+              className={cn("min-w-0 flex-1 text-sm", models ? "basis-full @lg:basis-auto" : null)}
             >
               <AnimatePresence mode="popLayout" initial={false}>
                 {startError !== null ? (
@@ -178,7 +188,7 @@ export function MissionInput({
                       Repo X-ray
                     </span>
                     <span className="truncate">
-                      <span className="sr-only sm:not-sr-only">keep typing </span>owner/repo
+                      <span className="sr-only @md:not-sr-only">keep typing </span>owner/repo
                     </span>
                   </motion.span>
                 ) : detected === null ? (
@@ -190,7 +200,7 @@ export function MissionInput({
                     transition={{ duration: 0.14 }}
                     className="flex min-w-0 items-center gap-1.5 truncate text-xs text-text-subtle"
                   >
-                    <span className="hidden sm:inline">Detects</span>
+                    <span className="hidden @md:inline">Detects</span>
                     <span>company URL</span>
                     <span aria-hidden="true">·</span>
                     <span>github.com/owner/repo</span>
@@ -231,7 +241,7 @@ export function MissionInput({
               </AnimatePresence>
             </div>
             {models ? (
-              <div className="-ml-2 min-w-0 flex-1 sm:ml-0 sm:max-w-64 sm:flex-none">
+              <div className="-ml-2 min-w-0 flex-1 @lg:ml-0 @lg:max-w-64 @lg:flex-none">
                 <ModelPicker
                   onError={setStartError}
                   {...(panelHost === null ? {} : { panelHost })}
@@ -255,135 +265,122 @@ export function MissionInput({
             </button>
           </div>
         </Form>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {offered?.kind === "build" ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-b-xl border-t border-border bg-surface-2/50 px-2.5 py-2.5 @lg:px-3">
+          {offered?.kind === "build" ? (
+            <div
+              role="radiogroup"
+              aria-label="Build in Studio or run as a goal"
+              className="segmented"
+            >
+              {(
+                [
+                  [false, "Build in Studio"],
+                  [true, "Run as a goal"],
+                ] as const
+              ).map(([choice, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="radio"
+                  aria-checked={asGoal === choice}
+                  onClick={() => {
+                    setAsGoal(choice);
+                  }}
+                  className={cn(
+                    SEGMENT_CLASS,
+                    asGoal === choice ? SEGMENT_ON_CLASS : SEGMENT_OFF_CLASS,
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <div
             role="radiogroup"
-            aria-label="Build in Studio or run as a goal"
-            className="inline-flex h-8 items-center rounded-md border border-border bg-surface-2 p-0.5"
+            aria-label="Mission for a company URL"
+            hidden={repoLike || detected?.kind === "build"}
+            className="segmented"
           >
             {(
               [
-                [false, "Build in Studio"],
-                [true, "Run as a goal"],
+                ["automation-audit", "Automation Audit"],
+                ["company-xray", "X-ray"],
               ] as const
-            ).map(([choice, label]) => (
+            ).map(([id, label]) => (
               <button
-                key={label}
+                key={id}
                 type="button"
                 role="radio"
-                aria-checked={asGoal === choice}
+                aria-checked={mission === id}
                 onClick={() => {
-                  setAsGoal(choice);
+                  setMission(id);
                 }}
-                className={cn(
-                  "h-full rounded-sm px-3 text-xs font-medium transition-colors",
-                  asGoal === choice
-                    ? "bg-surface text-text shadow-sm"
-                    : "text-text-muted hover:text-text",
-                )}
+                className={cn(SEGMENT_CLASS, mission === id ? SEGMENT_ON_CLASS : SEGMENT_OFF_CLASS)}
               >
                 {label}
               </button>
             ))}
           </div>
-        ) : null}
-        <div
-          role="radiogroup"
-          aria-label="Mission for a company URL"
-          hidden={repoLike || detected?.kind === "build"}
-          className="inline-flex h-8 items-center rounded-md border border-border bg-surface-2 p-0.5"
-        >
-          {(
-            [
-              ["automation-audit", "Automation Audit"],
-              ["company-xray", "X-ray"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={mission === id}
-              onClick={() => {
-                setMission(id);
-              }}
-              className={cn(
-                "h-full rounded-sm px-3 text-xs font-medium transition-colors",
-                mission === id
-                  ? "bg-surface text-text shadow-sm"
-                  : "text-text-muted hover:text-text",
-              )}
+          {mission === "automation-audit" && !repoLike && detected?.kind !== "build" ? (
+            <div className="flex min-w-0 items-center gap-2">
+              <label htmlFor={departmentId} className="shrink-0 text-xs text-text-muted">
+                Department
+              </label>
+              <input
+                id={departmentId}
+                value={department}
+                maxLength={120}
+                onChange={(event) => {
+                  setDepartment(event.target.value);
+                }}
+                placeholder="any"
+                className="field h-8 w-36 min-w-0 text-xs"
+              />
+            </div>
+          ) : null}
+          {goal ? (
+            <label
+              htmlFor={autopilotId}
+              className="flex cursor-pointer items-center gap-2 text-xs text-text-muted"
             >
-              {label}
-            </button>
-          ))}
-        </div>
-        {mission === "automation-audit" && !repoLike && detected?.kind !== "build" ? (
-          <div className="flex items-center gap-2">
-            <label htmlFor={departmentId} className="text-xs text-text-muted">
-              Department
+              <input
+                id={autopilotId}
+                type="checkbox"
+                checked={autopilot}
+                aria-describedby={autopilotHintId}
+                onChange={(event) => {
+                  setAutopilot(event.target.checked);
+                }}
+                className="peer sr-only"
+              />
+              <span aria-hidden="true" className={SWITCH_CLASS} />
+              Autopilot
+              <span id={autopilotHintId} className="hidden text-text-subtle @2xl:inline">
+                brief, then up to 3 follow-up missions; each keeps its approvals
+              </span>
             </label>
-            <input
-              id={departmentId}
-              value={department}
-              maxLength={120}
-              onChange={(event) => {
-                setDepartment(event.target.value);
-              }}
-              placeholder="any"
-              className="field h-8 w-36 text-xs"
-            />
-          </div>
-        ) : null}
-        {goal ? (
+          ) : null}
           <label
-            htmlFor={autopilotId}
-            className="flex cursor-pointer items-center gap-2 text-xs text-text-muted"
+            htmlFor={autoId}
+            className="ml-auto flex cursor-pointer items-center gap-2 pr-1 text-xs text-text-muted"
           >
             <input
-              id={autopilotId}
+              id={autoId}
               type="checkbox"
-              checked={autopilot}
-              aria-describedby={autopilotHintId}
+              checked={autoApprove}
               onChange={(event) => {
-                setAutopilot(event.target.checked);
+                setAutoApprove(event.target.checked);
+                writeClientCookie(AUTO_APPROVE_COOKIE, event.target.checked ? "1" : "0");
               }}
               className="peer sr-only"
             />
-            <span
-              aria-hidden="true"
-              className="relative h-4 w-7 rounded-full bg-border-strong transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-focus after:absolute after:top-0.5 after:left-0.5 after:size-3 after:rounded-full after:bg-surface after:shadow-sm after:transition-transform peer-checked:after:translate-x-3"
-            />
-            Autopilot
-            <span id={autopilotHintId} className="hidden text-text-subtle sm:inline">
-              brief, then up to 3 follow-up missions; each keeps its approvals
-            </span>
+            <span aria-hidden="true" className={SWITCH_CLASS} />
+            Auto-approve plans
           </label>
-        ) : null}
-        <label
-          htmlFor={autoId}
-          className="ml-auto flex cursor-pointer items-center gap-2 text-xs text-text-muted"
-        >
-          <input
-            id={autoId}
-            type="checkbox"
-            checked={autoApprove}
-            onChange={(event) => {
-              setAutoApprove(event.target.checked);
-              writeClientCookie(AUTO_APPROVE_COOKIE, event.target.checked ? "1" : "0");
-            }}
-            className="peer sr-only"
-          />
-          <span
-            aria-hidden="true"
-            className="relative h-4 w-7 rounded-full bg-border-strong transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-focus after:absolute after:top-0.5 after:left-0.5 after:size-3 after:rounded-full after:bg-surface after:shadow-sm after:transition-transform peer-checked:after:translate-x-3"
-          />
-          Auto-approve plans
-        </label>
+        </div>
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
         <span className="eyebrow mr-1">Try</span>
         {examples.map((example) => (
           <button

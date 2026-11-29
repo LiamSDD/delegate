@@ -71,19 +71,22 @@ export function ReportButton(target: ReportTarget) {
   return (
     <form
       aria-labelledby={`${id}-title`}
-      className="card flex w-full flex-col gap-4 p-4 sm:w-80"
+      className="card flex w-full min-w-0 flex-col gap-4 p-4 sm:w-80"
       onSubmit={(event) => {
         event.preventDefault();
         void send();
       }}
     >
-      <p id={`${id}-title`} className="text-sm font-medium text-text">
+      <p id={`${id}-title`} className="title-card">
         {title}
       </p>
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="flex flex-col gap-1.5">
         <legend className="sr-only">Reason</legend>
         {REPORT_REASONS.map((value) => (
-          <label key={value} className="flex items-start gap-2 text-sm text-text">
+          <label
+            key={value}
+            className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border px-3 py-2 text-sm text-text transition-colors hover:bg-surface-2 has-checked:border-border-strong has-checked:bg-surface-2"
+          >
             <input
               type="radio"
               name={`${id}-reason`}
@@ -94,7 +97,7 @@ export function ReportButton(target: ReportTarget) {
               }}
               className="mt-0.5 size-4 shrink-0 accent-accent"
             />
-            <span>{REPORT_REASON_LABELS[value]}</span>
+            <span className="min-w-0 text-pretty">{REPORT_REASON_LABELS[value]}</span>
           </label>
         ))}
       </fieldset>
@@ -113,7 +116,7 @@ export function ReportButton(target: ReportTarget) {
       {phase.kind === "error" ? (
         <p
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
         >
           {phase.message}
         </p>

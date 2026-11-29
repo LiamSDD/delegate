@@ -15,7 +15,14 @@ import {
 } from "@/lib/runs/repo-xray";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, emptyCard, panelMeta, panelTitle, type Tone } from "./primitives";
+import {
+  actionButton,
+  Chip,
+  PanelHeading,
+  PanelPlaceholder,
+  panelMeta,
+  type Tone,
+} from "./primitives";
 import { ShipItButton } from "./ship-it-button";
 import { PartialNotice } from "./partial-notice";
 
@@ -56,8 +63,8 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="card flex flex-col gap-3 p-4">
-      <h3 className="flex items-baseline gap-2 text-sm font-medium text-text">
+    <section className="@container card flex flex-col gap-3 p-4 @xl:p-5">
+      <h3 className="title-card flex items-baseline gap-2">
         {title}
         {count === undefined ? null : <span className={cn(panelMeta, "font-normal")}>{count}</span>}
       </h3>
@@ -75,9 +82,9 @@ function ModuleMap({ diagram }: { diagram: RepoXrayDiagram }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col gap-3">
-      <ol className="flex flex-col gap-3 md:flex-row md:items-start md:overflow-x-auto md:pb-1">
+      <ol className="flex flex-col gap-3 @3xl:flex-row @3xl:items-start @3xl:overflow-x-auto @3xl:pb-1">
         {layers.map((layer, index) => (
-          <li key={index} className="flex min-w-0 flex-col gap-2 md:w-52 md:shrink-0">
+          <li key={index} className="flex min-w-0 flex-col gap-2 @3xl:w-52 @3xl:shrink-0">
             <span className="text-xs text-text-subtle">
               {index === 0
                 ? "imports others"
@@ -88,7 +95,7 @@ function ModuleMap({ diagram }: { diagram: RepoXrayDiagram }) {
             {layer.map((node) => (
               <div
                 key={node.id}
-                className="flex flex-col gap-1 rounded-md border border-border bg-surface-2/40 px-3 py-2"
+                className="flex flex-col gap-1 rounded-md border border-border bg-surface-2/50 px-3 py-2"
               >
                 <span
                   className="truncate font-mono text-xs font-medium text-text"
@@ -123,14 +130,14 @@ function ModuleMap({ diagram }: { diagram: RepoXrayDiagram }) {
           </li>
         ))}
       </ol>
-      <details className="rounded-md bg-surface-2 px-3 py-2 text-xs">
+      <details className="card-muted px-3 py-2 text-xs">
         <summary className="cursor-pointer text-xs text-text-muted hover:text-text">
           Mermaid source (
           {diagram.source === "model" ? "modules chosen by the architect" : "from the import graph"}
           ; edges from the import graph)
         </summary>
         <div className="mt-2 flex flex-col gap-2">
-          <pre className="overflow-x-auto font-mono text-2xs text-text">{diagram.mermaid}</pre>
+          <pre className="code-block">{diagram.mermaid}</pre>
           <button
             type="button"
             className={cn(actionButton, "w-fit")}
@@ -161,13 +168,13 @@ const SEVERITY_TONE: Record<string, Tone> = { high: "danger", medium: "warning",
 function Overview({ xray }: { xray: RepoXray }) {
   const skipped = Object.entries(xray.snapshot.skippedByReason);
   return (
-    <div className="card flex flex-col gap-3 p-4 text-sm">
-      <p className="text-text">
+    <div className="@container card flex flex-col gap-3 p-4 text-sm @xl:p-5">
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <a
           href={xray.repo.url}
           target="_blank"
           rel="noreferrer noopener"
-          className="link font-medium"
+          className="link text-lg font-semibold tracking-heading break-all"
         >
           {xray.repo.owner}/{xray.repo.name}
         </a>{" "}
@@ -229,9 +236,11 @@ function Improvements({ xray, ship }: { xray: RepoXray; ship: ShipContext }) {
       {xray.improvements.map((improvement) => (
         <li key={improvement.id} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="flex min-w-0 items-baseline gap-2">
-              <span className="text-xs text-text-subtle tabular">{improvement.rank}</span>
-              <h4 className="text-sm font-medium text-text">{improvement.title}</h4>
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-2xs font-medium text-ink-fg tabular">
+                {improvement.rank}
+              </span>
+              <h4 className="title-card pt-0.5">{improvement.title}</h4>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <Chip>{improvement.kind}</Chip>
@@ -319,7 +328,7 @@ function Deliverable({ xray, ship }: { xray: RepoXray; ship: ShipContext }) {
             {responsibilities.map((module) => (
               <div
                 key={module.path}
-                className="grid grid-cols-1 gap-0.5 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:gap-3"
+                className="grid grid-cols-1 gap-0.5 @xl:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] @xl:gap-3"
               >
                 <dt className="truncate font-mono text-xs text-text" title={module.path}>
                   {module.path}
@@ -460,7 +469,7 @@ function Deliverable({ xray, ship }: { xray: RepoXray; ship: ShipContext }) {
                 )
                 .join(" · ")}
             </summary>
-            <ul className="mt-2 grid grid-cols-1 gap-x-4 gap-y-0.5 font-mono text-2xs sm:grid-cols-2">
+            <ul className="mt-2 grid grid-cols-1 gap-x-4 gap-y-0.5 font-mono text-2xs @xl:grid-cols-2">
               {xray.dependencies.items.map((item) => (
                 <li
                   key={`${item.ecosystem}:${item.name}:${item.scope}:${citationLabel(item.citation)}`}
@@ -503,13 +512,12 @@ export function RepoXrayPanel({
   const view = useMemo(() => repoXrayOf(events), [events]);
   return (
     <section aria-labelledby="repo-heading" className="flex flex-col gap-4">
-      <div className="flex min-h-8 flex-wrap items-center gap-2">
-        <h2 id="repo-heading" className={panelTitle}>
-          Repo X-ray
-        </h2>
-        {view.version === 0 ? null : <span className={panelMeta}>v{view.version}</span>}
-        {view.xray?.status === "draft" ? <Chip tone="accent">draft</Chip> : null}
-      </div>
+      <PanelHeading
+        id="repo-heading"
+        title="Repo X-ray"
+        meta={view.version === 0 ? undefined : `v${view.version}`}
+        actions={view.xray?.status === "draft" ? <Chip tone="accent">draft</Chip> : undefined}
+      />
       {view.invalid ? (
         <div
           role="alert"
@@ -524,19 +532,14 @@ export function RepoXrayPanel({
       ) : null}
       {view.xray === null ? (
         view.invalid ? null : (
-          <div className={emptyCard}>
-            <p>
-              {running
-                ? "The repository is downloaded once as an archive and analysed in code first; the map, hotspots and test gaps appear here as soon as the analysis finishes."
-                : "This run produced no Repo X-ray."}
-            </p>
-            {running ? (
-              <div aria-hidden="true" className="flex flex-col gap-2">
-                <span className="skeleton h-4 w-2/3" />
-                <span className="skeleton h-24 rounded-lg" />
-              </div>
-            ) : null}
-          </div>
+          <PanelPlaceholder
+            waiting={running}
+            waitingText="The repository is downloaded once as an archive and analysed in code first; the map, hotspots and test gaps appear here as soon as the analysis finishes."
+            emptyText="This run produced no Repo X-ray."
+          >
+            <span className="skeleton h-4 w-2/3" />
+            <span className="skeleton h-24 rounded-lg" />
+          </PanelPlaceholder>
         )
       ) : (
         <Deliverable xray={view.xray} ship={{ enabled: shipEnabled, runId }} />

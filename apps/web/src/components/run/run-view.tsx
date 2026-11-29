@@ -16,6 +16,7 @@ import { buildRunView, elapsedMs } from "@/lib/runs/run-view";
 import { cn } from "@/lib/utils";
 
 import { missionLabel, RUNNABLE_MISSION_IDS, type RunnableMissionId } from "@/lib/m2-contract";
+import { PageHeader, PageShell } from "@/components/ui/page";
 
 import { AgentLanes } from "./agent-lanes";
 import { AuditPanel } from "./audit-panel";
@@ -31,12 +32,12 @@ import { PlanApprovalCard } from "./plan-approval-card";
 import { PlanPanel } from "./plan-panel";
 import { PlaybookChip } from "./playbook-chip";
 import { RepoXrayPanel } from "./repo-xray-panel";
-import { Eyebrow, useNow } from "./primitives";
+import { useNow } from "./primitives";
 import { ReplayBar, ReplayButton } from "./replay-bar";
 import { ShipPanel } from "./ship-panel";
 import { ToolApprovalCards } from "./tool-approval-card";
 import { OutcomeBanner, ResumedBanner, StreamBanner } from "./run-status";
-import { RunTopBar } from "./run-top-bar";
+import { METRIC_CARD, METRIC_GRID, RunTopBar } from "./run-top-bar";
 import { SummaryStrip } from "./summary-strip";
 import { useRunStream } from "./use-run-stream";
 
@@ -53,25 +54,29 @@ export interface RunViewProps {
 
 function UnknownRun() {
   return (
-    <div className="page flex flex-col gap-4 py-8 sm:py-10">
-      <Eyebrow>Run · 404</Eyebrow>
-      <h1 className="font-serif text-display-sm tracking-display">This run is not available</h1>
-      <p className="max-w-xl text-base text-text-muted">
-        It does not exist, belongs to another browser, or was deleted. {RETENTION_NOTE}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Link href="/?focus=mission" className="btn btn-primary">
-          New run
-        </Link>
-        <Link href="/runs" className="btn btn-ghost">
-          Your runs
-        </Link>
-      </div>
-    </div>
+    <PageShell width="narrow">
+      <PageHeader
+        eyebrow="Run · 404"
+        title="This run is not available"
+        description={
+          <>It does not exist, belongs to another browser, or was deleted. {RETENTION_NOTE}</>
+        }
+        actions={
+          <>
+            <Link href="/?focus=mission" className="btn btn-primary">
+              New run
+            </Link>
+            <Link href="/runs" className="btn btn-ghost">
+              Your runs
+            </Link>
+          </>
+        }
+      />
+    </PageShell>
   );
 }
 
-const SKELETON_METRICS = [0, 1, 2, 3, 4, 5];
+const SKELETON_METRICS = [0, 1, 2, 3, 4, 5, 6];
 
 function Skeleton({
   target,
@@ -83,28 +88,41 @@ function Skeleton({
   missionId: string;
 }) {
   return (
-    <div className="border-b border-border">
-      <div className="page flex flex-col gap-6 py-6 sm:py-8">
-        <div className="flex min-w-0 flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow={
+          <span className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-text-muted">{missionLabel(missionId)}</span>
-            <span aria-hidden="true" className="skeleton h-5 w-20" />
+            <span aria-hidden="true" className="skeleton h-5 w-20 rounded-full" />
             {simulated ? <span className="badge badge-warning">Simulated</span> : null}
-          </div>
-          <h1 className="min-w-0 font-serif text-display-sm tracking-display text-balance break-words text-text">
-            {target ?? "run"}
-          </h1>
-        </div>
-        <div
-          aria-hidden="true"
-          className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-4 lg:flex lg:gap-x-8"
-        >
+          </span>
+        }
+        title={target ?? "run"}
+        actions={
+          <span aria-hidden="true" className="flex gap-2">
+            <span className="skeleton h-8 w-20 rounded-md" />
+            <span className="skeleton h-8 w-16 rounded-md" />
+          </span>
+        }
+      />
+      <div aria-hidden="true" className="@container">
+        <div className={METRIC_GRID}>
           {SKELETON_METRICS.map((index) => (
-            <div key={index} className="flex flex-col gap-1">
-              <span className="skeleton h-4 w-16" />
-              <span className="skeleton h-5 w-20" />
+            <div
+              key={index}
+              className={cn("card flex flex-col gap-2", METRIC_CARD, index === 2 && "col-span-2")}
+            >
+              <span className="skeleton h-3.5 w-16" />
+              <span className="skeleton h-6 w-20" />
             </div>
           ))}
+          <div className={cn("card col-span-full flex flex-col gap-2", METRIC_CARD)}>
+            <span className="skeleton h-3.5 w-14" />
+            <span className="flex gap-1.5">
+              <span className="skeleton h-5.5 w-40 rounded-full" />
+              <span className="skeleton h-5.5 w-32 rounded-full" />
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -282,7 +300,7 @@ export function RunView({
           })();
 
   return (
-    <div className="flex flex-col">
+    <PageShell>
       {ready === null ? (
         <Skeleton target={target} simulated={simulated} missionId={missionId} />
       ) : (
@@ -314,8 +332,12 @@ export function RunView({
         />
       )}
 
-      <div className="page flex flex-col gap-6 py-6 sm:py-8">
-        <div aria-live="polite" data-print="hide" className="flex flex-col gap-3">
+      <div className="flex min-w-0 flex-col">
+        <div
+          aria-live="polite"
+          data-print="hide"
+          className="flex flex-col gap-3 [&:not(:empty)]:mb-6"
+        >
           {replay.active ? (
             <ReplayBar events={recorded} state={replay} dispatch={dispatchReplay} />
           ) : (
@@ -349,166 +371,171 @@ export function RunView({
         {view?.ok === false ? (
           <div
             role="alert"
-            className="flex flex-col gap-1 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm"
+            className="mb-6 flex flex-col gap-1 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm"
           >
             <p className="font-medium text-danger">The event log could not be rebuilt</p>
             <p className="break-words text-text-muted">{view.error}</p>
           </div>
         ) : null}
         {malformed > 0 ? (
-          <p className="text-xs text-warning">
+          <p className="mb-6 text-xs text-warning">
             {malformed} event{malformed === 1 ? "" : "s"} failed validation and were skipped.
           </p>
         ) : null}
 
-        <div
-          role="tablist"
-          aria-label="Run panels"
-          data-print="hide"
-          className="flex gap-1 rounded-lg border border-border bg-surface p-1 md:hidden"
-        >
-          {TABS.map((item, index) => (
-            <button
-              key={item.id}
-              ref={(node) => {
-                tabRefs.current[item.id] = node;
-              }}
-              type="button"
-              role="tab"
-              id={`tab-${item.id}`}
-              aria-selected={tab === item.id}
-              aria-controls={`panel-${item.id}`}
-              tabIndex={tab === item.id ? 0 : -1}
-              onClick={() => {
-                setChosenTab(item.id);
-              }}
-              onKeyDown={(event) => {
-                onTabKey(event, index);
-              }}
-              className="tab flex-1 justify-center"
-            >
-              {item.label}
-              {item.id === "brief" && hasBrief && tab !== "brief" ? (
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
-              ) : null}
-            </button>
-          ))}
-        </div>
+        <div className="@container">
+          <div
+            data-print="hide"
+            className="sticky top-(--shell-top) z-10 -mx-1 mb-5 bg-bg px-1 py-2 @2xl:hidden"
+          >
+            <div role="tablist" aria-label="Run panels" data-print="hide" className="tablist">
+              {TABS.map((item, index) => (
+                <button
+                  key={item.id}
+                  ref={(node) => {
+                    tabRefs.current[item.id] = node;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`tab-${item.id}`}
+                  aria-selected={tab === item.id}
+                  aria-controls={`panel-${item.id}`}
+                  tabIndex={tab === item.id ? 0 : -1}
+                  onClick={() => {
+                    setChosenTab(item.id);
+                  }}
+                  onKeyDown={(event) => {
+                    onTabKey(event, index);
+                  }}
+                  className="tab flex-1 justify-center"
+                >
+                  {item.label}
+                  {item.id === "brief" && hasBrief && tab !== "brief" ? (
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          </div>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-[15rem_minmax(0,1fr)] lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-rows-[auto_1fr] lg:gap-8">
-          {pendingPlan === null ? null : (
+          <div className="grid grid-cols-1 gap-8 @2xl:grid-cols-2 @2xl:gap-x-6 @5xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @5xl:grid-rows-[auto_1fr] @5xl:gap-x-8">
+            {pendingPlan === null ? null : (
+              <div
+                data-print="hide"
+                className={cn(tab === "plan" ? "block" : "hidden", "@2xl:col-span-2 @2xl:block")}
+              >
+                <PlanApprovalCard
+                  key={pendingPlan.version}
+                  runId={runId}
+                  version={pendingPlan.version}
+                  steps={pendingPlan.steps}
+                  missionId={ready?.missionId ?? missionId}
+                  buildFromSuggestions={buildFromSuggestions}
+                />
+              </div>
+            )}
             <div
+              id="panel-plan"
+              role="tabpanel"
+              aria-labelledby="tab-plan"
               data-print="hide"
-              className={cn(tab === "plan" ? "block" : "hidden", "md:col-span-2 md:block")}
+              className={cn(
+                "min-w-0",
+                pendingPlan === null && tab === "plan" ? "block" : "hidden",
+                pendingPlan === null && "@2xl:block",
+              )}
             >
-              <PlanApprovalCard
-                key={pendingPlan.version}
-                runId={runId}
-                version={pendingPlan.version}
-                steps={pendingPlan.steps}
-                missionId={ready?.missionId ?? missionId}
-                buildFromSuggestions={buildFromSuggestions}
+              <PlanPanel
+                versions={ready?.planVersions ?? []}
+                steps={ready?.steps ?? []}
+                now={now}
+                waiting={running}
+                approval={ready?.planApproval ?? null}
               />
             </div>
-          )}
-          <div
-            id="panel-plan"
-            role="tabpanel"
-            aria-labelledby="tab-plan"
-            data-print="hide"
-            className={cn(
-              pendingPlan === null && tab === "plan" ? "block" : "hidden",
-              pendingPlan === null && "md:block",
-            )}
-          >
-            <PlanPanel
-              versions={ready?.planVersions ?? []}
-              steps={ready?.steps ?? []}
-              now={now}
-              waiting={running}
-              approval={ready?.planApproval ?? null}
-            />
-          </div>
-          <div
-            id="panel-activity"
-            role="tabpanel"
-            aria-labelledby="tab-activity"
-            data-print="hide"
-            className={cn(
-              tab === "activity" ? "block" : "hidden",
-              pendingPlan === null && "md:block",
-            )}
-          >
-            <AgentLanes
-              lanes={ready?.lanes ?? []}
-              liveFromSeq={replay.active ? 0 : liveFromSeq}
-              waiting={running}
-              now={now}
-            />
-          </div>
-          <div
-            id="panel-brief"
-            role="tabpanel"
-            aria-labelledby="tab-brief"
-            data-print="full"
-            className={cn(
-              tab === "brief" ? "block" : "hidden",
-              "min-w-0 flex-col gap-4 md:col-span-2 md:flex",
-              pendingPlan === null && "lg:col-span-1 lg:col-start-2 lg:row-span-2 lg:row-start-1",
-              tab === "brief" && "flex",
-            )}
-          >
-            <ToolApprovalCards runId={runId} events={events} running={running} />
-            <NextActions runId={runId} actions={actions} />
-            {registered !== undefined ? (
-              <registered.Panel
-                runId={runId}
-                events={events}
-                state={ready?.state ?? null}
-                running={running}
+            <div
+              id="panel-activity"
+              role="tabpanel"
+              aria-labelledby="tab-activity"
+              data-print="hide"
+              className={cn(
+                "min-w-0",
+                tab === "activity" ? "block" : "hidden",
+                pendingPlan === null && "@2xl:block",
+              )}
+            >
+              <AgentLanes
+                lanes={ready?.lanes ?? []}
+                liveFromSeq={replay.active ? 0 : liveFromSeq}
+                waiting={running}
+                now={now}
               />
-            ) : isShip ? (
-              <ShipPanel runId={runId} events={events} running={running} />
-            ) : isGoal ? (
-              <GoalBriefPanel artifact={ready?.goal ?? null} running={running} />
-            ) : isRepo ? (
-              <RepoXrayPanel
-                runId={runId}
-                events={events}
-                running={running}
-                shipEnabled={shipEnabled && ready?.execution !== "simulated"}
-              />
-            ) : isBuild ? (
-              <BuildAgentPanel events={events} running={running} />
-            ) : isAudit ? (
-              <AuditPanel
-                runId={runId}
-                buildActions={actions}
-                buildFromSuggestions={buildFromSuggestions}
-                artifact={ready?.audit ?? null}
-                target={ready?.target ?? target}
-                running={running}
-                unverified={
-                  ready !== null && ready.outcome !== null && ready.outcome.kind !== "completed"
-                }
-              />
-            ) : (
-              <BriefPanel
-                artifact={ready?.brief ?? null}
-                target={ready?.target ?? target}
-                running={running}
-              />
-            )}
+            </div>
+            <div
+              id="panel-brief"
+              role="tabpanel"
+              aria-labelledby="tab-brief"
+              data-print="full"
+              className={cn(
+                tab === "brief" ? "block" : "hidden",
+                "min-w-0 flex-col gap-6 @2xl:col-span-2 @2xl:flex",
+                pendingPlan === null &&
+                  "@5xl:col-span-1 @5xl:col-start-2 @5xl:row-span-2 @5xl:row-start-1",
+                tab === "brief" && "flex",
+              )}
+            >
+              <ToolApprovalCards runId={runId} events={events} running={running} />
+              <NextActions runId={runId} actions={actions} />
+              {registered !== undefined ? (
+                <registered.Panel
+                  runId={runId}
+                  events={events}
+                  state={ready?.state ?? null}
+                  running={running}
+                />
+              ) : isShip ? (
+                <ShipPanel runId={runId} events={events} running={running} />
+              ) : isGoal ? (
+                <GoalBriefPanel artifact={ready?.goal ?? null} running={running} />
+              ) : isRepo ? (
+                <RepoXrayPanel
+                  runId={runId}
+                  events={events}
+                  running={running}
+                  shipEnabled={shipEnabled && ready?.execution !== "simulated"}
+                />
+              ) : isBuild ? (
+                <BuildAgentPanel events={events} running={running} />
+              ) : isAudit ? (
+                <AuditPanel
+                  runId={runId}
+                  buildActions={actions}
+                  buildFromSuggestions={buildFromSuggestions}
+                  artifact={ready?.audit ?? null}
+                  target={ready?.target ?? target}
+                  running={running}
+                  unverified={
+                    ready !== null && ready.outcome !== null && ready.outcome.kind !== "completed"
+                  }
+                />
+              ) : (
+                <BriefPanel
+                  artifact={ready?.brief ?? null}
+                  target={ready?.target ?? target}
+                  running={running}
+                />
+              )}
+            </div>
           </div>
         </div>
-
-        <p data-print="hide" className="border-t border-border pt-4 text-xs text-text-subtle">
-          {RETENTION_NOTE} Everything on this page is rebuilt from the run’s event log
-          {ready?.execution === "simulated"
-            ? "; this run used the simulated dev runner, so nothing was researched and no model was called."
-            : "."}
-        </p>
       </div>
-    </div>
+
+      <p data-print="hide" className="border-t border-border pt-4 text-xs text-text-subtle">
+        {RETENTION_NOTE} Everything on this page is rebuilt from the run’s event log
+        {ready?.execution === "simulated"
+          ? "; this run used the simulated dev runner, so nothing was researched and no model was called."
+          : "."}
+      </p>
+    </PageShell>
   );
 }

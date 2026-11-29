@@ -8,7 +8,7 @@ import type { RunEvent } from "@delegate/runtime";
 import { buildAgentDeliverables } from "@/lib/runs/build-agent";
 
 import { AssistantCard, EvalResults, GapsList } from "../agents/deliverables";
-import { emptyCard, panelTitle } from "./primitives";
+import { cardTitle, PanelHeading, PanelPlaceholder } from "./primitives";
 
 export function BuildAgentPanel({
   events,
@@ -22,9 +22,7 @@ export function BuildAgentPanel({
 
   return (
     <section aria-labelledby="build-heading" className="flex flex-col gap-6">
-      <h2 id="build-heading" className={panelTitle}>
-        Assistant
-      </h2>
+      <PanelHeading id="build-heading" title="Assistant" />
       {invalid.length === 0 ? null : (
         <div
           role="alert"
@@ -38,27 +36,22 @@ export function BuildAgentPanel({
         </div>
       )}
       {assistant === null ? (
-        <div className={emptyCard}>
-          <p>
-            {running
-              ? "The site is crawled within its robots.txt, chunked and indexed; the assistant card appears once it is designed."
-              : "This run produced no assistant."}
-          </p>
-          {running ? (
-            <div aria-hidden="true" className="flex flex-col gap-2">
-              <span className="skeleton h-28 rounded-lg" />
-            </div>
-          ) : null}
-        </div>
+        <PanelPlaceholder
+          waiting={running}
+          waitingText="The site is crawled within its robots.txt, chunked and indexed; the assistant card appears once it is designed."
+          emptyText="This run produced no assistant."
+        >
+          <span className="skeleton h-28 rounded-lg" />
+        </PanelPlaceholder>
       ) : (
         <AssistantCard assistant={assistant} passRate={evals?.passRate} />
       )}
       <div className="flex flex-col gap-3">
-        <h3 className={panelTitle}>Evals</h3>
+        <h3 className={cardTitle}>Evals</h3>
         <EvalResults evals={evals} running={running} />
       </div>
       <div className="flex flex-col gap-3">
-        <h3 className={panelTitle}>Gaps found</h3>
+        <h3 className={cardTitle}>Gaps found</h3>
         <GapsList gaps={gaps} running={running} />
       </div>
     </section>

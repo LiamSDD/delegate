@@ -39,7 +39,7 @@ export function FeatureForm({
 
   return (
     <form
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-2 p-4"
+      className="@container card-muted flex min-w-0 flex-col gap-4 p-3 @sm:p-4"
       aria-label="Declare an AI feature"
       onSubmit={(event) => {
         event.preventDefault();
@@ -54,12 +54,12 @@ export function FeatureForm({
     >
       <fieldset className="flex flex-col gap-2">
         <legend className="field-label mb-1.5">Kind</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
           {FEATURE_KINDS.map((kind) => (
             <label
               key={kind}
               className={cn(
-                "flex cursor-pointer flex-col gap-0.5 rounded-md border px-3 py-2 text-left transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
+                "flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-left shadow-xs transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
                 draft.kind === kind
                   ? "border-accent bg-accent-soft"
                   : "border-border bg-surface hover:border-border-strong",
@@ -129,7 +129,7 @@ export function FeatureForm({
       ) : null}
 
       {draft.kind === "draft" ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
           <label className="flex min-w-0 flex-col gap-1.5">
             <span className="field-label">Purpose</span>
             <select
@@ -209,7 +209,7 @@ export function FeatureForm({
         </ul>
       )}
 
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className={buttonClass} onClick={onCancel}>
           Cancel
         </button>

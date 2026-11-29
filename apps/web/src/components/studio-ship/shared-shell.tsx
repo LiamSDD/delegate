@@ -18,18 +18,18 @@ export interface SharedShellProps {
 export function SharedShell({ bundle, author, expiresAt }: SharedShellProps) {
   const now = useNow(true, 60_000);
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col">
+    <div className="flex min-h-[calc(100dvh-var(--shell-top)-2*var(--shell-gap))] flex-col">
       <aside
         aria-label="About this shared page"
         data-testid="shared-bar"
-        className="sticky top-0 z-20 border-b border-border bg-surface"
+        className="sticky top-(--shell-top) z-20 border-b border-border bg-surface shadow-xs"
       >
         <div className="page flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <div className="flex min-w-0 items-start gap-2">
             <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
             <div className="min-w-0">
               <p className="text-sm font-medium text-pretty">{STUDIO_COPY.hostedBanner}</p>
-              <p className="text-xs text-text-muted">
+              <p className="text-xs text-text-subtle">
                 Published by{" "}
                 <a
                   href={`https://github.com/${author}`}

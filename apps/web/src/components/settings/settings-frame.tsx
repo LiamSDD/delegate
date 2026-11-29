@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { PageHeader, PageShell } from "@/components/ui/page";
 import {
   INTEROP,
   type InteropFeature,
@@ -103,26 +104,21 @@ export type SettingsNavHref =
 
 function SettingsNav({ current }: { current?: SettingsNavHref | undefined }) {
   return (
-    <nav
-      aria-label="Settings sections"
-      className="-mx-4 min-w-0 overflow-x-auto border-b border-border px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:overflow-visible lg:border-b-0 lg:px-0"
-    >
-      <div className="flex flex-col gap-2 lg:sticky lg:top-24">
-        <p className="eyebrow hidden px-2.5 lg:block">Settings</p>
-        <ul className="flex w-max gap-1 pb-3 lg:w-auto lg:flex-col lg:gap-0.5 lg:pb-0">
-          {visibleSettingsPages().map((entry) => (
-            <li key={entry.href}>
-              <Link
-                href={entry.href}
-                aria-current={entry.href === current ? "page" : undefined}
-                className="tab lg:flex lg:w-full"
-              >
-                {entry.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
+    <nav aria-label="Settings sections" className="min-w-0 lg:sticky lg:top-6 lg:self-start">
+      <p className="eyebrow hidden px-3 pb-2 lg:block">Settings</p>
+      <ul className="tablist w-fit lg:w-auto lg:flex-col lg:items-stretch lg:gap-0.5 lg:overflow-visible lg:bg-transparent lg:p-0">
+        {visibleSettingsPages().map((entry) => (
+          <li key={entry.href} className="shrink-0">
+            <Link
+              href={entry.href}
+              aria-current={entry.href === current ? "page" : undefined}
+              className="tab lg:flex lg:w-full"
+            >
+              {entry.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }
@@ -139,14 +135,17 @@ export function SettingsShell({
   children: ReactNode;
 }) {
   return (
-    <div aria-busy={busy ? "true" : undefined} className="page py-8 sm:py-10">
-      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-12">
+    <PageShell>
+      <div
+        aria-busy={busy ? "true" : undefined}
+        className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10 xl:gap-14"
+      >
         <SettingsNav current={current} />
-        <div className={cn("flex min-w-0 flex-col gap-8", wide ? null : "max-w-3xl")}>
+        <div className={cn("@container flex min-w-0 flex-col gap-6", wide ? null : "max-w-3xl")}>
           {children}
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 }
 
@@ -167,16 +166,41 @@ export function SettingsFrame({
 }) {
   return (
     <SettingsShell current={current} busy={busy} wide={wide}>
-      <header className="flex max-w-2xl min-w-0 flex-col gap-2">
-        <h1 className="font-serif text-display-sm tracking-display text-balance break-words">
-          {title}
-        </h1>
-        <div className="flex flex-col gap-2 text-sm text-text-muted text-pretty">
-          {typeof summary === "string" ? <p>{summary}</p> : summary}
-        </div>
-      </header>
+      <PageHeader
+        className="pb-2"
+        title={title}
+        description={
+          typeof summary === "string" ? (
+            <p>{summary}</p>
+          ) : (
+            <div className="flex flex-col gap-2">{summary}</div>
+          )
+        }
+      />
       {children}
     </SettingsShell>
+  );
+}
+
+export function SettingsSkeletonCard({ title }: { title?: string }) {
+  return (
+    <section aria-hidden="true" className="card flex min-w-0 flex-col">
+      <div className="flex flex-col gap-2 px-4 pt-4 pb-4 sm:px-5 sm:pt-5">
+        {title === undefined ? (
+          <span className="skeleton h-4 w-40" />
+        ) : (
+          <h2 className="title-card">{title}</h2>
+        )}
+        <span className="skeleton h-3.5 w-3/4" />
+      </div>
+      <div className="flex flex-col gap-3 px-4 pb-4 sm:px-5 sm:pb-5">
+        <span className="skeleton h-9 w-full" />
+        <span className="skeleton h-9 w-2/3" />
+      </div>
+      <div className="flex justify-end rounded-b-lg border-t border-border bg-surface-2/50 px-4 py-3 sm:px-5">
+        <span className="skeleton h-9 w-24 rounded-md" />
+      </div>
+    </section>
   );
 }
 
@@ -199,13 +223,7 @@ export function SettingsLoading({
         {reading}
       </p>
       {sections.map((section) => (
-        <section key={section} className="flex flex-col gap-4 border-t border-border pt-6">
-          <h2 className="text-sm font-medium text-text">{section}</h2>
-          <div aria-hidden="true" className="card flex flex-col gap-2 p-4">
-            <span className="skeleton h-4 w-32" />
-            <span className="skeleton h-4 w-2/3" />
-          </div>
-        </section>
+        <SettingsSkeletonCard key={section} title={section} />
       ))}
     </SettingsFrame>
   );

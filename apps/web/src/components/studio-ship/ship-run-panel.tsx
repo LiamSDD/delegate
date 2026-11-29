@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 
+import { EmptyState } from "@/components/ui/page";
 import { foldShipRun, type ShipRunView } from "@/lib/studio-ship/run-view";
 
 import type { MissionPanelProps } from "../run/panels/types";
@@ -35,16 +36,19 @@ export function StudioShipRunPanel({ runId, events }: MissionPanelProps) {
   const origin = useOrigin();
   const view = decided !== null && folded?.state === "awaiting_approval" ? decided : folded;
   if (view === null)
-    return <p className="text-sm text-text-muted">This ship run has no readable input.</p>;
+    return <EmptyState title="This ship run has no readable input." className="py-8" />;
   return (
-    <section aria-labelledby="studio-ship-heading" className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 id="studio-ship-heading" className="text-sm font-medium text-text">
+    <section
+      aria-labelledby="studio-ship-heading"
+      className="@container flex min-w-0 flex-col gap-4"
+    >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <h2 id="studio-ship-heading" className="title-section">
           {view.target === "share" ? "Studio · share link" : "Studio · pull request"}
         </h2>
         <Link
           href={studioPath(view.projectId, view.versionId)}
-          className="btn btn-secondary btn-sm ml-auto"
+          className="btn btn-secondary btn-sm"
         >
           Open in the workbench
         </Link>
@@ -69,7 +73,7 @@ export function StudioShipRunPanel({ runId, events }: MissionPanelProps) {
       {error === null ? null : (
         <p
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
         >
           {error}
         </p>

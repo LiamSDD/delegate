@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { noticeClass, primaryButton, toneClass } from "@/components/studio/agents/builder/fields";
+import { EmptyState, Section } from "@/components/ui/page";
 import {
   TRIGGER_LABELS,
   type TriggerConfig,
@@ -56,31 +57,38 @@ export function WorkflowList({
 }) {
   if (workflows.length === 0) return null;
   return (
-    <ul className="card flex flex-col divide-y divide-border overflow-hidden">
+    <ul className="auto-grid [--auto-grid-min:16rem]">
       {workflows.map((workflow) => {
         const trigger = triggerOf(workflow.graph).trigger;
         const steps = workflow.graph.nodes.length - 1;
         return (
-          <li key={workflow.id}>
+          <li key={workflow.id} className="min-w-0">
             <Link
               href={`/agents/${workflow.agentId}/workflows/${workflow.id}`}
-              className="flex min-w-0 flex-col gap-1 px-4 py-3 transition-colors -outline-offset-2 hover:bg-surface-2 sm:flex-row sm:items-center sm:gap-4"
+              className="card card-interactive flex h-full min-w-0 flex-col gap-3 p-4"
             >
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">
-                {workflow.name}
-              </span>
-              <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-                {agentNames === undefined ? null : (
-                  <span className="truncate text-xs text-text-muted">
-                    {agentNames.get(workflow.agentId) ?? "Agent"}
-                  </span>
-                )}
-                <span className="text-xs text-text-muted">{triggerSummary(trigger)}</span>
-                <span className="text-xs text-text-subtle tabular">
-                  {steps} {steps === 1 ? "step" : "steps"}
+              <span className="flex min-w-0 items-start justify-between gap-3">
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="title-card truncate">{workflow.name}</span>
+                  {agentNames === undefined ? null : (
+                    <span className="truncate text-xs text-text-subtle">
+                      {agentNames.get(workflow.agentId) ?? "Agent"}
+                    </span>
+                  )}
                 </span>
                 <span className={workflow.enabled ? "badge badge-success" : "badge"}>
                   {workflow.enabled ? "On" : "Off"}
+                </span>
+              </span>
+              <span className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="badge max-w-full">
+                  <span className="truncate">{triggerSummary(trigger)}</span>
+                </span>
+                <span className="badge">
+                  {steps} {steps === 1 ? "step" : "steps"}
+                </span>
+                <span className="ml-auto text-xs text-text-subtle tabular">
+                  {`v${String(workflow.version)}`}
                 </span>
               </span>
             </Link>
@@ -104,17 +112,11 @@ export function WorkflowsView({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   return (
-    <section aria-labelledby="workflows-title" className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex max-w-2xl flex-col gap-1">
-          <h2 id="workflows-title" className="font-serif text-xl tracking-heading text-text">
-            Workflows
-          </h2>
-          <p className="text-sm text-pretty text-text-muted">
-            Chain {agentName} with other agents, HTTP calls and notifications. A trigger starts each
-            run; every step is logged with its input, output and duration.
-          </p>
-        </div>
+    <Section
+      id="workflows-title"
+      title="Workflows"
+      description={`Chain ${agentName} with other agents, HTTP calls and notifications. A trigger starts each run; every step is logged with its input, output and duration.`}
+      actions={
         <button
           type="button"
           className={primaryButton}
@@ -136,19 +138,21 @@ export function WorkflowsView({
         >
           {busy ? "Creating…" : "New workflow"}
         </button>
-      </div>
+      }
+    >
       {problem === null ? null : (
         <p className={`${noticeClass} ${toneClass.error}`} role="alert">
           {problem}
         </p>
       )}
       {workflows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border p-4 text-sm text-text-muted">
-          No workflows yet.
-        </p>
+        <EmptyState
+          title="No workflows yet"
+          description="Start one with New workflow: it begins with a manual trigger and a step that asks this agent."
+        />
       ) : (
         <WorkflowList workflows={workflows} />
       )}
-    </section>
+    </Section>
   );
 }

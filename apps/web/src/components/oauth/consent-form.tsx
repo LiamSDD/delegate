@@ -48,10 +48,12 @@ export function ConsentForm({ params }: ConsentFormProps) {
   }
 
   return (
-    <div className="flex flex-col gap-2 border-t border-border pt-4">
+    <div className="flex flex-col gap-2 rounded-b-xl border-t border-border bg-surface-2/50 px-5 py-4 sm:px-6">
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
+          size="lg"
+          className="min-w-32 flex-1"
           disabled={phase.kind === "sending"}
           onClick={() => {
             void decide("approve");
@@ -61,7 +63,9 @@ export function ConsentForm({ params }: ConsentFormProps) {
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
+          size="lg"
+          className="min-w-32 flex-1"
           disabled={phase.kind === "sending"}
           onClick={() => {
             void decide("deny");

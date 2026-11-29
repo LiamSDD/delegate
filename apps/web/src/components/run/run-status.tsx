@@ -45,36 +45,40 @@ export function Banner({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 rounded-lg border px-4 py-3 sm:flex-row sm:items-center",
-        tone === "neutral" && "border-border bg-surface",
+        "@container rounded-lg border",
+        tone === "neutral" && "border-border bg-surface shadow-xs",
         tone === "accent" && "border-accent/30 bg-accent-soft",
         tone === "success" && "border-success/30 bg-success-soft",
         tone === "warning" && "border-warning/30 bg-warning-soft",
         tone === "danger" && "border-danger/30 bg-danger-soft",
       )}
     >
-      <div className="flex min-w-0 flex-1 gap-3">
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex h-5 shrink-0 items-center",
-            tone === "neutral" && "text-text-muted",
-            tone === "accent" && "text-accent",
-            tone === "success" && "text-success",
-            tone === "warning" && "text-warning",
-            tone === "danger" && "text-danger",
-          )}
-        >
-          {icon}
-        </span>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <p className="text-sm font-medium text-text">{title}</p>
-          {children === undefined ? null : (
-            <div className="text-sm text-text-muted">{children}</div>
-          )}
+      <div className="flex flex-col gap-3 px-4 py-3 @xl:flex-row @xl:items-center @xl:gap-4">
+        <div className="flex min-w-0 flex-1 gap-3">
+          <span
+            aria-hidden="true"
+            className={cn(
+              "flex h-5 shrink-0 items-center",
+              tone === "neutral" && "text-text-muted",
+              tone === "accent" && "text-accent",
+              tone === "success" && "text-success",
+              tone === "warning" && "text-warning",
+              tone === "danger" && "text-danger",
+            )}
+          >
+            {icon}
+          </span>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <p className="title-card break-words">{title}</p>
+            {children === undefined ? null : (
+              <div className="text-sm break-words text-text-muted">{children}</div>
+            )}
+          </div>
         </div>
+        {action === undefined ? null : (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 pl-7 @xl:pl-0">{action}</div>
+        )}
       </div>
-      {action === undefined ? null : <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
     </div>
   );
 }
@@ -110,20 +114,22 @@ export type RunAgainInput = {
 export function RunAgainButton({
   input,
   label = "Run again",
+  secondary = false,
 }: {
   input: RunAgainInput;
   label?: string;
+  secondary?: boolean;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (input === null) return null;
   return (
-    <span className="flex flex-col items-end gap-1">
+    <span className="flex flex-col items-start gap-1 @xl:items-end">
       <button
         type="button"
         disabled={pending}
-        className={primaryButton}
+        className={secondary ? actionButton : primaryButton}
         onClick={() => {
           setPending(true);
           setError(null);
@@ -143,7 +149,7 @@ export function RunAgainButton({
         {pending ? "Starting…" : label}
       </button>
       {error === null ? null : (
-        <span role="alert" className="max-w-64 text-right text-xs text-danger">
+        <span role="alert" className="max-w-64 text-xs text-danger @xl:text-right">
           {error}
         </span>
       )}

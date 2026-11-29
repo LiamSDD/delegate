@@ -133,10 +133,13 @@ export function CodeTierEntry({
     );
 
   return (
-    <section aria-labelledby="code-entry-heading" className="flex min-w-0 flex-col gap-6">
-      <header className="flex flex-col gap-1">
+    <section
+      aria-labelledby="code-entry-heading"
+      className="@container flex min-w-0 flex-col gap-5"
+    >
+      <header className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="code-entry-heading" className="text-sm font-medium text-text">
+          <h2 id="code-entry-heading" className="title-section">
             Build as code
           </h2>
           <span className="badge badge-warning">Experimental</span>
@@ -144,8 +147,11 @@ export function CodeTierEntry({
         <p className="field-hint max-w-prose text-pretty">{STUDIO_CODE_COPY.tierNote}</p>
       </header>
       <div ref={setPanelHost} className="relative">
-        <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1.5">
+        <form
+          onSubmit={(event) => void submit(event)}
+          className="panel flex min-w-0 flex-col gap-4 p-4 @md:p-5"
+        >
+          <label className="flex min-w-0 flex-col gap-1.5">
             <span className="field-label">Describe the app</span>
             <textarea
               value={brief}
@@ -159,33 +165,38 @@ export function CodeTierEntry({
               className="field field-area"
             />
           </label>
-          <fieldset className="flex flex-col gap-2">
+          <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="field-label mb-2">Template</legend>
-            {TEMPLATES.map((option) => (
-              <label key={option.id} className="flex items-start gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="template"
-                  value={option.id}
-                  checked={template === option.id}
-                  onChange={() => {
-                    setTemplate(option.id);
-                  }}
-                  className="mt-0.5 size-4 shrink-0 accent-accent"
-                />
-                <span>
-                  <span className="text-text">{option.label}</span>{" "}
-                  <span className="text-text-muted">{option.note}</span>
-                </span>
-              </label>
-            ))}
+            <div className="grid min-w-0 grid-cols-1 gap-2 @md:grid-cols-2">
+              {TEMPLATES.map((option) => (
+                <label
+                  key={option.id}
+                  className="flex min-w-0 cursor-pointer items-start gap-2.5 rounded-lg border border-border p-3 text-sm transition-colors hover:bg-surface-2 has-checked:border-ink has-checked:shadow-[0_0_0_1px_var(--ink)]"
+                >
+                  <input
+                    type="radio"
+                    name="template"
+                    value={option.id}
+                    checked={template === option.id}
+                    onChange={() => {
+                      setTemplate(option.id);
+                    }}
+                    className="mt-0.5 size-4 shrink-0 accent-accent"
+                  />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-medium text-text">{option.label}</span>{" "}
+                    <span className="text-xs text-text-muted text-pretty">{option.note}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
           </fieldset>
           {quotaNote === null ? null : (
-            <p className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
+            <p className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm break-words text-warning">
               {quotaNote}
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-4">
             <button
               type="submit"
               disabled={pending || brief.trim().length < 3}
@@ -194,7 +205,7 @@ export function CodeTierEntry({
               {pending ? "Starting the sandbox build…" : "Write it as code"}
             </button>
             {models ? (
-              <div className="min-w-0 max-w-full sm:max-w-64">
+              <div className="min-w-0 max-w-full @md:max-w-64">
                 <ModelPicker
                   onError={setModelError}
                   {...(panelHost === null ? {} : { panelHost })}
@@ -205,7 +216,7 @@ export function CodeTierEntry({
           {modelError === null ? null : (
             <p
               role="alert"
-              className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+              className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
             >
               {modelError}
             </p>
@@ -213,11 +224,8 @@ export function CodeTierEntry({
         </form>
       </div>
       {refusal === null ? null : (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-4"
-        >
-          <p className="text-sm text-text">{refusal.message}</p>
+        <div role="alert" className="card-muted flex min-w-0 flex-col gap-3 p-4">
+          <p className="text-sm break-words text-text">{refusal.message}</p>
           {refusal.kit && pickKit !== undefined ? (
             <button type="button" onClick={pickKit} className="btn btn-secondary btn-sm self-start">
               Build it with the kit

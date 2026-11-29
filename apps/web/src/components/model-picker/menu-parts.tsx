@@ -8,7 +8,7 @@ export const ITEM_SELECTOR =
   '[role="menuitem"]:not([aria-disabled="true"]),[role="menuitemradio"]:not([aria-disabled="true"])';
 
 const itemClass =
-  "menu-item min-h-9 gap-3 outline-none select-none focus-visible:bg-surface-2 aria-disabled:hover:bg-transparent";
+  "menu-item min-h-9 gap-3 outline-none select-none focus-visible:bg-surface-2 aria-checked:font-medium aria-disabled:hover:bg-transparent";
 
 export function MenuItem({
   children,
@@ -90,12 +90,12 @@ export function RadioItem({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{children}</span>
         {detail === undefined ? null : (
-          <span className="truncate text-xs text-text-subtle">{detail}</span>
+          <span className="truncate text-xs font-normal text-text-subtle">{detail}</span>
         )}
       </span>
       <Check
-        className={cn("size-4 shrink-0 text-accent", checked ? "opacity-100" : "opacity-0")}
-        strokeWidth={2}
+        className={cn("size-4 shrink-0 text-text", checked ? "opacity-100" : "opacity-0")}
+        strokeWidth={2.25}
         aria-hidden="true"
       />
       {shortcut === undefined || shortcut === null ? null : <Shortcut value={shortcut} />}
@@ -135,7 +135,7 @@ function Shortcut({ value }: { value: number }) {
 }
 
 export function Separator() {
-  return <div role="separator" className="-mx-1 my-1 h-px bg-border" />;
+  return <div role="separator" className="-mx-1.25 my-1 h-px bg-border" />;
 }
 
 export function Group({
@@ -153,7 +153,11 @@ export function Group({
 }) {
   return (
     <div role="group" aria-labelledby={id}>
-      <div id={id} role="presentation" className="eyebrow flex items-baseline gap-2 px-2 pt-2 pb-1">
+      <div
+        id={id}
+        role="presentation"
+        className="eyebrow flex min-w-0 items-baseline gap-2 px-2.5 pt-2.5 pb-1"
+      >
         <span className="truncate">{heading}</span>
         {status === undefined || status === null ? null : (
           <span
@@ -182,7 +186,7 @@ export function Note({
     <p
       role={tone === "error" ? "alert" : "status"}
       className={cn(
-        "mb-1 rounded-md px-2 py-2 text-xs text-pretty",
+        "mb-1 rounded-md px-2.5 py-2 text-xs text-pretty",
         tone === "error"
           ? "border border-danger/30 bg-danger-soft text-danger"
           : "bg-surface-2 text-text-muted",

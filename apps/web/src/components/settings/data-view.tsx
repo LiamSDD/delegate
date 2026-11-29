@@ -1,7 +1,7 @@
 import { type DataInventory, isEmptyInventory } from "@/server/data/inventory";
 
 import { DeleteDataForm } from "./delete-data-form";
-import { callout } from "./section";
+import { callout, SettingsBody, SettingsEmpty, SettingsFooter } from "./section";
 import { SettingsFrame, SettingsSection } from "./settings-frame";
 
 export const DATA_TITLE = "Take your data with you, or remove it";
@@ -46,23 +46,22 @@ function megabytes(bytes: number): string {
 function Inventory({ inventory }: { inventory: DataInventory }) {
   if (isEmptyInventory(inventory))
     return (
-      <div
-        data-empty-state=""
-        className="flex flex-col gap-1 rounded-lg border border-dashed border-border-strong p-4"
-      >
-        <p className="text-sm font-medium text-text">This workspace holds no data yet</p>
-        <p className="max-w-2xl text-sm text-text-muted text-pretty">
+      <SettingsBody>
+        <SettingsEmpty title="This workspace holds no data yet">
           After your first run this lists how many runs, events, artifacts, assistants, connectors,
           tokens and settings the workspace holds: exactly what an export contains and a deletion
           removes.
-        </p>
-      </div>
+        </SettingsEmpty>
+      </SettingsBody>
     );
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-b-lg border-t border-border bg-border @lg:grid-cols-4">
       {INVENTORY.map((entry) => (
-        <div key={entry.key} className="flex min-w-0 flex-col gap-0.5 bg-surface px-4 py-3">
-          <dd className="text-lg font-medium text-text tabular">
+        <div
+          key={entry.key}
+          className="flex min-w-0 flex-col gap-0.5 bg-surface px-4 py-3.5 @lg:px-5"
+        >
+          <dd className="text-xl font-semibold tracking-heading text-text tabular">
             {count.format(inventory[entry.key])}
           </dd>
           <dt className="text-sm break-words text-text-muted">
@@ -102,56 +101,64 @@ export function DataView({
         title="Export my data"
         lede="One JSON file with the workspace, its settings and connections, and every run with its events and artifacts, newest run first. Secrets and token values are never stored in readable form and are not in the file."
       >
-        {exportOutcome === null ? null : (
-          <p role="status" className={callout.warning}>
-            {EXPORT_OUTCOME[exportOutcome]}
-          </p>
-        )}
-        <form
-          method="post"
-          action="/settings/data/export"
-          className="card flex min-w-0 flex-col items-start gap-4 p-4"
-        >
-          <ul className="flex max-w-2xl list-disc flex-col gap-1 pl-4 text-sm text-text-muted">
-            <li>
-              The file stops at {megabytes(exportFacts.maxBytes)} or {exportFacts.maxSeconds}{" "}
-              seconds, whichever comes first.
-            </li>
-            <li>
-              If it had to stop early it is still valid JSON, and its{" "}
-              <code className="font-mono text-xs text-text">truncated</code> field says why and
-              which runs are missing or incomplete. A complete file has{" "}
-              <code className="font-mono text-xs text-text">&quot;truncated&quot;: null</code>.
-            </li>
-            <li>
-              Up to {exportFacts.perHour} exports an hour. Each one is recorded in the workspace
-              audit trail before the file starts.
-            </li>
-          </ul>
-          <div className="flex w-full flex-wrap items-center gap-3 border-t border-border pt-4">
+        <form method="post" action="/settings/data/export" className="contents">
+          <SettingsBody>
+            {exportOutcome === null ? null : (
+              <p role="status" className={callout.warning}>
+                {EXPORT_OUTCOME[exportOutcome]}
+              </p>
+            )}
+            <ul className="flex max-w-2xl list-disc flex-col gap-1.5 pl-4 text-sm text-text-muted marker:text-text-subtle">
+              <li>
+                The file stops at {megabytes(exportFacts.maxBytes)} or {exportFacts.maxSeconds}{" "}
+                seconds, whichever comes first.
+              </li>
+              <li>
+                If it had to stop early it is still valid JSON, and its{" "}
+                <code className="rounded-xs bg-surface-2 px-1 py-0.5 font-mono text-xs text-text">
+                  truncated
+                </code>{" "}
+                field says why and which runs are missing or incomplete. A complete file has{" "}
+                <code className="rounded-xs bg-surface-2 px-1 py-0.5 font-mono text-xs text-text">
+                  &quot;truncated&quot;: null
+                </code>
+                .
+              </li>
+              <li>
+                Up to {exportFacts.perHour} exports an hour. Each one is recorded in the workspace
+                audit trail before the file starts.
+              </li>
+            </ul>
+          </SettingsBody>
+          <SettingsFooter
+            hint={
+              hasWorkspace
+                ? undefined
+                : "There is no workspace in this browser yet, so there is nothing to export."
+            }
+          >
             <button type="submit" disabled={!hasWorkspace} className="btn btn-primary">
               Export my data
             </button>
-            {hasWorkspace ? null : (
-              <p className="field-hint">
-                There is no workspace in this browser yet, so there is nothing to export.
-              </p>
-            )}
-          </div>
+          </SettingsFooter>
         </form>
       </SettingsSection>
 
       <SettingsSection
         id="delete"
+        tone="danger"
+        eyebrow="Danger zone"
         title="Delete my data"
         lede="Permanently removes this workspace's runs with their events, artifacts and approvals, its assistants, documents, memories, playbooks, connectors, GitHub links, API tokens and settings, then signs this browser out. Active runs are stopped first. It cannot be undone, and there is no backup to restore from."
       >
-        <p className="max-w-2xl text-sm text-text-muted text-pretty">
-          Before anything is removed, one audit entry is written that records the deletion and how
-          many rows of each kind went, with no content. That entry is the only thing kept. API
-          tokens stop working at once; an assistant embedded on another site can keep answering from
-          a server&apos;s memory for a short while until that server is recycled.
-        </p>
+        <SettingsBody>
+          <p className="max-w-2xl text-sm text-text-muted text-pretty">
+            Before anything is removed, one audit entry is written that records the deletion and how
+            many rows of each kind went, with no content. That entry is the only thing kept. API
+            tokens stop working at once; an assistant embedded on another site can keep answering
+            from a server&apos;s memory for a short while until that server is recycled.
+          </p>
+        </SettingsBody>
         <DeleteDataForm phrase={deletePhrase} disabled={!hasWorkspace} />
       </SettingsSection>
     </SettingsFrame>

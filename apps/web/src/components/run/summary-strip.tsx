@@ -20,24 +20,23 @@ export function SummaryStrip({ view, events }: { view: ReadyView; events: readon
     models: view.modelMix.map((entry) => entry.model),
   });
   return (
-    <section
-      aria-label="What Delegate did"
-      className="card flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:gap-6"
-    >
-      <p className="shrink-0 text-sm font-medium text-text">What Delegate did</p>
-      <dl className="flex flex-wrap gap-x-6 gap-y-2">
-        {items.map((item) => (
-          <div key={item.label} className="flex min-w-0 items-baseline gap-1.5">
-            <dt className="text-xs text-text-subtle">{item.label}</dt>
-            <dd className="truncate text-sm font-medium text-text tabular">
-              {item.value}
-              {item.hint === undefined ? null : (
-                <span className="ml-1 text-xs font-normal text-text-subtle">{item.hint}</span>
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
+    <section aria-label="What Delegate did" className="@container card-muted">
+      <div className="flex flex-col gap-2 px-4 py-3 @2xl:flex-row @2xl:items-center @2xl:gap-6">
+        <p className="title-card shrink-0">What Delegate did</p>
+        <dl className="flex flex-wrap gap-x-6 gap-y-2">
+          {items.map((item) => (
+            <div key={item.label} className="flex min-w-0 items-baseline gap-1.5">
+              <dt className="text-xs text-text-subtle">{item.label}</dt>
+              <dd className="truncate text-sm font-medium text-text tabular">
+                {item.value}
+                {item.hint === undefined ? null : (
+                  <span className="ml-1 text-xs font-normal text-text-subtle">{item.hint}</span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </section>
   );
 }

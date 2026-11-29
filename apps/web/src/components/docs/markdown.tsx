@@ -21,10 +21,10 @@ import { CodeBlock } from "./code-block";
 import { HEADING_SCROLL_MARGIN, INLINE_CODE_CLASS, LINK_CLASS } from "./styles";
 
 const HEADING_CLASSES: Readonly<Record<number, string>> = {
-  1: "mt-12 font-serif text-xl tracking-heading",
-  2: "mt-12 font-serif text-xl tracking-heading",
-  3: "mt-8 text-md font-semibold",
-  4: "mt-6 text-base font-semibold",
+  1: "mt-12 title-section",
+  2: "mt-12 title-section",
+  3: "mt-8 text-base font-semibold tracking-heading",
+  4: "mt-6 text-sm font-semibold",
   5: "mt-6 text-sm font-semibold",
   6: "mt-6 text-sm font-medium text-text-muted",
 };
@@ -273,7 +273,7 @@ function renderTable(token: Tokens.Table, context: RenderContext): ReactNode {
       role="region"
       aria-label={context.section.text === null ? "Table" : `Table: ${context.section.text}`}
       tabIndex={0}
-      className="mt-6 overflow-x-auto rounded-lg border border-border bg-surface"
+      className="table-wrap mt-6 overflow-x-auto"
     >
       <table className="table-ui">
         <thead>
@@ -361,7 +361,7 @@ function renderBlock(token: Token, context: RenderContext, nested: boolean): Rea
     }
     case "blockquote":
       return (
-        <blockquote className="mt-6 border-l-2 border-border-strong pl-4 text-text-muted [&>*:first-child]:mt-0">
+        <blockquote className="mt-6 rounded-r-md border-l-2 border-border-strong bg-surface-2/60 py-3 pr-4 pl-4 text-text-muted [&>*:first-child]:mt-0">
           {renderBlocks(known.tokens, context, false)}
         </blockquote>
       );

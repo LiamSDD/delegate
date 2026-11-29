@@ -126,7 +126,7 @@ function Arm({ arm }: { arm: TrainingArmView }) {
 function Step({ row }: { row: TrainingRow }) {
   const status = STATUS[row.status];
   return (
-    <li className="card p-4">
+    <li className="card flex min-w-0 flex-col p-4">
       <div className="flex flex-wrap items-center gap-2 text-xs text-text-subtle">
         <Badge tone={status.tone}>{status.label}</Badge>
         <span>
@@ -136,7 +136,7 @@ function Step({ row }: { row: TrainingRow }) {
           {evalDateFormat.format(new Date(row.finishedAt))}
         </time>
       </div>
-      <p className="mt-2 text-sm font-medium break-words text-text">{row.change}</p>
+      <p className="mt-2.5 text-sm font-medium break-words text-text">{row.change}</p>
       <p className="mt-1 text-xs text-text-muted tabular">
         score <Arm arm={row.baseline} /> <span aria-hidden="true">→</span>
         <span className="sr-only">to</span>{" "}
@@ -147,7 +147,7 @@ function Step({ row }: { row: TrainingRow }) {
         )}
       </p>
       {row.delta === null ? null : (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-surface-2 px-2.5 py-2">
           <DeltaMark delta={row.delta} />
           <p className="text-xs text-text-muted tabular">
             <span className="text-text">Δ {signed(row.delta.value)}</span>{" "}
@@ -160,12 +160,12 @@ function Step({ row }: { row: TrainingRow }) {
           </p>
         </div>
       )}
-      <ul className="mt-2 list-disc pl-4 text-sm text-text-muted marker:text-text-subtle">
+      <ul className="mt-3 mb-3 list-disc pl-4 text-sm text-text-muted marker:text-text-subtle">
         {row.reasons.map((reason) => (
           <li key={reason}>{reason}</li>
         ))}
       </ul>
-      <p className="mt-3 border-t border-border pt-2 text-xs break-words text-text-subtle tabular">
+      <p className="mt-auto border-t border-border pt-2.5 text-xs break-words text-text-subtle tabular">
         baseline {SOURCE[row.baseline.source]}
         {row.candidate === null ? "" : ` · candidate ${SOURCE[row.candidate.source]}`} ·{" "}
         {tokenFormat.format(row.tokens)} tokens · {minutes(row.wallMs)}
@@ -214,8 +214,8 @@ function Chain({
 
 function Lineage({ lineage }: { lineage: readonly MissionLineage[] }) {
   return (
-    <div className="card overflow-x-auto">
-      <table className={`${rowHeaderTable} min-w-[40rem]`}>
+    <div className="table-wrap">
+      <table className={`${rowHeaderTable} min-w-[36rem]`}>
         <caption className="sr-only">Promoted prompt and playbook versions per mission</caption>
         <thead>
           <tr>
@@ -281,9 +281,9 @@ export function Training({
       </Empty>
     );
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex min-w-0 flex-col gap-4">
       <Lineage lineage={lineage} />
-      <ol className="flex flex-col gap-3">
+      <ol className="grid grid-cols-1 gap-3 @4xl:grid-cols-2">
         {rows.map((row) => (
           <Step key={row.id} row={row} />
         ))}

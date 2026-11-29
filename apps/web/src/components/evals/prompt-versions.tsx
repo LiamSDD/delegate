@@ -34,7 +34,7 @@ export function PromptVersions({ missions }: { missions: readonly MissionPrompts
       </Empty>
     );
   return (
-    <div className="card overflow-x-auto">
+    <div className="table-wrap">
       <table className={`${rowHeaderTable} min-w-[44rem] [&_tbody:last-child_th]:border-b-0`}>
         <caption className="sr-only">Live prompt version per mission prompt</caption>
         <thead>

@@ -121,6 +121,7 @@ function MainView({ id, load, catalog, notice, testing, actions }: ModelMenuProp
               {group.models.map((model) => (
                 <RadioItem
                   key={model.key}
+                  detail={group.providerName}
                   checked={
                     choice.kind === "model" &&
                     choice.credentialId === model.credentialId &&
@@ -301,7 +302,7 @@ function DialogHeader({
   onBack: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 pb-3">
+    <div className="-mx-1 flex min-w-0 items-center gap-1.5 border-b border-border px-1 pb-2">
       <button
         type="button"
         onClick={onBack}
@@ -310,7 +311,7 @@ function DialogHeader({
       >
         <ChevronLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
       </button>
-      <h2 id={titleId} className="min-w-0 truncate text-sm font-medium text-text">
+      <h2 id={titleId} className="title-card min-w-0 truncate">
         {title}
       </h2>
     </div>
@@ -342,7 +343,7 @@ function ModelIdView({
         title={fixed === null ? "Any model id" : `Any ${fixed.name} model id`}
         onBack={actions.back}
       />
-      <form onSubmit={submit} className="flex flex-col gap-3">
+      <form onSubmit={submit} className="flex flex-col gap-3 pt-3">
         {fixed === null ? (
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`${id}-provider`} className="field-label">
@@ -408,7 +409,7 @@ function AddKeyView({
         title={`Add your ${provider.name} key`}
         onBack={actions.back}
       />
-      <p className="pb-3 text-xs text-text-muted text-pretty">
+      <p className="pt-3 pb-3 text-xs text-text-muted text-pretty">
         To use {modelDisplayName(provider, model)}. Saved encrypted for this workspace; only the
         last four characters are ever shown again.
       </p>

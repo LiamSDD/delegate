@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import {
@@ -80,9 +81,9 @@ function EntryAddress({ workflow }: { workflow: WorkflowView }) {
   const savedKind = workflow.triggerKind;
   const what = trigger.kind === "form" ? "form link" : "webhook address";
   return (
-    <section aria-labelledby="entry-title" className="card flex min-w-0 flex-col gap-3 p-4">
+    <section aria-labelledby="entry-title" className="card flex min-w-0 flex-col gap-3 p-5">
       <div className="flex flex-col gap-1">
-        <h2 id="entry-title" className="text-sm font-medium text-text">
+        <h2 id="entry-title" className="title-section">
           {trigger.kind === "form" ? "Public form" : "Signed webhook"}
         </h2>
         {savedKind !== trigger.kind ? (
@@ -266,8 +267,8 @@ export function WorkflowBuilder({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:gap-4">
+    <div className="@container flex min-w-0 flex-col gap-6">
+      <div className="card flex min-w-0 flex-col gap-3 p-3 @3xl:flex-row @3xl:items-end">
         <label htmlFor="workflow-name" className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="field-label">Name</span>
           <input
@@ -280,25 +281,37 @@ export function WorkflowBuilder({
             }}
           />
         </label>
-        <label className="flex h-9 items-center gap-2 text-sm whitespace-nowrap text-text">
-          <input
-            type="checkbox"
-            className="size-4 shrink-0 accent-accent"
-            checked={enabled}
-            onChange={(event) => {
-              setEnabled(event.target.checked);
-            }}
-          />
-          On (triggers start runs)
-        </label>
-        <button
-          type="button"
-          className={`${primaryButton} self-start md:self-auto`}
-          disabled={saving || !dirty}
-          onClick={() => void save()}
-        >
-          {saving ? "Saving…" : dirty ? "Save" : "Saved"}
-        </button>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border bg-surface px-3 text-sm whitespace-nowrap text-text shadow-xs transition-colors hover:border-border-strong has-checked:border-success/40 has-checked:bg-success-soft">
+            <input
+              type="checkbox"
+              className="size-4 shrink-0 accent-success"
+              checked={enabled}
+              onChange={(event) => {
+                setEnabled(event.target.checked);
+              }}
+            />
+            On (triggers start runs)
+          </label>
+          <span className="flex flex-wrap items-center gap-2 @3xl:ml-2">
+            <button
+              type="button"
+              className={secondaryButton}
+              disabled={dirty}
+              onClick={() => void run()}
+            >
+              {dirty ? "Save before running" : "Run"}
+            </button>
+            <button
+              type="button"
+              className={primaryButton}
+              disabled={saving || !dirty}
+              onClick={() => void save()}
+            >
+              {saving ? "Saving…" : dirty ? "Save" : "Saved"}
+            </button>
+          </span>
+        </div>
       </div>
 
       {issues.length === 0 ? null : (
@@ -314,25 +327,26 @@ export function WorkflowBuilder({
         </p>
       )}
 
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <span className="field-label">Add a step after the selected one</span>
-        <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="field-hint">Add a step after the selected one</span>
+        <div className="flex flex-wrap gap-1.5">
           {PALETTE.map((kind) => (
             <button
               key={kind}
               type="button"
-              className={quietButton}
+              className="chip"
               onClick={() => {
                 addStep(kind);
               }}
             >
+              <Plus className="size-3.5 shrink-0 text-text-subtle" aria-hidden="true" />
               {STEP_LABELS[kind]}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 @5xl:grid-cols-[minmax(0,1fr)_22rem]">
         <WorkflowCanvas
           graph={graph}
           selectedId={selectedId}
@@ -341,7 +355,7 @@ export function WorkflowBuilder({
           onChange={setGraph}
         />
         {selected === null ? (
-          <p className="rounded-lg border border-dashed border-border p-4 text-sm text-pretty text-text-muted">
+          <p className="rounded-lg border border-dashed border-border-strong bg-surface-2/60 p-4 text-sm text-pretty text-text-muted">
             Select a node to edit it. Drag from a node's right handle to another node to connect
             them; the red handle underneath is the on-error path. Select a connection and press
             Delete to remove it.
@@ -378,35 +392,31 @@ export function WorkflowBuilder({
         )}
       </div>
 
-      <EntryAddress key={`${saved.id}-${String(saved.version)}`} workflow={saved} />
-
-      <section aria-labelledby="manual-title" className="card flex min-w-0 flex-col gap-3 p-4">
-        <div className="flex flex-col gap-1">
-          <h2 id="manual-title" className="text-sm font-medium text-text">
-            Run it now
-          </h2>
-          <p className="field-hint">
-            Runs the saved version, even when it is off. The JSON below becomes{" "}
-            <code>{"{{trigger.body}}"}</code>.
-          </p>
-        </div>
-        <textarea
-          aria-label="Run input"
-          className={`${textareaClass} min-h-16 font-mono text-xs`}
-          value={runInput}
-          onChange={(event) => {
-            setRunInput(event.target.value);
-          }}
-        />
-        <button
-          type="button"
-          className={`${secondaryButton} self-start`}
-          disabled={dirty}
-          onClick={() => void run()}
-        >
-          {dirty ? "Save before running" : "Run"}
-        </button>
-      </section>
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 @4xl:grid-cols-2">
+        <section aria-labelledby="manual-title" className="card flex min-w-0 flex-col gap-3 p-5">
+          <div className="flex flex-col gap-1">
+            <h2 id="manual-title" className="title-section">
+              Run input
+            </h2>
+            <p className="field-hint">
+              Run uses the saved version, even when it is off. The JSON below becomes{" "}
+              <code className="rounded-xs bg-surface-2 px-1 py-0.5 text-xs">
+                {"{{trigger.body}}"}
+              </code>
+              .
+            </p>
+          </div>
+          <textarea
+            aria-label="Run input"
+            className={`${textareaClass} min-h-16 font-mono text-xs`}
+            value={runInput}
+            onChange={(event) => {
+              setRunInput(event.target.value);
+            }}
+          />
+        </section>
+        <EntryAddress key={`${saved.id}-${String(saved.version)}`} workflow={saved} />
+      </div>
 
       <WorkflowRuns workflowId={saved.id} graph={saved.graph} refreshKey={runKey} />
     </div>

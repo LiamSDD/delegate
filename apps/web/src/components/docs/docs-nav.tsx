@@ -27,14 +27,14 @@ export function findNavItem(
 }
 
 const ITEM_CLASS =
-  "flex min-h-8 min-w-0 items-center rounded-md px-2 py-1 text-sm transition-colors";
+  "flex min-h-8 min-w-0 items-center rounded-md px-2.5 py-1 text-sm transition-colors";
 
 function itemClass(current: boolean): string {
   return cn(
     ITEM_CLASS,
     current
-      ? "bg-surface-2 font-medium text-text"
-      : "text-text-muted hover:bg-surface-2/60 hover:text-text",
+      ? "bg-surface font-medium text-text shadow-xs ring-1 ring-border"
+      : "text-text-muted hover:bg-surface-2 hover:text-text",
   );
 }
 
@@ -66,7 +66,7 @@ function NavGroup({
           className={cn(itemClass(pathname === item.route), "flex-1")}
         >
           {item.label}
-          <span className="ml-1.5 text-2xs font-normal text-text-subtle tabular">
+          <span className="ml-auto pl-2 text-2xs font-normal text-text-subtle tabular">
             {children.length}
           </span>
         </Link>
@@ -78,7 +78,7 @@ function NavGroup({
           onClick={() => {
             setToggled({ at: pathname, open: !open });
           }}
-          className="btn btn-ghost btn-icon size-8 text-text-subtle"
+          className="btn btn-ghost btn-icon btn-sm text-text-subtle"
         >
           <ChevronRight
             className={cn("size-3.5 transition-transform", open && "rotate-90")}
@@ -90,7 +90,7 @@ function NavGroup({
       <ul
         id={listId}
         hidden={!open}
-        className="mt-0.5 ml-3 flex flex-col gap-px border-l border-border pl-2"
+        className="mt-1 ml-3.5 flex flex-col gap-0.5 border-l border-border pl-2"
       >
         {children.map((child) => (
           <li key={child.route}>
@@ -128,8 +128,8 @@ export function DocsNav({
     <nav aria-label={label} className="flex flex-col gap-6">
       {sections.map((section) => (
         <div key={section.id} className="flex flex-col gap-1">
-          <p className="eyebrow px-2 pb-1">{section.title}</p>
-          <ul className="flex flex-col gap-px">
+          <p className="eyebrow px-2.5 pb-1">{section.title}</p>
+          <ul className="flex flex-col gap-0.5">
             {section.items.map((item) =>
               item.children === undefined ? (
                 <li key={item.route}>

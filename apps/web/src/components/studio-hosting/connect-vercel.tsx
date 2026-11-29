@@ -27,8 +27,8 @@ export function ConnectedAccount({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="card flex min-w-0 flex-col gap-3 p-3">
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+    <div className="card-muted flex min-w-0 flex-col gap-3 p-3">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5 text-sm">
         <dt className="text-text-muted">{CONNECT_COPY.connectedAs}</dt>
         <dd className="min-w-0 truncate text-text">
           {connection.accountName} <span className="text-text-subtle">@{connection.username}</span>
@@ -40,11 +40,11 @@ export function ConnectedAccount({
         <dt className="text-text-muted">{CONNECT_COPY.tail}</dt>
         <dd className="font-mono text-xs leading-5 text-text">…{connection.keyTail}</dd>
       </dl>
-      <p className="field-hint">{HOSTING_COPY.connectedNote}</p>
+      <p className="field-hint text-pretty">{HOSTING_COPY.connectedNote}</p>
       {error === null ? null : (
         <p
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
         >
           {error}
         </p>
@@ -112,12 +112,12 @@ export function ConnectVercelForm({
           }}
           className="field font-mono"
         />
-        <p className="field-hint">{HOSTING_COPY.tokenHelp}</p>
+        <p className="field-hint text-pretty">{HOSTING_COPY.tokenHelp}</p>
       </div>
       {error === null ? null : (
         <p
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
         >
           {error}
         </p>

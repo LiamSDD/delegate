@@ -2,7 +2,7 @@
 
 import { type AgentSpec } from "@delegate/runtime";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { AgentWorkflowsTab } from "@/components/flows/agent-workflows-tab";
 import { TasksView } from "@/components/flows/tasks-view";
@@ -29,6 +29,10 @@ export interface ManagedAgent {
   version: number;
   spec: AgentSpec;
   webhookTokenPrefix: string | null;
+}
+
+function Column({ children }: { children: ReactNode }) {
+  return <div className="@container mx-auto w-full max-w-3xl min-w-0">{children}</div>;
 }
 
 export function AgentManager({
@@ -63,9 +67,16 @@ export function AgentManager({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <div className="min-w-0 border-b border-border py-1.5">
-        <StudioTabs group="agent" label="Agent" items={items} active={tab} onChange={choose} />
+    <div className="@container flex min-w-0 flex-col gap-6 @3xl:gap-8">
+      <div className="flex min-w-0">
+        <StudioTabs
+          group="agent"
+          label="Agent"
+          items={items}
+          active={tab}
+          onChange={choose}
+          className="tablist"
+        />
       </div>
       <StudioTabPanel group="agent" id="edit" active={tab === "edit"}>
         <AgentBuilder
@@ -90,47 +101,67 @@ export function AgentManager({
         />
       </StudioTabPanel>
       <StudioTabPanel group="agent" id="chat" active={tab === "chat"}>
-        <div className="max-w-3xl">
+        <Column>
           <TestChat agentId={agent.id} />
-        </div>
+        </Column>
       </StudioTabPanel>
       <StudioTabPanel group="agent" id="knowledge" active={tab === "knowledge"}>
         {tab === "knowledge" ? <KnowledgePanel agentId={agent.id} /> : null}
       </StudioTabPanel>
       <StudioTabPanel group="agent" id="memory" active={tab === "memory"}>
-        {tab === "memory" ? <MemoryPanel agentId={agent.id} spec={agent.spec} /> : null}
+        {tab === "memory" ? (
+          <Column>
+            <MemoryPanel agentId={agent.id} spec={agent.spec} />
+          </Column>
+        ) : null}
       </StudioTabPanel>
       <StudioTabPanel group="agent" id="tasks" active={tab === "tasks"}>
-        {tab === "tasks" ? <TasksView agentId={agent.id} agentName={agent.spec.name} /> : null}
+        {tab === "tasks" ? (
+          <Column>
+            <TasksView agentId={agent.id} agentName={agent.spec.name} />
+          </Column>
+        ) : null}
       </StudioTabPanel>
       <StudioTabPanel group="agent" id="workflows" active={tab === "workflows"}>
         {tab === "workflows" ? (
-          <AgentWorkflowsTab agentId={agent.id} agentName={agent.spec.name} />
+          <Column>
+            <AgentWorkflowsTab agentId={agent.id} agentName={agent.spec.name} />
+          </Column>
         ) : null}
       </StudioTabPanel>
       <StudioTabPanel group="agent" id="usage" active={tab === "usage"}>
-        {tab === "usage" ? <ActivityPanel agentId={agent.id} /> : null}
+        {tab === "usage" ? (
+          <Column>
+            <ActivityPanel agentId={agent.id} />
+          </Column>
+        ) : null}
       </StudioTabPanel>
       <StudioTabPanel group="agent" id="settings" active={tab === "settings"}>
         {tab === "settings" ? (
-          <SettingsPanel
-            key={String(agent.version)}
-            spec={agent.spec}
-            save={save}
-            onArchive={async () => {
-              await agentApi.archive(agent.id);
-              router.push("/studio/agents");
-            }}
-          />
+          <Column>
+            <SettingsPanel
+              key={String(agent.version)}
+              spec={agent.spec}
+              save={save}
+              onArchive={async () => {
+                await agentApi.archive(agent.id);
+                router.push("/studio/agents");
+              }}
+            />
+          </Column>
         ) : null}
       </StudioTabPanel>
       <StudioTabPanel group="agent" id="share" active={tab === "share"}>
         {tab === "share" ? (
-          <SharePanel agentId={agent.id} spec={agent.spec} origin={origin} save={save} />
+          <Column>
+            <SharePanel agentId={agent.id} spec={agent.spec} origin={origin} save={save} />
+          </Column>
         ) : null}
       </StudioTabPanel>
       <StudioTabPanel group="agent" id="export" active={tab === "export"}>
-        <ExportPanel agentId={agent.id} slug={agent.slug} />
+        <Column>
+          <ExportPanel agentId={agent.id} slug={agent.slug} />
+        </Column>
       </StudioTabPanel>
     </div>
   );

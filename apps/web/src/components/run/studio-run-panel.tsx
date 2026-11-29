@@ -11,7 +11,7 @@ import { studioRunLinks } from "@/lib/studio/run-links";
 import { studioRunSummary } from "@/lib/studio/run-summary";
 
 import type { MissionPanelProps } from "./panels/types";
-import { actionButton, Chip, emptyCard, panelTitle } from "./primitives";
+import { actionButton, alertBox, Chip, PanelHeading, PanelPlaceholder } from "./primitives";
 
 export function StudioRunPanel({ events, state, running }: MissionPanelProps) {
   const summary = studioRunSummary(state);
@@ -39,45 +39,41 @@ export function StudioRunPanel({ events, state, running }: MissionPanelProps) {
 
   return (
     <section aria-labelledby="studio-run-heading" className="flex flex-col gap-4">
-      <div className="flex min-h-8 flex-wrap items-center gap-3">
-        <h2 id="studio-run-heading" className={panelTitle}>
-          Studio
-        </h2>
-        {links === null ? null : (
-          <span className="ml-auto flex flex-wrap gap-2">
-            <Link href={links.workbenchHref} className={actionButton}>
-              Open in the workbench
-            </Link>
-            {links.branchFrom === null ? null : (
-              <button
-                type="button"
-                className={actionButton}
-                onClick={branch}
-                disabled={branching}
-                title="Studio's form of fork: a new project that starts from this version"
-              >
-                {branching ? "Branching…" : "Branch into a new project"}
-              </button>
-            )}
-          </span>
-        )}
-      </div>
+      <PanelHeading
+        id="studio-run-heading"
+        title="Studio"
+        actions={
+          links === null ? undefined : (
+            <>
+              <Link href={links.workbenchHref} className={actionButton}>
+                Open in the workbench
+              </Link>
+              {links.branchFrom === null ? null : (
+                <button
+                  type="button"
+                  className={actionButton}
+                  onClick={branch}
+                  disabled={branching}
+                  title="Studio's form of fork: a new project that starts from this version"
+                >
+                  {branching ? "Branching…" : "Branch into a new project"}
+                </button>
+              )}
+            </>
+          )
+        }
+      />
       {summary === null ? (
-        <div className={emptyCard}>
-          <p>
-            {running
-              ? "Waiting for the first build unit."
-              : "This run recorded no Studio work. Nothing is shown rather than a sample."}
-          </p>
-          {running ? (
-            <div aria-hidden="true" className="flex flex-col gap-2">
-              <span className="skeleton h-4 w-2/3" />
-              <span className="skeleton h-4 w-1/2" />
-            </div>
-          ) : null}
-        </div>
+        <PanelPlaceholder
+          waiting={running}
+          waitingText="Waiting for the first build unit."
+          emptyText="This run recorded no Studio work. Nothing is shown rather than a sample."
+        >
+          <span className="skeleton h-4 w-2/3" />
+          <span className="skeleton h-4 w-1/2" />
+        </PanelPlaceholder>
       ) : (
-        <dl className="card grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 p-4 text-sm">
+        <dl className="card grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2.5 p-4 text-sm">
           <dt className="text-text-muted">Units settled</dt>
           <dd className="tabular">
             {summary.units.settled} ({summary.units.model} by a model, {summary.units.default} by
@@ -116,10 +112,7 @@ export function StudioRunPanel({ events, state, running }: MissionPanelProps) {
         </dl>
       )}
       {error === null ? null : (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
-        >
+        <p role="alert" className={alertBox}>
           {error}
         </p>
       )}

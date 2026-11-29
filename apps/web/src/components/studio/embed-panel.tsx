@@ -4,6 +4,8 @@ import { EMBED_COPY, EMBED_LIMITS, EmbedOriginSchema } from "@delegate/studio";
 import { Check, Copy } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { StepTrack, type StepState } from "@/components/studio-ship/ship-run-card";
+import { EmptyState } from "@/components/ui/page";
 import { cn } from "@/lib/utils";
 import type { EmbedActivationState, EmbedView } from "@/server/studio/embeds";
 
@@ -148,25 +150,28 @@ function offersUpdate(view: EmbedView, updateTo: string | null | undefined): upd
 export function SnippetBlock({ snippet }: { snippet: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="flex min-w-0 items-start gap-2 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <span className="text-xs text-text-subtle">HTML</span>
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs"
+          onClick={() => {
+            void navigator.clipboard.writeText(snippet).then(() => {
+              setCopied(true);
+            });
+          }}
+        >
+          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+          {copied ? EMBED_PANEL_COPY.copied : EMBED_PANEL_COPY.copy}
+        </button>
+      </div>
       <pre
         aria-label="Embed snippet"
-        className="min-w-0 flex-1 overflow-x-auto py-1 font-mono text-xs break-all whitespace-pre-wrap text-text"
+        className="code-block overflow-x-auto break-all whitespace-pre-wrap"
       >
         <code>{snippet}</code>
       </pre>
-      <button
-        type="button"
-        className="btn btn-ghost btn-xs"
-        onClick={() => {
-          void navigator.clipboard.writeText(snippet).then(() => {
-            setCopied(true);
-          });
-        }}
-      >
-        {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-        {copied ? EMBED_PANEL_COPY.copied : EMBED_PANEL_COPY.copy}
-      </button>
     </div>
   );
 }
@@ -180,6 +185,20 @@ const STATUS_BADGE: Readonly<Record<EmbedView["embed"]["status"], string>> = {
 
 function bytesLabel(bytes: number): string {
   return bytes < 1024 ? `${String(bytes)} bytes` : `${(bytes / 1024).toFixed(1)} KB`;
+}
+
+function embedSteps(view: EmbedView): readonly [StepState, StepState, StepState] | null {
+  const { embed, activation } = view;
+  if (embed.kind !== "static" || embed.status === "revoked") return null;
+  if (embed.status === "active") return ["done", "done", "done"];
+  if (embed.status === "blocked") return ["stopped", "waiting", "waiting"];
+  if (activation === null) return null;
+  if (activation.state === "scanning") return ["current", "waiting", "waiting"];
+  if (activation.state === "awaiting_approval") return ["done", "current", "waiting"];
+  if (activation.state === "activating") return ["done", "done", "current"];
+  if (activation.state === "blocked") return ["stopped", "waiting", "waiting"];
+  if (activation.state === "declined") return ["done", "stopped", "waiting"];
+  return null;
 }
 
 export interface EmbedRowProps {
@@ -197,20 +216,26 @@ export function EmbedRow({ view, busy, updateTo, onRevoke, onDecide, onUpdate }:
   const update = embedUpdateLine(view);
   const approval = activation?.state === "awaiting_approval" ? activation.approval : null;
   const anchor = `embed-approval-${embed.id}`;
+  const steps = embedSteps(view);
   return (
-    <li className="card flex min-w-0 flex-col gap-3 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <li
+      className={cn(
+        "@container flex min-w-0 flex-col gap-3 rounded-lg border border-border p-3",
+        revoked && "bg-surface-2/60",
+      )}
+    >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
+          <span className={cn("badge", STATUS_BADGE[embed.status])}>{embed.status}</span>
           <span className="badge">
             {embed.kind === "static" ? "static build" : "your deployment"}
           </span>
-          <span className={cn("badge", STATUS_BADGE[embed.status])}>{embed.status}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1">
           {onUpdate !== undefined && offersUpdate(view, updateTo) ? (
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-secondary btn-xs"
               disabled={busy}
               onClick={() => {
                 onUpdate(embed.id, updateTo);
@@ -222,7 +247,7 @@ export function EmbedRow({ view, busy, updateTo, onRevoke, onDecide, onUpdate }:
           {revoked ? null : (
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
+              className="btn btn-danger-ghost btn-xs"
               disabled={busy}
               onClick={() => {
                 onRevoke(embed.id);
@@ -233,23 +258,44 @@ export function EmbedRow({ view, busy, updateTo, onRevoke, onDecide, onUpdate }:
           )}
         </div>
       </div>
-      <p className={revoked ? "text-sm text-text-subtle" : "text-sm text-text"} role="status">
-        {embedStatusLine(view)}
-        {approval === null ? null : (
-          <>
-            {" "}
-            <a className="link" href={`#${anchor}`}>
-              {EMBED_PANEL_COPY.review}
-            </a>
-          </>
-        )}
-      </p>
-      {update === null ? null : <p className="text-sm text-text-muted">{update}</p>}
-      <p className="font-mono text-xs break-all text-text-muted">{embed.origins.join(", ")}</p>
+      {steps === null ? null : (
+        <StepTrack
+          label="Embed steps"
+          steps={[
+            { label: "Safety scan", state: steps[0] },
+            { label: "Approve", state: steps[1] },
+            { label: "Live", state: steps[2] },
+          ]}
+        />
+      )}
+      <div className="flex min-w-0 flex-col gap-1">
+        <p
+          className={cn("text-sm break-words", revoked ? "text-text-subtle" : "text-text")}
+          role="status"
+        >
+          {embedStatusLine(view)}
+          {approval === null ? null : (
+            <>
+              {" "}
+              <a className="link" href={`#${anchor}`}>
+                {EMBED_PANEL_COPY.review}
+              </a>
+            </>
+          )}
+        </p>
+        {update === null ? null : <p className="text-sm text-text-muted">{update}</p>}
+        <p className="font-mono text-xs break-all text-text-muted">{embed.origins.join(", ")}</p>
+      </div>
       {activation?.state === "blocked" && activation.scan !== null ? (
-        <ul className="flex flex-col gap-1 text-xs text-danger" aria-label="Safety scan findings">
+        <ul
+          className="flex min-w-0 flex-col divide-y divide-danger/20 rounded-lg border border-danger/30 bg-danger-soft text-xs text-danger"
+          aria-label="Safety scan findings"
+        >
           {activation.scan.findings.map((finding, index) => (
-            <li key={`${finding.rule}-${finding.path}-${String(index)}`}>
+            <li
+              key={`${finding.rule}-${finding.path}-${String(index)}`}
+              className="min-w-0 px-3 py-1.5 break-all"
+            >
               {finding.rule} · {finding.path}
             </li>
           ))}
@@ -258,18 +304,18 @@ export function EmbedRow({ view, busy, updateTo, onRevoke, onDecide, onUpdate }:
       {approval === null ? null : (
         <div
           id={anchor}
-          className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface-2 p-3"
+          className="flex min-w-0 flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft p-3"
         >
           <p className="text-sm text-text tabular">
             {String(approval.files)} files, {bytesLabel(approval.bytes)}, output{" "}
             <span className="font-mono text-xs">{approval.outputHash.slice(0, 12)}</span>
           </p>
-          <ul className="max-h-32 overflow-y-auto rounded-md border border-border bg-surface px-3 py-2 font-mono text-2xs break-all text-text-muted">
+          <ul className="code-block max-h-32 overflow-auto bg-surface break-all text-text-muted">
             {approval.paths.map((path) => (
               <li key={path}>{path}</li>
             ))}
           </ul>
-          <p className="field-hint">{approval.consent}</p>
+          <p className="field-hint text-pretty">{approval.consent}</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -450,20 +496,20 @@ export function EmbedPanel({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="@container flex min-w-0 flex-col gap-4">
       <p className="field-hint text-pretty">
         {kind === "static" ? EMBED_PANEL_COPY.intro : EMBED_PANEL_COPY.deploymentIntro}
       </p>
       {phase.kind === "off" ? (
-        <p className="text-sm text-text-muted" role="status">
+        <p className="card-muted px-3 py-2 text-sm text-text-muted" role="status">
           {phase.message}
         </p>
       ) : null}
       {versionId === null ? (
-        <p className="text-sm text-text-muted">{EMBED_PANEL_COPY.noVersion}</p>
+        <p className="card-muted px-3 py-2 text-sm text-text-muted">{EMBED_PANEL_COPY.noVersion}</p>
       ) : null}
       <form
-        className="flex min-w-0 flex-col gap-4"
+        className="grid min-w-0 grid-cols-1 gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           if (canCreate) create();
@@ -486,7 +532,7 @@ export function EmbedPanel({
                 placeholder="https://app.example.com"
               />
             </div>
-            <label className="flex items-start gap-2 text-sm text-text-muted">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border px-3 py-2 text-sm text-text-muted transition-colors hover:bg-surface-2 has-checked:border-border-strong has-checked:text-text">
               <input
                 type="checkbox"
                 className="mt-0.5 size-4 shrink-0 accent-accent"
@@ -495,14 +541,19 @@ export function EmbedPanel({
                   setConfirmed(event.target.checked);
                 }}
               />
-              {EMBED_PANEL_COPY.deploymentConfirm}
+              <span className="min-w-0 text-pretty">{EMBED_PANEL_COPY.deploymentConfirm}</span>
             </label>
           </>
         ) : null}
         <div className="flex min-w-0 flex-col gap-1.5">
-          <label className="field-label" htmlFor={`${ids}-origins`}>
-            {EMBED_PANEL_COPY.originsLabel}
-          </label>
+          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
+            <label className="field-label" htmlFor={`${ids}-origins`}>
+              {EMBED_PANEL_COPY.originsLabel}
+            </label>
+            <span className="text-2xs text-text-subtle tabular">
+              {origins.length}/{EMBED_LIMITS.maxOrigins}
+            </span>
+          </div>
           <textarea
             id={`${ids}-origins`}
             className="field field-area font-mono"
@@ -515,12 +566,12 @@ export function EmbedPanel({
             placeholder="https://www.example.com"
             spellCheck={false}
           />
-          <p id={`${ids}-origins-hint`} className="field-hint">
+          <p id={`${ids}-origins-hint`} className="field-hint text-pretty">
             {EMBED_PANEL_COPY.originsHint}
           </p>
           <ul
             id={`${ids}-origins-problems`}
-            className="flex flex-col gap-1 text-xs text-danger empty:hidden"
+            className="flex flex-col gap-1 text-xs break-words text-danger empty:hidden"
           >
             {problems.map((problem) => (
               <li key={`${String(problem.line)}-${problem.text}`}>
@@ -529,14 +580,18 @@ export function EmbedPanel({
             ))}
           </ul>
         </div>
-        <button type="submit" className="btn btn-primary btn-sm self-start" disabled={!canCreate}>
+        <button
+          type="submit"
+          className="btn btn-secondary btn-sm justify-self-start"
+          disabled={!canCreate}
+        >
           {busy ? EMBED_PANEL_COPY.creating : EMBED_PANEL_COPY.create}
         </button>
       </form>
       {message === null ? null : (
         <p
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
         >
           {message}
         </p>
@@ -544,16 +599,16 @@ export function EmbedPanel({
       {phase.kind === "error" ? (
         <p
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
         >
           {phase.message}
         </p>
       ) : null}
       {phase.kind === "ready" && embeds.length === 0 ? (
-        <p className="text-sm text-text-subtle">{EMBED_PANEL_COPY.none}</p>
+        <EmptyState title={EMBED_PANEL_COPY.none} className="py-6" />
       ) : null}
       {embeds.length === 0 ? null : (
-        <ul className="flex flex-col gap-2" aria-label="Embeds of this project">
+        <ul className="flex min-w-0 flex-col gap-2" aria-label="Embeds of this project">
           {embeds.map((view) => (
             <EmbedRow
               key={view.embed.id}

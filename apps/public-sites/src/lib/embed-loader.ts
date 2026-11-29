@@ -78,7 +78,7 @@ export function embedLoaderScript(publicOrigin: string): string {
     box.style.justifyContent = "center";
     box.style.padding = "16px";
     box.style.border = "1px solid rgba(127, 127, 127, 0.25)";
-    box.style.borderRadius = "10px";
+    box.style.borderRadius = "12px";
     box.style.font = '14px/20px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
     box.style.color = "inherit";
   }

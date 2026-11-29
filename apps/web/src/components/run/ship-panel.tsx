@@ -2,7 +2,7 @@
 
 import { policyLabel } from "@delegate/policy/display";
 import type { RunEvent, TestRunSummary } from "@delegate/runtime";
-import { Download, GitPullRequest } from "lucide-react";
+import { Download, GitPullRequest, Hand } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { z } from "zod";
 
@@ -20,11 +20,12 @@ import { cn } from "@/lib/utils";
 
 import {
   actionButton,
+  alertBox,
+  cardTitle,
   Chip,
-  emptyCard,
   Eyebrow,
   LiveDot,
-  panelTitle,
+  PanelPlaceholder,
   primaryButton,
   type Tone,
 } from "./primitives";
@@ -68,15 +69,15 @@ function TestComparison({ view }: { view: ShipView }) {
   ].filter((row) => row.label === "Tests" || row.before !== null || row.after !== null);
   return (
     <section aria-label="Tests before and after" className="flex flex-col gap-3">
-      <p className={panelTitle}>Repository checks · before → after</p>
-      <div className="card flex flex-col divide-y divide-border overflow-hidden">
+      <p className={cardTitle}>Repository checks · before → after</p>
+      <div className="@container card flex flex-col divide-y divide-border overflow-hidden">
         {rows.map((row) => (
           <div
             key={row.label}
-            className="flex flex-col gap-1.5 px-3 py-3 sm:flex-row sm:items-center sm:gap-3"
+            className="flex flex-col gap-1.5 px-4 py-3 @xl:flex-row @xl:items-center @xl:gap-3"
           >
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-sm font-medium text-text">{row.label}</span>
+              <span className="title-card">{row.label}</span>
               <span className="truncate font-mono text-2xs text-text-subtle">
                 {row.after?.command ??
                   row.before?.command ??
@@ -180,7 +181,7 @@ function DiffViewer({ view }: { view: ShipView }) {
   return (
     <section aria-label="Diff" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline gap-2">
-        <p className={panelTitle}>
+        <p className={cardTitle}>
           Diff · {view.diff.stat.files} file{view.diff.stat.files === 1 ? "" : "s"}
         </p>
         <span className="text-xs text-success tabular">+{view.diff.stat.additions}</span>
@@ -192,7 +193,7 @@ function DiffViewer({ view }: { view: ShipView }) {
         </span>
       </div>
       {view.diff.summary === "" ? null : (
-        <p className="rounded-md bg-surface-2 px-3 py-2 text-xs text-text-muted">
+        <p className="card-muted px-3 py-2 text-xs text-text-muted">
           <span className="font-medium text-text">
             Engineer’s note (model output, unverified):{" "}
           </span>
@@ -230,12 +231,12 @@ function CommandRow({ command }: { command: ShipCommandView }) {
         <Chip tone={command.timedOut ? "warning" : failed ? "danger" : "success"}>
           {command.timedOut ? "timeout" : `exit ${command.exitCode ?? "?"}`}
         </Chip>
-        <span className="hidden w-14 text-right text-xs text-text-subtle tabular sm:inline">
+        <span className="hidden w-14 text-right text-xs text-text-subtle tabular @md:inline">
           {formatDuration(command.durationMs)}
         </span>
       </button>
       {open && command.output !== "" ? (
-        <pre className="max-h-64 overflow-auto border-t border-border bg-surface-2 px-3 py-2 font-mono text-2xs whitespace-pre-wrap text-text-muted">
+        <pre className="max-h-64 overflow-auto border-t border-border bg-surface-2 px-3 py-2 font-mono text-2xs leading-5 whitespace-pre-wrap text-text-muted">
           {command.truncated ? "… (earlier output truncated)\n" : ""}
           {command.output}
         </pre>
@@ -254,21 +255,20 @@ function CommandLog({
   return (
     <section aria-label="Sandbox command log" className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <p className={panelTitle}>Sandbox commands · {commands.length}</p>
+        <p className={cardTitle}>Sandbox commands · {commands.length}</p>
         {running ? <LiveDot className="text-accent" /> : null}
       </div>
       {commands.length === 0 ? (
-        <div className={emptyCard}>
-          <p>{running ? "Waiting for the sandbox to start…" : "No command ran."}</p>
-          {running ? (
-            <div aria-hidden="true" className="flex flex-col gap-2">
-              <span className="skeleton h-4 w-3/4" />
-              <span className="skeleton h-4 w-1/2" />
-            </div>
-          ) : null}
-        </div>
+        <PanelPlaceholder
+          waiting={running}
+          waitingText="Waiting for the sandbox to start…"
+          emptyText="No command ran."
+        >
+          <span className="skeleton h-4 w-3/4" />
+          <span className="skeleton h-4 w-1/2" />
+        </PanelPlaceholder>
       ) : (
-        <ol aria-live="polite" className="card overflow-hidden">
+        <ol aria-live="polite" className="@container card overflow-hidden">
           {commands.map((command) => (
             <CommandRow key={command.key} command={command} />
           ))}
@@ -317,11 +317,17 @@ function ShipApprovalCard({ runId, view }: { runId: string; view: ShipView }) {
   return (
     <section
       aria-labelledby={headingId}
-      className="card flex flex-col gap-4 border-accent/40 p-4 motion-safe:animate-card-in"
+      className="@container panel overflow-hidden border-warning/40 motion-safe:animate-card-in"
     >
-      <div className="flex min-w-0 flex-col gap-1">
-        <Eyebrow>Approval needed · {pr ? "pull request" : "patch"}</Eyebrow>
-        <h2 id={headingId} className="font-serif text-lg tracking-heading break-words text-text">
+      <div className="flex min-w-0 flex-col gap-1.5 border-b border-warning/20 bg-warning-soft/60 px-4 py-4 @xl:px-6">
+        <span className="flex flex-wrap items-center gap-2">
+          <Chip tone="warning">
+            <Hand className="size-3" aria-hidden="true" />
+            Approval needed
+          </Chip>
+          <Eyebrow>{pr ? "pull request" : "patch"}</Eyebrow>
+        </span>
+        <h2 id={headingId} className="title-section break-words">
           {pr ? `Open a pull request on ${approval.repo}?` : "Hand over this change as a patch?"}
         </h2>
         <p className="text-sm text-text-muted">{policyLabel(approval.reason)}</p>
@@ -332,19 +338,14 @@ function ShipApprovalCard({ runId, view }: { runId: string; view: ShipView }) {
           {approval.diffStat.deletions}
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
-        <span>Tests</span>
-        <Chip tone={testTone(approval.baseline)}>{testLabel(approval.baseline)}</Chip>
-        <span aria-hidden="true">→</span>
-        <Chip tone={testTone(approval.after)}>{testLabel(approval.after)}</Chip>
-      </div>
-      {submission === "sent" ? (
-        <p role="status" className="flex items-center gap-2 text-sm text-text-muted">
-          <LiveDot className="text-accent" />
-          Decision recorded; the run continues.
-        </p>
-      ) : rejecting ? (
-        <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 px-4 py-4 @xl:px-6">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
+          <span>Tests</span>
+          <Chip tone={testTone(approval.baseline)}>{testLabel(approval.baseline)}</Chip>
+          <span aria-hidden="true">→</span>
+          <Chip tone={testTone(approval.after)}>{testLabel(approval.after)}</Chip>
+        </div>
+        {rejecting && submission !== "sent" ? (
           <label className="field-label flex max-w-xl flex-col gap-1.5">
             Reason (optional, kept in the audit log)
             <input
@@ -357,7 +358,25 @@ function ShipApprovalCard({ runId, view }: { runId: string; view: ShipView }) {
               className="field font-normal"
             />
           </label>
-          <div className="flex flex-wrap gap-2">
+        ) : null}
+        {error === null ? null : (
+          <p role="alert" className={alertBox}>
+            {error}
+          </p>
+        )}
+        <p className="text-xs text-text-subtle">
+          Review the diff below first. Nothing leaves the sandbox until you decide; without a
+          decision the request times out as rejected.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 border-t border-border bg-surface-2/60 px-4 py-3 @xl:px-6">
+        {submission === "sent" ? (
+          <p role="status" className="flex items-center gap-2 text-sm text-text-muted">
+            <LiveDot className="text-accent" />
+            Decision recorded; the run continues.
+          </p>
+        ) : rejecting ? (
+          <>
             <button
               type="button"
               disabled={busy}
@@ -383,48 +402,36 @@ function ShipApprovalCard({ runId, view }: { runId: string; view: ShipView }) {
             >
               Back
             </button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            className={primaryButton}
-            onClick={() => {
-              void send({ decision: "approved" }, "approving");
-            }}
-          >
-            {submission === "approving"
-              ? "Approving…"
-              : pr
-                ? "Approve and open PR"
-                : "Approve patch"}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            className={actionButton}
-            onClick={() => {
-              setRejecting(true);
-            }}
-          >
-            Reject
-          </button>
-        </div>
-      )}
-      {error === null ? null : (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
-        >
-          {error}
-        </p>
-      )}
-      <p className="text-xs text-text-subtle">
-        Review the diff below first. Nothing leaves the sandbox until you decide; without a decision
-        the request times out as rejected.
-      </p>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              disabled={busy}
+              className={primaryButton}
+              onClick={() => {
+                void send({ decision: "approved" }, "approving");
+              }}
+            >
+              {submission === "approving"
+                ? "Approving…"
+                : pr
+                  ? "Approve and open PR"
+                  : "Approve patch"}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className={actionButton}
+              onClick={() => {
+                setRejecting(true);
+              }}
+            >
+              Reject
+            </button>
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -435,7 +442,9 @@ function ShipResultCard({ view }: { view: ShipView }) {
   if (result.status === "opened" && view.pullRequest !== null)
     return (
       <section className="card flex flex-col gap-2 border-success/30 p-4">
-        <Eyebrow>Shipped</Eyebrow>
+        <Chip tone="success" className="w-fit">
+          Shipped
+        </Chip>
         <a
           href={view.pullRequest.url}
           target="_blank"
@@ -455,7 +464,9 @@ function ShipResultCard({ view }: { view: ShipView }) {
     const patch = result.patch;
     return (
       <section className="card flex flex-col gap-3 p-4">
-        <Eyebrow>Patch ready</Eyebrow>
+        <Chip tone="success" className="w-fit">
+          Patch ready
+        </Chip>
         <p className="text-sm text-text-muted">{policyLabel(result.reason)}</p>
         <div className="flex flex-wrap gap-2">
           <button
@@ -485,14 +496,17 @@ function ShipResultCard({ view }: { view: ShipView }) {
           )}
         </div>
         <p className="text-xs text-text-subtle">
-          Apply with: <code className="font-mono">git apply {patch.fileName}</code>
+          Apply with:{" "}
+          <code className="rounded-xs bg-surface-2 px-1 py-0.5 text-xs text-text">
+            git apply {patch.fileName}
+          </code>
         </p>
       </section>
     );
   }
   return (
-    <section className="card flex flex-col gap-1 p-4">
-      <Eyebrow>Not shipped</Eyebrow>
+    <section className="card flex flex-col gap-2 p-4">
+      <Chip className="w-fit">Not shipped</Chip>
       <p className="text-sm text-text-muted">{policyLabel(result.reason)}</p>
     </section>
   );
@@ -513,9 +527,7 @@ export function ShipPanel({
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <Eyebrow>Ship-a-PR{view.repo === null ? "" : ` · ${view.repo}`}</Eyebrow>
-        <h2 className="font-serif text-xl tracking-heading text-balance text-text">
-          {view.title ?? "Improvement"}
-        </h2>
+        <h2 className="title-section">{view.title ?? "Improvement"}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <Chip
             tone={
@@ -542,8 +554,8 @@ export function ShipPanel({
       <ShipApprovalCard runId={runId} view={view} />
       <ShipResultCard view={view} />
       {view.acceptance.length === 0 ? null : (
-        <section aria-label="Acceptance criteria" className="flex flex-col gap-2">
-          <p className={panelTitle}>Acceptance criteria · for your review</p>
+        <section aria-label="Acceptance criteria" className="card-muted flex flex-col gap-2 p-4">
+          <p className={cardTitle}>Acceptance criteria · for your review</p>
           <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-text-muted marker:text-text-subtle">
             {view.acceptance.map((item) => (
               <li key={item}>{item}</li>

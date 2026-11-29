@@ -1,7 +1,7 @@
 "use client";
 
 import { ATTACHMENT_COPY, type FileUsed } from "@delegate/studio";
-import { Paperclip, X } from "lucide-react";
+import { FileText, Paperclip, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -138,11 +138,13 @@ export function AttachButton({
   disabled,
   describedBy,
   compact = false,
+  collapse = false,
 }: {
   onFiles: (files: File[]) => void;
   disabled?: boolean;
   describedBy?: string;
   compact?: boolean;
+  collapse?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -169,10 +171,15 @@ export function AttachButton({
         aria-label="Attach files"
         title={ATTACHMENT_COPY.rules}
         onClick={() => inputRef.current?.click()}
-        className={cn("btn btn-ghost btn-sm", compact ? "btn-icon" : "px-2 sm:px-3")}
+        className={cn(
+          "btn btn-ghost btn-sm",
+          compact ? "btn-icon" : collapse ? "w-8 px-0 @md:w-auto @md:px-2.5" : "px-2.5",
+        )}
       >
         <Paperclip className="size-4" aria-hidden="true" />
-        {compact ? null : <span className="hidden sm:inline">Attach</span>}
+        {compact ? null : (
+          <span className={collapse ? "hidden @md:inline" : undefined}>Attach</span>
+        )}
       </button>
     </>
   );
@@ -189,20 +196,25 @@ export function AttachmentChips({
 }) {
   if (items.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2">
-      <ul aria-label="Attached files" className="flex flex-wrap gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
+      <ul aria-label="Attached files" className="flex min-w-0 flex-wrap gap-1.5">
         {items.map((item) => {
           const status = attachmentStatus(item);
           return (
             <li
               key={item.key}
-              className="card flex w-full min-w-0 items-start gap-2 py-2 pr-2 pl-3 sm:w-auto sm:max-w-sm"
+              className="flex max-w-full min-w-0 items-start gap-2 rounded-lg border border-border bg-surface-2 py-1.5 pr-1 pl-2.5 @md:max-w-sm"
             >
+              <FileText className="mt-0.5 size-4 shrink-0 text-text-subtle" aria-hidden="true" />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="truncate text-sm font-medium text-text" title={item.name}>
-                  {item.name}
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="truncate text-xs font-medium text-text" title={item.name}>
+                    {item.name}
+                  </span>
+                  <span className="shrink-0 text-2xs text-text-subtle tabular">
+                    {attachmentMeta(item)}
+                  </span>
                 </span>
-                <span className="text-xs text-text-subtle tabular">{attachmentMeta(item)}</span>
                 <span role="status" aria-live="polite" className="flex min-w-0 flex-col gap-1">
                   <span
                     className={cn(
@@ -263,7 +275,7 @@ export function DropOverlay({ active, children }: { active: boolean; children: R
 export function FilesUsedList({ files }: { files: readonly FileUsed[] }) {
   if (files.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2 border-t border-border pt-2">
+    <div className="flex flex-col gap-2 border-t border-border pt-2.5">
       <p className="eyebrow">Files used</p>
       <ul className="flex flex-col gap-2">
         {files.map((file) => {

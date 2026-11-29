@@ -39,9 +39,9 @@ export function VersionStates({
         onClick={() => {
           setOpen(!open);
         }}
-        className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:-outline-offset-2"
+        className="flex w-full flex-wrap items-center gap-1.5 px-3 py-2 text-left transition-colors hover:bg-surface-2/60 focus-visible:-outline-offset-2"
       >
-        <span className="eyebrow">
+        <span className="eyebrow mr-0.5">
           About {versionNumber === null ? "this version" : `v${String(versionNumber)}`}
         </span>
         {states.map((state) => (
@@ -49,7 +49,7 @@ export function VersionStates({
             {chipLabel(state)}
           </span>
         ))}
-        <span className="ml-auto inline-flex items-center gap-1 text-xs text-text-muted">
+        <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-xs font-medium text-text-muted">
           {open ? "Hide" : "Details"}
           <ChevronDown
             className={cn(

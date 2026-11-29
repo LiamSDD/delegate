@@ -96,12 +96,7 @@ function PropertyTable({
 }) {
   const located = rows.some((row) => row.in !== undefined);
   return (
-    <div
-      role="region"
-      aria-label={caption}
-      tabIndex={0}
-      className="overflow-x-auto rounded-lg border border-border bg-surface"
-    >
+    <div role="region" aria-label={caption} tabIndex={0} className="table-wrap overflow-x-auto">
       <table className="table-ui">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -290,7 +285,7 @@ export function ApiReferenceView({
 }) {
   if (state.status === "unavailable")
     return (
-      <div role="note" className="card mt-6 flex flex-col gap-1 px-4 py-3 text-sm">
+      <div role="note" className="card-muted mt-6 flex flex-col gap-1 px-4 py-3 text-sm">
         <p className="font-medium text-text">
           The REST reference is not available on this deployment.
         </p>
@@ -310,9 +305,9 @@ export function ApiReferenceView({
   const prose: ProseContext = { registry, source };
   return (
     <div className="mt-6 flex flex-col gap-12">
-      <header className="flex flex-col gap-3">
+      <header className="card flex flex-col gap-3 p-4 sm:p-5">
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-md font-semibold text-text">{model.title}</span>
+          <span className="text-base font-semibold tracking-heading text-text">{model.title}</span>
           <span className="text-xs text-text-subtle tabular">
             version {model.version} · OpenAPI {model.specVersion}
           </span>
@@ -353,7 +348,7 @@ export function ApiReferenceView({
       {model.groups.map((group) => (
         <section key={group.name} aria-label={group.name} className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
-            <h3 className="text-md font-semibold text-text">{group.name}</h3>
+            <h3 className="text-base font-semibold tracking-heading text-text">{group.name}</h3>
             {group.description === null ? null : (
               <Prose text={group.description} context={prose} className="text-sm text-text-muted" />
             )}
@@ -365,7 +360,7 @@ export function ApiReferenceView({
       ))}
       {model.schemas.length === 0 ? null : (
         <section aria-label="Schemas" className="flex flex-col gap-6">
-          <h3 className="text-md font-semibold text-text">Schemas</h3>
+          <h3 className="text-base font-semibold tracking-heading text-text">Schemas</h3>
           {model.schemas.map((schema) => (
             <div
               key={schema.name}

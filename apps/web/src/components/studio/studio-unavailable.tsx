@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { STUDIO_COPY } from "@delegate/studio";
 
+import { PageHeader, PageShell, Section } from "@/components/ui/page";
+
 export type StudioUnavailableReason = "off" | "building" | "share-off";
 
 const HEADLINES: Record<StudioUnavailableReason, { eyebrow: string; title: string; body: string }> =
@@ -34,34 +36,29 @@ export const STUDIO_WILL_DO: readonly string[] = [
 export function StudioUnavailable({ reason }: { reason: StudioUnavailableReason }) {
   const copy = HEADLINES[reason];
   return (
-    <div className="page flex flex-col gap-8 py-12 sm:py-16">
-      <header className="flex max-w-2xl flex-col gap-3">
-        <p className="eyebrow">{copy.eyebrow}</p>
-        <h1 className="font-serif text-display-sm tracking-display text-balance">{copy.title}</h1>
-        <p className="max-w-xl text-md text-text-muted text-pretty">{copy.body}</p>
-      </header>
+    <PageShell width="narrow">
+      <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.body} />
       {reason === "share-off" ? null : (
-        <section aria-labelledby="studio-will-do" className="flex max-w-2xl flex-col gap-4">
-          <h2 id="studio-will-do" className="font-serif text-xl tracking-heading">
-            What Studio will do
-          </h2>
-          <ol className="card divide-y divide-border">
+        <Section id="studio-will-do" title="What Studio will do">
+          <ol className="card flex flex-col divide-y divide-border">
             {STUDIO_WILL_DO.map((item, index) => (
-              <li key={item} className="flex gap-4 px-4 py-3 text-sm">
-                <span className="w-4 shrink-0 text-text-subtle tabular">{index + 1}</span>
-                <span className="text-text text-pretty">{item}</span>
+              <li key={item} className="flex items-start gap-3 px-4 py-3.5 text-sm">
+                <span className="badge size-5.5 shrink-0 justify-center px-0 tabular">
+                  {index + 1}
+                </span>
+                <span className="min-w-0 pt-0.5 text-text text-pretty">{item}</span>
               </li>
             ))}
           </ol>
           <p className="text-sm text-text-muted text-pretty">{STUDIO_COPY.outOfScope}</p>
-        </section>
+        </Section>
       )}
-      <p className="max-w-2xl text-sm text-text-muted text-pretty">
+      <p className="text-sm text-text-muted text-pretty">
         Nothing on this page is simulated: it stays empty rather than showing a sample project.{" "}
         <Link href="/" className="link">
           Back to home
         </Link>
       </p>
-    </div>
+    </PageShell>
   );
 }

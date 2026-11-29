@@ -6,7 +6,7 @@ import {
   type IntegrationView,
   type ProjectSecretView,
 } from "@delegate/studio";
-import { ChevronDown, RefreshCw } from "lucide-react";
+import { ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import {
@@ -105,13 +105,25 @@ export function IntegrationsPanel({ projectId }: { projectId: string }) {
 
   if (state.kind === "loading")
     return (
-      <div role="status" aria-busy="true" className="flex flex-col gap-3">
+      <div role="status" aria-busy="true" className="flex flex-col gap-4">
         <p className="sr-only">{INTEGRATIONS_COPY.loading}</p>
-        <div className="skeleton h-5 w-40" />
-        <div className="skeleton h-4 w-3/4" />
-        {[0, 1, 2].map((row) => (
-          <div key={row} className="skeleton h-16 rounded-lg" />
-        ))}
+        <div className="flex flex-col gap-2">
+          <div className="skeleton h-4 w-40" />
+          <div className="skeleton h-3.5 w-3/4" />
+        </div>
+        <div className="auto-grid gap-3 [--auto-grid-min:14rem]">
+          {[0, 1, 2, 3].map((card) => (
+            <div key={card} className="card flex flex-col gap-2.5 p-3.5">
+              <div className="skeleton h-4 w-24" />
+              <div className="skeleton h-3 w-full" />
+              <div className="skeleton h-3 w-2/3" />
+              <div className="mt-1 flex items-center justify-between">
+                <div className="skeleton h-5 w-20 rounded-full" />
+                <div className="skeleton h-7 w-16 rounded-sm" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
 
@@ -141,7 +153,7 @@ export function IntegrationsPanel({ projectId }: { projectId: string }) {
 
   const { overview } = state;
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="@container flex min-w-0 flex-col gap-6">
       {overview.encryption ? null : (
         <StudioNotice role="status" tone="warning" title={INTEGRATIONS_COPY.encryptionTitle}>
           {INTEGRATIONS_COPY.encryptionOff}
@@ -151,17 +163,22 @@ export function IntegrationsPanel({ projectId }: { projectId: string }) {
         <RequestError error={state.refreshError} title="The latest state could not be loaded" />
       )}
       <section aria-labelledby="integrations-services" className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h3 id="integrations-services" className="text-sm font-medium text-text">
-            Services
-            <span className="font-normal text-text-subtle tabular">
-              {" "}
-              · {overview.integrations.length} of {overview.catalogue.length} connected
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <h3 id="integrations-services" className="title-card">
+              Services
+              <span className="sr-only">
+                {" "}
+                · {overview.integrations.length} of {overview.catalogue.length} connected
+              </span>
+            </h3>
+            <span aria-hidden="true" className="badge tabular">
+              {overview.integrations.length} of {overview.catalogue.length} connected
             </span>
-          </h3>
+          </div>
           <p className="field-hint text-pretty">{INTEGRATIONS_COPY.intro}</p>
         </div>
-        <ul className="flex flex-col gap-2">
+        <ul className="auto-grid grid-flow-dense gap-3 [--auto-grid-min:14rem]">
           {overview.catalogue.map((entry) => (
             <IntegrationRow
               key={entry.kind}
@@ -261,49 +278,50 @@ function IntegrationRow({
   const settings = Object.entries(connected?.settings ?? {});
 
   return (
-    <li className="card min-w-0">
-      <h4>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={`${id}-body`}
-          onClick={onToggle}
+    <li className={cn("card flex min-w-0 flex-col", open && "col-span-full")}>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3.5">
+        <h4 className="title-card min-w-0 break-words">{entry.name}</h4>
+        <p
           className={cn(
-            "flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-surface-2",
-            open ? "rounded-t-lg" : "rounded-lg",
+            "min-w-0 text-xs break-words text-text-muted text-pretty",
+            !open && "line-clamp-2",
           )}
         >
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium text-text">{entry.name}</span>
-              {statusChip(connected)}
-            </span>
-            <span className="text-xs font-normal text-text-muted text-pretty">{entry.summary}</span>
-          </span>
-          <ChevronDown
-            className={cn(
-              "mt-0.5 size-4 shrink-0 text-text-subtle transition-transform",
-              open ? "rotate-180" : "",
-            )}
-            aria-hidden="true"
-          />
-        </button>
-      </h4>
+          {entry.summary}
+        </p>
+        <div className="mt-auto flex min-w-0 flex-wrap items-center justify-between gap-2 pt-1">
+          {statusChip(connected)}
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={`${id}-body`}
+            onClick={onToggle}
+            className="btn btn-secondary btn-xs"
+          >
+            {open ? "Close" : connected === null ? "Connect" : "Manage"}
+            <span className="sr-only"> {entry.name}</span>
+            <ChevronDown
+              className={cn("transition-transform", open ? "rotate-180" : "")}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      </div>
       <div
         id={`${id}-body`}
         hidden={!open}
-        className="flex min-w-0 flex-col gap-4 border-t border-border p-4"
+        className="@container flex min-w-0 flex-col gap-4 border-t border-border p-4"
       >
         {open ? (
           <>
             {connected === null ? null : (
-              <div className="flex min-w-0 flex-col gap-3">
+              <div className="card-muted flex min-w-0 flex-col gap-3 p-3">
                 {saved.length === 0 && settings.length === 0 ? null : (
-                  <dl className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface-2 font-mono text-xs">
+                  <dl className="flex min-w-0 flex-col divide-y divide-border rounded-md border border-border bg-surface font-mono text-xs">
                     {saved.map((secret) => (
                       <div
                         key={secret.name}
-                        className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 px-3 py-1.5"
+                        className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 px-3 py-2"
                       >
                         <dt className="min-w-0 break-all text-text">{secret.name}</dt>
                         <dd className="text-text-subtle">{secret.hint}</dd>
@@ -314,7 +332,7 @@ function IntegrationRow({
                       .map(([name, value]) => (
                         <div
                           key={name}
-                          className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 px-3 py-1.5"
+                          className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 px-3 py-2"
                         >
                           <dt className="min-w-0 break-all text-text">{name}</dt>
                           <dd className="min-w-0 break-all text-text-muted">{value}</dd>
@@ -322,15 +340,15 @@ function IntegrationRow({
                       ))}
                   </dl>
                 )}
-                <div aria-live="polite" className="flex flex-col gap-1">
+                <div aria-live="polite" className="flex min-w-0 flex-col gap-1">
                   {shown === null ? (
                     <p className="text-xs text-text-subtle">Not tested yet.</p>
                   ) : (
-                    <p className="flex flex-wrap items-center gap-2 text-xs text-text">
+                    <p className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-text">
                       <span className={cn("badge", shown.ok ? "badge-success" : "badge-danger")}>
                         {shown.ok ? "passed" : "failed"}
                       </span>
-                      <span className="min-w-0 text-pretty">{shown.detail}</span>
+                      <span className="min-w-0 break-words text-pretty">{shown.detail}</span>
                       {"at" in shown ? (
                         <span className="text-text-subtle tabular">
                           {relativeTime(shown.at, now)}
@@ -360,7 +378,7 @@ function IntegrationRow({
                     onConfirm={disconnect}
                   />
                 </div>
-                <p id={`${id}-test`} className="field-hint">
+                <p id={`${id}-test`} className="field-hint text-pretty">
                   The test {entry.testLabel.charAt(0).toLowerCase()}
                   {entry.testLabel.slice(1)}.
                 </p>
@@ -399,9 +417,10 @@ function IntegrationRow({
               href={entry.docsUrl}
               target="_blank"
               rel="noreferrer noopener"
-              className="link self-start text-xs"
+              className="link inline-flex items-center gap-1 self-start text-xs"
             >
               {entry.name} documentation
+              <ExternalLink className="size-3" aria-hidden="true" />
               <span className="sr-only">(opens in a new tab)</span>
             </a>
             {error === null ? null : <RequestError error={error.error} title={error.title} />}
@@ -435,7 +454,7 @@ function GithubConnect({
   if (login === null)
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-text-muted text-pretty">
+        <p className="text-sm text-text-muted text-pretty">
           Connect GitHub to Delegate first; pull requests go through that connection.
         </p>
         <a href={connectPath} className="btn btn-secondary btn-sm self-start">
@@ -457,7 +476,7 @@ function GithubConnect({
   };
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-text-muted text-pretty">
+      <p className="text-sm text-text-muted text-pretty">
         Delegate is connected to GitHub as <span className="font-medium text-text">@{login}</span>.
         {connected
           ? " This project uses that account."
@@ -539,7 +558,7 @@ function ConnectForm({
 
   return (
     <form
-      className="flex min-w-0 flex-col gap-4"
+      className="grid min-w-0 grid-cols-1 gap-3 @md:grid-cols-2"
       aria-label={connected ? `Replace ${entry.name} keys` : `Connect ${entry.name}`}
       onSubmit={(event) => {
         event.preventDefault();
@@ -547,12 +566,12 @@ function ConnectForm({
       }}
     >
       {connected ? (
-        <p className="text-xs text-text-muted text-pretty">
+        <p className="text-xs text-text-muted text-pretty @md:col-span-2">
           Saving again replaces the keys above; fill in every required field.
         </p>
       ) : null}
       {entry.kind === "model" ? (
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5 @md:col-span-2">
           <label htmlFor={`${id}-provider`} className="field-label">
             Provider
           </label>
@@ -573,7 +592,7 @@ function ConnectForm({
             ))}
           </select>
           {provider === null ? null : (
-            <p className="field-hint">
+            <p className="field-hint text-pretty">
               {provider.baseUrl === null ? (
                 "This provider needs the base URL of your endpoint."
               ) : (
@@ -628,14 +647,20 @@ function ConnectForm({
           </div>
         );
       })}
-      <button type="submit" className="btn btn-primary btn-sm self-start" disabled={!canSave}>
+      <button
+        type="submit"
+        className="btn btn-primary btn-sm justify-self-start @md:col-span-2"
+        disabled={!canSave}
+      >
         {busy ? "Saving…" : connected ? "Replace keys" : `Connect ${entry.name}`}
       </button>
       {error === null ? null : (
-        <RequestError
-          error={error}
-          title={connected ? "The keys were not replaced" : `${entry.name} was not connected`}
-        />
+        <div className="min-w-0 @md:col-span-2">
+          <RequestError
+            error={error}
+            title={connected ? "The keys were not replaced" : `${entry.name} was not connected`}
+          />
+        </div>
       )}
     </form>
   );
@@ -697,102 +722,112 @@ function VariablesSection({
 
   return (
     <section aria-labelledby={`${id}-variables`} className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h3 id={`${id}-variables`} className="text-sm font-medium text-text">
-          Variables
-          <span className="font-normal text-text-subtle tabular"> · {secrets.length}</span>
-        </h3>
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <h3 id={`${id}-variables`} className="title-card">
+            Variables
+            <span className="sr-only"> · {secrets.length}</span>
+          </h3>
+          <span aria-hidden="true" className="badge tabular">
+            {secrets.length}
+          </span>
+        </div>
         <p className="field-hint text-pretty">{INTEGRATIONS_COPY.variablesIntro}</p>
       </div>
-      {secrets.length === 0 ? (
-        <p className="text-sm text-text-subtle">No variables yet.</p>
-      ) : (
-        <ul
-          aria-label="Project variables"
-          className="flex flex-col divide-y divide-border rounded-lg border border-border"
+      <div className="card flex min-w-0 flex-col">
+        {secrets.length === 0 ? (
+          <p className="px-4 py-3 text-sm text-text-subtle">No variables yet.</p>
+        ) : (
+          <ul
+            aria-label="Project variables"
+            className="flex min-w-0 flex-col divide-y divide-border"
+          >
+            {secrets.map((secret) => (
+              <li
+                key={secret.name}
+                className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-2 pl-4"
+              >
+                <span className="min-w-0 font-mono text-xs break-all text-text">{secret.name}</span>
+                <span className="font-mono text-2xs text-text-subtle">{secret.hint}</span>
+                <span className="text-2xs text-text-subtle tabular">
+                  updated {relativeTime(secret.updatedAt, now)}
+                </span>
+                <span className="ml-auto">
+                  <ConfirmAction
+                    compact
+                    label="Remove"
+                    prompt={`Remove ${secret.name}? Builds stop receiving it.`}
+                    confirmLabel="Remove"
+                    busy={busy}
+                    onConfirm={() => {
+                      remove(secret.name);
+                    }}
+                  />
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="grid min-w-0 grid-cols-1 gap-3 border-t border-border bg-surface-2/40 p-4 @md:grid-cols-2"
+          aria-label="Add a variable"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canSave) save();
+          }}
         >
-          {secrets.map((secret) => (
-            <li
-              key={secret.name}
-              className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-2 pl-3"
-            >
-              <span className="min-w-0 font-mono text-xs break-all text-text">{secret.name}</span>
-              <span className="font-mono text-2xs text-text-subtle">{secret.hint}</span>
-              <span className="text-2xs text-text-subtle tabular">
-                updated {relativeTime(secret.updatedAt, now)}
-              </span>
-              <span className="ml-auto">
-                <ConfirmAction
-                  compact
-                  label="Remove"
-                  prompt={`Remove ${secret.name}? Builds stop receiving it.`}
-                  confirmLabel="Remove"
-                  busy={busy}
-                  onConfirm={() => {
-                    remove(secret.name);
-                  }}
-                />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form
-        className="flex min-w-0 flex-col gap-3"
-        aria-label="Add a variable"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (canSave) save();
-        }}
-      >
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <label htmlFor={`${id}-name`} className="field-label">
-                Name
-              </label>
-              <input
-                id={`${id}-name`}
-                className="field font-mono"
-                value={name}
-                maxLength={64}
-                autoComplete="off"
-                spellCheck={false}
-                disabled={!encryption}
-                aria-invalid={nameProblem}
-                aria-describedby={`${id}-name-hint`}
-                onChange={(event) => {
-                  setName(event.target.value.toUpperCase());
-                }}
-                placeholder="MAPS_API_KEY"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <label htmlFor={`${id}-value`} className="field-label">
-                Value
-              </label>
-              <input
-                id={`${id}-value`}
-                type="password"
-                className="field font-mono"
-                value={value}
-                autoComplete="off"
-                spellCheck={false}
-                disabled={!encryption}
-                onChange={(event) => {
-                  setValue(event.target.value);
-                }}
-              />
-            </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor={`${id}-name`} className="field-label">
+              Name
+            </label>
+            <input
+              id={`${id}-name`}
+              className="field font-mono"
+              value={name}
+              maxLength={64}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={!encryption}
+              aria-invalid={nameProblem}
+              aria-describedby={`${id}-name-hint`}
+              onChange={(event) => {
+                setName(event.target.value.toUpperCase());
+              }}
+              placeholder="MAPS_API_KEY"
+            />
           </div>
-          <p id={`${id}-name-hint`} className={nameProblem ? "text-xs text-warning" : "field-hint"}>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor={`${id}-value`} className="field-label">
+              Value
+            </label>
+            <input
+              id={`${id}-value`}
+              type="password"
+              className="field font-mono"
+              value={value}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={!encryption}
+              onChange={(event) => {
+                setValue(event.target.value);
+              }}
+            />
+          </div>
+          <p
+            id={`${id}-name-hint`}
+            className={cn("@md:col-span-2", nameProblem ? "text-xs text-warning" : "field-hint")}
+          >
             {INTEGRATIONS_COPY.secretName}
           </p>
-        </div>
-        <button type="submit" className="btn btn-primary btn-sm self-start" disabled={!canSave}>
-          {busy ? "Saving…" : "Save variable"}
-        </button>
-      </form>
+          <button
+            type="submit"
+            className="btn btn-secondary btn-sm justify-self-start @md:col-span-2"
+            disabled={!canSave}
+          >
+            {busy ? "Saving…" : "Save variable"}
+          </button>
+        </form>
+      </div>
       <p role="status" className="sr-only">
         {status}
       </p>

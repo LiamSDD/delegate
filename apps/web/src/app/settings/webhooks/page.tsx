@@ -27,7 +27,10 @@ export default async function WebhooksPage() {
         <p>
           Register an HTTPS endpoint and Delegate posts a signed event to it instead of making you
           poll. API tokens for the REST API, the SDK and the{" "}
-          <code className="font-mono text-xs text-text">delegate</code> CLI are on{" "}
+          <code className="rounded-xs bg-surface-2 px-1 py-0.5 font-mono text-xs text-text">
+            delegate
+          </code>{" "}
+          CLI are on{" "}
           <Link href="/settings/connections" className="link">
             Connections
           </Link>

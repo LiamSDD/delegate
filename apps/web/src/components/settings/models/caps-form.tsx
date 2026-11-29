@@ -2,7 +2,7 @@
 
 import { MODELS_COPY } from "@/lib/models-settings";
 
-import { checkboxClass } from "../section";
+import { checkboxClass, SettingsBody } from "../section";
 
 import { inputClass } from "./shared";
 
@@ -26,7 +26,7 @@ function Toggle({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label htmlFor={id} className="flex items-start gap-3 text-sm text-text">
+    <label htmlFor={id} className="flex cursor-pointer items-start gap-3 text-sm text-text">
       <input
         id={id}
         type="checkbox"
@@ -73,7 +73,7 @@ function NumberField({
           min={min}
           max={max}
           step={step}
-          className={`${inputClass} max-w-40 tabular`}
+          className={`${inputClass} min-w-0 flex-1 tabular @md:max-w-40`}
           value={Number.isFinite(value) ? value : ""}
           onChange={(event) => {
             onChange(event.target.valueAsNumber);
@@ -95,7 +95,7 @@ export function CapsForm({
   onChange: (value: CapsValue) => void;
 }) {
   return (
-    <div className="card flex min-w-0 flex-col gap-4 p-4">
+    <SettingsBody>
       <div className="flex flex-col gap-3">
         <Toggle
           id="use-free-models"
@@ -114,7 +114,7 @@ export function CapsForm({
           }}
         />
       </div>
-      <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-1 gap-4 border-t border-border pt-4 @xl:grid-cols-3">
         <NumberField
           id="run-cap"
           label={MODELS_COPY.runCap}
@@ -156,6 +156,6 @@ export function CapsForm({
         Spent this month on your keys: ${monthSpentUsd.toFixed(2)}. Costs use each provider&apos;s
         list price per million tokens; models without a known price run under the token limit.
       </p>
-    </div>
+    </SettingsBody>
   );
 }

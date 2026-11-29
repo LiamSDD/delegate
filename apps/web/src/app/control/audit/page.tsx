@@ -4,6 +4,7 @@ import Link from "next/link";
 import { policyLabel } from "@delegate/policy/display";
 import type { PolicyDecisionKind } from "@delegate/runtime";
 
+import { EmptyState, PageHeader, PageShell } from "@/components/ui/page";
 import { missionLabel } from "@/lib/m2-contract";
 import {
   AUDIT_PAGE_SIZE,
@@ -44,17 +45,21 @@ function FilterLink({
       className="tab"
     >
       {decision === undefined ? "All" : DECISION[decision].label}
-      <span className="text-xs text-text-subtle tabular">{count}</span>
+      <span className="rounded-full bg-surface-3 px-1.5 text-2xs text-text-muted tabular">
+        {count}
+      </span>
     </Link>
   );
 }
 
+const NARROW_CELL = "@max-4xl:border-0 @max-4xl:p-0";
+
 function Entries({ listing }: { listing: AuditListing }) {
   return (
-    <div className="card overflow-x-auto">
-      <table className="table-ui min-w-[52rem]">
+    <div className="table-wrap @max-4xl:overflow-visible @max-4xl:rounded-none @max-4xl:border-0 @max-4xl:bg-transparent @max-4xl:shadow-none">
+      <table className="table-ui @max-4xl:block">
         <caption className="sr-only">Policy decisions, newest first</caption>
-        <thead>
+        <thead className="@max-4xl:hidden">
           <tr>
             <th scope="col">Time (UTC)</th>
             <th scope="col">Decision</th>
@@ -63,18 +68,23 @@ function Entries({ listing }: { listing: AuditListing }) {
             <th scope="col">Run</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="@max-4xl:flex @max-4xl:flex-col @max-4xl:gap-3">
           {listing.entries.map((entry) => {
             const decision = DECISION[entry.decision];
             return (
-              <tr key={`${entry.runId}:${entry.seq}`}>
-                <td className="text-xs whitespace-nowrap text-text-muted tabular">
+              <tr
+                key={`${entry.runId}:${entry.seq}`}
+                className="@max-4xl:grid @max-4xl:grid-cols-[minmax(0,1fr)_auto] @max-4xl:gap-x-3 @max-4xl:gap-y-2 @max-4xl:rounded-lg @max-4xl:border @max-4xl:border-border @max-4xl:bg-surface @max-4xl:p-4 @max-4xl:shadow-xs"
+              >
+                <td
+                  className={`text-xs whitespace-nowrap text-text-muted tabular ${NARROW_CELL} @max-4xl:col-start-2 @max-4xl:row-start-1 @max-4xl:self-center @max-4xl:text-right`}
+                >
                   <time dateTime={entry.at.toISOString()}>{dateFormat.format(entry.at)}</time>
                 </td>
-                <td>
+                <td className={`${NARROW_CELL} @max-4xl:col-start-1 @max-4xl:row-start-1`}>
                   <span className={decision.className}>{decision.label}</span>
                 </td>
-                <td>
+                <td className={`min-w-0 ${NARROW_CELL} @max-4xl:col-span-2`}>
                   <p className="font-mono text-xs break-all text-text">{entry.tool}</p>
                   <p className="mt-0.5 text-xs break-words text-text-subtle">
                     policy {policyLabel(entry.policyId)}
@@ -86,8 +96,10 @@ function Entries({ listing }: { listing: AuditListing }) {
                     </p>
                   ) : null}
                 </td>
-                <td className="min-w-64 text-text-muted">{policyLabel(entry.reason)}</td>
-                <td>
+                <td className={`text-text-muted @4xl:min-w-56 ${NARROW_CELL} @max-4xl:col-span-2`}>
+                  {policyLabel(entry.reason)}
+                </td>
+                <td className={`min-w-0 ${NARROW_CELL} @max-4xl:col-span-2`}>
                   <Link
                     href={`/runs/${entry.runId}`}
                     className="text-sm font-medium break-all text-text transition-colors hover:text-accent"
@@ -108,6 +120,17 @@ function Entries({ listing }: { listing: AuditListing }) {
   );
 }
 
+function AuditBreadcrumb() {
+  return (
+    <>
+      <Link href="/control" className="transition-colors hover:text-text">
+        Mission Control
+      </Link>{" "}
+      <span aria-hidden="true">/</span> Audit log
+    </>
+  );
+}
+
 export default async function AuditPage({ searchParams }: PageProps<"/control/audit">) {
   const decision = parseDecisionFilter((await searchParams).decision);
   const guest = await currentGuest();
@@ -123,37 +146,26 @@ export default async function AuditPage({ searchParams }: PageProps<"/control/au
     listing === null ? 0 : POLICY_DECISIONS.reduce((sum, kind) => sum + listing.counts[kind], 0);
 
   return (
-    <div className="page flex flex-col gap-6 py-8 sm:py-10">
-      <header className="flex flex-col gap-3">
-        <p className="eyebrow">
-          <Link href="/control" className="transition-colors hover:text-text">
-            Mission Control
-          </Link>{" "}
-          <span aria-hidden="true">/</span> Audit log
-        </p>
-        <h1 className="font-serif text-display-sm tracking-display text-balance">
-          Every policy decision, newest first
-        </h1>
-        <p className="max-w-2xl text-md text-text-muted text-pretty">
-          The policy engine evaluates each tool call before it runs. These are its decisions for
-          your workspace, read from the append-only run event log, with the run each one belongs to.
-        </p>
-      </header>
+    <PageShell width="wide">
+      <PageHeader
+        eyebrow={<AuditBreadcrumb />}
+        title="Every policy decision, newest first"
+        description="The policy engine evaluates each tool call before it runs. These are its decisions for your workspace, read from the append-only run event log, with the run each one belongs to."
+      />
 
       {listing === null || total === 0 ? (
-        <div className="flex flex-col items-start gap-1 rounded-lg border border-dashed border-border-strong px-4 py-6">
-          <h2 className="text-sm font-medium text-text">No policy decisions yet</h2>
-          <p className="max-w-2xl text-sm text-text-muted">
-            Decisions appear here as soon as a run in this workspace calls a tool. Start a run from
-            the home page, then come back.
-          </p>
-          <Link href="/?focus=mission" className="btn btn-secondary btn-sm mt-3">
-            Start a run
-          </Link>
-        </div>
+        <EmptyState
+          title="No policy decisions yet"
+          description="Decisions appear here as soon as a run in this workspace calls a tool. Start a run from the home page, then come back."
+          action={
+            <Link href="/?focus=mission" className="btn btn-secondary btn-sm">
+              Start a run
+            </Link>
+          }
+        />
       ) : (
-        <div className="flex flex-col gap-3">
-          <nav aria-label="Filter by decision" className="flex flex-wrap items-center gap-1">
+        <div className="@container flex min-w-0 flex-col gap-4">
+          <nav aria-label="Filter by decision" className="tablist w-fit">
             <FilterLink decision={undefined} active={decision === undefined} count={total} />
             {POLICY_DECISIONS.map((kind) => (
               <FilterLink
@@ -165,10 +177,9 @@ export default async function AuditPage({ searchParams }: PageProps<"/control/au
             ))}
           </nav>
           {listing.entries.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border-strong px-4 py-6 text-sm text-text-muted">
-              No {decision === undefined ? "" : DECISION[decision].label.toLowerCase()} decisions in
-              this workspace.
-            </p>
+            <EmptyState
+              title={`No ${decision === undefined ? "" : `${DECISION[decision].label.toLowerCase()} `}decisions in this workspace`}
+            />
           ) : (
             <Entries listing={listing} />
           )}
@@ -177,6 +188,6 @@ export default async function AuditPage({ searchParams }: PageProps<"/control/au
           ) : null}
         </div>
       )}
-    </div>
+    </PageShell>
   );
 }

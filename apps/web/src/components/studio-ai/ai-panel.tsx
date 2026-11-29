@@ -99,11 +99,11 @@ function FeatureRow({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <li className="card flex flex-col gap-3 p-3">
+    <li className="card flex min-w-0 flex-col gap-3 p-3">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-col gap-1">
           <span className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="text-sm font-medium break-words text-text">{feature.label}</span>
+            <span className="title-card break-words">{feature.label}</span>
             <span className="badge">{KIND_COPY[feature.kind].title}</span>
           </span>
           <span className="text-xs text-text-muted text-pretty">{describeFeature(feature)}</span>
@@ -200,7 +200,7 @@ export function AiPanel({ project, version, enabled, onHighlight, onChangeStarte
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="@container flex min-w-0 flex-col gap-6">
       <p className="text-xs text-text-muted text-pretty">{AI_PANEL_COPY.intro}</p>
       {project.activeRun === null ? null : (
         <Notice tone="neutral" title="Busy">

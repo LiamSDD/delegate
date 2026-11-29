@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
 
+import { EmptyState } from "@/components/ui/page";
 import { exportContext } from "@/lib/integrations/export-context";
 import {
   type EnabledFeatures,
+  type Integration,
   INTEGRATION_METHODS,
   INTEGRATIONS,
   METHOD_HEADINGS,
@@ -21,6 +24,46 @@ export interface SavedAgentOption {
 }
 
 const PLATFORM = "";
+
+function ServiceCard({
+  integration,
+  selected,
+  onSelect,
+}: {
+  integration: Integration;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onSelect}
+      className={cn(
+        "card flex h-full w-full min-w-0 flex-col gap-2 p-3.5 text-left",
+        selected ? "border-ink shadow-[0_0_0_1px_var(--ink)]" : "card-interactive",
+      )}
+    >
+      <span className="flex min-w-0 items-start justify-between gap-2">
+        <span className="title-card min-w-0 truncate">{integration.name}</span>
+        <span className={cn("badge shrink-0", !integration.confirmed && "badge-warning")}>
+          {integration.confirmed ? METHOD_LABELS[integration.method] : "unconfirmed"}
+        </span>
+      </span>
+      <span className="line-clamp-2 min-w-0 text-xs break-words text-text-muted">
+        {integration.steps[0]}
+      </span>
+      <span
+        className={cn(
+          "mt-auto pt-1 text-xs font-medium",
+          selected ? "text-text" : "text-text-subtle",
+        )}
+      >
+        {selected ? "Showing setup" : "Set up"}
+      </span>
+    </button>
+  );
+}
 
 export function IntegrationsGrid({
   origin,
@@ -51,97 +94,97 @@ export function IntegrationsGrid({
   );
   const current = INTEGRATIONS.find((integration) => integration.id === selected);
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-      <div className="flex min-w-0 flex-col gap-6">
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <label className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <span className="field-label">Find a tool</span>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-              }}
-              placeholder="n8n, Cursor, Copilot Studio…"
-              className="field"
-            />
-          </label>
-          {agents.length === 0 ? null : (
-            <label className="flex min-w-0 flex-col gap-1.5 sm:w-64">
-              <span className="field-label">Files for</span>
-              <select
-                value={agentSlug}
-                onChange={(event) => {
-                  setAgentSlug(event.target.value);
-                }}
-                className="field"
-              >
-                <option value={PLATFORM}>All missions (Autopilot)</option>
-                {agents.map((option) => (
-                  <option key={option.slug} value={option.slug}>
-                    Saved agent: {option.name}
-                  </option>
-                ))}
-              </select>
+    <div className="@container min-w-0">
+      <div className="grid min-w-0 grid-cols-1 gap-6 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @4xl:gap-8">
+        <div className="flex min-w-0 flex-col gap-6">
+          <div className="grid min-w-0 grid-cols-1 gap-3 @xl:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
+            <label className="flex min-w-0 flex-col gap-1.5">
+              <span className="field-label">Find a tool</span>
+              <span className="relative block min-w-0">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-subtle"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                  }}
+                  placeholder="n8n, Cursor, Copilot Studio…"
+                  className="field pl-9"
+                />
+              </span>
             </label>
-          )}
+            {agents.length === 0 ? null : (
+              <label className="flex min-w-0 flex-col gap-1.5">
+                <span className="field-label">Files for</span>
+                <select
+                  value={agentSlug}
+                  onChange={(event) => {
+                    setAgentSlug(event.target.value);
+                  }}
+                  className="field"
+                >
+                  <option value={PLATFORM}>All missions (Autopilot)</option>
+                  {agents.map((option) => (
+                    <option key={option.slug} value={option.slug}>
+                      Saved agent: {option.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          {INTEGRATION_METHODS.map((method) => {
+            const rows = visible.filter((integration) => integration.method === method);
+            if (rows.length === 0) return null;
+            return (
+              <section
+                key={method}
+                aria-label={METHOD_HEADINGS[method]}
+                className="flex min-w-0 flex-col gap-3"
+              >
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <h2 className="title-card">{METHOD_HEADINGS[method]}</h2>
+                  <span className="badge tabular">{rows.length}</span>
+                </div>
+                <ul className="auto-grid grid-flow-dense gap-3 [--auto-grid-min:13rem]">
+                  {rows.map((integration) => (
+                    <Fragment key={integration.id}>
+                      <li className="flex min-w-0">
+                        <ServiceCard
+                          integration={integration}
+                          selected={integration.id === selected}
+                          onSelect={() => {
+                            setSelected(integration.id);
+                          }}
+                        />
+                      </li>
+                      {integration.id === selected ? (
+                        <li className="col-span-full min-w-0 @4xl:hidden">
+                          <IntegrationSheet integration={integration} ctx={ctx} enabled={enabled} />
+                        </li>
+                      ) : null}
+                    </Fragment>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+          {visible.length === 0 ? (
+            <EmptyState
+              title={<span className="break-words">No tool matches “{query.trim()}”.</span>}
+              description="Most agent builders take an MCP server or an OpenAPI document; both are listed above when the search is empty."
+            />
+          ) : null}
         </div>
-        {INTEGRATION_METHODS.map((method) => {
-          const rows = visible.filter((integration) => integration.method === method);
-          if (rows.length === 0) return null;
-          return (
-            <section
-              key={method}
-              aria-label={METHOD_HEADINGS[method]}
-              className="flex flex-col gap-2"
-            >
-              <h2 className="eyebrow">{METHOD_HEADINGS[method]}</h2>
-              <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
-                {rows.map((integration) => (
-                  <li key={integration.id} className="flex flex-col">
-                    <button
-                      type="button"
-                      aria-pressed={integration.id === selected}
-                      onClick={() => {
-                        setSelected(integration.id);
-                      }}
-                      className={cn(
-                        "flex min-h-10 min-w-0 items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors",
-                        integration.id === selected
-                          ? "bg-surface-2 font-medium text-text"
-                          : "text-text-muted hover:bg-surface-2 hover:text-text",
-                      )}
-                    >
-                      <span className="min-w-0 truncate">{integration.name}</span>
-                      <span
-                        className={cn("badge shrink-0", !integration.confirmed && "badge-warning")}
-                      >
-                        {integration.confirmed ? METHOD_LABELS[integration.method] : "unconfirmed"}
-                      </span>
-                    </button>
-                    {integration.id === selected ? (
-                      <div className="border-t border-border p-3 lg:hidden">
-                        <IntegrationSheet integration={integration} ctx={ctx} enabled={enabled} />
-                      </div>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-        {visible.length === 0 ? (
-          <p className="text-sm break-words text-text-muted">
-            No tool matches “{query.trim()}”. Most agent builders take an MCP server or an OpenAPI
-            document; both are listed above when the search is empty.
-          </p>
-        ) : null}
-      </div>
-      <div className="hidden min-w-0 lg:block">
-        <div className="sticky top-24">
-          {current === undefined ? null : (
-            <IntegrationSheet integration={current} ctx={ctx} enabled={enabled} />
-          )}
+        <div className="hidden min-w-0 @4xl:block">
+          <div className="sticky top-[calc(var(--shell-top)+1rem)]">
+            {current === undefined ? null : (
+              <IntegrationSheet integration={current} ctx={ctx} enabled={enabled} />
+            )}
+          </div>
         </div>
       </div>
     </div>

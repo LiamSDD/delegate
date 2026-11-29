@@ -7,7 +7,7 @@ import {
   type Skill,
   type StudioPromptMode,
 } from "@delegate/studio";
-import { CornerDownLeft, RefreshCw, X } from "lucide-react";
+import { ArrowUp, RefreshCw, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
@@ -88,8 +88,11 @@ export function ThreadPanel({
     if (node !== null) node.scrollTop = node.scrollHeight;
   }, [count]);
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
+    <div className="@container flex h-full min-h-0 flex-col">
+      <div
+        ref={scrollRef}
+        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-3 pt-4 pb-6 @sm:px-4"
+      >
         <h2 className="sr-only">Requests and versions</h2>
         {onBookmark === undefined || marked.size === 0 ? null : (
           <div className="flex items-center justify-between gap-2">
@@ -108,7 +111,7 @@ export function ThreadPanel({
             </button>
           </div>
         )}
-        <ol className="flex flex-col gap-4">
+        <ol className="flex flex-col gap-7">
           {shown.map((entry) => (
             <li key={entry.version.id}>
               <VersionCard
@@ -133,7 +136,7 @@ export function ThreadPanel({
         </ol>
         {live}
       </div>
-      <div className="border-t border-border bg-surface p-3">{children}</div>
+      <div className="bg-bg px-3 pt-1 pb-3 @sm:px-4 @sm:pb-4">{children}</div>
     </div>
   );
 }
@@ -170,15 +173,15 @@ function VersionCard({
     <article
       aria-label={`Version ${String(version.number)}`}
       aria-current={selected ? "true" : undefined}
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-3"
     >
-      <p className="ml-8 max-w-full self-end rounded-lg bg-surface-2 px-3 py-2 text-sm break-words text-text text-pretty">
+      <p className="card-muted ml-8 max-w-full self-end rounded-br-sm px-3.5 py-2 text-sm break-words text-text text-pretty">
         {version.label}
       </p>
       <div
         className={cn(
-          "flex flex-col gap-2 rounded-lg border bg-surface p-3 transition-colors",
-          selected ? "border-accent" : "border-border",
+          "-mx-2 flex flex-col gap-2 rounded-lg px-2 py-2 transition-colors",
+          selected ? "bg-accent-soft/60 ring-1 ring-accent/25 ring-inset" : "",
         )}
       >
         <button
@@ -187,9 +190,9 @@ function VersionCard({
             onSelect(version.id);
           }}
           aria-pressed={selected}
-          className="flex min-w-0 flex-wrap items-center gap-2 text-left"
+          className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-sm text-left"
         >
-          <span className="text-sm font-semibold text-text tabular">v{version.number}</span>
+          <span className="title-card mr-0.5 tabular">v{version.number}</span>
           {entry.isHead ? <span className={badgeClass("accent")}>Current</span> : null}
           {bookmark === null ? null : (
             <span className={cn(badgeClass(), "max-w-40")}>
@@ -222,16 +225,13 @@ function VersionCard({
             </span>
           )}
         </div>
-        <p className="text-xs text-text-subtle">
+        <p className="text-xs text-text-subtle text-pretty">
           {fillSummary(version.blocks)}
           {entry.parentNumber === null ? "" : ` · from v${String(entry.parentNumber)}`} ·{" "}
           {relativeTime(version.createdAt, now)}
         </p>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
-          <Link
-            href={entry.runHref}
-            className="text-text-muted underline-offset-4 hover:text-text hover:underline"
-          >
+        <div className="-ml-2 flex flex-wrap items-center gap-0.5">
+          <Link href={entry.runHref} className="btn btn-ghost btn-xs">
             Run
           </Link>
           {entry.parentNumber === null ? null : (
@@ -240,7 +240,7 @@ function VersionCard({
               onClick={() => {
                 onCompare(version.id);
               }}
-              className="text-text-muted hover:text-text"
+              className="btn btn-ghost btn-xs"
             >
               Compare with v{entry.parentNumber}
             </button>
@@ -252,7 +252,7 @@ function VersionCard({
                 if (bookmark === null) setNaming(`Version ${String(version.number)}`);
                 else onBookmark(version.id, null);
               }}
-              className="text-text-muted hover:text-text"
+              className="btn btn-ghost btn-xs"
             >
               {bookmark === null ? "Bookmark" : "Remove bookmark"}
             </button>
@@ -264,7 +264,7 @@ function VersionCard({
               onClick={() => {
                 onRestore(version.id);
               }}
-              className="text-text-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn btn-ghost btn-xs"
             >
               {restoring ? "Restoring…" : "Restore"}
             </button>
@@ -273,7 +273,7 @@ function VersionCard({
         <FilesUsedList files={files} />
         {naming === null || onBookmark === undefined ? null : (
           <form
-            className="flex items-center gap-2"
+            className="flex min-w-0 items-center gap-1.5"
             onSubmit={(event) => {
               event.preventDefault();
               const name = naming.trim();
@@ -372,34 +372,41 @@ export function ChangeComposer({
   const shortcut = usePromptModeShortcut(mode, onMode ?? (() => undefined));
   const menu = useSkillMenu(value, onChange, inputRef, skills);
   const switcher =
-    onMode === undefined ? null : <ModeSwitch mode={mode} onMode={onMode} size="sm" />;
+    onMode === undefined ? null : (
+      <ModeSwitch mode={mode} onMode={onMode} size="sm" showHint={false} />
+    );
+  const hint = busy
+    ? ATTACHMENT_UI_COPY.waiting
+    : `${onMode === undefined ? "" : `${MODE_COPY[mode].hint} `}Enter to send · Shift + Enter for a new line`;
   if (gate.block === "version_cap" && building)
     return (
-      <div className="flex flex-col gap-3" role="status">
-        {switcher}
-        <p className="text-sm text-text text-pretty">{STUDIO_COPY.versionLimit}</p>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm self-start"
-          onClick={onBranch}
-          disabled={branching}
-        >
-          {branching ? "Branching…" : "Branch into a new project"}
-        </button>
+      <div className="@container flex flex-col gap-3" role="status">
+        {onMode === undefined ? null : <ModeSwitch mode={mode} onMode={onMode} size="sm" />}
+        <div className="card-muted flex flex-col gap-3 p-3">
+          <p className="text-sm text-text text-pretty">{STUDIO_COPY.versionLimit}</p>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm self-start"
+            onClick={onBranch}
+            disabled={branching}
+          >
+            {branching ? "Branching…" : "Branch into a new project"}
+          </button>
+        </div>
       </div>
     );
   return (
     <div ref={setPanelHost} className="relative">
       <form
-        className="flex flex-col gap-2"
+        className="@container flex flex-col gap-2"
         {...drop.handlers}
         onSubmit={(event) => {
           event.preventDefault();
           if (ready) onSubmit();
         }}
       >
-        <div className="flex items-baseline justify-between gap-2">
-          <label htmlFor={id} className="field-label">
+        <div className="flex items-baseline justify-between gap-2 px-1">
+          <label htmlFor={id} className="text-xs font-medium text-text-muted">
             {mode === "chat"
               ? "Ask about the project"
               : mode === "plan"
@@ -412,9 +419,8 @@ export function ChangeComposer({
               : `${String(allowance.left)} of ${String(allowance.limit)} versions left`}
           </span>
         </div>
-        {switcher}
         {scope === null ? null : (
-          <span className="inline-flex h-7 max-w-full items-center gap-1.5 self-start rounded-md bg-accent-soft pr-1 pl-2 text-xs text-accent">
+          <span className="inline-flex h-7 max-w-full items-center gap-1.5 self-start rounded-full bg-accent-soft pr-1 pl-2.5 text-xs text-accent">
             <span className="truncate">
               Scoped to <span className="font-mono">{scope.blockId}</span> on {scope.pageTitle}
             </span>
@@ -422,14 +428,14 @@ export function ChangeComposer({
               type="button"
               onClick={onClearScope}
               aria-label="Remove the block scope"
-              className="inline-flex size-5 shrink-0 items-center justify-center rounded-xs transition-colors hover:bg-accent/10"
+              className="inline-flex size-5 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-accent/10"
             >
               <X className="size-3.5" aria-hidden="true" />
             </button>
           </span>
         )}
         <DropOverlay active={drop.dragging}>
-          <div className="rounded-lg border border-border bg-surface transition-colors focus-within:border-accent">
+          <div className="flex flex-col rounded-xl border border-border bg-surface shadow-sm transition-[border-color,box-shadow] duration-200 focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent/20">
             <textarea
               id={id}
               ref={inputRef}
@@ -463,66 +469,69 @@ export function ChangeComposer({
                       ? "Add a pricing section, warmer copy, a dark theme… Type / for a skill"
                       : "What should change in this block?"
               }
-              className="block w-full resize-none bg-transparent px-3 pt-3 pb-1 text-sm text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
+              className="block max-h-60 min-h-16 w-full resize-none overflow-y-auto bg-transparent px-3 pt-3 pb-1 text-sm text-text outline-none field-sizing-content placeholder:text-text-subtle disabled:cursor-not-allowed"
             />
             <SkillMenu matches={menu.matches} active={menu.active} onPick={menu.pick} />
-            <div className="flex items-center gap-1 px-2 pb-2">
-              {attachments === undefined ? null : (
-                <AttachButton
-                  compact
-                  disabled={disabled}
-                  onFiles={attachments.add}
-                  {...(attachments.items.length === 0 ? {} : { describedBy: rulesId })}
+            {attachments === undefined || attachments.items.length === 0 ? null : (
+              <div className="px-2.5 pb-1">
+                <AttachmentChips
+                  items={attachments.items}
+                  onRemove={attachments.remove}
+                  rulesId={rulesId}
                 />
-              )}
-              {models ? (
-                <div className="min-w-0 flex-1">
-                  <ModelPicker
-                    placement="above"
-                    onError={setModelError}
-                    {...(panelHost === null ? {} : { panelHost })}
-                  />
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5 px-2 pb-2">
+              {switcher === null && attachments === undefined ? null : (
+                <div className="flex min-w-0 items-center gap-1">
+                  {switcher}
+                  {attachments === undefined ? null : (
+                    <AttachButton
+                      compact
+                      disabled={disabled}
+                      onFiles={attachments.add}
+                      {...(attachments.items.length === 0 ? {} : { describedBy: rulesId })}
+                    />
+                  )}
                 </div>
-              ) : (
-                <span id={hintId} className="min-w-0 flex-1 truncate px-1 text-xs text-text-subtle">
-                  {busy
-                    ? ATTACHMENT_UI_COPY.waiting
-                    : "Enter to send · Shift + Enter for a new line"}
-                </span>
               )}
-              <button
-                type="submit"
-                aria-disabled={!ready}
-                className="btn btn-primary btn-sm ml-auto aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed"
-              >
-                {sending ? (
-                  <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+              <div className="ml-auto flex min-w-0 max-w-full items-center gap-1">
+                {models ? (
+                  <div className="min-w-0">
+                    <ModelPicker
+                      placement="above"
+                      onError={setModelError}
+                      {...(panelHost === null ? {} : { panelHost })}
+                    />
+                  </div>
                 ) : null}
-                {MODE_COPY[mode].send}
-                <CornerDownLeft className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-              </button>
+                <button
+                  type="submit"
+                  aria-disabled={!ready}
+                  className="btn btn-primary btn-sm aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed"
+                >
+                  {sending ? (
+                    <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+                  ) : null}
+                  {MODE_COPY[mode].send}
+                  {sending ? null : (
+                    <ArrowUp className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </DropOverlay>
-        {attachments === undefined ? null : (
-          <AttachmentChips
-            items={attachments.items}
-            onRemove={attachments.remove}
-            rulesId={rulesId}
-          />
-        )}
-        {models ? (
-          <p id={hintId} className="text-xs text-text-subtle">
-            {busy ? ATTACHMENT_UI_COPY.waiting : "Enter to send · Shift + Enter for a new line"}
-          </p>
-        ) : null}
+        <p id={hintId} className="px-1 text-xs text-text-subtle text-pretty">
+          {hint}
+        </p>
         {modelError === null ? null : (
-          <p role="alert" className="text-xs text-danger">
+          <p role="alert" className="px-1 text-xs text-danger">
             {modelError}
           </p>
         )}
         {gate.reason === null || !building ? null : (
-          <p id={reasonId} className="text-xs text-text-muted">
+          <p id={reasonId} className="px-1 text-xs text-text-muted text-pretty">
             {gate.reason}
           </p>
         )}

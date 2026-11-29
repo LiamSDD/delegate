@@ -180,9 +180,9 @@ export function EditPanel({
   const themeId = useId();
   const accentId = useId();
   return (
-    <div className="flex flex-col gap-6 p-3">
+    <div className="@container flex min-w-0 flex-col gap-6 px-3 pt-4 pb-6 @sm:px-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-sm font-medium text-text">Edit directly</h2>
+        <h2 className="title-section">Edit directly</h2>
         <p className="text-xs text-text-muted text-pretty">
           No model is called. Edits collect as unsaved changes and become one version when you save
           or leave editing. {WORKBENCH_COPY.draftPreview}
@@ -202,7 +202,7 @@ export function EditPanel({
             The theme list comes from the kit, which this deployment has not loaded.
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-1.5">
               <label htmlFor={themeId} className="field-label">
                 Theme
@@ -262,20 +262,22 @@ export function EditPanel({
                 catalogue === null ? undefined : blockDefinition(catalogue, block.type);
               const source = SOURCE_CHIP[block.source];
               return (
-                <li key={block.id} className="card flex flex-col gap-3 p-3">
-                  <div className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                      {definition?.title ?? block.type}
-                      <span className="ml-2 font-mono text-xs font-normal text-text-subtle">
+                <li key={block.id} className="card flex min-w-0 flex-col gap-3 p-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="flex min-w-0 flex-1 basis-32 items-baseline gap-2">
+                      <span className="title-card truncate">{definition?.title ?? block.type}</span>
+                      <span className="truncate font-mono text-2xs text-text-subtle">
                         {block.id}
                       </span>
                     </span>
-                    <span className={badgeClass(source.tone)}>{source.label}</span>
-                    {block.sample === true ? (
-                      <span className={badgeClass("warning")}>sample</span>
-                    ) : null}
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <span className={badgeClass(source.tone)}>{source.label}</span>
+                      {block.sample === true ? (
+                        <span className={badgeClass("warning")}>sample</span>
+                      ) : null}
+                    </span>
                   </div>
-                  <div className="flex gap-1">
+                  <div className="-mt-1 flex gap-1">
                     <button
                       type="button"
                       className="btn btn-secondary btn-xs btn-icon"
@@ -412,7 +414,7 @@ export function DraftBar({
       aria-label="Unsaved changes"
       className="flex flex-col gap-2 border-b border-warning/30 bg-warning-soft px-3 py-2"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="text-sm font-medium text-text">Unsaved changes</span>
         <span className="text-xs text-text-muted tabular">
           {ops.length} of {STUDIO_LIMITS.directEditOps} edits in one save

@@ -55,9 +55,9 @@ export function DocsToc({ headings }: { headings: readonly TocHeading[] }) {
   }, [headings]);
 
   return (
-    <nav aria-label="On this page" className="flex flex-col gap-2">
-      <p className="eyebrow">On this page</p>
-      <ul className="border-l border-border">
+    <nav aria-label="On this page" className="flex flex-col gap-3">
+      <p className="text-xs font-medium text-text">On this page</p>
+      <ul className="flex flex-col border-l border-border">
         {headings.map((heading) => {
           const current = heading.id === active;
           return (
@@ -66,10 +66,10 @@ export function DocsToc({ headings }: { headings: readonly TocHeading[] }) {
                 href={`#${encodeURIComponent(heading.id)}`}
                 aria-current={current ? "location" : undefined}
                 className={cn(
-                  "-ml-px block border-l py-1 pr-1 text-sm transition-colors",
+                  "-ml-px block border-l py-1 pr-1 text-xs leading-5 transition-colors",
                   heading.depth > 2 ? "pl-6" : "pl-3",
                   current
-                    ? "border-text text-text"
+                    ? "border-ink font-medium text-text"
                     : "border-transparent text-text-muted hover:border-border-strong hover:text-text",
                 )}
               >

@@ -1,3 +1,5 @@
+import { Timer } from "lucide-react";
+
 import { MilestoneBadge } from "@/components/milestone-badge";
 import {
   isMissionLive,
@@ -7,41 +9,30 @@ import {
   missionsInGroup,
 } from "@/lib/missions";
 
-const ROW_GRID =
-  "md:grid md:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_minmax(0,12rem)_5rem_4.5rem] md:gap-4";
-
-function CellLabel({ children }: { children: string }) {
-  return <span className="mr-1.5 text-text-subtle md:sr-only">{children}</span>;
-}
-
-function MissionRow({ mission }: { mission: Mission }) {
+function MissionCard({ mission }: { mission: Mission }) {
   return (
-    <li
-      className={`flex flex-col gap-1 border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-surface-2/60 ${ROW_GRID} md:items-baseline`}
-    >
-      <div className="flex items-center justify-between gap-3 md:block">
-        <h4 className="text-sm font-medium text-text">{mission.name}</h4>
-        <MilestoneBadge id={mission.arrives} live={isMissionLive(mission)} className="md:hidden" />
+    <li className="card flex min-w-0 flex-col gap-3 p-4">
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <h4 className="title-card min-w-0 break-words">{mission.name}</h4>
+        <MilestoneBadge id={mission.arrives} live={isMissionLive(mission)} />
       </div>
-      <p className="text-sm text-text-muted">{mission.outcome}</p>
-      <p className="text-sm text-text-muted">
-        <CellLabel>Inputs</CellLabel>
-        {mission.inputs}
-      </p>
-      <p className="text-sm text-text tabular">
-        <CellLabel>Target</CellLabel>
-        {mission.durationTarget ?? (
+      <p className="text-sm text-text-muted text-pretty">{mission.outcome}</p>
+      <p className="mt-auto flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-3 text-xs text-text-subtle">
+        <span className="min-w-0 break-words">
+          <span className="sr-only">Inputs: </span>
+          {mission.inputs}
+        </span>
+        {mission.durationTarget === null ? null : (
           <>
-            <span aria-hidden="true" className="text-text-subtle">
-              —
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex shrink-0 items-center gap-1 text-text-muted tabular">
+              <Timer className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span className="sr-only">Target: </span>
+              {mission.durationTarget}
             </span>
-            <span className="sr-only">No duration target yet</span>
           </>
         )}
       </p>
-      <div className="hidden md:block md:justify-self-end">
-        <MilestoneBadge id={mission.arrives} live={isMissionLive(mission)} />
-      </div>
     </li>
   );
 }
@@ -49,42 +40,39 @@ function MissionRow({ mission }: { mission: Mission }) {
 export function MissionCatalogue() {
   const customGoal = missionById("custom-goal");
   return (
-    <div className="card overflow-hidden">
-      <div
-        aria-hidden="true"
-        className={`hidden h-9 items-center border-b border-border px-4 text-xs font-medium text-text-subtle ${ROW_GRID}`}
-      >
-        <span>Mission</span>
-        <span>Outcome</span>
-        <span>Inputs</span>
-        <span>Target</span>
-        <span className="justify-self-end">Status</span>
-      </div>
+    <div className="flex min-w-0 flex-col gap-8">
       {MISSION_GROUPS.map((group) => (
         <section
           key={group.id}
           aria-labelledby={`group-${group.id}`}
-          className="border-b border-border"
+          className="flex min-w-0 flex-col gap-3"
         >
           <h3
             id={`group-${group.id}`}
-            className="flex flex-wrap items-baseline gap-x-2 border-b border-border bg-surface-2 px-4 py-2 text-xs"
+            className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm"
           >
             <span className="font-medium text-text">{group.name}</span>
-            <span className="text-text-subtle">{group.setup}</span>
+            <span aria-hidden="true" className="text-text-subtle">
+              ·
+            </span>
+            <span className="text-xs text-text-subtle">{group.setup}</span>
           </h3>
-          <ul>
+          <ul className="auto-grid [--auto-grid-min:15rem]">
             {missionsInGroup(group.id).map((mission) => (
-              <MissionRow key={mission.id} mission={mission} />
+              <MissionCard key={mission.id} mission={mission} />
             ))}
           </ul>
         </section>
       ))}
-      <p className="flex flex-col gap-1 px-4 py-3 text-sm text-text-muted sm:flex-row sm:items-center sm:gap-4">
-        <span className="shrink-0 font-medium text-text">{customGoal.name}</span>
-        <span className="min-w-0 flex-1">{customGoal.outcome}</span>
-        <MilestoneBadge id={customGoal.arrives} className="self-start sm:self-auto" />
-      </p>
+      <div className="card-muted min-w-0 @container">
+        <div className="flex min-w-0 flex-col gap-2 p-4 @xl:flex-row @xl:items-center @xl:gap-4">
+          <div className="flex min-w-0 items-center justify-between gap-3 @xl:contents">
+            <p className="title-card shrink-0">{customGoal.name}</p>
+            <MilestoneBadge id={customGoal.arrives} className="@xl:order-last" />
+          </div>
+          <p className="min-w-0 flex-1 text-sm text-text-muted text-pretty">{customGoal.outcome}</p>
+        </div>
+      </div>
     </div>
   );
 }

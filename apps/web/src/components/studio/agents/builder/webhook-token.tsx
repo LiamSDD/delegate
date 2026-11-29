@@ -37,7 +37,7 @@ export function WebhookToken({
     }
   };
   return (
-    <div className="card flex min-w-0 flex-col gap-3 p-4">
+    <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface-2/40 p-4">
       {created === null ? (
         <p className="text-sm text-text-muted">
           {tokenPrefix === null
@@ -47,10 +47,8 @@ export function WebhookToken({
       ) : (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-text">Copy this token now. It is not shown again.</p>
-          <code className="rounded-md bg-surface-2 px-3 py-2 text-xs break-all text-text">
-            {created.token}
-          </code>
-          <pre className="overflow-x-auto rounded-md bg-surface-2 px-3 py-2 text-xs text-text-muted">
+          <code className="code-block block break-all">{created.token}</code>
+          <pre className="code-block text-text-muted">
             {`curl -X POST ${created.hookUrl} \\\n  -H "Authorization: Bearer <DELEGATE_TRIGGER_TOKEN>" \\\n  -H "Content-Type: application/json" \\\n  -d '{"message":"New order #1042"}'`}
           </pre>
           <p className="field-hint">

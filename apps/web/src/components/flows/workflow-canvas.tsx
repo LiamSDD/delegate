@@ -5,6 +5,7 @@ import "@xyflow/react/dist/base.css";
 import {
   applyNodeChanges,
   Background,
+  BackgroundVariant,
   type Connection,
   Controls,
   type Edge,
@@ -48,12 +49,12 @@ function FlowNodeCard({ data, selected }: NodeProps<CanvasNode>) {
   const hasError = portsFor(node).includes("error");
   return (
     <div
-      className={`relative flex w-52 flex-col gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors ${
+      className={`relative flex w-52 flex-col gap-0.5 rounded-lg border bg-surface px-3 py-2 text-left shadow-xs transition-[border-color,box-shadow] ${
         selected
-          ? "border-accent bg-accent-soft"
+          ? "border-ink ring-1 ring-ink"
           : data.problem
-            ? "border-danger bg-surface"
-            : "border-border-strong bg-surface hover:border-text-subtle"
+            ? "border-danger ring-1 ring-danger/30"
+            : "border-border hover:border-border-strong hover:shadow-sm"
       }`}
     >
       {node.kind === "step" ? (
@@ -63,10 +64,18 @@ function FlowNodeCard({ data, selected }: NodeProps<CanvasNode>) {
           className="!size-3 !border-2 !border-surface !bg-text-muted"
         />
       ) : null}
-      <p className="truncate text-2xs text-text-subtle">
-        {node.kind === "trigger" ? "Trigger" : "Step"} · {kindLabel(node)}
+      <p className="flex min-w-0 items-center gap-1.5 text-2xs text-text-subtle">
+        <span
+          aria-hidden="true"
+          className={`size-1.5 shrink-0 rounded-full ${
+            node.kind === "trigger" ? "bg-accent" : data.problem ? "bg-danger" : "bg-text-subtle"
+          }`}
+        />
+        <span className="truncate">
+          {node.kind === "trigger" ? "Trigger" : "Step"} · {kindLabel(node)}
+        </span>
       </p>
-      <p className="truncate text-sm font-medium text-text">{node.label}</p>
+      <p className="title-card truncate">{node.label}</p>
       <code className="truncate text-2xs text-text-subtle">{node.id}</code>
       {ports.map((port, index) => (
         <Handle
@@ -208,7 +217,7 @@ export function WorkflowCanvas({
   };
 
   return (
-    <div className="h-[420px] min-w-0 overflow-hidden rounded-lg border border-border bg-bg md:h-[600px]">
+    <div className="h-[26rem] min-w-0 overflow-hidden rounded-lg border border-border bg-surface-2/40 @3xl:h-[34rem] @5xl:h-[40rem]">
       <ReactFlow<CanvasNode>
         nodes={nodes}
         edges={edges}
@@ -225,8 +234,16 @@ export function WorkflowCanvas({
         deleteKeyCode={["Backspace", "Delete"]}
         proOptions={{ hideAttribution: false }}
       >
-        <Background color="var(--border)" gap={20} />
-        <Controls showInteractive={false} className="!border-border !bg-surface !text-text" />
+        <Background
+          variant={BackgroundVariant.Dots}
+          color="var(--border-strong)"
+          gap={18}
+          size={1}
+        />
+        <Controls
+          showInteractive={false}
+          className="!overflow-hidden !rounded-md !border !border-border !bg-surface !text-text !shadow-xs"
+        />
       </ReactFlow>
     </div>
   );

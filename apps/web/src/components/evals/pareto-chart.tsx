@@ -47,7 +47,7 @@ function PointTooltip({ active, payload }: { active?: boolean; payload?: { paylo
   const datum = payload?.[0]?.payload;
   if (active !== true || datum === undefined) return null;
   return (
-    <div className="max-w-72 rounded-lg border border-border bg-surface px-3 py-2 text-xs shadow-lg">
+    <div className="popover max-w-72 px-3 py-2 text-xs">
       <p className="font-mono break-all text-text">{datum.label}</p>
       <p className="mt-1 text-text-muted tabular">
         Pass rate {datum.y}% (n={datum.n}) · {tokens.format(datum.x)} tokens per trial
@@ -66,7 +66,11 @@ export function ParetoChart({ points }: { points: readonly ParetoChartPoint[] })
     .sort((a, b) => a.x - b.x || a.y - b.y);
   const dominated = points.filter((point) => !point.onFrontier).map(toDatum);
   return (
-    <div className="h-72 w-full" role="img" aria-label="Pass rate against tokens per trial">
+    <div
+      className="h-56 w-full @md:h-64 @2xl:h-72 @4xl:h-80"
+      role="img"
+      aria-label="Pass rate against tokens per trial"
+    >
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart margin={{ top: 8, right: 16, bottom: 24, left: 0 }}>
           <CartesianGrid stroke="var(--border)" vertical={false} />

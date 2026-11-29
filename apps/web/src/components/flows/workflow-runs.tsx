@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { noticeClass, quietButton, toneClass } from "@/components/studio/agents/builder/fields";
+import { EmptyState } from "@/components/ui/page";
 import type { FlowGraph } from "@/lib/flows/graph";
 
 import {
@@ -115,7 +116,7 @@ function attemptsOf(events: readonly WorkflowEventView[]): {
 function Json({ value }: { value: unknown }) {
   if (value === null || value === undefined) return <span className="text-text-subtle">—</span>;
   return (
-    <pre className="max-h-48 overflow-auto rounded-md bg-surface-2 p-2 text-xs whitespace-pre-wrap break-words text-text">
+    <pre className="code-block max-h-48 overflow-auto whitespace-pre-wrap break-words">
       {typeof value === "string" ? value : JSON.stringify(value, null, 2)}
     </pre>
   );
@@ -172,12 +173,10 @@ function RunDetail({
         {steps.map((step, index) => (
           <li
             key={`${step.nodeId}-${String(index)}`}
-            className="flex min-w-0 flex-col gap-2 rounded-md border border-border p-3"
+            className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface-2/40 p-3"
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
-              <span className="text-sm font-medium text-text">
-                {labels.get(step.nodeId) ?? step.nodeId}
-              </span>
+              <span className="title-card">{labels.get(step.nodeId) ?? step.nodeId}</span>
               <code className="text-2xs text-text-subtle">{step.nodeId}</code>
               <span className="tabular">attempt {String(step.attempt)}</span>
               <span
@@ -206,7 +205,7 @@ function RunDetail({
                 {note}
               </p>
             ))}
-            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-2">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 @3xl:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-1">
                 <span className="eyebrow">Input</span>
                 <Json value={step.input} />
@@ -257,14 +256,19 @@ export function WorkflowRuns({
     };
   }, [active, refresh]);
   return (
-    <section
-      aria-labelledby="runs-title"
-      className="flex min-w-0 flex-col gap-4 border-t border-border pt-8"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="runs-title" className="font-serif text-xl tracking-heading text-text">
-          Run log
-        </h2>
+    <section aria-labelledby="runs-title" className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 id="runs-title" className="title-section">
+            Run log
+          </h2>
+          {runs === null || runs.length === 0 ? null : (
+            <p className="text-xs text-text-subtle tabular">
+              {runs.length === 1 ? "1 run" : `${String(runs.length)} runs`}
+              {active ? " · refreshing while a run is active" : ""}
+            </p>
+          )}
+        </div>
         <button type="button" className={quietButton} onClick={refresh}>
           Refresh
         </button>
@@ -278,42 +282,49 @@ export function WorkflowRuns({
         </div>
       ) : null}
       {runs?.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border p-4 text-sm text-pretty text-text-muted">
-          No runs yet. Each step's input, output, duration and error will show here.
-        </p>
+        <EmptyState
+          title="No runs yet"
+          description="Each step's input, output, duration and error will show here."
+        />
       ) : null}
-      <ul className="flex flex-col gap-2">
-        {runs?.map((run) => (
-          <li key={run.id} className="card flex min-w-0 flex-col gap-3 p-3">
-            <button
-              type="button"
-              className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-sm text-left text-xs text-text-muted"
-              aria-expanded={open === run.id}
-              onClick={() => {
-                setOpen(open === run.id ? null : run.id);
-              }}
-            >
-              <RunPill status={run.status} />
-              <span className="tabular">
-                {new Date(run.createdAt).toLocaleString(undefined, {
-                  dateStyle: "medium",
-                  timeStyle: "medium",
-                })}
-              </span>
-              <span>from {run.triggerKind}</span>
-              {run.finishedAt === null || run.startedAt === null ? null : (
+      {runs === null || runs.length === 0 ? null : (
+        <ul className="card flex min-w-0 flex-col divide-y divide-border overflow-hidden">
+          {runs.map((run) => (
+            <li key={run.id} className="flex min-w-0 flex-col">
+              <button
+                type="button"
+                className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left text-xs text-text-muted transition-colors -outline-offset-2 hover:bg-surface-2"
+                aria-expanded={open === run.id}
+                onClick={() => {
+                  setOpen(open === run.id ? null : run.id);
+                }}
+              >
+                <RunPill status={run.status} />
                 <span className="tabular">
-                  {String(Math.max(0, Date.parse(run.finishedAt) - Date.parse(run.startedAt)))} ms
+                  {new Date(run.createdAt).toLocaleString(undefined, {
+                    dateStyle: "medium",
+                    timeStyle: "medium",
+                  })}
                 </span>
-              )}
-              <span className="ml-auto font-medium text-text-muted hover:text-text">
-                {open === run.id ? "Hide steps" : "Show steps"}
-              </span>
-            </button>
-            {open === run.id ? <RunDetail workflowId={workflowId} run={run} graph={graph} /> : null}
-          </li>
-        ))}
-      </ul>
+                <span>from {run.triggerKind}</span>
+                {run.finishedAt === null || run.startedAt === null ? null : (
+                  <span className="tabular">
+                    {String(Math.max(0, Date.parse(run.finishedAt) - Date.parse(run.startedAt)))} ms
+                  </span>
+                )}
+                <span className="ml-auto font-medium text-text">
+                  {open === run.id ? "Hide steps" : "Show steps"}
+                </span>
+              </button>
+              {open === run.id ? (
+                <div className="border-t border-border bg-bg px-4 py-4">
+                  <RunDetail workflowId={workflowId} run={run} graph={graph} />
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

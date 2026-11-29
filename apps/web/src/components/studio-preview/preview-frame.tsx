@@ -63,7 +63,7 @@ function Stage({ children, className }: { children: ReactNode; className?: strin
   return (
     <div
       className={cn(
-        "relative flex min-h-112 w-full flex-col overflow-hidden rounded-lg border border-border bg-surface-2",
+        "@container relative flex min-h-112 w-full min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-surface-2",
         className,
       )}
     >
@@ -86,11 +86,11 @@ function StageMessage({
   children?: ReactNode;
 }) {
   return (
-    <div className="m-auto flex max-w-md flex-col items-start gap-2 p-6 sm:p-8">
+    <div className="m-auto flex w-full max-w-md flex-col items-start gap-2 p-6 @md:p-8">
       <p className={cn("eyebrow", tone === "danger" ? "text-danger" : "text-text-subtle")}>
         {eyebrow}
       </p>
-      <p className="text-base font-medium text-balance">{title}</p>
+      <p className="title-section text-balance">{title}</p>
       <p className="text-sm text-text-muted text-pretty">{body}</p>
       {children}
     </div>
@@ -135,13 +135,13 @@ function Notice({
     <div
       role={tone === "danger" ? "alert" : "status"}
       className={cn(
-        "flex items-center justify-between gap-3 border-b px-3 py-2 text-sm",
+        "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-3 py-2 text-sm",
         tone === "info" && "border-border bg-surface text-text-muted",
         tone === "warning" && "border-warning/30 bg-warning-soft text-warning",
         tone === "danger" && "border-danger/30 bg-danger-soft text-danger",
       )}
     >
-      <p className="text-pretty">{children}</p>
+      <p className="min-w-0 flex-1 basis-48 break-words text-pretty">{children}</p>
       {action}
     </div>
   );
@@ -328,7 +328,7 @@ function LiveFrame({
           <div className="absolute inset-0 flex" aria-live="polite">
             {load === "loading" ? (
               <div className="m-auto flex flex-col items-center gap-3 text-sm text-text-muted">
-                <span className="skeleton block h-1 w-40 rounded-full" aria-hidden="true" />
+                <span className="skeleton block h-1.5 w-40 rounded-full" aria-hidden="true" />
                 Loading the {source.mode === "preview" ? "preview" : "shared page"}
               </div>
             ) : (

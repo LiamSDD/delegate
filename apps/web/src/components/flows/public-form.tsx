@@ -32,14 +32,14 @@ export function PublicForm({
   const [problems, setProblems] = useState<string[]>([]);
   if (state === "sent")
     return (
-      <div className="flex flex-col gap-3" aria-live="polite">
-        <h1 className="font-serif text-display-sm tracking-display text-balance">{title}</h1>
-        <p className="text-md text-pretty text-text-muted">Thanks, your answers were sent.</p>
+      <div className="card flex flex-col gap-3 p-6" aria-live="polite">
+        <h1 className="title-page">{title}</h1>
+        <p className="lead">Thanks, your answers were sent.</p>
       </div>
     );
   return (
     <form
-      className="flex flex-col gap-6"
+      className="card flex flex-col gap-6 p-6"
       onSubmit={(event) => {
         event.preventDefault();
         setState("sending");
@@ -69,8 +69,8 @@ export function PublicForm({
       }}
     >
       <div className="flex flex-col gap-2">
-        <h1 className="font-serif text-display-sm tracking-display text-balance">{title}</h1>
-        {intro === "" ? null : <p className="text-md text-pretty text-text-muted">{intro}</p>}
+        <h1 className="title-page">{title}</h1>
+        {intro === "" ? null : <p className="lead">{intro}</p>}
       </div>
       <div className="flex flex-col gap-4">
         {fields.map((field) => (
@@ -113,11 +113,7 @@ export function PublicForm({
           ))}
         </ul>
       )}
-      <button
-        type="submit"
-        className={`${primaryButton} self-start`}
-        disabled={state === "sending"}
-      >
+      <button type="submit" className={`${primaryButton} w-full`} disabled={state === "sending"}>
         {state === "sending" ? "Sending…" : "Send"}
       </button>
     </form>

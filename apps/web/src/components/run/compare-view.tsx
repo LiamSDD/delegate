@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { EmptyState, PageHeader, PageShell, Section } from "@/components/ui/page";
 import { missionLabel } from "@/lib/m2-contract";
 import { type ClaimChange, summariseClaimDiff } from "@/lib/runs/claim-diff";
 import type { RunMetrics } from "@/lib/runs/compare";
@@ -101,11 +102,19 @@ function metricRows(a: RunMetrics, b: RunMetrics): MetricRow[] {
 
 function RunHeading({ side, run }: { side: "A" | "B"; run: RunMetrics }) {
   return (
-    <div className="card flex min-w-0 flex-col gap-2 p-4">
-      <span className="eyebrow">Run {side}</span>
-      <Link href={`/runs/${run.runId}`} className="link truncate text-sm font-medium">
+    <div className="card flex min-w-0 flex-col gap-2.5 p-4">
+      <span className="flex items-center gap-2">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-2xs font-medium text-ink-fg">
+          {side}
+        </span>
+        <span className="eyebrow">Run {side}</span>
+      </span>
+      <Link
+        href={`/runs/${run.runId}`}
+        className="title-card truncate transition-colors hover:text-accent"
+      >
         {run.target ?? run.runId.slice(0, 8)} ·{" "}
-        <span className="font-mono text-xs">{run.runId.slice(0, 8)}</span>
+        <span className="font-mono text-xs text-text-subtle">{run.runId.slice(0, 8)}</span>
       </Link>
       <span className="flex flex-wrap gap-1.5">
         <Chip>{missionLabel(run.missionId)}</Chip>
@@ -120,33 +129,26 @@ function RunHeading({ side, run }: { side: "A" | "B"; run: RunMetrics }) {
 
 function MetricsTable({ a, b }: { a: RunMetrics; b: RunMetrics }) {
   return (
-    <div className="card overflow-x-auto">
-      <table className="table-ui table-fixed">
+    <div className="table-wrap">
+      <table className="table-ui min-w-[32rem] table-fixed">
         <caption className="sr-only">Metrics of run A and run B side by side</caption>
         <thead>
           <tr>
-            <th scope="col" className="w-[28%] px-4">
+            <th scope="col" className="w-[28%]">
               Metric
             </th>
-            <th scope="col" className="px-4">
-              Run A
-            </th>
-            <th scope="col" className="px-4">
-              Run B
-            </th>
+            <th scope="col">Run A</th>
+            <th scope="col">Run B</th>
           </tr>
         </thead>
         <tbody>
           {metricRows(a, b).map((row) => (
             <tr key={row.label}>
-              <th
-                scope="row"
-                className="h-auto px-4 py-3 text-sm font-normal whitespace-normal text-text-muted"
-              >
+              <th scope="row" className="font-normal whitespace-normal text-text-muted">
                 {row.label}
               </th>
-              <td className="px-4 py-3 break-words text-text tabular">{row.a}</td>
-              <td className="px-4 py-3 break-words text-text tabular">
+              <td className="break-words text-text tabular">{row.a}</td>
+              <td className="break-words text-text tabular">
                 <span className="flex flex-wrap items-center gap-1.5">
                   {row.b}
                   {row.delta === null ? null : <Chip tone={row.delta.tone}>{row.delta.text}</Chip>}
@@ -203,7 +205,7 @@ function ClaimRow({ change }: { change: ClaimChange }) {
         <ClaimText label={change.a.label} text={change.a.text} muted />
       ) : null}
       {change.kind === "changed" ? (
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 @2xl:grid-cols-2">
           <div className="flex flex-col gap-0.5">
             <span className="eyebrow">A</span>
             <ClaimText label={change.a.label} text={change.a.text} muted />
@@ -224,9 +226,10 @@ function ClaimRow({ change }: { change: ClaimChange }) {
 function ClaimDiff({ changes }: { changes: ClaimChange[] | null }) {
   if (changes === null)
     return (
-      <p className="card p-4 text-sm text-text-muted">
-        One of the runs has no readable brief or audit, so there are no claims to compare.
-      </p>
+      <EmptyState
+        title="No claims to compare"
+        description="One of the runs has no readable brief or audit, so there are no claims to compare."
+      />
     );
   const summary = summariseClaimDiff(changes);
   const sections = [...new Set(changes.map((change) => change.section))];
@@ -239,15 +242,24 @@ function ClaimDiff({ changes }: { changes: ClaimChange[] | null }) {
         <Chip>={summary.unchanged} same</Chip>
       </div>
       {changes.length === 0 ? (
-        <p className="text-sm text-text-muted">Neither run has any claims.</p>
+        <EmptyState title="Neither run has any claims." className="py-8" />
       ) : (
         sections.map((section) => {
           const inSection = changes.filter((change) => change.section === section);
           const differing = inSection.filter((change) => change.kind !== "unchanged");
           const same = inSection.filter((change) => change.kind === "unchanged");
           return (
-            <section key={section} aria-label={section} className="card flex flex-col gap-3 p-4">
-              <h3 className="text-sm font-medium text-text">{section}</h3>
+            <section
+              key={section}
+              aria-label={section}
+              className="@container card flex flex-col gap-3 p-4 @xl:p-5"
+            >
+              <h3 className="title-card flex flex-wrap items-baseline gap-2">
+                {section}
+                <span className="text-xs font-normal text-text-subtle tabular">
+                  {differing.length} of {inSection.length} differ
+                </span>
+              </h3>
               {differing.length === 0 ? (
                 <p className="text-xs text-text-subtle">No differences in this section.</p>
               ) : (
@@ -278,7 +290,7 @@ function ClaimDiff({ changes }: { changes: ClaimChange[] | null }) {
 }
 
 export function CompareShell({ children }: { children: ReactNode }) {
-  return <div className="page flex flex-col gap-8 py-8 sm:py-10">{children}</div>;
+  return <PageShell>{children}</PageShell>;
 }
 
 export function CompareView({
@@ -294,18 +306,22 @@ export function CompareView({
 }) {
   return (
     <CompareShell>
-      <header className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          <p className="eyebrow">Run compare</p>
-          <h1 className="font-serif text-display-sm tracking-display text-balance break-words">
-            {a.target ?? "Run A"} <span className="text-text-subtle">vs</span> {b.target ?? "Run B"}
-          </h1>
-        </div>
-        <p className="max-w-2xl text-base text-pretty text-text-muted">
-          Both columns are rebuilt from each run’s event log. Claims are matched within a section:
-          identical text is the same claim, the closest remaining pair with at least half of its
-          words in common is a change, the rest were added or removed.
-        </p>
+      <div className="flex flex-col gap-5">
+        <PageHeader
+          eyebrow="Run compare"
+          title={
+            <>
+              {a.target ?? "Run A"} <span className="text-text-subtle">vs</span>{" "}
+              {b.target ?? "Run B"}
+            </>
+          }
+          description="Both columns are rebuilt from each run’s event log. Claims are matched within a section: identical text is the same claim, the closest remaining pair with at least half of its words in common is a change, the rest were added or removed."
+          actions={
+            <Link href="/runs" className="btn btn-secondary btn-sm">
+              Your runs
+            </Link>
+          }
+        />
         {sameMission ? null : (
           <p
             role="note"
@@ -314,18 +330,19 @@ export function CompareView({
             These runs are different missions, so the comparison is only indicative.
           </p>
         )}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <RunHeading side="A" run={a} />
-          <RunHeading side="B" run={b} />
+        <div className="@container">
+          <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
+            <RunHeading side="A" run={a} />
+            <RunHeading side="B" run={b} />
+          </div>
         </div>
-      </header>
-      <MetricsTable a={a} b={b} />
-      <section aria-labelledby="claim-diff" className="flex flex-col gap-3">
-        <h2 id="claim-diff" className="font-serif text-xl tracking-heading">
-          Claim diff, A → B
-        </h2>
+      </div>
+      <Section id="compare-metrics" title="Metrics">
+        <MetricsTable a={a} b={b} />
+      </Section>
+      <Section id="claim-diff" title="Claim diff, A → B">
         <ClaimDiff changes={claims} />
-      </section>
+      </Section>
     </CompareShell>
   );
 }
@@ -340,17 +357,17 @@ export function CompareMessage({
   children: ReactNode;
 }) {
   return (
-    <CompareShell>
-      <div className="flex flex-col gap-4">
-        <p className="eyebrow">{eyebrow}</p>
-        <h1 className="font-serif text-display-sm tracking-display">{title}</h1>
-        <div className="max-w-xl text-base text-text-muted">{children}</div>
-        <div className="flex gap-2">
+    <PageShell width="narrow">
+      <PageHeader
+        eyebrow={eyebrow}
+        title={title}
+        description={children}
+        actions={
           <Link href="/runs" className="btn btn-primary">
             Your runs
           </Link>
-        </div>
-      </div>
-    </CompareShell>
+        }
+      />
+    </PageShell>
   );
 }

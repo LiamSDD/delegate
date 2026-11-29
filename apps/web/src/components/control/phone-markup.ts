@@ -5,7 +5,7 @@ export const LONG_TOKEN = 24;
 const ROOM_REM = PHONE_WIDTH_REM - PAGE_GUTTER_REM;
 
 const VOID_ELEMENTS = new Set(["input", "br", "hr", "img", "meta", "link", "source", "wbr"]);
-const SCROLLS = ["overflow-auto", "overflow-x-auto"];
+const SCROLLS = ["overflow-auto", "overflow-x-auto", "table-wrap", "code-block"];
 const CONTAINS = [...SCROLLS, "overflow-hidden", "truncate", "sr-only"];
 const SKIPPED_TEXT = new Set(["option", "title", "script", "style"]);
 

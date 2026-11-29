@@ -12,15 +12,24 @@ import {
   parseGoalBrief,
 } from "@/lib/runs/goal";
 import type { BriefArtifact } from "@/lib/runs/run-view";
+import { cn } from "@/lib/utils";
 
-import { CitationMarker } from "./brief-panel";
+import {
+  CitationMarker,
+  docBody,
+  docCard,
+  docHeader,
+  docList,
+  docSectionTitle,
+  docTitle,
+  SourceList,
+} from "./brief-panel";
 import {
   actionButton,
   Chip,
-  emptyCard,
   errorCard,
-  panelMeta,
-  panelTitle,
+  PanelHeading,
+  PanelPlaceholder,
   type Tone,
 } from "./primitives";
 import { PartialNotice } from "./partial-notice";
@@ -67,7 +76,7 @@ function GoalCoverageLine({ coverage }: { coverage: GoalCoverage }) {
 
 function Heading({ id, children }: { id: string; children: string }) {
   return (
-    <h4 id={id} className="text-sm font-medium text-text">
+    <h4 id={id} className={docSectionTitle}>
       {children}
     </h4>
   );
@@ -94,52 +103,46 @@ export function GoalBriefPanel({
 
   return (
     <section aria-labelledby="goal-heading" className="flex flex-col gap-4">
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <h2 id="goal-heading" className={panelTitle}>
-            Goal brief
-          </h2>
-          {artifact === null ? null : <span className={panelMeta}>v{artifact.version}</span>}
-        </div>
-        {brief === null ? null : (
-          <button
-            type="button"
-            className={actionButton}
-            onClick={() => {
-              void navigator.clipboard.writeText(goalBriefToMarkdown(brief)).then(() => {
-                setCopied(true);
-                setTimeout(() => {
-                  setCopied(false);
-                }, 2000);
-              });
-            }}
-          >
-            {copied ? (
-              <Check className="size-3.5" aria-hidden="true" />
-            ) : (
-              <Copy className="size-3.5" aria-hidden="true" />
-            )}
-            {copied ? "Copied" : "Copy Markdown"}
-          </button>
-        )}
-      </div>
+      <PanelHeading
+        id="goal-heading"
+        title="Goal brief"
+        meta={artifact === null ? undefined : `v${artifact.version}`}
+        actions={
+          brief === null ? undefined : (
+            <button
+              type="button"
+              className={actionButton}
+              onClick={() => {
+                void navigator.clipboard.writeText(goalBriefToMarkdown(brief)).then(() => {
+                  setCopied(true);
+                  setTimeout(() => {
+                    setCopied(false);
+                  }, 2000);
+                });
+              }}
+            >
+              {copied ? (
+                <Check className="size-3.5" aria-hidden="true" />
+              ) : (
+                <Copy className="size-3.5" aria-hidden="true" />
+              )}
+              {copied ? "Copied" : "Copy Markdown"}
+            </button>
+          )
+        }
+      />
 
       {artifact === null || artifact.content === null ? (
-        <div className={emptyCard}>
-          <p>
-            {running
-              ? "The goal brief renders here once the editor has drafted it from the research."
-              : "This run produced no goal brief."}
-          </p>
-          {running ? (
-            <div aria-hidden="true" className="flex flex-col gap-2">
-              <span className="skeleton h-6 w-3/4" />
-              <span className="skeleton h-3 w-11/12" />
-              <span className="skeleton h-3 w-4/5" />
-              <span className="skeleton mt-2 h-16 rounded-lg" />
-            </div>
-          ) : null}
-        </div>
+        <PanelPlaceholder
+          waiting={running}
+          waitingText="The goal brief renders here once the editor has drafted it from the research."
+          emptyText="This run produced no goal brief."
+        >
+          <span className="skeleton h-6 w-3/4" />
+          <span className="skeleton h-3 w-11/12" />
+          <span className="skeleton h-3 w-4/5" />
+          <span className="skeleton mt-2 h-16 rounded-lg" />
+        </PanelPlaceholder>
       ) : parsed?.ok === false ? (
         <div role="alert" className={errorCard}>
           <p className="flex items-center gap-2 text-sm font-medium text-danger">
@@ -157,12 +160,10 @@ export function GoalBriefPanel({
           </ul>
         </div>
       ) : brief === null ? null : (
-        <article className="card flex flex-col gap-6 p-4 sm:p-6">
-          <PartialNotice partial={brief.partial} />
-          <div className="flex flex-col gap-2">
-            <h3 className="font-serif text-xl tracking-heading text-balance text-text">
-              {brief.objective}
-            </h3>
+        <article className={docCard}>
+          <header className={docHeader}>
+            <PartialNotice partial={brief.partial} />
+            <h3 className={docTitle}>{brief.objective}</h3>
             <p className="text-sm text-text-muted">
               {brief.company === null ? (
                 "No company named; research covered the topic."
@@ -211,165 +212,144 @@ export function GoalBriefPanel({
             {brief.verification?.goalCoverage === undefined ? null : (
               <GoalCoverageLine coverage={brief.verification.goalCoverage} />
             )}
-          </div>
+          </header>
 
-          {brief.context === undefined || brief.context.length === 0 ? null : (
-            <aside
-              aria-label="Context"
-              className="flex flex-col gap-1 rounded-md bg-surface-2 px-3 py-2 text-sm leading-6 text-text-muted"
-            >
-              <span className="eyebrow">Context</span>
-              {brief.context.map((line, c) => (
-                <p key={String(c)}>
-                  {line.text}
-                  <Cites citations={line.citations} index={index} />
-                </p>
-              ))}
-            </aside>
-          )}
-
-          {brief.workstreams.length === 0 ? (
-            <p className="rounded-md bg-surface-2 px-3 py-2 text-sm text-text-muted">
-              No finding survived citation checks, so there are no workstreams. Nothing was guessed.
-            </p>
-          ) : (
-            brief.workstreams.map((stream, s) => (
-              <section
-                key={stream.name}
-                aria-labelledby={`stream-${String(s)}`}
-                className="flex flex-col gap-2"
+          <div className={docBody}>
+            {brief.context === undefined || brief.context.length === 0 ? null : (
+              <aside
+                aria-label="Context"
+                className="card-muted flex max-w-prose flex-col gap-1.5 px-4 py-3 text-sm leading-6 text-text-muted"
               >
-                <Heading id={`stream-${String(s)}`}>{stream.name}</Heading>
-                <ul className="flex flex-col gap-1.5">
-                  {stream.findings.map((finding, f) => (
-                    <li key={`${String(s)}-${String(f)}`} className="text-sm leading-6 text-text">
-                      {finding.text}
-                      <Cites citations={finding.citations} index={index} />
-                      {finding.support === undefined ? null : (
-                        <Chip tone="warning" className="ml-2">
-                          {finding.support}
-                        </Chip>
-                      )}
+                <span className="eyebrow">Context</span>
+                {brief.context.map((line, c) => (
+                  <p key={String(c)}>
+                    {line.text}
+                    <Cites citations={line.citations} index={index} />
+                  </p>
+                ))}
+              </aside>
+            )}
+
+            {brief.workstreams.length === 0 ? (
+              <p className="card-muted max-w-prose px-4 py-3 text-sm text-text-muted">
+                No finding survived citation checks, so there are no workstreams. Nothing was
+                guessed.
+              </p>
+            ) : (
+              brief.workstreams.map((stream, s) => (
+                <section
+                  key={stream.name}
+                  aria-labelledby={`stream-${String(s)}`}
+                  className="flex max-w-prose flex-col gap-2"
+                >
+                  <Heading id={`stream-${String(s)}`}>{stream.name}</Heading>
+                  <ul className={docList}>
+                    {stream.findings.map((finding, f) => (
+                      <li key={`${String(s)}-${String(f)}`}>
+                        {finding.text}
+                        <Cites citations={finding.citations} index={index} />
+                        {finding.support === undefined ? null : (
+                          <Chip tone="warning" className="ml-2 align-middle">
+                            {finding.support}
+                          </Chip>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))
+            )}
+
+            <section aria-labelledby="goal-actions" className="flex flex-col gap-3">
+              <div className="flex flex-col gap-0.5">
+                <Heading id="goal-actions">Action plan</Heading>
+                <p className="text-xs text-text-subtle">{brief.rankFormula}</p>
+              </div>
+              {brief.actions.length === 0 ? (
+                <p className="text-sm text-text-subtle">No cited action could be proposed.</p>
+              ) : (
+                <ol className="flex flex-col gap-2">
+                  {brief.actions.map((action) => (
+                    <li
+                      key={action.rank}
+                      className="flex gap-3 rounded-lg border border-border bg-surface px-3 py-3 @xl:px-4"
+                    >
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-2xs font-medium text-ink-fg tabular">
+                        {action.rank}
+                      </span>
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <p className="title-card leading-6">{action.title}</p>
+                        <p className="text-sm leading-6 text-text-muted">
+                          {action.basis.text}
+                          <Cites citations={action.basis.citations} index={index} />
+                        </p>
+                        {action.firstStep === undefined ? null : (
+                          <p className="text-sm leading-6 text-text">
+                            <span className="text-text-subtle">First step: </span>
+                            {action.firstStep}
+                          </p>
+                        )}
+                        {action.successMetric === undefined ? null : (
+                          <p className="text-sm leading-6 text-text">
+                            <span className="text-text-subtle">Success: </span>
+                            {action.successMetric}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          <Chip>{action.owner}</Chip>
+                          <Chip>effort {levelLabel(action.effort).toLowerCase()}</Chip>
+                          <Chip tone={action.impact === "high" ? "success" : "neutral"}>
+                            impact {levelLabel(action.impact).toLowerCase()}
+                          </Chip>
+                          <Chip>score {action.score}</Chip>
+                          {action.mission === null ? null : (
+                            <Chip tone="accent">{missionLabel(action.mission)}</Chip>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+
+            {brief.risks.length === 0 ? null : (
+              <section aria-labelledby="goal-risks" className="flex max-w-prose flex-col gap-2">
+                <Heading id="goal-risks">Risks</Heading>
+                <ul className={cn(docList, "marker:text-warning")}>
+                  {brief.risks.map((risk, r) => (
+                    <li key={String(r)}>
+                      {risk.text}
+                      <Cites citations={risk.citations} index={index} />
                     </li>
                   ))}
                 </ul>
               </section>
-            ))
-          )}
-
-          <section aria-labelledby="goal-actions" className="flex flex-col gap-3">
-            <div className="flex flex-col gap-0.5">
-              <Heading id="goal-actions">Action plan</Heading>
-              <p className="text-xs text-text-subtle">{brief.rankFormula}</p>
-            </div>
-            {brief.actions.length === 0 ? (
-              <p className="text-sm text-text-subtle">No cited action could be proposed.</p>
-            ) : (
-              <ol className="flex flex-col divide-y divide-border rounded-lg border border-border">
-                {brief.actions.map((action) => (
-                  <li key={action.rank} className="flex gap-3 px-3 py-3">
-                    <span className="w-5 shrink-0 text-sm leading-6 text-text-subtle tabular">
-                      {action.rank}
-                    </span>
-                    <div className="flex min-w-0 flex-col gap-1.5">
-                      <p className="text-sm leading-6 font-medium text-text">{action.title}</p>
-                      <p className="text-sm leading-6 text-text-muted">
-                        {action.basis.text}
-                        <Cites citations={action.basis.citations} index={index} />
-                      </p>
-                      {action.firstStep === undefined ? null : (
-                        <p className="text-sm leading-6 text-text">
-                          <span className="text-text-subtle">First step: </span>
-                          {action.firstStep}
-                        </p>
-                      )}
-                      {action.successMetric === undefined ? null : (
-                        <p className="text-sm leading-6 text-text">
-                          <span className="text-text-subtle">Success: </span>
-                          {action.successMetric}
-                        </p>
-                      )}
-                      <div className="flex flex-wrap gap-1.5">
-                        <Chip>{action.owner}</Chip>
-                        <Chip>effort {levelLabel(action.effort).toLowerCase()}</Chip>
-                        <Chip tone={action.impact === "high" ? "success" : "neutral"}>
-                          impact {levelLabel(action.impact).toLowerCase()}
-                        </Chip>
-                        <Chip>score {action.score}</Chip>
-                        {action.mission === null ? null : (
-                          <Chip tone="accent">{missionLabel(action.mission)}</Chip>
-                        )}
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
             )}
-          </section>
 
-          {brief.risks.length === 0 ? null : (
-            <section aria-labelledby="goal-risks" className="flex flex-col gap-2">
-              <Heading id="goal-risks">Risks</Heading>
-              <ul className="flex flex-col gap-1.5">
-                {brief.risks.map((risk, r) => (
-                  <li key={String(r)} className="text-sm leading-6 text-text">
-                    {risk.text}
-                    <Cites citations={risk.citations} index={index} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {brief.openQuestions.length === 0 ? null : (
-            <section aria-labelledby="goal-questions" className="flex flex-col gap-2">
-              <Heading id="goal-questions">Open questions</Heading>
-              <ul className="flex list-disc flex-col gap-1 pl-5 text-sm leading-6 text-text-muted">
-                {brief.openQuestions.map((question) => (
-                  <li key={question}>{question}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <section
-            aria-labelledby="goal-sources"
-            className="flex flex-col gap-2 border-t border-border pt-4"
-          >
-            <h4 id="goal-sources" className="text-sm font-medium text-text">
-              Sources{" "}
-              <span className="text-xs font-normal text-text-subtle tabular">
-                {brief.sources.length}
-              </span>
-            </h4>
-            {brief.sources.length === 0 ? (
-              <p className="text-sm text-text-subtle">No cited sources.</p>
-            ) : (
-              <ol className="flex flex-col gap-2">
-                {brief.sources.map((source) => (
-                  <li key={source.sourceId} className="flex gap-2 text-sm">
-                    <span className="w-5 shrink-0 text-xs leading-5 text-text-subtle tabular">
-                      {index.get(source.sourceId)?.number ?? "–"}
-                    </span>
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <a
-                        href={source.url}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        className="link truncate"
-                      >
-                        {source.title || source.url}
-                      </a>
-                      <span className="text-xs text-text-subtle">
-                        {source.kind.replace("_", " ")} · fetched{" "}
-                        {new Date(source.fetchedAt).toLocaleString()}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
+            {brief.openQuestions.length === 0 ? null : (
+              <section aria-labelledby="goal-questions" className="flex max-w-prose flex-col gap-2">
+                <Heading id="goal-questions">Open questions</Heading>
+                <ul className={cn(docList, "text-text-muted")}>
+                  {brief.openQuestions.map((question) => (
+                    <li key={question}>{question}</li>
+                  ))}
+                </ul>
+              </section>
             )}
-          </section>
+          </div>
+
+          <SourceList
+            id="goal-sources"
+            empty="No cited sources."
+            sources={brief.sources.map((source) => ({
+              sourceId: source.sourceId,
+              url: source.url,
+              title: source.title,
+              detail: `${source.kind.replace("_", " ")} · fetched ${new Date(source.fetchedAt).toLocaleString()}`,
+              number: index.get(source.sourceId)?.number,
+            }))}
+          />
         </article>
       )}
     </section>

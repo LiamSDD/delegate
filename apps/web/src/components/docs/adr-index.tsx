@@ -22,9 +22,11 @@ export function AdrIndex({ adrs }: { adrs: readonly DocEntry[] }) {
           <li key={entry.route}>
             <Link
               href={entry.route}
-              className="group grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 px-4 py-3 leading-5 transition-colors hover:bg-surface-2/60"
+              className="group grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 px-4 py-3.5 leading-5 transition-colors hover:bg-surface-2/60"
             >
-              <span className="text-sm text-text-subtle tabular">{entry.adr?.number}</span>
+              <span className="font-mono text-xs leading-5 text-text-subtle tabular">
+                {entry.adr?.number}
+              </span>
               <span className="text-sm font-medium text-text transition-colors group-hover:text-accent">
                 {entry.adr?.title ?? entry.label}
               </span>

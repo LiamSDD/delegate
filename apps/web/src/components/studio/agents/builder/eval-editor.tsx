@@ -27,7 +27,7 @@ export function EvalEditor({
   return (
     <div className="flex flex-col gap-3">
       {evals.length === 0 ? (
-        <p className="text-sm text-text-muted">
+        <p className="rounded-lg border border-dashed border-border-strong bg-surface-2/60 px-4 py-3 text-sm text-pretty text-text-muted">
           No checks yet. Each check is a message and the phrases its reply must and must not
           contain.
         </p>
@@ -35,7 +35,10 @@ export function EvalEditor({
         evals.map((check, index) => {
           const key = `evals.${String(index)}`;
           return (
-            <div key={key} className="card flex min-w-0 flex-col gap-3 p-4">
+            <div
+              key={key}
+              className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface-2/40 p-4"
+            >
               <div className="flex flex-col gap-1.5">
                 <label htmlFor={`${key}-input`} className="field-label">
                   {`Check ${String(index + 1)}: message`}
@@ -52,7 +55,7 @@ export function EvalEditor({
                 />
                 <FieldError id={`${key}-input-error`} message={errors[`${key}.input`]} />
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor={`${key}-include`} className="field-label">
                     The reply must mention

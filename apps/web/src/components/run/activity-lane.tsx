@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 import { fallbackReasonText } from "@/lib/fallback-copy";
 
-import { Chip, emptyCard, LiveDot, panelMeta, panelTitle } from "./primitives";
+import { Chip, LiveDot, PanelHeading, PanelPlaceholder } from "./primitives";
 
 function Card({
   tone = "neutral",
@@ -34,7 +34,7 @@ function Card({
   return (
     <li
       className={cn(
-        "flex gap-3 px-3 py-2",
+        "flex gap-3 px-3 py-2.5",
         tone === "warning" && "bg-warning-soft",
         tone === "danger" && "bg-danger-soft",
         fresh && "motion-safe:animate-card-in",
@@ -167,7 +167,7 @@ function FlagCard({
         {item.injection ? "Prompt injection suspected" : "Critic flag"}
         <Chip tone="warning">{item.severity}</Chip>
       </p>
-      <blockquote className="rounded-md border border-warning/30 bg-surface px-2 py-1.5 text-xs break-words whitespace-pre-wrap text-text">
+      <blockquote className="rounded-md border border-warning/30 bg-surface px-2.5 py-1.5 text-xs break-words whitespace-pre-wrap text-text">
         {item.claim}
       </blockquote>
       <p className="text-xs break-words text-text">
@@ -273,20 +273,13 @@ export function ActivityLane({
 }) {
   return (
     <section aria-labelledby="activity-heading" className="flex flex-col gap-3">
-      <div className="flex min-h-8 items-center justify-between gap-2">
-        <h2 id="activity-heading" className={panelTitle}>
-          Agent activity
-        </h2>
-        <span className={panelMeta}>{items.length} items</span>
-      </div>
+      <PanelHeading id="activity-heading" title="Agent activity" meta={`${items.length} items`} />
       {items.length === 0 ? (
-        <div className={emptyCard}>
-          <p>
-            {waiting
-              ? "Tool calls, policy decisions and agent messages appear here as they happen."
-              : "This run recorded no agent activity."}
-          </p>
-        </div>
+        <PanelPlaceholder
+          waiting={waiting}
+          waitingText="Tool calls, policy decisions and agent messages appear here as they happen."
+          emptyText="This run recorded no agent activity."
+        />
       ) : (
         <ol
           role="log"

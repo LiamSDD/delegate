@@ -5,7 +5,18 @@ import { useState, type SyntheticEvent } from "react";
 import type { WebhookDeliveryListing, WebhookEndpointListing } from "@/server/webhooks/endpoints";
 import type { WebhooksOverview } from "@/server/webhooks/settings-api";
 
-import { callout, checkboxClass, SettingsSection as Section } from "../section";
+import {
+  callout,
+  checkboxClass,
+  fieldGrid,
+  fieldStack,
+  monoChip,
+  SettingsBody,
+  SettingsEmpty,
+  SettingsFooter,
+  settingsList,
+  SettingsSection as Section,
+} from "../section";
 
 import {
   deliveryState,
@@ -112,9 +123,9 @@ function EndpointRow({
   onConfirm: (action: "rotate" | "delete" | null) => void;
 }) {
   return (
-    <li className="flex min-w-0 flex-col gap-3 border-b border-border p-4 last:border-b-0">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+    <li className="flex min-w-0 flex-col gap-3 px-4 py-4 @lg:px-5">
+      <div className="flex min-w-0 flex-col gap-3 @xl:flex-row @xl:items-start @xl:justify-between">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="font-mono text-sm break-all text-text">{endpoint.url}</p>
           {endpoint.description === "" ? null : (
             <p className="text-sm break-words text-text-muted">{endpoint.description}</p>
@@ -126,7 +137,7 @@ function EndpointRow({
               : ` · secret rotated ${formatInstant(endpoint.secretRotatedAt)}`}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <button type="button" className={secondaryButton} disabled={busy} onClick={onTest}>
             Send test
           </button>
@@ -152,40 +163,45 @@ function EndpointRow({
           </button>
         </div>
       </div>
-      <ul className="flex flex-wrap gap-1.5" aria-label="Subscribed events">
+      <ul className="flex min-w-0 flex-wrap gap-1.5" aria-label="Subscribed events">
         {endpoint.events.map((type) => (
-          <li
-            key={type}
-            className="rounded-xs bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-text-muted"
-          >
+          <li key={type} className={monoChip}>
             {type}
           </li>
         ))}
       </ul>
       {confirming === null ? null : (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface-2 p-3">
-          <p className="min-w-0 flex-1 basis-full text-sm text-text sm:basis-0">
+        <div
+          className={`flex min-w-0 flex-col gap-3 rounded-lg border p-3 @lg:flex-row @lg:items-center ${
+            confirming === "delete"
+              ? "border-danger/30 bg-danger-soft/50"
+              : "border-border bg-surface-2"
+          }`}
+        >
+          <p className="min-w-0 flex-1 text-sm text-text">
             {confirming === "rotate"
               ? "Rotating replaces the secret at once: deliveries signed with the old one stop verifying until your receiver has the new secret."
               : "Deleting stops deliveries to this URL and removes its delivery log."}
           </p>
-          <button
-            type="button"
-            className={confirming === "delete" ? "btn btn-danger btn-sm" : secondaryButton}
-            disabled={busy}
-            onClick={confirming === "rotate" ? onRotate : onDelete}
-          >
-            {confirming === "rotate" ? "Rotate now" : "Delete endpoint"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => {
-              onConfirm(null);
-            }}
-          >
-            Cancel
-          </button>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                onConfirm(null);
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={confirming === "delete" ? "btn btn-danger btn-sm" : secondaryButton}
+              disabled={busy}
+              onClick={confirming === "rotate" ? onRotate : onDelete}
+            >
+              {confirming === "rotate" ? "Rotate now" : "Delete endpoint"}
+            </button>
+          </div>
         </div>
       )}
     </li>
@@ -203,7 +219,7 @@ function DeliveryRow({
 }) {
   const state = deliveryState(delivery, maxAttempts);
   return (
-    <li className="grid grid-cols-1 gap-x-4 gap-y-1 border-b border-border px-4 py-3 last:border-b-0 md:grid-cols-[8rem_minmax(0,1fr)_auto] md:items-baseline">
+    <li className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-1.5 px-4 py-3 @xl:grid-cols-[8rem_minmax(0,1fr)_auto] @xl:items-baseline @lg:px-5">
       <p className="text-xs text-text-subtle tabular">{formatInstant(delivery.createdAt)}</p>
       <div className="flex min-w-0 flex-col gap-0.5">
         <p className="text-sm break-words text-text">
@@ -280,73 +296,93 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-8">
+    <>
       <Section
         id="webhook-endpoints"
         title="Endpoints"
         lede={`Delegate sends a signed JSON POST to each endpoint when a run finishes, fails or is cancelled, or when it waits for a decision. Up to ${overview.maxEndpoints} endpoints per workspace; https only, public hosts only, redirects are not followed.`}
       >
-        {overview.encryptionConfigured ? null : (
-          <p className={callout.warning}>
-            DELEGATE_ENCRYPTION_KEY is not set on this deployment, so endpoints cannot be added: the
-            signing secret has to be stored encrypted. Generate a key with{" "}
-            <code className="font-mono text-xs">openssl rand -hex 32</code>.
-          </p>
-        )}
-        <form onSubmit={addEndpoint} className="card grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
-          <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="field-label">Endpoint URL</span>
-            <input
-              className="field"
-              required
-              type="url"
-              maxLength={2048}
-              pattern="https://.+"
-              title="An https:// URL"
-              placeholder="https://example.com/hooks/delegate"
-              value={form.url}
-              onChange={(event) => {
-                setForm({ ...form, url: event.target.value });
-              }}
-            />
-          </label>
-          <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="field-label">Description (optional)</span>
-            <input
-              className="field"
-              maxLength={120}
-              placeholder="e.g. Slack notifier"
-              value={form.description}
-              onChange={(event) => {
-                setForm({ ...form, description: event.target.value });
-              }}
-            />
-          </label>
-          <fieldset className="flex min-w-0 flex-col gap-3 md:col-span-2">
-            <legend className="field-label mb-3">Events</legend>
-            {overview.eventTypes.map((entry) => (
-              <label key={entry.type} className="flex items-start gap-3">
+        <form onSubmit={addEndpoint} className="contents">
+          <SettingsBody>
+            {overview.encryptionConfigured ? null : (
+              <p className={callout.warning}>
+                DELEGATE_ENCRYPTION_KEY is not set on this deployment, so endpoints cannot be added:
+                the signing secret has to be stored encrypted. Generate a key with{" "}
+                <code className="font-mono text-xs">openssl rand -hex 32</code>.
+              </p>
+            )}
+            <div className={fieldGrid}>
+              <label className={fieldStack}>
+                <span className="field-label">Endpoint URL</span>
                 <input
-                  type="checkbox"
-                  className={`mt-0.5 ${checkboxClass}`}
-                  checked={form.events.includes(entry.type)}
+                  className="field font-mono"
+                  required
+                  type="url"
+                  maxLength={2048}
+                  pattern="https://.+"
+                  title="An https:// URL"
+                  placeholder="https://example.com/hooks/delegate"
+                  value={form.url}
                   onChange={(event) => {
-                    setForm({
-                      ...form,
-                      events: event.target.checked
-                        ? [...form.events, entry.type]
-                        : form.events.filter((type) => type !== entry.type),
-                    });
+                    setForm({ ...form, url: event.target.value });
                   }}
                 />
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <code className="font-mono text-xs break-all text-text">{entry.type}</code>
-                  <span className="field-hint">{entry.meaning}</span>
-                </span>
               </label>
-            ))}
-          </fieldset>
-          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4 md:col-span-2">
+              <label className={fieldStack}>
+                <span className="field-label">Description (optional)</span>
+                <input
+                  className="field"
+                  maxLength={120}
+                  placeholder="e.g. Slack notifier"
+                  value={form.description}
+                  onChange={(event) => {
+                    setForm({ ...form, description: event.target.value });
+                  }}
+                />
+              </label>
+              <fieldset className="flex min-w-0 flex-col @md:col-span-2">
+                <legend className="field-label mb-2">Events</legend>
+                <div className="grid min-w-0 grid-cols-1 gap-2 @xl:grid-cols-2">
+                  {overview.eventTypes.map((entry) => (
+                    <label
+                      key={entry.type}
+                      className="flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-surface-2/60 has-checked:border-border-strong"
+                    >
+                      <input
+                        type="checkbox"
+                        className={`mt-0.5 ${checkboxClass}`}
+                        checked={form.events.includes(entry.type)}
+                        onChange={(event) => {
+                          setForm({
+                            ...form,
+                            events: event.target.checked
+                              ? [...form.events, entry.type]
+                              : form.events.filter((type) => type !== entry.type),
+                          });
+                        }}
+                      />
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <code className="font-mono text-xs break-all text-text">{entry.type}</code>
+                        <span className="field-hint">{entry.meaning}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+          </SettingsBody>
+          <SettingsFooter
+            hint={
+              atLimit || form.events.length === 0 ? (
+                <>
+                  {atLimit ? (
+                    <p>This workspace has the maximum of {overview.maxEndpoints} endpoints.</p>
+                  ) : null}
+                  {form.events.length === 0 ? <p>Choose at least one event.</p> : null}
+                </>
+              ) : null
+            }
+          >
             <button
               type="submit"
               className="btn btn-primary"
@@ -359,36 +395,40 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
             >
               {busy === "endpoints" ? "Checking the URL…" : "Add endpoint"}
             </button>
-            {atLimit ? (
-              <p className="field-hint">
-                This workspace has the maximum of {overview.maxEndpoints} endpoints.
-              </p>
-            ) : null}
-            {form.events.length === 0 ? (
-              <p className="field-hint">Choose at least one event.</p>
-            ) : null}
-          </div>
+          </SettingsFooter>
         </form>
-        <ErrorLine message={errorFor("endpoints")} />
-        {fresh === null ? null : (
-          <SecretCallout
-            fresh={fresh}
-            onDismiss={() => {
-              setFresh(null);
-            }}
-          />
-        )}
-        {notice === null ? null : (
-          <p role="status" className="text-sm text-text-muted">
-            {notice}
-          </p>
-        )}
+      </Section>
+
+      <ErrorLine message={errorFor("endpoints")} />
+      {fresh === null ? null : (
+        <SecretCallout
+          fresh={fresh}
+          onDismiss={() => {
+            setFresh(null);
+          }}
+        />
+      )}
+      {notice === null ? null : (
+        <p role="status" className={`break-words ${callout.neutral}`}>
+          {notice}
+        </p>
+      )}
+
+      <Section
+        id="webhook-endpoint-list"
+        title="Registered endpoints"
+        actions={
+          <span className="badge tabular">
+            {overview.endpoints.length} of {overview.maxEndpoints}
+          </span>
+        }
+      >
         {overview.endpoints.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border-strong p-4 text-sm text-text-muted">
-            No endpoints yet.
-          </p>
+          <SettingsBody>
+            <SettingsEmpty>No endpoints yet.</SettingsEmpty>
+          </SettingsBody>
         ) : (
-          <ul className="card flex flex-col">
+          <ul className={settingsList} aria-label="Registered endpoints">
             {overview.endpoints.map((endpoint) => (
               <EndpointRow
                 key={endpoint.id}
@@ -442,8 +482,7 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
         id="webhook-deliveries"
         title="Recent deliveries"
         lede={`The last 50 deliveries with their outcome. A failed attempt is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 8 hours, ${overview.maxAttempts} attempts in all. There is no background queue: a retry that is due is sent on this workspace's next API request or visit to this page. Only a short, redacted excerpt of each response is kept.`}
-      >
-        <div>
+        actions={
           <button
             type="button"
             className={secondaryButton}
@@ -454,14 +493,19 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
           >
             {busy === "deliveries" ? "Refreshing…" : "Refresh"}
           </button>
-        </div>
-        <ErrorLine message={errorFor("deliveries")} />
+        }
+      >
+        {errorFor("deliveries") === null ? null : (
+          <SettingsBody>
+            <ErrorLine message={errorFor("deliveries")} />
+          </SettingsBody>
+        )}
         {overview.deliveries.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border-strong p-4 text-sm text-text-muted">
-            Nothing delivered yet. Add an endpoint and send a test.
-          </p>
+          <SettingsBody>
+            <SettingsEmpty>Nothing delivered yet. Add an endpoint and send a test.</SettingsEmpty>
+          </SettingsBody>
         ) : (
-          <ul className="card flex flex-col">
+          <ul className={settingsList} aria-label="Deliveries">
             {overview.deliveries.map((delivery) => (
               <DeliveryRow
                 key={delivery.id}
@@ -479,21 +523,29 @@ export function WebhooksPanel({ initial }: { initial: WebhooksOverview }) {
         title="Verify every delivery"
         lede="Each request carries Delegate-Timestamp (Unix seconds) and Delegate-Signature: v1= followed by the hex HMAC-SHA256 of the timestamp, a dot and the raw body, keyed with the endpoint's secret. Reject a delivery whose signature does not match or whose timestamp is more than five minutes from now: that is what stops a replay."
       >
-        <pre className="overflow-x-auto rounded-md border border-border bg-surface-2 p-3 font-mono text-xs leading-relaxed text-text">
-          {`import { verifyWebhook } from "@delegate/sdk/webhooks";
+        <SettingsBody>
+          <pre className="code-block overflow-x-auto">
+            {`import { verifyWebhook } from "@delegate/sdk/webhooks";
 
 const event = await verifyWebhook({
   payload: rawBody,            // the bytes as received, before JSON.parse
   headers: request.headers,
   secret: process.env.DELEGATE_WEBHOOK_SECRET,
 });`}
-        </pre>
-        <p className="max-w-2xl text-sm text-text-muted text-pretty">
-          A dependency-free version for any runtime is in{" "}
-          <code className="font-mono text-xs">docs/guides/webhooks.md</code>. Deliveries can arrive
-          more than once; deduplicate on the event <code className="font-mono text-xs">id</code>.
-        </p>
+          </pre>
+          <p className="max-w-2xl text-sm text-text-muted text-pretty">
+            A dependency-free version for any runtime is in{" "}
+            <code className="rounded-xs bg-surface-2 px-1 py-0.5 font-mono text-xs text-text">
+              docs/guides/webhooks.md
+            </code>
+            . Deliveries can arrive more than once; deduplicate on the event{" "}
+            <code className="rounded-xs bg-surface-2 px-1 py-0.5 font-mono text-xs text-text">
+              id
+            </code>
+            .
+          </p>
+        </SettingsBody>
       </Section>
-    </div>
+    </>
   );
 }

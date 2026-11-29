@@ -15,14 +15,14 @@ import {
   settingsRequest,
 } from "@/lib/models-settings";
 
-import { SettingsSection as Section } from "../section";
+import { fieldGrid, SettingsBody, SettingsFooter, SettingsSection as Section } from "../section";
 
 import { CapsForm, type CapsValue } from "./caps-form";
 import { CredentialForm, type SavedCredential } from "./credential-form";
 import { CredentialList, type CredentialRow } from "./credential-list";
 import { ProviderPicker } from "./provider-picker";
 import { RolePicker, type RoleChoice } from "./role-picker";
-import { primaryButton, send, toneClass } from "./shared";
+import { primaryButton, send } from "./shared";
 
 export interface ModelsPanelInitial {
   credentials: CredentialRow[];
@@ -85,23 +85,30 @@ export function ModelsPanel({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-8">
+    <>
       <Section
         id="add-key"
         title="Add a key"
         lede="Pick the provider; the form asks for exactly the fields that provider needs."
       >
-        <div className="card flex max-w-xl min-w-0 flex-col gap-4 p-4">
-          <ProviderPicker providers={providers} value={providerId} onChange={setProviderId} />
-          {provider === undefined ? null : (
-            <CredentialForm key={provider.id} provider={provider} onSaved={saved} />
-          )}
-        </div>
+        <SettingsBody>
+          <div className={fieldGrid}>
+            <ProviderPicker providers={providers} value={providerId} onChange={setProviderId} />
+          </div>
+        </SettingsBody>
+        {provider === undefined ? null : (
+          <CredentialForm key={provider.id} provider={provider} onSaved={saved} layout="card" />
+        )}
       </Section>
       <Section
         id="saved-keys"
         title="Saved keys"
         lede="Only the last four characters are ever shown."
+        actions={
+          modelCredentials.length === 0 ? undefined : (
+            <span className="badge tabular">{modelCredentials.length} saved</span>
+          )
+        }
       >
         <CredentialList credentials={modelCredentials} onChanged={() => void refresh()} />
       </Section>
@@ -119,18 +126,14 @@ export function ModelsPanel({
       </Section>
       {ownSandbox ? (
         <Section id="build-sandbox" title={BUILD_SANDBOX_COPY.title} lede={BUILD_SANDBOX_COPY.lede}>
-          <div className="flex max-w-xl min-w-0 flex-col gap-4">
-            <CredentialList
-              credentials={sandboxCredentials}
-              emptyText={BUILD_SANDBOX_COPY.empty}
-              onChanged={() => void refresh()}
-            />
-            {sandboxCredentials.length > 0 ? null : (
-              <div className="card p-4">
-                <CredentialForm provider={sandboxProvider} onSaved={saved} />
-              </div>
-            )}
-          </div>
+          <CredentialList
+            credentials={sandboxCredentials}
+            emptyText={BUILD_SANDBOX_COPY.empty}
+            onChanged={() => void refresh()}
+          />
+          {sandboxCredentials.length > 0 ? null : (
+            <CredentialForm provider={sandboxProvider} onSaved={saved} layout="card" />
+          )}
         </Section>
       ) : null}
       <Section
@@ -139,7 +142,18 @@ export function ModelsPanel({
         lede="Your keys spend your money, so you set the limits."
       >
         <CapsForm value={caps} monthSpentUsd={monthSpentUsd} onChange={setCaps} />
-        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+        <SettingsFooter
+          hint={
+            note === null ? null : (
+              <p
+                role="status"
+                className={note.tone === "ok" ? "text-sm text-success" : "text-sm text-danger"}
+              >
+                {note.text}
+              </p>
+            )
+          }
+        >
           <button
             type="button"
             className={primaryButton}
@@ -150,16 +164,8 @@ export function ModelsPanel({
           >
             {saving ? "Saving…" : "Save model settings"}
           </button>
-          {note === null ? null : (
-            <p
-              role="status"
-              className={`rounded-lg border px-3 py-2 text-sm ${toneClass[note.tone]}`}
-            >
-              {note.text}
-            </p>
-          )}
-        </div>
+        </SettingsFooter>
       </Section>
-    </div>
+    </>
   );
 }

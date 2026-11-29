@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import type { ReactNode } from "react";
 
 import {
@@ -19,8 +20,10 @@ import {
   type SecretHints,
   type SecretInput,
   type StepConfig,
+  STEP_LABELS,
   StepNodeSchema,
   type TriggerConfig,
+  TRIGGER_LABELS,
   TriggerNodeSchema,
 } from "@/lib/flows/graph";
 
@@ -182,7 +185,7 @@ function FormFieldsEditor({
       {fields.map((field, index) => (
         <div
           key={index}
-          className="flex min-w-0 flex-col gap-2 rounded-md border border-border p-3"
+          className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface-2/40 p-3"
         >
           <div className="flex min-w-0 gap-2">
             <input
@@ -245,7 +248,7 @@ function FormFieldsEditor({
             </label>
             <button
               type="button"
-              className="btn btn-ghost ml-auto"
+              className="btn btn-ghost btn-sm ml-auto"
               disabled={fields.length === 1}
               onClick={() => {
                 onChange(fields.filter((_entry, at) => at !== index));
@@ -497,7 +500,7 @@ function HeadersEditor({
         <div key={index} className="flex min-w-0 gap-2">
           <input
             aria-label="Header name"
-            className={`${inputClass} w-32 shrink-0 font-mono text-xs`}
+            className={`${inputClass} w-28 shrink-0 font-mono text-xs`}
             value={header.name}
             onChange={(event) => {
               onChange(
@@ -521,12 +524,14 @@ function HeadersEditor({
           />
           <button
             type="button"
-            className="btn btn-ghost"
+            aria-label="Remove"
+            title="Remove"
+            className="btn btn-ghost btn-icon"
             onClick={() => {
               onChange(headers.filter((_entry, at) => at !== index));
             }}
           >
-            Remove
+            <X aria-hidden="true" />
           </button>
         </div>
       ))}
@@ -687,7 +692,7 @@ function StepEditor({
               <div key={index} className="flex min-w-0 gap-2">
                 <input
                   aria-label="Secret header name"
-                  className={`${inputClass} w-32 shrink-0 font-mono text-xs`}
+                  className={`${inputClass} w-28 shrink-0 font-mono text-xs`}
                   value={name}
                   onChange={(event) => {
                     onChange({
@@ -716,7 +721,9 @@ function StepEditor({
                 />
                 <button
                   type="button"
-                  className="btn btn-ghost"
+                  aria-label="Remove"
+                  title="Remove"
+                  className="btn btn-ghost btn-icon"
                   onClick={() => {
                     onChange({
                       ...config,
@@ -724,7 +731,7 @@ function StepEditor({
                     });
                   }}
                 >
-                  Remove
+                  <X aria-hidden="true" />
                 </button>
               </div>
             ))}
@@ -911,7 +918,7 @@ function StepEditor({
               }}
             />
           </Field>
-          <div className="flex flex-col gap-4 border-l-2 border-border pl-4">
+          <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface-2/40 p-3">
             <StepEditor
               nodeId={`${nodeId}-body`}
               config={config.body}
@@ -964,7 +971,9 @@ function StepEditor({
               />
               <button
                 type="button"
-                className="btn btn-ghost"
+                aria-label="Remove"
+                title="Remove"
+                className="btn btn-ghost btn-icon"
                 disabled={config.fields.length === 1}
                 onClick={() => {
                   onChange({
@@ -973,7 +982,7 @@ function StepEditor({
                   });
                 }}
               >
-                Remove
+                <X aria-hidden="true" />
               </button>
             </div>
           ))}
@@ -1074,7 +1083,15 @@ export function NodePanel({
   const references = upstreamIds(graph, node.id);
   return (
     <aside aria-label="Node settings" className="card flex min-w-0 flex-col gap-4 self-start p-4">
-      <div className="flex flex-col gap-1.5 border-b border-border pb-4">
+      <div className="flex flex-col gap-2 border-b border-border pb-4">
+        <p className="flex min-w-0 items-center justify-between gap-2 text-xs text-text-subtle">
+          <span className="truncate">
+            {node.kind === "trigger"
+              ? `Trigger · ${TRIGGER_LABELS[node.trigger.kind]}`
+              : `Step · ${STEP_LABELS[node.step.kind]}`}
+          </span>
+          <code className="min-w-0 truncate">{node.id}</code>
+        </p>
         <div className="flex items-end gap-2">
           <div className="min-w-0 flex-1">
             <Field label="Label" htmlFor="node-label">
@@ -1094,9 +1111,6 @@ export function NodePanel({
             </button>
           ) : null}
         </div>
-        <p className="text-xs break-all text-text-subtle">
-          id: <code>{node.id}</code>
-        </p>
       </div>
       {node.kind === "trigger" ? (
         <TriggerEditor

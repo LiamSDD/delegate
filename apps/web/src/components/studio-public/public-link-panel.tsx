@@ -5,6 +5,7 @@ import { Copy } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { StepTrack, type StepState } from "@/components/studio-ship/ship-run-card";
 import type { PublicLinksView, PublicLinkView, PublicRunView } from "@/server/studio/public-api";
 
 import { expiryLabel, RULE_LABELS } from "./labels";
@@ -49,11 +50,14 @@ function useNow(intervalMs = 30_000): number {
 function Findings({ findings }: { findings: readonly PublicScanFinding[] }) {
   if (findings.length === 0) return null;
   return (
-    <ul className="flex flex-col gap-2" aria-label="Safety scan findings">
+    <ul
+      className="flex min-w-0 flex-col divide-y divide-border rounded-lg border border-border"
+      aria-label="Safety scan findings"
+    >
       {findings.map((finding, index) => (
         <li
           key={`${finding.rule}-${finding.path}-${String(index)}`}
-          className="min-w-0 rounded-md border border-border bg-surface px-3 py-2 text-sm"
+          className="min-w-0 px-3 py-2 text-sm"
         >
           <span
             className={
@@ -91,21 +95,30 @@ function LinkRow({
 }) {
   const live = link.status === "live" && Date.parse(link.expiresAt) > now;
   return (
-    <li className="card flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        {live ? (
-          <a
-            className="link block truncate font-mono text-xs"
-            href={link.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {link.url}
-          </a>
-        ) : (
-          <span className="block truncate font-mono text-xs text-text-subtle">{link.url}</span>
-        )}
-        <p className="text-xs text-text-muted">
+    <li className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 items-center gap-2">
+          {live ? (
+            <span className="badge badge-success shrink-0">live</span>
+          ) : link.status === "suspended" ? (
+            <span className="badge badge-danger shrink-0">suspended</span>
+          ) : null}
+          {live ? (
+            <a
+              className="link block min-w-0 truncate font-mono text-xs"
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {link.url}
+            </a>
+          ) : (
+            <span className="block min-w-0 truncate font-mono text-xs text-text-subtle">
+              {link.url}
+            </span>
+          )}
+        </div>
+        <p className="text-xs break-words text-text-muted">
           {live
             ? expiryLabel(link.expiresAt, now)
             : link.status === "suspended"
@@ -119,16 +132,16 @@ function LinkRow({
         </p>
       </div>
       {live ? (
-        <Button
-          size="sm"
-          variant="secondary"
+        <button
+          type="button"
+          className="btn btn-danger-ghost btn-xs"
           disabled={busy}
           onClick={() => {
             onRemove(link.id);
           }}
         >
           Remove
-        </Button>
+        </button>
       ) : null}
     </li>
   );
@@ -252,29 +265,36 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
 
   if (phase.kind === "loading")
     return (
-      <section aria-busy="true" className="flex flex-col gap-2">
+      <section aria-busy="true" className="flex flex-col gap-3">
         <p className="sr-only">Checking whether public links are available…</p>
-        <div className="skeleton h-5 w-48" />
-        <div className="skeleton h-4 w-full" />
-        <div className="skeleton h-4 w-2/3" />
-        <div className="skeleton mt-1 h-8 w-36" />
+        <div className="skeleton h-4 w-48" />
+        <div className="skeleton h-3.5 w-full" />
+        <div className="skeleton h-3.5 w-2/3" />
+        <div className="flex gap-2">
+          {[0, 1, 2].map((step) => (
+            <div key={step} className="skeleton h-5 w-20 rounded-full" />
+          ))}
+        </div>
+        <div className="skeleton h-8 w-36 rounded-md" />
       </section>
     );
   if (phase.kind === "off")
     return (
-      <section className="flex flex-col gap-1">
+      <section className="card-muted flex flex-col gap-1 px-3 py-2.5">
         <h3 className="text-sm font-medium text-text">Public link</h3>
-        <p className="text-sm text-text-muted">{phase.message}</p>
+        <p className="text-sm text-text-muted text-pretty">{phase.message}</p>
       </section>
     );
 
   const run = phase.kind === "run" ? phase.run : null;
+  const steps = publicSteps(run?.state ?? null);
+  const hours = String(links?.limits.hours ?? 72);
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-labelledby="public-link-title">
-      <div className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h3 id="public-link-title" className="text-sm text-text">
-            Public link for {String(links?.limits.hours ?? 72)} hours
+    <section className="@container flex min-w-0 flex-col gap-3" aria-labelledby="public-link-title">
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h3 id="public-link-title" className="text-sm font-medium text-text">
+            Public link for {hours} hours
           </h3>
           {links?.origin.enabled === true ? (
             <span className="min-w-0 font-mono text-2xs break-all text-text-subtle">
@@ -284,11 +304,21 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
         </div>
         <p className="field-hint text-pretty">
           Hosted on a separate address with a banner every visitor sees, hidden from search engines,
-          and deleted after {String(links?.limits.hours ?? 72)} hours. An automatic safety scan runs
-          first; then you approve the exact pages. {links?.copy.reports}
+          and deleted after {hours} hours. An automatic safety scan runs first; then you approve the
+          exact pages. {links?.copy.reports}
         </p>
       </div>
-      <figure className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning">
+      {steps === null ? null : (
+        <StepTrack
+          label="Public link steps"
+          steps={[
+            { label: "Safety scan", state: steps[0] },
+            { label: "Approve", state: steps[1] },
+            { label: "Live", state: steps[2] },
+          ]}
+        />
+      )}
+      <figure className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-xs break-words text-warning">
         <figcaption className="sr-only">The banner shown above your page</figcaption>
         {links?.copy.banner}
       </figure>
@@ -296,15 +326,20 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
       {phase.kind === "error" ? (
         <p
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
         >
           {phase.message}
         </p>
       ) : null}
 
       {run === null || run.state === "declined" ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button size="sm" disabled={busy || versionId === null} onClick={() => void start()}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy || versionId === null}
+            onClick={() => void start()}
+          >
             Check and publish
           </Button>
           {run?.state === "declined" ? (
@@ -331,25 +366,37 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
       ) : null}
 
       {run?.state === "awaiting_approval" && run.approval !== null ? (
-        <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface-2 p-3">
+        <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft p-3">
           <p className="text-sm font-medium text-text">
             The safety scan found nothing. Approve these exact pages?
           </p>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-text-muted">Pages</dt>
-            <dd className="tabular">
-              {String(run.approval.pages)} page{run.approval.pages === 1 ? "" : "s"},{" "}
-              {String(run.approval.files)} files,{" "}
-              {String(Math.max(1, Math.round(run.approval.bytes / 1024)))} KB
-            </dd>
-            <dt className="text-text-muted">Address</dt>
-            <dd className="font-mono text-xs leading-5 break-all">{run.approval.origin}/p/…</dd>
-            <dt className="text-text-muted">For</dt>
-            <dd>{String(run.approval.hours)} hours, then deleted</dd>
-            <dt className="text-text-muted">Bytes</dt>
-            <dd className="font-mono text-xs leading-5">{run.approval.outputHash.slice(0, 16)}</dd>
+          <dl className="flex min-w-0 flex-col divide-y divide-border rounded-md border border-border bg-surface text-xs">
+            <div className="flex min-w-0 items-baseline justify-between gap-3 px-3 py-1.5">
+              <dt className="shrink-0 text-text-muted">Pages</dt>
+              <dd className="min-w-0 text-right text-text tabular">
+                {String(run.approval.pages)} page{run.approval.pages === 1 ? "" : "s"},{" "}
+                {String(run.approval.files)} files,{" "}
+                {String(Math.max(1, Math.round(run.approval.bytes / 1024)))} KB
+              </dd>
+            </div>
+            <div className="flex min-w-0 items-baseline justify-between gap-3 px-3 py-1.5">
+              <dt className="shrink-0 text-text-muted">Address</dt>
+              <dd className="min-w-0 text-right font-mono break-all text-text">
+                {run.approval.origin}/p/…
+              </dd>
+            </div>
+            <div className="flex min-w-0 items-baseline justify-between gap-3 px-3 py-1.5">
+              <dt className="shrink-0 text-text-muted">For</dt>
+              <dd className="min-w-0 text-right text-text">
+                {String(run.approval.hours)} hours, then deleted
+              </dd>
+            </div>
+            <div className="flex min-w-0 items-baseline justify-between gap-3 px-3 py-1.5">
+              <dt className="shrink-0 text-text-muted">Bytes</dt>
+              <dd className="font-mono text-text">{run.approval.outputHash.slice(0, 16)}</dd>
+            </div>
           </dl>
-          <p className="field-hint">{run.approval.consent}</p>
+          <p className="field-hint text-pretty">{run.approval.consent}</p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={busy} onClick={() => void decide(run.runId, "approved")}>
               Approve and publish
@@ -368,7 +415,7 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
 
       {run?.state === "blocked" || run?.state === "private" || run?.state === "failed" ? (
         <div className="flex min-w-0 flex-col gap-3">
-          <p role="status" className="text-sm text-text">
+          <p role="status" className="text-sm break-words text-text">
             {run.error?.message}
           </p>
           <Findings findings={run.scan?.findings ?? []} />
@@ -391,8 +438,8 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
           <p className="text-sm font-medium text-success">
             Live. {expiryLabel(run.link.expiresAt, now)}.
           </p>
-          <div className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
-            <code className="min-w-0 flex-1 truncate py-0.5 font-mono text-xs text-text">
+          <div className="flex h-9 min-w-0 items-center gap-2 rounded-md border border-border bg-surface pr-1 pl-3">
+            <code className="min-w-0 flex-1 truncate font-mono text-xs text-text">
               {run.link.url}
             </code>
             <Button
@@ -409,8 +456,11 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
 
       {links !== null && links.links.length > 0 ? (
         <div className="flex min-w-0 flex-col gap-2">
-          <h4 className="eyebrow">Public links of this project</h4>
-          <ul className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-xs font-medium text-text-muted">Public links of this project</h4>
+            <span className="badge tabular">{links.links.length}</span>
+          </div>
+          <ul className="flex min-w-0 flex-col divide-y divide-border rounded-lg border border-border">
             {links.links.map((link) => (
               <LinkRow
                 key={link.id}
@@ -426,4 +476,17 @@ export function PublicLinkPanel({ projectId, versionId, pollMs = 1_500 }: Public
       ) : null}
     </section>
   );
+}
+
+function publicSteps(
+  state: PublicRunView["state"] | null,
+): readonly [StepState, StepState, StepState] | null {
+  if (state === null) return ["waiting", "waiting", "waiting"];
+  if (state === "scanning") return ["current", "waiting", "waiting"];
+  if (state === "awaiting_approval") return ["done", "current", "waiting"];
+  if (state === "publishing") return ["done", "done", "current"];
+  if (state === "published") return ["done", "done", "done"];
+  if (state === "declined") return ["done", "stopped", "waiting"];
+  if (state === "blocked" || state === "private") return ["stopped", "waiting", "waiting"];
+  return null;
 }

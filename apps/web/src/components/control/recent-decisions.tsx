@@ -35,24 +35,24 @@ export function RecentDecisions({ decisions }: { decisions: AuditListing }) {
     );
   return (
     <div className="flex flex-col gap-3">
-      <ol className="card flex flex-col">
+      <ol className="card flex min-w-0 flex-col divide-y divide-border">
         {decisions.entries.map((entry) => {
           const decision = DECISION[entry.decision];
           return (
             <li
               key={`${entry.runId}:${String(entry.seq)}`}
-              className="flex min-w-0 flex-col gap-1 border-b border-border px-4 py-3 last:border-b-0"
+              className="flex min-w-0 flex-col gap-1.5 px-4 py-3"
             >
-              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <span className={toneBadge(decision.tone)}>{decision.label}</span>
-                <span className="min-w-0 font-mono text-xs break-all text-text">{entry.tool}</span>
                 <time
                   dateTime={entry.at.toISOString()}
-                  className="text-xs text-text-subtle tabular sm:ml-auto"
+                  className="text-xs text-text-subtle tabular"
                 >
                   {utcDateTime.format(entry.at)} UTC
                 </time>
               </div>
+              <p className="min-w-0 font-mono text-xs break-all text-text">{entry.tool}</p>
               <p className="text-sm break-words text-text-muted">{policyLabel(entry.reason)}</p>
               <p className="text-xs break-words text-text-subtle">
                 policy {policyLabel(entry.policyId)} · {missionLabel(entry.mission)} ·{" "}

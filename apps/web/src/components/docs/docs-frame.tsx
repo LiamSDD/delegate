@@ -59,10 +59,10 @@ function Drawer({ sections, onClose }: { sections: readonly NavSection[]; onClos
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(20rem,calc(100vw-3rem))] max-w-none overflow-y-auto overscroll-contain border-r border-border bg-bg p-0 text-text shadow-lg backdrop:bg-overlay open:animate-fade-in"
+      className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(20rem,calc(100vw-3rem))] max-w-none overflow-y-auto overscroll-contain border-r border-border bg-bg p-0 text-text shadow-lg backdrop:bg-overlay open:animate-drawer-in"
     >
       <div className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-border bg-bg pr-2 pl-4">
-        <p className="font-serif text-lg tracking-heading">Docs</p>
+        <p className="title-card">Docs</p>
         <button
           type="button"
           onClick={onClose}
@@ -72,7 +72,7 @@ function Drawer({ sections, onClose }: { sections: readonly NavSection[]; onClos
           <X className="size-4" strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
-      <div className="px-2 pt-4 pb-8">
+      <div className="px-3 pt-4 pb-8">
         <DocsNav sections={sections} onNavigate={onClose} label="Documentation, menu" />
       </div>
     </dialog>
@@ -87,7 +87,7 @@ function MobileBar({ sections }: { sections: readonly NavSection[] }) {
   return (
     <div
       data-print="hide"
-      className="sticky top-[var(--docs-top)] z-30 -mx-4 flex h-11 items-center gap-1 border-b border-border bg-bg px-2 sm:-mx-6 sm:px-4 lg:hidden"
+      className="sticky top-[var(--docs-top)] z-30 -mx-[clamp(1rem,0.5rem+2vw,2rem)] flex h-11 min-w-0 items-center gap-1 border-b border-border bg-bg px-2 sm:px-3 lg:mx-0 lg:mt-4 lg:rounded-lg lg:border lg:bg-surface lg:px-1.5 lg:shadow-xs @4xl/docs:hidden"
     >
       <button
         type="button"
@@ -139,17 +139,20 @@ export function DocsFrame({
   const rootRef = useHeaderOffset();
   return (
     <DocsSearchProvider>
-      <div ref={rootRef} className="page [--docs-top:6.375rem] md:[--docs-top:3.5625rem]">
+      <div
+        ref={rootRef}
+        className="page-wide @container/docs [--docs-top:3.5rem] lg:[--docs-top:0.5rem]"
+      >
         <MobileBar sections={sections} />
-        <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12">
+        <div className="@4xl/docs:grid @4xl/docs:grid-cols-[14rem_minmax(0,1fr)] @4xl/docs:gap-10 @6xl/docs:gap-14">
           <aside
             data-print="hide"
-            className="sticky top-[var(--docs-top)] hidden h-[calc(100dvh-var(--docs-top))] -ml-1 flex-col gap-6 overflow-y-auto overscroll-contain py-8 pr-2 pl-1 lg:flex"
+            className="sticky top-[var(--docs-top)] -ml-1 hidden h-[calc(100dvh-var(--docs-top))] flex-col gap-6 overflow-y-auto overscroll-contain pt-8 pr-2 pb-8 pl-1 @4xl/docs:flex"
           >
             <DocsSearchButton />
             <DocsNav sections={sections} />
           </aside>
-          <div className="min-w-0 pt-8 pb-16 lg:pt-10">{children}</div>
+          <div className="min-w-0 pt-8 pb-16 @4xl/docs:pt-10">{children}</div>
         </div>
       </div>
     </DocsSearchProvider>

@@ -67,30 +67,34 @@ function docLabel(path: string): string {
 
 export function TrustStrip() {
   return (
-    <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {CLAIMS.map((item) => {
-        const href = docsHref(item.doc.source, item.doc.anchor);
-        return (
-          <li key={item.title} className="card flex flex-col gap-4 p-4">
-            <div className="flex items-start justify-between gap-3">
-              {item.diagram}
-              <MilestoneBadge id={item.arrives} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <h3 className="text-sm font-medium text-text">{item.title}</h3>
-              <p className="text-sm text-text-muted text-pretty">{item.claim}</p>
-            </div>
-            <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3 text-xs">
-              <code className="min-w-0 truncate font-mono text-2xs text-text-subtle">
-                {item.mechanism}
-              </code>
-              <Link href={href} className="link shrink-0 whitespace-nowrap">
-                {docLabel(item.doc.source)}
-              </Link>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="@container">
+      <ol className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
+        {CLAIMS.map((item) => {
+          const href = docsHref(item.doc.source, item.doc.anchor);
+          return (
+            <li key={item.title} className="card flex min-w-0 flex-col overflow-hidden">
+              <div className="flex min-h-28 items-center justify-center border-b border-border bg-surface-2/60 px-4 py-6">
+                {item.diagram}
+              </div>
+              <div className="flex flex-1 flex-col gap-3 p-4 @md:p-5">
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <h3 className="title-card min-w-0">{item.title}</h3>
+                  <MilestoneBadge id={item.arrives} />
+                </div>
+                <p className="text-sm text-text-muted text-pretty">{item.claim}</p>
+                <div className="mt-auto flex min-w-0 items-center justify-between gap-3 border-t border-border pt-3 text-xs">
+                  <code className="min-w-0 truncate font-mono text-2xs text-text-subtle">
+                    {item.mechanism}
+                  </code>
+                  <Link href={href} className="link shrink-0 whitespace-nowrap">
+                    {docLabel(item.doc.source)}
+                  </Link>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }

@@ -30,7 +30,10 @@ export default async function ComparePage({ searchParams }: PageProps<"/runs/com
     return (
       <CompareMessage eyebrow="Run compare" title="Pick two runs to compare">
         Open a forked run and choose “Compare with parent”, or pass two run ids as{" "}
-        <code className="font-mono text-sm">/runs/compare?a=…&amp;b=…</code>.
+        <code className="rounded-xs bg-surface-2 px-1 py-0.5 text-xs">
+          /runs/compare?a=…&amp;b=…
+        </code>
+        .
       </CompareMessage>
     );
   const guest = await currentGuest();

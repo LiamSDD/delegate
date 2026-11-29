@@ -153,7 +153,7 @@ export function useAssistantChat(endpoint: string, maxQuestion: number) {
 function AnswerBody({ message }: { message: AssistantMessage }) {
   const segments = splitAnswer(message.text, message.citations);
   return (
-    <p className="text-sm leading-6 break-words whitespace-pre-wrap text-text">
+    <p className="text-sm leading-7 break-words whitespace-pre-wrap text-text">
       {segments.map((segment, index) =>
         segment.kind === "text" ? (
           <span key={index}>{segment.text}</span>
@@ -174,7 +174,7 @@ function AnswerBody({ message }: { message: AssistantMessage }) {
 function Answer({ message }: { message: AssistantMessage }) {
   const waiting = message.status === "streaming" && message.text === "" && message.refusal === null;
   return (
-    <div className="flex max-w-[92%] min-w-0 flex-col gap-2 self-start rounded-lg bg-surface-2 px-3 py-2">
+    <div className="flex min-w-0 flex-col gap-3">
       {waiting ? (
         <p className="flex items-center gap-2 text-xs text-text-subtle">
           <span className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse" />
@@ -182,7 +182,7 @@ function Answer({ message }: { message: AssistantMessage }) {
         </p>
       ) : null}
       {message.refusal === null ? null : (
-        <div className="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2">
+        <div className="flex gap-2.5 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5">
           <CircleSlash className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
           <div className="flex min-w-0 flex-col gap-0.5">
             <p className="text-xs font-medium text-text">{REFUSAL_COPY[message.refusal.reason]}</p>
@@ -202,17 +202,17 @@ function Answer({ message }: { message: AssistantMessage }) {
       )}
       {message.text === "" ? null : <AnswerBody message={message} />}
       {message.citations.length === 0 || message.status !== "done" ? null : (
-        <ol className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border pt-2">
+        <ol className="flex min-w-0 flex-wrap gap-1.5">
           {message.citations.map((citation) => (
-            <li key={citation.index} className="flex min-w-0 items-center gap-1 text-xs">
-              <span className="text-text-subtle tabular">{citation.index}</span>
+            <li key={citation.index} className="min-w-0 max-w-full">
               <a
                 href={citation.url}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                className="max-w-56 truncate text-text-muted underline decoration-border-strong underline-offset-4 transition-colors hover:text-accent"
+                className="chip max-w-64"
               >
-                {citation.title ?? hostOf(citation.url)}
+                <span className="text-text-subtle tabular">{citation.index}</span>
+                <span className="min-w-0 truncate">{citation.title ?? hostOf(citation.url)}</span>
               </a>
             </li>
           ))}
@@ -294,7 +294,7 @@ export function AssistantChat({
   };
 
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col", compact ? "gap-2" : "gap-3")}>
+    <div className="@container flex min-h-0 flex-1 flex-col">
       <div
         ref={logRef}
         role="log"
@@ -302,111 +302,128 @@ export function AssistantChat({
         aria-busy={streaming}
         aria-label={`Conversation with ${assistantName}`}
         className={cn(
-          "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto",
-          compact ? "px-3 pt-3" : "px-1",
+          "flex min-h-0 flex-1 flex-col overflow-y-auto",
+          compact ? "px-3 pt-3 pb-2" : "px-4 pt-5 pb-3 @lg:px-6",
         )}
       >
-        {messages.length === 0 ? (
-          <div className="flex flex-col gap-3 py-2">
-            <p className="text-sm text-pretty text-text-muted">
-              Answers come only from the company’s own pages, with numbered sources. If the answer
-              is not there, the assistant says so.
-            </p>
-            <ul className="flex flex-wrap gap-1.5" aria-label="Starter questions">
-              {starterQuestions.map((question) => (
-                <li key={question}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void send(question);
-                    }}
-                    className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-left text-xs text-text transition-colors hover:border-border-strong hover:bg-surface-2"
-                  >
-                    {question}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          messages.map((message) =>
-            message.role === "user" ? (
-              <div key={message.id} className="flex justify-end">
-                <p className="max-w-[85%] rounded-lg border border-border bg-surface px-3 py-2 text-sm leading-6 break-words whitespace-pre-wrap text-text">
-                  {message.text}
-                </p>
-              </div>
-            ) : (
-              <Answer key={message.id} message={message} />
-            ),
-          )
-        )}
+        <div
+          className={cn(
+            "mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col",
+            compact ? "gap-4" : "gap-6",
+          )}
+        >
+          {messages.length === 0 ? (
+            <div
+              className={cn(
+                "flex flex-col gap-4",
+                compact ? "py-2" : "my-auto items-center py-8 text-center",
+              )}
+            >
+              <p className="max-w-md text-sm text-pretty text-text-muted">
+                Answers come only from the company’s own pages, with numbered sources. If the answer
+                is not there, the assistant says so.
+              </p>
+              <ul
+                className={cn("flex flex-wrap gap-1.5", compact ? "" : "justify-center")}
+                aria-label="Starter questions"
+              >
+                {starterQuestions.map((question) => (
+                  <li key={question} className="min-w-0 max-w-full">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void send(question);
+                      }}
+                      className="chip text-left"
+                    >
+                      {question}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            messages.map((message) =>
+              message.role === "user" ? (
+                <div key={message.id} className="flex justify-end">
+                  <p className="card-muted max-w-[85%] rounded-xl px-4 py-2.5 text-sm leading-6 break-words whitespace-pre-wrap text-text">
+                    {message.text}
+                  </p>
+                </div>
+              ) : (
+                <Answer key={message.id} message={message} />
+              ),
+            )
+          )}
+        </div>
       </div>
 
-      <form
-        onSubmit={submit}
-        className={cn(
-          "flex flex-col gap-1.5 rounded-xl border border-border bg-surface transition-colors focus-within:border-accent",
-          compact ? "mx-3 mb-3" : "",
-        )}
-      >
-        <label htmlFor={inputId} className="sr-only">
-          Ask {assistantName}
-        </label>
-        <textarea
-          id={inputId}
-          ref={inputRef}
-          value={draft}
-          rows={compact ? 1 : 2}
-          maxLength={maxQuestion}
-          placeholder={`Ask ${assistantName}…`}
-          onChange={(event) => {
-            setDraft(event.target.value);
-          }}
-          onKeyDown={onKeyDown}
-          className="resize-none bg-transparent px-3 pt-3 text-sm leading-6 text-text outline-none placeholder:text-text-subtle"
-        />
-        <div className="flex items-center justify-between gap-2 px-2 pb-2">
-          <span className="truncate px-1 text-2xs text-text-subtle">
-            {compact ? "Enter to send" : "Enter to send · Shift+Enter for a new line"}
-          </span>
-          <div className="flex items-center gap-1.5">
-            {messages.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  reset();
-                  inputRef.current?.focus();
-                }}
-                aria-label="New conversation"
-                title="New conversation"
-                className="inline-flex size-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
-              >
-                <MessageSquarePlus className="size-4" aria-hidden="true" />
-              </button>
-            ) : null}
-            {streaming ? (
-              <button
-                type="button"
-                onClick={stop}
-                aria-label="Stop answering"
-                className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-surface text-text transition-colors hover:border-border-strong"
-              >
-                <Square className="size-3.5" aria-hidden="true" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={draft.trim() === ""}
-                aria-label="Send question"
-                className="inline-flex size-8 items-center justify-center rounded-md bg-accent text-accent-fg transition-colors hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <ArrowUp className="size-4" aria-hidden="true" />
-              </button>
+      <div className={cn(compact ? "px-3 pb-3" : "px-3 pb-3 @lg:px-6 @lg:pb-5")}>
+        <form
+          onSubmit={submit}
+          className="panel mx-auto flex w-full max-w-3xl flex-col transition-colors focus-within:border-accent"
+        >
+          <label htmlFor={inputId} className="sr-only">
+            Ask {assistantName}
+          </label>
+          <textarea
+            id={inputId}
+            ref={inputRef}
+            value={draft}
+            rows={compact ? 1 : 2}
+            maxLength={maxQuestion}
+            placeholder={`Ask ${assistantName}…`}
+            onChange={(event) => {
+              setDraft(event.target.value);
+            }}
+            onKeyDown={onKeyDown}
+            className={cn(
+              "resize-none bg-transparent text-sm leading-6 text-text outline-none placeholder:text-text-subtle",
+              compact ? "px-3 pt-2.5" : "px-4 pt-3.5",
             )}
+          />
+          <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-2">
+            <span className="min-w-0 truncate px-1 text-2xs text-text-subtle">
+              {compact ? "Enter to send" : "Enter to send · Shift+Enter for a new line"}
+            </span>
+            <div className="flex shrink-0 items-center gap-1">
+              {messages.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    reset();
+                    inputRef.current?.focus();
+                  }}
+                  aria-label="New conversation"
+                  title="New conversation"
+                  className="btn btn-ghost btn-icon btn-sm"
+                >
+                  <MessageSquarePlus className="size-4" aria-hidden="true" />
+                </button>
+              ) : null}
+              {streaming ? (
+                <button
+                  type="button"
+                  onClick={stop}
+                  aria-label="Stop answering"
+                  className="btn btn-secondary btn-icon btn-sm"
+                >
+                  <Square className="size-3.5" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={draft.trim() === ""}
+                  aria-label="Send question"
+                  className="btn btn-primary btn-icon btn-sm"
+                >
+                  <ArrowUp className="size-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }

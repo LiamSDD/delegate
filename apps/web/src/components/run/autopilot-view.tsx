@@ -5,6 +5,7 @@ import { Square, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import { PageHeader, PageShell } from "@/components/ui/page";
 import {
   autopilotGoal,
   autopilotNodes,
@@ -17,7 +18,7 @@ import {
 
 import { AutopilotBuildReview } from "./autopilot-build-review";
 import { AutopilotReportPanel, MissionGraph } from "./autopilot-panel";
-import { actionButton, Chip, Eyebrow, LiveDot, useNow } from "./primitives";
+import { actionButton, Chip, LiveDot, primaryButton, useNow } from "./primitives";
 import { Banner, StreamBanner } from "./run-status";
 import { useRunStream } from "./use-run-stream";
 
@@ -72,13 +73,17 @@ export function AutopilotView({
 
   if (stream.phase === "not_found")
     return (
-      <div className="page flex flex-col gap-4 py-8 sm:py-10">
-        <Eyebrow>Autopilot · 404</Eyebrow>
-        <h1 className="font-serif text-display-sm tracking-display">This run is not available</h1>
-        <Link href="/runs" className="btn btn-secondary w-fit">
-          Your runs
-        </Link>
-      </div>
+      <PageShell width="narrow">
+        <PageHeader
+          eyebrow="Autopilot · 404"
+          title="This run is not available"
+          actions={
+            <Link href="/runs" className="btn btn-secondary">
+              Your runs
+            </Link>
+          }
+        />
+      </PageShell>
     );
 
   const stop = () => {
@@ -106,63 +111,56 @@ export function AutopilotView({
   );
 
   return (
-    <div className="flex flex-col">
-      <div className="border-b border-border">
-        <div className="page flex flex-col gap-4 py-6 sm:py-8 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-text-muted">Autopilot</span>
-              {state === null ? (
-                <span aria-hidden="true" className="skeleton h-5 w-16" />
-              ) : (
-                <Chip
-                  tone={
-                    state.status === "completed"
-                      ? "success"
-                      : state.status === "failed"
-                        ? "danger"
-                        : "accent"
-                  }
-                >
-                  {terminal ? null : <LiveDot />}
-                  {terminal ? state.status : "working"}
-                </Chip>
-              )}
-              {simulated ? <span className="badge badge-warning">Simulated</span> : null}
-              {startedAt === null ? null : (
-                <span className="text-xs text-text-subtle tabular">
-                  {formatMinutes(
-                    (terminal ? Date.parse(events.at(-1)?.at ?? "") : now) - startedAt,
-                  )}{" "}
-                  of {formatMinutes(AUTOPILOT_LIMITS.maxWallMs)}
-                </span>
-              )}
-            </div>
-            <h1 className="max-w-4xl font-serif text-display-sm tracking-display text-balance break-words">
-              {goal ?? "Autopilot run"}
-            </h1>
-            {stopError === null ? null : (
-              <p role="alert" className="text-sm text-danger">
-                {stopError}
-              </p>
+    <PageShell>
+      <PageHeader
+        eyebrow={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-text-muted">Autopilot</span>
+            {state === null ? (
+              <span aria-hidden="true" className="skeleton h-5 w-16 rounded-full" />
+            ) : (
+              <Chip
+                tone={
+                  state.status === "completed"
+                    ? "success"
+                    : state.status === "failed"
+                      ? "danger"
+                      : "accent"
+                }
+              >
+                {terminal ? null : <LiveDot />}
+                {terminal ? state.status : "working"}
+              </Chip>
             )}
-          </div>
-          {state !== null && !terminal ? (
-            <button
-              type="button"
-              onClick={stop}
-              disabled={stopping}
-              className={`${actionButton} self-start lg:self-auto`}
-            >
+            {simulated ? <span className="badge badge-warning">Simulated</span> : null}
+            {startedAt === null ? null : (
+              <span className="text-xs text-text-subtle tabular">
+                {formatMinutes((terminal ? Date.parse(events.at(-1)?.at ?? "") : now) - startedAt)}{" "}
+                of {formatMinutes(AUTOPILOT_LIMITS.maxWallMs)}
+              </span>
+            )}
+          </span>
+        }
+        title={goal ?? "Autopilot run"}
+        description={
+          stopError === null ? undefined : (
+            <p role="alert" className="text-sm text-danger">
+              {stopError}
+            </p>
+          )
+        }
+        actions={
+          state !== null && !terminal ? (
+            <button type="button" onClick={stop} disabled={stopping} className={actionButton}>
               <Square className="size-3 fill-current" aria-hidden="true" />
               {stopping ? "Stopping…" : "Stop"}
             </button>
-          ) : null}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
-      <div className="page flex flex-col gap-6 py-6 sm:py-8">
-        <div aria-live="polite" className="flex flex-col gap-3">
+      <div className="flex min-w-0 flex-col">
+        <div aria-live="polite" className="flex flex-col gap-3 [&:not(:empty)]:mb-6">
           <StreamBanner stream={stream} onReconnect={reconnect} />
           {waitingNode?.runId === null || waitingNode === undefined ? null : (
             <Banner
@@ -170,7 +168,7 @@ export function AutopilotView({
               icon={<TriangleAlert className="size-4" />}
               title={`${waitingNode.label} is waiting for you`}
               action={
-                <Link href={`/runs/${waitingNode.runId}`} className={actionButton}>
+                <Link href={`/runs/${waitingNode.runId}`} className={primaryButton}>
                   Open {waitingNode.label}
                 </Link>
               }
@@ -197,18 +195,33 @@ export function AutopilotView({
           ) : null}
         </div>
 
-        {state === null ? null : <MissionGraph nodes={nodes} deciding={deciding} />}
-        {state === null || !buildFromSuggestions ? null : (
-          <AutopilotBuildReview runId={runId} nodes={nodes} goal={goal} />
-        )}
-        {report === null ? null : <AutopilotReportPanel report={report} />}
-
-        <p className="border-t border-border pt-4 text-xs text-text-subtle">
-          Autopilot launches at most {AUTOPILOT_LIMITS.maxChildren} child runs, one at a time, and
-          stops on the first failure. Every child is an ordinary run with its own plan, approvals
-          and event log; this page is rebuilt from the Autopilot run’s log.
-        </p>
+        <div className="flex flex-col gap-8">
+          {state === null ? (
+            events.length > 0 ? null : (
+              <div aria-hidden="true" className="flex flex-col gap-3">
+                <span className="skeleton h-6 w-40" />
+                <div className="auto-grid [--auto-grid-min:14rem]">
+                  {[0, 1, 2, 3].map((index) => (
+                    <span key={index} className="skeleton h-36 rounded-lg" />
+                  ))}
+                </div>
+              </div>
+            )
+          ) : (
+            <MissionGraph nodes={nodes} deciding={deciding} />
+          )}
+          {state === null || !buildFromSuggestions ? null : (
+            <AutopilotBuildReview runId={runId} nodes={nodes} goal={goal} />
+          )}
+          {report === null ? null : <AutopilotReportPanel report={report} />}
+        </div>
       </div>
-    </div>
+
+      <p className="border-t border-border pt-4 text-xs text-text-subtle">
+        Autopilot launches at most {AUTOPILOT_LIMITS.maxChildren} child runs, one at a time, and
+        stops on the first failure. Every child is an ordinary run with its own plan, approvals and
+        event log; this page is rebuilt from the Autopilot run’s log.
+      </p>
+    </PageShell>
   );
 }

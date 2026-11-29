@@ -60,13 +60,11 @@ export function AssistantCard({
   open?: boolean;
 }) {
   return (
-    <article className="card flex min-w-0 flex-col gap-4 p-4 sm:p-6">
+    <article className="card @container flex min-w-0 flex-col gap-4 p-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <Eyebrow>Assistant · {hostOf(assistant.url)}</Eyebrow>
-          <h3 className="font-serif text-xl tracking-heading text-pretty text-text">
-            {assistant.name}
-          </h3>
+          <h3 className="title-section text-pretty">{assistant.name}</h3>
           <p className="text-sm text-pretty text-text-muted">{assistant.goal}</p>
         </div>
         <span className={BADGE[assistant.status === "ready" ? "success" : "warning"]}>
@@ -80,7 +78,7 @@ export function AssistantCard({
         <Stat label="retrieval" value={assistant.retrieval.mode} />
         <Stat label="eval pass rate" value={passRateLabel(passRate ?? assistant.passRate)} />
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Eyebrow>Covers</Eyebrow>
           <ul className="flex list-disc flex-col gap-1 pl-4 text-sm text-text marker:text-text-subtle">
@@ -104,10 +102,7 @@ export function AssistantCard({
         <Eyebrow>Starter questions</Eyebrow>
         <ul className="flex flex-wrap gap-1.5">
           {assistant.starterQuestions.map((question) => (
-            <li
-              key={question}
-              className="rounded-md border border-border bg-surface-2 px-2 py-1 text-xs text-text"
-            >
+            <li key={question} className="chip text-text">
               {question}
             </li>
           ))}
@@ -179,7 +174,7 @@ export function EvalResults({
   const [open, setOpen] = useState<string | null>(null);
   if (evals === null) {
     return (
-      <div className="rounded-lg border border-dashed border-border p-4 text-sm text-pretty text-text-muted">
+      <div className="rounded-lg border border-dashed border-border-strong bg-surface-2/60 px-4 py-6 text-center text-sm text-pretty text-text-muted">
         {running
           ? "The eval set is generated from the crawled pages, then every case is asked and graded."
           : "This run produced no eval results."}
@@ -192,7 +187,7 @@ export function EvalResults({
       <div className="card flex flex-wrap items-end gap-x-8 gap-y-2 p-4">
         <div className="flex flex-col gap-1">
           <Eyebrow>Eval pass rate</Eyebrow>
-          <span className="text-display-sm font-medium text-text tabular">
+          <span className="text-display-sm font-semibold tracking-display text-text tabular">
             {passRateLabel(evals.passRate)}
           </span>
         </div>
@@ -288,7 +283,7 @@ const KIND_LABEL: Record<string, string> = {
 export function GapsList({ gaps, running }: { gaps: GapsReport | null; running: boolean }) {
   if (gaps === null) {
     return (
-      <div className="rounded-lg border border-dashed border-border p-4 text-sm text-pretty text-text-muted">
+      <div className="rounded-lg border border-dashed border-border-strong bg-surface-2/60 px-4 py-6 text-center text-sm text-pretty text-text-muted">
         {running
           ? "Gaps appear once the assistant has been evaluated against the site."
           : "This run produced no gaps report."}
@@ -319,7 +314,7 @@ export function GapsList({ gaps, running }: { gaps: GapsReport | null; running: 
                   <span className={BADGE[SEVERITY_TONE[severity]]}>{severity}</span>
                   <span className={BADGE.neutral}>{KIND_LABEL[gap.kind] ?? gap.kind}</span>
                 </div>
-                <p className="text-sm font-medium text-text">{gap.topic}</p>
+                <p className="title-card">{gap.topic}</p>
                 <p className="text-sm text-pretty text-text-muted">{gap.detail}</p>
                 {gap.suggestion === "" ? null : (
                   <p className="text-xs text-text">

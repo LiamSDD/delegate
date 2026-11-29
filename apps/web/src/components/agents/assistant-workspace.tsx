@@ -4,6 +4,7 @@ import { ArrowUpRight, Check, Copy } from "lucide-react";
 import Link from "next/link";
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 
+import { PageHeader, PageShell, Stat } from "@/components/ui/page";
 import { embedSnippet } from "@/lib/agents/embed";
 import { AGENT_COMMAND_EVENT } from "@/lib/commands";
 import type { AssistantArtifact, AssistantEvals, GapsReport } from "@/lib/m3-contract";
@@ -64,8 +65,8 @@ function EmbedPanel({ assistant, origin }: { assistant: AssistantArtifact; origi
         Paste before <code className="text-xs text-text">&lt;/body&gt;</code> on any page. It adds a
         launcher in the corner that opens this assistant in an isolated frame.
       </p>
-      <div className="relative rounded-lg border border-border bg-bg">
-        <pre className="overflow-x-auto p-3 pr-12 text-xs leading-5 text-text">
+      <div className="relative min-w-0">
+        <pre className="code-block pr-12 leading-5">
           <code>{snippet}</code>
         </pre>
         <button
@@ -74,7 +75,7 @@ function EmbedPanel({ assistant, origin }: { assistant: AssistantArtifact; origi
             copy(snippet);
           }}
           aria-label="Copy embed snippet"
-          className="absolute top-2 right-2 inline-flex size-8 items-center justify-center rounded-md border border-border bg-surface text-text-muted transition-colors hover:border-border-strong hover:text-text"
+          className="btn btn-secondary btn-icon btn-sm absolute top-1.5 right-1.5"
         >
           {copied ? (
             <Check className="size-3.5 text-success" aria-hidden="true" />
@@ -91,8 +92,8 @@ function EmbedPanel({ assistant, origin }: { assistant: AssistantArtifact; origi
         <li>The frame only talks to {hostOf(origin)}; no cookies from the host page.</li>
       </ul>
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <Eyebrow>Preview</Eyebrow>
+        <div className="flex items-center justify-between gap-3">
+          <span className="title-card">Preview</span>
           <a
             href={`/embed/${assistant.id}`}
             target="_blank"
@@ -103,7 +104,7 @@ function EmbedPanel({ assistant, origin }: { assistant: AssistantArtifact; origi
             <ArrowUpRight className="size-3" aria-hidden="true" />
           </a>
         </div>
-        <div className="relative h-[26rem] overflow-hidden rounded-lg border border-border bg-surface-2">
+        <div className="relative h-[26rem] overflow-hidden rounded-lg border border-border bg-surface-2/60">
           <iframe
             src={`/embed/${assistant.id}`}
             title={`${assistant.name} widget preview`}
@@ -118,8 +119,8 @@ function EmbedPanel({ assistant, origin }: { assistant: AssistantArtifact; origi
 
 function SettingsPanel({ assistant }: { assistant: AssistantArtifact }) {
   return (
-    <dl className="flex flex-col gap-4 text-sm">
-      <div className="flex flex-col gap-1.5">
+    <dl className="card flex min-w-0 flex-col divide-y divide-border text-sm">
+      <div className="flex min-w-0 flex-col gap-1.5 p-4">
         <dt>
           <Eyebrow>Scope</Eyebrow>
         </dt>
@@ -130,13 +131,13 @@ function SettingsPanel({ assistant }: { assistant: AssistantArtifact }) {
           )}
         </dd>
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex min-w-0 flex-col gap-1.5 p-4">
         <dt>
           <Eyebrow>Refusal policy</Eyebrow>
         </dt>
         <dd className="text-text-muted">{assistant.refusalPolicy}</dd>
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex min-w-0 flex-col gap-1.5 p-4">
         <dt>
           <Eyebrow>Model chain</Eyebrow>
         </dt>
@@ -178,7 +179,7 @@ function SettingsPanel({ assistant }: { assistant: AssistantArtifact }) {
           </div>
         </dd>
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex min-w-0 flex-col gap-1.5 p-4">
         <dt>
           <Eyebrow>Prompt versions</Eyebrow>
         </dt>
@@ -190,12 +191,12 @@ function SettingsPanel({ assistant }: { assistant: AssistantArtifact }) {
           ))}
         </dd>
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex min-w-0 flex-col gap-1.5 p-4">
         <dt>
           <Eyebrow>System prompt · read-only</Eyebrow>
         </dt>
         <dd>
-          <pre className="max-h-80 overflow-auto rounded-lg border border-border bg-bg p-3 text-xs leading-5 whitespace-pre-wrap text-text-muted">
+          <pre className="code-block max-h-80 overflow-auto leading-5 whitespace-pre-wrap text-text-muted">
             {assistant.systemPrompt}
           </pre>
         </dd>
@@ -243,133 +244,127 @@ export function AssistantWorkspace({
   };
 
   return (
-    <div className="flex flex-col">
-      <header className="border-b border-border">
-        <div className="page flex flex-col gap-4 py-6">
-          <div className="eyebrow flex flex-wrap items-center gap-2">
+    <PageShell width="wide">
+      <PageHeader
+        eyebrow={
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
             <Link href="/agents" className="transition-colors hover:text-text">
               Agents
             </Link>
             <span aria-hidden="true">/</span>
             <span className="min-w-0 break-all">{hostOf(assistant.url)}</span>
-          </div>
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-serif text-display-sm tracking-display break-words text-balance text-text">
-                  {assistant.name}
-                </h1>
-                <span
-                  className={`badge ${
-                    passRate === null ? "" : passRate >= 0.85 ? "badge-success" : "badge-warning"
-                  }`}
-                >
-                  evals {passRateLabel(passRate)}
-                </span>
-                {assistant.status === "ready" ? null : (
-                  <span className="badge badge-warning">draft</span>
-                )}
-              </div>
-              <p className="max-w-2xl text-sm text-pretty text-text-muted">{assistant.goal}</p>
-            </div>
-            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-              {corpusSummary(assistant.corpusStats).map((item) => (
-                <div key={item.label} className="flex flex-col">
-                  <span className="text-md font-medium text-text tabular">{item.value}</span>
-                  <span className="text-xs text-text-subtle">{item.label}</span>
-                </div>
-              ))}
-              <div className="flex min-w-0 flex-col">
-                <a
-                  href={assistant.url}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="inline-flex min-w-0 items-center gap-1 text-md font-medium text-text transition-colors hover:text-accent"
-                >
-                  <span className="truncate">{hostOf(assistant.url)}</span>
-                  <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
-                </a>
-                <span className="text-xs text-text-subtle">company</span>
-              </div>
-              <div className="flex flex-col">
-                <Link
-                  href={`/runs/${runId}`}
-                  className="font-mono text-md text-text underline decoration-border-strong underline-offset-4 transition-colors hover:text-accent"
-                >
-                  {runId.slice(0, 8)}
-                </Link>
-                <span className="text-xs text-text-subtle">
-                  built from run{runFinished ? "" : " · still running"}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <div className="page grid grid-cols-1 gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] xl:gap-8">
-        <section
-          aria-label="Chat"
-          className="flex h-[min(44rem,calc(100dvh-14rem))] min-h-[28rem] flex-col"
-        >
-          <AssistantChat
-            endpoint={`/api/agents/${assistant.id}/chat`}
-            assistantName={assistant.name}
-            starterQuestions={assistant.starterQuestions}
-            maxQuestion={maxQuestion}
-            listenForCommands
-          />
-        </section>
-
-        <aside className="flex min-w-0 flex-col gap-4">
-          <div
-            role="tablist"
-            aria-label="Assistant details"
-            className="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-border py-1.5"
-          >
-            {PANELS.map((item, index) => (
-              <button
-                key={item.id}
-                ref={(node) => {
-                  tabs.current[item.id] = node;
-                }}
-                type="button"
-                role="tab"
-                id={`agent-tab-${item.id}`}
-                aria-selected={panel === item.id}
-                aria-controls={`agent-panel-${item.id}`}
-                tabIndex={panel === item.id ? 0 : -1}
-                onClick={() => {
-                  setPanel(item.id);
-                }}
-                onKeyDown={(event) => {
-                  onTabKey(event, index);
-                }}
-                className="tab shrink-0 focus-visible:-outline-offset-2"
-              >
-                {item.label}
-                {item.id === "gaps" && gaps !== null && gaps.gaps.length > 0 ? (
-                  <span className="badge">{gaps.gaps.length}</span>
-                ) : null}
-              </button>
-            ))}
-          </div>
-          {PANELS.map((item) => (
-            <div
-              key={item.id}
-              id={`agent-panel-${item.id}`}
-              role="tabpanel"
-              aria-labelledby={`agent-tab-${item.id}`}
-              hidden={panel !== item.id}
+          </span>
+        }
+        title={assistant.name}
+        description={assistant.goal}
+        meta={
+          <>
+            <span
+              className={`badge ${
+                passRate === null ? "" : passRate >= 0.85 ? "badge-success" : "badge-warning"
+              }`}
             >
-              {item.id === "embed" ? <EmbedPanel assistant={assistant} origin={origin} /> : null}
-              {item.id === "evals" ? <EvalResults evals={evals} running={!runFinished} /> : null}
-              {item.id === "gaps" ? <GapsList gaps={gaps} running={!runFinished} /> : null}
-              {item.id === "settings" ? <SettingsPanel assistant={assistant} /> : null}
-            </div>
-          ))}
-        </aside>
+              evals {passRateLabel(passRate)}
+            </span>
+            {assistant.status === "ready" ? null : (
+              <span className="badge badge-warning">draft</span>
+            )}
+          </>
+        }
+      />
+      <div className="auto-grid gap-3 [--auto-grid-min:9rem]">
+        {corpusSummary(assistant.corpusStats).map((item) => (
+          <Stat key={item.label} label={item.label} value={item.value} />
+        ))}
+        <Stat
+          label="company"
+          value={
+            <a
+              href={assistant.url}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="flex min-w-0 items-center gap-1 transition-colors hover:text-accent"
+            >
+              <span className="truncate">{hostOf(assistant.url)}</span>
+              <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
+            </a>
+          }
+        />
+        <Stat
+          label={`built from run${runFinished ? "" : " · still running"}`}
+          value={
+            <Link
+              href={`/runs/${runId}`}
+              className="font-mono underline decoration-border-strong underline-offset-4 transition-colors hover:text-accent"
+            >
+              {runId.slice(0, 8)}
+            </Link>
+          }
+        />
       </div>
-    </div>
+
+      <div className="@container min-w-0">
+        <div className="grid min-w-0 grid-cols-1 gap-6 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+          <section
+            aria-label="Chat"
+            className="card flex h-[min(46rem,calc(100dvh-10rem))] min-h-[30rem] min-w-0 flex-col overflow-hidden"
+          >
+            <AssistantChat
+              endpoint={`/api/agents/${assistant.id}/chat`}
+              assistantName={assistant.name}
+              starterQuestions={assistant.starterQuestions}
+              maxQuestion={maxQuestion}
+              listenForCommands
+            />
+          </section>
+
+          <aside className="flex min-w-0 flex-col gap-4">
+            <div role="tablist" aria-label="Assistant details" className="tablist self-start">
+              {PANELS.map((item, index) => (
+                <button
+                  key={item.id}
+                  ref={(node) => {
+                    tabs.current[item.id] = node;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`agent-tab-${item.id}`}
+                  aria-selected={panel === item.id}
+                  aria-controls={`agent-panel-${item.id}`}
+                  tabIndex={panel === item.id ? 0 : -1}
+                  onClick={() => {
+                    setPanel(item.id);
+                  }}
+                  onKeyDown={(event) => {
+                    onTabKey(event, index);
+                  }}
+                  className="tab shrink-0 focus-visible:-outline-offset-2"
+                >
+                  {item.label}
+                  {item.id === "gaps" && gaps !== null && gaps.gaps.length > 0 ? (
+                    <span className="badge">{gaps.gaps.length}</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+            {PANELS.map((item) => (
+              <div
+                key={item.id}
+                id={`agent-panel-${item.id}`}
+                role="tabpanel"
+                aria-labelledby={`agent-tab-${item.id}`}
+                hidden={panel !== item.id}
+                className="min-w-0"
+              >
+                {item.id === "embed" ? <EmbedPanel assistant={assistant} origin={origin} /> : null}
+                {item.id === "evals" ? <EvalResults evals={evals} running={!runFinished} /> : null}
+                {item.id === "gaps" ? <GapsList gaps={gaps} running={!runFinished} /> : null}
+                {item.id === "settings" ? <SettingsPanel assistant={assistant} /> : null}
+              </div>
+            ))}
+          </aside>
+        </div>
+      </div>
+    </PageShell>
   );
 }

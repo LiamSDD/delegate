@@ -81,8 +81,8 @@ function VersionPicker({
 }) {
   const id = useId();
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      <label htmlFor={id} className="text-xs text-text-subtle">
+    <span className="flex min-w-0 flex-1 items-center gap-2 @2xl:flex-none">
+      <label htmlFor={id} className="w-9 shrink-0 text-xs text-text-subtle @2xl:w-auto">
         {label}
       </label>
       <select
@@ -91,7 +91,7 @@ function VersionPicker({
         onChange={(event) => {
           onChange(event.target.value);
         }}
-        className="field h-8 w-auto max-w-56 min-w-0 px-2"
+        className="field h-8 w-auto min-w-0 flex-1 px-2 text-xs @2xl:max-w-60 @2xl:flex-none"
       >
         {versions.map((version) => (
           <option key={version.id} value={version.id}>
@@ -140,29 +140,35 @@ export function CompareView({
   const changed = diff?.blocks.filter((block) => block.kind !== "unchanged") ?? [];
 
   return (
-    <section aria-labelledby="compare-heading" className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-2">
-        <h2 id="compare-heading" className="text-sm font-medium">
+    <section aria-labelledby="compare-heading" className="@container flex h-full min-h-0 flex-col">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2">
+        <h2 id="compare-heading" className="title-card mr-auto @2xl:mr-0">
           Compare versions
         </h2>
-        <VersionPicker label="From" versions={versions} value={from} onChange={setFrom} />
-        <VersionPicker label="To" versions={versions} value={to} onChange={setTo} />
-        <button type="button" className="btn btn-secondary btn-sm ml-auto" onClick={onClose}>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm @2xl:order-last @2xl:ml-auto"
+          onClick={onClose}
+        >
           Close
         </button>
+        <div className="flex w-full min-w-0 flex-col gap-2 @md:flex-row @2xl:w-auto">
+          <VersionPicker label="From" versions={versions} value={from} onChange={setFrom} />
+          <VersionPicker label="To" versions={versions} value={to} onChange={setTo} />
+        </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-3">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-3 @md:p-4">
+        <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
           {[
             { view: a, version: versionA },
             { view: b, version: versionB },
           ].map(({ view, version }, index) => (
             <figure key={index} className="flex min-w-0 flex-col gap-2">
               <figcaption className="flex min-w-0 items-center gap-2 text-sm">
-                <span className="shrink-0 font-medium tabular">v{version?.number ?? "?"}</span>
+                <span className="badge shrink-0">v{version?.number ?? "?"}</span>
                 <span className="truncate text-text-muted">{version?.label}</span>
               </figcaption>
-              <div className="h-88 overflow-hidden rounded-lg border border-border bg-surface-2">
+              <div className="h-88 overflow-hidden rounded-lg border border-border bg-surface-2 shadow-xs">
                 <PreviewFrame
                   source={view === null ? null : { mode: "preview", bundle: view.preview }}
                   path="/"
@@ -174,25 +180,34 @@ export function CompareView({
             </figure>
           ))}
         </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <section aria-labelledby="compare-blocks" className="flex min-w-0 flex-col gap-2">
             <h3 id="compare-blocks" className="eyebrow">
               Changes by block
             </h3>
             {diff === null ? (
-              <p className="text-sm text-text-muted">Loading both versions…</p>
+              <div className="card flex flex-col divide-y divide-border" aria-hidden="true">
+                {[0, 1, 2].map((row) => (
+                  <span key={row} className="flex items-center gap-2 px-3 py-2.5">
+                    <span className="skeleton h-5 w-14 rounded-full" />
+                    <span className="skeleton h-3 w-40 max-w-full" />
+                  </span>
+                ))}
+              </div>
             ) : changed.length === 0 && diff.theme.length === 0 ? (
-              <p className="text-sm text-text-muted">The two versions have the same blocks.</p>
+              <p className="card-muted px-3 py-2.5 text-sm text-text-muted">
+                The two versions have the same blocks.
+              </p>
             ) : (
-              <ul className="flex flex-col">
+              <ul className="card flex flex-col divide-y divide-border">
                 {diff.theme.map((entry) => (
                   <li
                     key={entry.key}
-                    className="flex flex-wrap items-center gap-2 border-b border-border py-2 text-sm"
+                    className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2.5 text-sm"
                   >
                     <span className={badgeClass("warning")}>theme</span>
                     <span className="font-mono text-xs">{entry.key}</span>
-                    <span className="text-text-muted">
+                    <span className="min-w-0 break-words text-text-muted">
                       {entry.from ?? "none"} → {entry.to ?? "none"}
                     </span>
                   </li>
@@ -200,7 +215,7 @@ export function CompareView({
                 {changed.map((block) => (
                   <li
                     key={`${block.pageId}/${block.blockId}`}
-                    className="flex flex-wrap items-center gap-2 border-b border-border py-2 text-sm last:border-0"
+                    className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2.5 text-sm"
                   >
                     <span className={badgeClass(KIND_TONE[block.kind])}>{block.kind}</span>
                     <span className="min-w-0 break-words">
@@ -226,8 +241,9 @@ export function CompareView({
                 ))}
               </ul>
             )}
+            {diff === null ? <p className="sr-only">Loading both versions…</p> : null}
           </section>
-          <div className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-6">
             <section aria-labelledby="compare-checks" className="flex flex-col gap-2">
               <h3 id="compare-checks" className="eyebrow">
                 Checks
@@ -237,11 +253,11 @@ export function CompareView({
                 {checksLabel(versionB?.checks ?? null)?.text ?? "not run"}
               </p>
               {deltas.length === 0 ? null : (
-                <ul className="flex flex-col">
+                <ul className="card flex flex-col divide-y divide-border">
                   {deltas.map((delta) => (
                     <li
                       key={delta.id}
-                      className="flex items-center gap-2 border-b border-border py-1.5 text-xs last:border-0"
+                      className="flex min-w-0 items-center gap-2 px-3 py-2 text-xs"
                     >
                       <span className={badgeClass(DELTA_TONE[delta.change])}>{delta.change}</span>
                       <span className="min-w-0 flex-1 truncate">{delta.title}</span>
@@ -257,36 +273,36 @@ export function CompareView({
               <h3 id="compare-usage" className="eyebrow">
                 Model calls and tokens
               </h3>
-              <table className="w-full text-left text-sm">
-                <caption className="sr-only">Calls and tokens of each version&apos;s run</caption>
-                <thead>
-                  <tr className="border-b border-border text-xs text-text-subtle">
-                    <th scope="col" className="py-1.5 font-normal" />
-                    <th scope="col" className="py-1.5 pr-2 font-medium">
-                      v{versionA?.number ?? "?"}
-                    </th>
-                    <th scope="col" className="py-1.5 font-medium">
-                      v{versionB?.number ?? "?"}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="tabular">
-                  <tr className="border-b border-border">
-                    <th scope="row" className="py-1.5 pr-3 font-normal text-text-muted">
-                      Calls
-                    </th>
-                    <td className="py-1.5 pr-2">{usageA.calls}</td>
-                    <td className="py-1.5">{usageB.calls}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row" className="py-1.5 pr-3 font-normal text-text-muted">
-                      Tokens
-                    </th>
-                    <td className="py-1.5 pr-2">{usageA.tokens}</td>
-                    <td className="py-1.5">{usageB.tokens}</td>
-                  </tr>
-                </tbody>
-              </table>
+              <div className="table-wrap">
+                <table className="table-ui text-xs">
+                  <caption className="sr-only">Calls and tokens of each version&apos;s run</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        <span className="sr-only">Measure</span>
+                      </th>
+                      <th scope="col">v{versionA?.number ?? "?"}</th>
+                      <th scope="col">v{versionB?.number ?? "?"}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="tabular">
+                    <tr>
+                      <th scope="row" className="font-normal text-text-muted">
+                        Calls
+                      </th>
+                      <td>{usageA.calls}</td>
+                      <td>{usageB.calls}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row" className="font-normal text-text-muted">
+                        Tokens
+                      </th>
+                      <td>{usageA.tokens}</td>
+                      <td>{usageB.tokens}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </section>
           </div>
         </div>

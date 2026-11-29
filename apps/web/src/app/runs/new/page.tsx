@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { AutoStartRun } from "@/components/run/auto-start";
+import { EmptyState, PageHeader, PageShell, Section } from "@/components/ui/page";
 import { RunAgainButton } from "@/components/run/run-status";
 import { missionLabel } from "@/lib/m2-contract";
 import { draftFromQuery } from "@/lib/mission-draft";
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "New run" };
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-baseline sm:gap-6">
+    <div className="grid grid-cols-1 gap-1 px-4 py-3.5 @md:grid-cols-[9rem_minmax(0,1fr)] @md:items-baseline @md:gap-6">
       <dt className="text-sm text-text-muted">{term}</dt>
       <dd className="min-w-0 text-sm text-text">{children}</dd>
     </div>
@@ -25,16 +26,18 @@ export default async function NewRunPage({ searchParams }: PageProps<"/runs/new"
 
   if (draft === null) {
     return (
-      <div className="page flex flex-col gap-4 py-8 sm:py-10">
-        <p className="eyebrow">New run</p>
-        <h1 className="font-serif text-display-sm tracking-display">Nothing to run yet</h1>
-        <p className="max-w-xl text-base text-text-muted">
-          Start from the home page with a company URL, a GitHub repo or a goal.
-        </p>
-        <Link href="/?focus=mission" className="btn btn-primary w-fit">
-          New run
-        </Link>
-      </div>
+      <PageShell width="narrow">
+        <PageHeader eyebrow="New run" title="Nothing to run yet" />
+        <EmptyState
+          title="Start from the home page"
+          description="With a company URL, a GitHub repo or a goal."
+          action={
+            <Link href="/?focus=mission" className="btn btn-primary">
+              New run
+            </Link>
+          }
+        />
+      </PageShell>
     );
   }
 
@@ -48,21 +51,18 @@ export default async function NewRunPage({ searchParams }: PageProps<"/runs/new"
       });
 
   return (
-    <div className="page flex flex-col gap-8 py-8 sm:py-10">
-      <header className="flex max-w-3xl flex-col gap-4">
-        <p className="eyebrow">
-          New run <span aria-hidden="true">·</span> {company ? "ready" : "starting"}
-        </p>
-        {company ? (
-          <>
-            <h1 className="font-serif text-display-sm tracking-display text-balance break-words">
-              Analyse {detected.target}
-            </h1>
-            <p className="max-w-xl text-base text-pretty text-text-muted">
-              Pick a mission: the AI Automation Audit ranks workflows to automate with an adjustable
-              ROI model; the Company X-ray writes a cited brief.
-            </p>
-            <div className="flex flex-wrap gap-2">
+    <PageShell width="narrow">
+      {company ? (
+        <PageHeader
+          eyebrow={
+            <>
+              New run <span aria-hidden="true">·</span> ready
+            </>
+          }
+          title={`Analyse ${detected.target}`}
+          description="Pick a mission: the AI Automation Audit ranks workflows to automate with an adjustable ROI model; the Company X-ray writes a cited brief."
+          actions={
+            <>
               <RunAgainButton
                 input={{ missionId: "automation-audit", input: { url: detected.url } }}
                 label="Start Automation Audit"
@@ -70,44 +70,50 @@ export default async function NewRunPage({ searchParams }: PageProps<"/runs/new"
               <RunAgainButton
                 input={{ missionId: "company-xray", input: { url: detected.url } }}
                 label="Start Company X-ray"
+                secondary
               />
+            </>
+          }
+        />
+      ) : (
+        <div className="flex flex-col gap-5">
+          <PageHeader
+            eyebrow={
+              <>
+                New run <span aria-hidden="true">·</span> starting
+              </>
+            }
+            title={detected.kind === "repo" ? `X-ray ${detected.target}` : "Working on your goal"}
+            description="The planner splits it into research, reading and verification steps; you see the plan before anything is fetched unless auto-approve is on."
+          />
+          {request === null ? null : (
+            <div className="card-muted px-4 py-3">
+              <AutoStartRun request={request} />
             </div>
-          </>
-        ) : (
-          <>
-            <h1 className="font-serif text-display-sm tracking-display text-balance break-words">
-              {detected.kind === "repo" ? `X-ray ${detected.target}` : "Working on your goal"}
-            </h1>
-            <p className="max-w-xl text-base text-pretty text-text-muted">
-              The planner splits it into research, reading and verification steps; you see the plan
-              before anything is fetched unless auto-approve is on.
-            </p>
-            {request === null ? null : <AutoStartRun request={request} />}
-          </>
-        )}
-      </header>
+          )}
+        </div>
+      )}
 
-      <section aria-labelledby="parsed" className="flex max-w-3xl flex-col gap-3">
-        <h2 id="parsed" className="text-sm font-medium text-text">
-          Parsed input
-        </h2>
-        <dl className="card flex flex-col divide-y divide-border">
-          <Row term="Input">
-            <span className="break-words">{draft.input}</span>
-            {draft.truncated ? (
-              <span className="ml-2 text-xs text-text-subtle">(truncated)</span>
-            ) : null}
-          </Row>
-          <Row term="Detected">
-            <span className="badge">{detected.label}</span>
-          </Row>
-          <Row term="Mission">
-            {request === null
-              ? "Automation Audit or Company X-ray"
-              : missionLabel(request.missionId)}
-          </Row>
-        </dl>
-      </section>
+      <Section id="parsed" title="Parsed input">
+        <div className="@container">
+          <dl className="card flex flex-col divide-y divide-border">
+            <Row term="Input">
+              <span className="break-words">{draft.input}</span>
+              {draft.truncated ? (
+                <span className="ml-2 text-xs text-text-subtle">(truncated)</span>
+              ) : null}
+            </Row>
+            <Row term="Detected">
+              <span className="badge">{detected.label}</span>
+            </Row>
+            <Row term="Mission">
+              {request === null
+                ? "Automation Audit or Company X-ray"
+                : missionLabel(request.missionId)}
+            </Row>
+          </dl>
+        </div>
+      </Section>
 
       <div className="flex flex-wrap items-center gap-2">
         <Link href="/?focus=mission" className="btn btn-secondary">
@@ -117,6 +123,6 @@ export default async function NewRunPage({ searchParams }: PageProps<"/runs/new"
           Your runs
         </Link>
       </div>
-    </div>
+    </PageShell>
   );
 }

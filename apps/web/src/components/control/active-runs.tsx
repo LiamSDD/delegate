@@ -8,7 +8,7 @@ import type { ActiveRun, ActiveRuns, RunSnapshot } from "@/server/control/active
 
 import { Ago, Elapsed } from "./clock";
 import { formatCount, formatSpan, shortId } from "./format";
-import { EmptyState, Fact, textLink, toneBadge } from "./section";
+import { EmptyState, Fact, textLink, toneBadge, toneText } from "./section";
 import { StopRunButton } from "./stop-run-button";
 
 export const RUN_STATUS: Record<RunStatus, { label: string; tone: Tone }> = {
@@ -36,6 +36,22 @@ function StepFact({ run }: { run: RunSnapshot }) {
   );
 }
 
+function StatusDot({ run, nested }: { run: RunSnapshot; nested: boolean }) {
+  const live = isActive(run) && !run.stalled;
+  const tone = run.stalled ? "danger" : RUN_STATUS[run.status].tone;
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("relative flex size-2 shrink-0", nested ? "mt-1.5" : "mt-2", toneText(tone))}
+    >
+      {live ? (
+        <span className="absolute inset-0 rounded-full bg-current opacity-60 motion-safe:animate-ping" />
+      ) : null}
+      <span className="relative size-2 rounded-full bg-current" />
+    </span>
+  );
+}
+
 function RunRow({
   run,
   renderedAt,
@@ -51,29 +67,43 @@ function RunRow({
   const name = run.target ?? shortId(run.id);
   const active = isActive(run);
   return (
-    <div
-      data-run={run.id}
-      className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6",
-        nested ? "py-3" : "p-4",
-      )}
-    >
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-          <Link
-            href={`/runs/${run.id}`}
-            className="min-w-0 text-sm font-medium break-all text-text transition-colors hover:text-accent"
-          >
-            {name}
-          </Link>
-          <span className="badge">{missionLabel(run.mission)}</span>
-          <span className={toneBadge(status.tone)}>{status.label}</span>
-          {run.execution === "simulated" ? (
-            <span className="badge badge-warning">Simulated</span>
-          ) : null}
-          {run.stalled ? <span className="badge badge-danger">Stalled</span> : null}
+    <div data-run={run.id} className={cn("@container min-w-0", nested ? "py-3" : "p-4")}>
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5">
+            <div className="flex min-w-0 items-start gap-2">
+              <StatusDot run={run} nested={nested} />
+              <Link
+                href={`/runs/${run.id}`}
+                className={cn(
+                  "min-w-0 font-medium break-all text-text transition-colors hover:text-accent",
+                  nested ? "text-sm" : "text-base",
+                )}
+              >
+                {name}
+              </Link>
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="badge">{missionLabel(run.mission)}</span>
+              <span className={toneBadge(status.tone)}>{status.label}</span>
+              {run.execution === "simulated" ? (
+                <span className="badge badge-warning">Simulated</span>
+              ) : null}
+              {run.stalled ? <span className="badge badge-danger">Stalled</span> : null}
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-start gap-2">
+            {active ? <StopRunButton runId={run.id} name={name} /> : null}
+            <Link
+              href={`/runs/${run.id}`}
+              className="btn btn-secondary btn-sm"
+              aria-label={`Open run ${name}`}
+            >
+              Open run
+            </Link>
+          </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-8">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 @2xl:grid-cols-5">
           <Fact label="Current step" className="col-span-2">
             <StepFact run={run} />
           </Fact>
@@ -100,16 +130,6 @@ function RunRow({
           </p>
         ) : null}
       </div>
-      <div className="flex shrink-0 flex-wrap items-start gap-2">
-        {active ? <StopRunButton runId={run.id} name={name} /> : null}
-        <Link
-          href={`/runs/${run.id}`}
-          className="btn btn-secondary btn-sm"
-          aria-label={`Open run ${name}`}
-        >
-          Open run
-        </Link>
-      </div>
     </div>
   );
 }
@@ -124,14 +144,14 @@ function Parent({
   staleAfterMs: number;
 }) {
   return (
-    <li className="border-b border-border last:border-b-0">
+    <li className="card min-w-0">
       <RunRow run={run} renderedAt={renderedAt} staleAfterMs={staleAfterMs} />
       {run.children.length === 0 ? null : (
-        <div className="px-4 pb-4">
+        <div className="rounded-b-lg border-t border-border bg-surface-2/50 px-4 pt-3 pb-1">
           <p className="eyebrow">Steps this Autopilot run started ({run.children.length})</p>
-          <ol className="mt-1 flex flex-col border-l border-border-strong pl-4">
+          <ol className="mt-1 flex flex-col divide-y divide-border border-l border-border-strong pl-4">
             {run.children.map((child) => (
-              <li key={child.id} className="border-b border-border last:border-b-0">
+              <li key={child.id} className="min-w-0">
                 <RunRow run={child} renderedAt={renderedAt} staleAfterMs={staleAfterMs} nested />
               </li>
             ))}
@@ -169,7 +189,7 @@ export function ActiveRunsList({
     );
   return (
     <div className="flex flex-col gap-3">
-      <ol className="card flex flex-col">
+      <ol className="flex flex-col gap-3">
         {active.runs.map((run) => (
           <Parent key={run.id} run={run} renderedAt={renderedAt} staleAfterMs={staleAfterMs} />
         ))}

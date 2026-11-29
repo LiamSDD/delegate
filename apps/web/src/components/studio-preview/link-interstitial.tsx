@@ -56,9 +56,9 @@ export function LinkInterstitial({ link, mode, onClose }: LinkInterstitialProps)
       className="dialog m-auto w-[min(32rem,calc(100vw-2rem))] p-0 text-text backdrop:bg-overlay"
     >
       {link === null || copy === null ? null : (
-        <div className="flex flex-col gap-3 p-6">
+        <div className="flex flex-col gap-3 p-5 sm:p-6">
           <p className="eyebrow">{KIND_LABEL[link.kind]} · outside Delegate</p>
-          <h2 id="studio-link-title" className="text-base font-semibold text-balance">
+          <h2 id="studio-link-title" className="title-section break-words">
             {copy.title}
           </h2>
           <p id="studio-link-body" className="text-sm text-text-muted text-pretty">
@@ -66,11 +66,11 @@ export function LinkInterstitial({ link, mode, onClose }: LinkInterstitialProps)
           </p>
           <p
             data-testid="studio-link-href"
-            className="rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-xs break-all text-text select-all"
+            className="code-block text-xs break-all whitespace-normal select-all"
           >
             {link.href}
           </p>
-          <div className="flex flex-wrap justify-end gap-2 pt-3">
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
             <button type="button" className="btn btn-secondary" onClick={onClose} autoFocus>
               Stay here
             </button>

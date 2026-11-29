@@ -10,8 +10,9 @@ import { FileWarning } from "lucide-react";
 import { useMemo } from "react";
 import { z } from "zod";
 
+import { docBody, docCard } from "./brief-panel";
 import type { MissionPanelProps } from "./panels/types";
-import { Chip, emptyCard, Eyebrow, panelTitle } from "./primitives";
+import { Chip, Eyebrow, PanelHeading, PanelPlaceholder } from "./primitives";
 
 const MessageInputSchema = z.looseObject({ message: z.string().min(1) });
 
@@ -50,13 +51,11 @@ export function AgentReplyPanel({ events, running }: MissionPanelProps) {
 
   return (
     <section aria-labelledby="agent-reply-heading" className="flex flex-col gap-4">
-      <h2 id="agent-reply-heading" className={panelTitle}>
-        Reply
-      </h2>
+      <PanelHeading id="agent-reply-heading" title="Reply" />
       {message === null ? null : (
         <div className="flex flex-col gap-1.5">
           <Eyebrow>Message</Eyebrow>
-          <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm break-words whitespace-pre-wrap text-text">
+          <p className="card-muted max-w-prose px-4 py-3 text-sm break-words whitespace-pre-wrap text-text">
             {message}
           </p>
         </div>
@@ -74,28 +73,25 @@ export function AgentReplyPanel({ events, running }: MissionPanelProps) {
       ) : null}
       {reply === null ? (
         invalid ? null : (
-          <div className={emptyCard}>
-            <p>
-              {running
-                ? "The reply appears here once the agent has answered. Side effects it asks for wait for your approval above."
-                : "This run produced no reply."}
-            </p>
-            {running ? (
-              <div aria-hidden="true" className="flex flex-col gap-2">
-                <span className="skeleton h-3 w-11/12" />
-                <span className="skeleton h-3 w-4/5" />
-                <span className="skeleton h-3 w-2/3" />
-              </div>
-            ) : null}
-          </div>
+          <PanelPlaceholder
+            waiting={running}
+            waitingText="The reply appears here once the agent has answered. Side effects it asks for wait for your approval above."
+            emptyText="This run produced no reply."
+          >
+            <span className="skeleton h-3 w-11/12" />
+            <span className="skeleton h-3 w-4/5" />
+            <span className="skeleton h-3 w-2/3" />
+          </PanelPlaceholder>
         )
       ) : (
-        <div className="card flex flex-col gap-4 p-4">
-          <p className="text-sm leading-6 break-words whitespace-pre-wrap text-text">
-            {reply.text}
-          </p>
+        <article className={docCard}>
+          <div className={docBody}>
+            <p className="max-w-prose text-sm leading-6 break-words whitespace-pre-wrap text-text @xl:text-base @xl:leading-7">
+              {reply.text}
+            </p>
+          </div>
           {reply.citations.length === 0 ? null : (
-            <div className="flex flex-col gap-2 border-t border-border pt-4">
+            <div className="flex flex-col gap-2 border-t border-border bg-surface-2/50 px-4 py-4 @xl:px-8">
               <Eyebrow>Sources</Eyebrow>
               <ol className="flex flex-col gap-1.5">
                 {reply.citations.map((citation, index) => (
@@ -122,7 +118,7 @@ export function AgentReplyPanel({ events, running }: MissionPanelProps) {
             </div>
           )}
           {reply.toolCalls.length === 0 ? null : (
-            <div className="flex flex-col gap-2 border-t border-border pt-4">
+            <div className="flex flex-col gap-2 border-t border-border px-4 py-4 @xl:px-8">
               <Eyebrow>Tool calls</Eyebrow>
               <ul className="flex flex-wrap gap-2">
                 {reply.toolCalls.map((call, index) => (
@@ -135,7 +131,7 @@ export function AgentReplyPanel({ events, running }: MissionPanelProps) {
               </ul>
             </div>
           )}
-        </div>
+        </article>
       )}
     </section>
   );

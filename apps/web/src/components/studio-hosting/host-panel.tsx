@@ -7,7 +7,8 @@ import {
   type HostedDeploy,
   type HostingTier,
 } from "@delegate/studio";
-import { useCallback, useEffect, useState } from "react";
+import { ChevronRight, ExternalLink } from "lucide-react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 
 import { hostedClient, isHostedBusy } from "@/lib/studio/hosted-client";
 
@@ -15,7 +16,6 @@ import {
   CodeLine,
   DomainsSection,
   LogView,
-  PanelSkeleton,
   Problem,
   Section,
   StatusChip,
@@ -114,13 +114,13 @@ export function HostButton({ tier, projectId }: { tier: HostingTier; projectId: 
     return (
       <span className="inline-flex min-w-0 max-w-full items-center gap-2">
         <StatusChip status="live" />
-        <span className="min-w-0 max-w-72">
+        <span className="min-w-0 max-w-72 flex-1">
           <LiveLink url={url} />
         </span>
       </span>
     );
   return (
-    <span className="inline-flex flex-col items-start gap-1">
+    <span className="inline-flex min-w-0 max-w-full flex-col items-start gap-1">
       <button
         type="button"
         className="btn btn-primary btn-sm"
@@ -138,7 +138,7 @@ export function HostButton({ tier, projectId }: { tier: HostingTier; projectId: 
         {busy || isHostedBusy(state) ? HOST_PANEL_COPY.hosting : HOST_PANEL_COPY.host}
       </button>
       {error === null ? null : (
-        <span role="alert" className="max-w-xs text-xs text-danger">
+        <span role="alert" className="max-w-xs text-xs break-words text-danger">
           {error}
         </span>
       )}
@@ -149,13 +149,15 @@ export function HostButton({ tier, projectId }: { tier: HostingTier; projectId: 
 function DeployRows({ deploys }: { deploys: readonly HostedDeploy[] }) {
   if (deploys.length === 0) return null;
   return (
-    <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+    <ul className="flex min-w-0 flex-col divide-y divide-border rounded-lg border border-border">
       {deploys.slice(0, 8).map((deploy) => (
-        <li key={deploy.id} className="flex min-w-0 flex-col gap-0.5 px-3 py-2 text-sm">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <li key={deploy.id} className="flex min-w-0 flex-col gap-1 px-3 py-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-sm font-medium text-text tabular">
+              Version {deploy.versionNumber}
+            </span>
             <StatusChip status={deploy.status} />
-            <span className="text-text tabular">Version {deploy.versionNumber}</span>
-            <span className="text-2xs text-text-subtle tabular">
+            <span className="text-xs text-text-subtle tabular @md:ml-auto">
               {deploy.trigger === "auto"
                 ? "automatic"
                 : deploy.trigger === "host"
@@ -164,7 +166,7 @@ function DeployRows({ deploys }: { deploys: readonly HostedDeploy[] }) {
               {" · "}
               {new Date(deploy.createdAt).toLocaleString()}
             </span>
-          </span>
+          </div>
           {deploy.error === null ? null : (
             <span className="text-xs break-words text-text-muted">{deploy.error}</span>
           )}
@@ -187,8 +189,8 @@ function ClaimSection({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="flex flex-col gap-2">
-      <p className="field-hint max-w-prose">{HOSTED_APP_COPY.claimHelp}</p>
+    <div className="flex min-w-0 flex-col gap-2">
+      <p className="field-hint text-pretty">{HOSTED_APP_COPY.claimHelp}</p>
       {claim === null ? (
         <button
           type="button"
@@ -207,18 +209,19 @@ function ClaimSection({
           {busy ? HOST_PANEL_COPY.claiming : HOST_PANEL_COPY.claim}
         </button>
       ) : (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <a
             href={claim.claimUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn btn-primary btn-sm self-start"
+            className="btn btn-secondary btn-sm self-start"
             onClick={() => {
               setClaim(null);
               setTimeout(onClaimed, 15_000);
             }}
           >
             {HOST_PANEL_COPY.openClaim}
+            <ExternalLink aria-hidden="true" />
           </a>
           <p className="field-hint">{HOST_PANEL_COPY.claimExpires(claim.expiresAt)}</p>
         </div>
@@ -234,7 +237,7 @@ function UnhostButton({ onConfirm, busy }: { onConfirm: () => void; busy: boolea
     return (
       <button
         type="button"
-        className="btn btn-secondary btn-sm self-start"
+        className="btn btn-danger-ghost btn-sm self-start"
         onClick={() => {
           setAsking(true);
         }}
@@ -243,8 +246,8 @@ function UnhostButton({ onConfirm, busy }: { onConfirm: () => void; busy: boolea
       </button>
     );
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3">
-      <p className="max-w-prose text-sm text-text">{HOSTED_APP_COPY.unhostConfirm}</p>
+    <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3">
+      <p className="text-sm text-text text-pretty">{HOSTED_APP_COPY.unhostConfirm}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={onConfirm}>
           {busy ? HOST_PANEL_COPY.unhosting : HOST_PANEL_COPY.unhostNow}
@@ -272,6 +275,24 @@ function hostedDomainOps(tier: HostingTier, projectId: string): DomainOps {
   };
 }
 
+function HostCard({ status, children }: { status: string | null; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      className="@container card flex min-w-0 flex-col gap-4 p-4 @lg:p-5"
+    >
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <h3 id={id} className="title-card">
+          {HOST_PANEL_COPY.title}
+        </h3>
+        {status === null ? null : <StatusChip status={status} />}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: string }) {
   const { state, setState, error, setError, load } = useHostedState(tier, projectId, {
     logs: true,
@@ -279,13 +300,18 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
   const [busy, setBusy] = useState(false);
   if (state === null)
     return (
-      <Section title={HOST_PANEL_COPY.title}>
+      <HostCard status={null}>
         {error === null ? (
-          <PanelSkeleton label={HOST_PANEL_COPY.loading} />
+          <div aria-busy="true" className="flex flex-col gap-3">
+            <p className="sr-only">{HOST_PANEL_COPY.loading}</p>
+            <div className="skeleton h-3.5 w-4/5" />
+            <div className="skeleton h-3.5 w-3/5" />
+            <div className="skeleton h-9 w-40 rounded-md" />
+          </div>
         ) : (
           <Problem message={error} />
         )}
-      </Section>
+      </HostCard>
     );
   const app = state.app;
   const host = () => {
@@ -299,71 +325,109 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
   };
   const deploying = busy || isHostedBusy(state);
   const latest = state.deploys[0] ?? null;
+  const manageable =
+    app !== null && (app.status === "live" || app.status === "failed") && app.url !== null;
+  const showLog = app !== null && (state.logs.length > 0 || app.status === "failed");
   return (
-    <Section
-      title={HOST_PANEL_COPY.title}
-      aside={app === null ? null : <StatusChip status={app.status} />}
-    >
-      {!state.eligible ? (
-        <p className="max-w-prose text-sm text-text-muted">{state.ineligibleReason}</p>
-      ) : app === null ? (
-        <>
-          <p className="max-w-prose text-sm text-text-muted">{HOST_PANEL_COPY.intro}</p>
-          <button
-            type="button"
-            className="btn btn-primary self-start"
-            disabled={deploying}
-            onClick={host}
-          >
-            {deploying ? HOST_PANEL_COPY.hosting : HOST_PANEL_COPY.host}
-          </button>
-          <p className="field-hint max-w-prose">{HOSTED_APP_COPY.lifetime}</p>
-        </>
-      ) : app.status === "suspended" ? (
-        <p className="max-w-prose text-sm text-text-muted">{HOSTED_APP_COPY.suspended}</p>
-      ) : app.status === "claimed" ? (
-        <div className="flex min-w-0 flex-col gap-2">
-          <p className="text-sm text-text">{HOSTED_APP_COPY.claimed}</p>
-          {app.url === null ? null : <LiveLink url={app.url} />}
-          <p className="field-hint max-w-prose">{HOSTED_APP_COPY.claimedNext}</p>
-        </div>
-      ) : (
-        <>
-          {app.url === null ? null : <LiveLink url={app.url} />}
-          <p className="text-sm text-text-muted">
-            {deploying
-              ? HOST_PANEL_COPY.deploying(latest?.versionNumber ?? null)
-              : app.status === "live"
-                ? HOST_PANEL_COPY.liveVersion(app.versionNumber)
-                : (app.lastError ?? "The last deploy failed.")}
-          </p>
-          {app.status === "live" ? (
-            <p className="field-hint max-w-prose">{HOSTED_APP_COPY.lifetime}</p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={deploying}
-              onClick={host}
-            >
-              {deploying
-                ? HOST_PANEL_COPY.hosting
-                : HOST_PANEL_COPY.redeploy(latest?.versionNumber ?? app.versionNumber ?? 0)}
-            </button>
+    <div className="flex min-w-0 flex-col gap-4">
+      <HostCard status={app === null ? null : app.status}>
+        {!state.eligible ? (
+          <p className="text-sm text-text-muted text-pretty">{state.ineligibleReason}</p>
+        ) : app === null ? (
+          <>
+            <p className="text-sm text-text-muted text-pretty">{HOST_PANEL_COPY.intro}</p>
+            <div className="flex min-w-0 flex-col gap-2">
+              <button
+                type="button"
+                className="btn btn-primary self-start"
+                disabled={deploying}
+                onClick={host}
+              >
+                {deploying ? HOST_PANEL_COPY.hosting : HOST_PANEL_COPY.host}
+              </button>
+              <p className="field-hint text-pretty">{HOSTED_APP_COPY.lifetime}</p>
+            </div>
+          </>
+        ) : app.status === "suspended" ? (
+          <p className="text-sm text-text-muted text-pretty">{HOSTED_APP_COPY.suspended}</p>
+        ) : app.status === "claimed" ? (
+          <div className="flex min-w-0 flex-col gap-2">
+            <p className="text-sm text-text">{HOSTED_APP_COPY.claimed}</p>
+            {app.url === null ? null : <LiveLink url={app.url} />}
+            <p className="field-hint text-pretty">{HOSTED_APP_COPY.claimedNext}</p>
           </div>
-        </>
-      )}
-      <Problem message={error} />
-      {!state.available && state.eligible ? (
-        <p className="field-hint max-w-prose">{HOSTED_APP_COPY.notSetUpStatus}</p>
-      ) : null}
-      {app === null || app.status === "claimed" ? null : (
-        <>
+        ) : (
+          <div className="flex min-w-0 flex-col gap-3">
+            <p className="text-sm text-text-muted" aria-live="polite">
+              {deploying
+                ? HOST_PANEL_COPY.deploying(latest?.versionNumber ?? null)
+                : app.status === "live"
+                  ? HOST_PANEL_COPY.liveVersion(app.versionNumber)
+                  : (app.lastError ?? "The last deploy failed.")}
+            </p>
+            {app.url === null ? null : <LiveLink url={app.url} />}
+            {app.status === "live" ? (
+              <p className="field-hint text-pretty">{HOSTED_APP_COPY.lifetime}</p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={deploying}
+                onClick={host}
+              >
+                {deploying
+                  ? HOST_PANEL_COPY.hosting
+                  : HOST_PANEL_COPY.redeploy(latest?.versionNumber ?? app.versionNumber ?? 0)}
+              </button>
+            </div>
+          </div>
+        )}
+        <Problem message={error} />
+        {!state.available && state.eligible ? (
+          <p className="field-hint text-pretty">{HOSTED_APP_COPY.notSetUpStatus}</p>
+        ) : null}
+        {app !== null && app.status !== "suspended" ? (
+          <div className="flex min-w-0 flex-col gap-3 border-t border-border pt-4">
+            {manageable ? (
+              <ClaimSection
+                tier={tier}
+                projectId={projectId}
+                onClaimed={() => {
+                  load();
+                }}
+              />
+            ) : null}
+            <UnhostButton
+              busy={busy}
+              onConfirm={() => {
+                setBusy(true);
+                setError(null);
+                void hostedClient.unhost(tier, projectId).then((result) => {
+                  setBusy(false);
+                  if (result.ok) setState(result.data);
+                  else setError(result.message);
+                });
+              }}
+            />
+          </div>
+        ) : null}
+      </HostCard>
+      {app === null ||
+      app.status === "claimed" ||
+      (state.deploys.length === 0 && !showLog) ? null : (
+        <Section
+          title={HOST_PANEL_COPY.history}
+          aside={<span className="badge tabular">{state.deploys.length}</span>}
+        >
           <DeployRows deploys={state.deploys} />
-          {state.logs.length > 0 || app.status === "failed" ? (
-            <details className="min-w-0" open={app.status === "failed"}>
-              <summary className="cursor-pointer rounded-md text-xs font-medium text-text-muted transition-colors hover:text-text">
+          {showLog ? (
+            <details className="group min-w-0" open={app.status === "failed"}>
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md text-xs font-medium text-text-muted transition-colors hover:text-text [&::-webkit-details-marker]:hidden">
+                <ChevronRight
+                  className="size-3.5 shrink-0 transition-transform group-open:rotate-90"
+                  aria-hidden="true"
+                />
                 {HOST_PANEL_COPY.buildLog}
               </summary>
               <div className="mt-2">
@@ -371,40 +435,17 @@ export function HostPanel({ tier, projectId }: { tier: HostingTier; projectId: s
               </div>
             </details>
           ) : null}
-        </>
+        </Section>
       )}
-      {app !== null && (app.status === "live" || app.status === "failed") && app.url !== null ? (
-        <>
-          <ClaimSection
-            tier={tier}
-            projectId={projectId}
-            onClaimed={() => {
-              load();
-            }}
-          />
-          <DomainsSection
-            tier={tier}
-            projectId={projectId}
-            linked
-            ops={hostedDomainOps(tier, projectId)}
-          />
-        </>
-      ) : null}
-      {app !== null && app.status !== "suspended" ? (
-        <UnhostButton
-          busy={busy}
-          onConfirm={() => {
-            setBusy(true);
-            setError(null);
-            void hostedClient.unhost(tier, projectId).then((result) => {
-              setBusy(false);
-              if (result.ok) setState(result.data);
-              else setError(result.message);
-            });
-          }}
+      {manageable ? (
+        <DomainsSection
+          tier={tier}
+          projectId={projectId}
+          linked
+          ops={hostedDomainOps(tier, projectId)}
         />
       ) : null}
-    </Section>
+    </div>
   );
 }
 
@@ -440,11 +481,11 @@ export function HostedAppNotes({
   const notes = state === null ? [] : hostedAppNotes(state).slice(0, 5).reverse();
   if (notes.length === 0) return null;
   return (
-    <ul aria-label="Hosted app redeploys" className="flex flex-col gap-1">
+    <ul aria-label="Hosted app redeploys" className="flex min-w-0 flex-col gap-1.5">
       {notes.map((note) => (
         <li
           key={note.id}
-          className="min-w-0 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-text-muted"
+          className="card-muted min-w-0 px-3 py-2 text-xs break-words text-text-muted"
         >
           {note.text}{" "}
           {note.url === null ? null : (

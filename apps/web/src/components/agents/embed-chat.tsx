@@ -24,10 +24,10 @@ export function EmbedChat({
 }) {
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-2 border-b border-border px-3 py-2">
-        <span aria-hidden="true" className="size-2 rounded-full bg-success" />
+      <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
+        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="truncate text-sm font-medium text-text">{name}</h1>
+          <h1 className="title-card truncate">{name}</h1>
           <p className="truncate text-2xs text-text-subtle">Answers from {hostOf(host)} · cited</p>
         </div>
         {widget ? (
@@ -37,7 +37,7 @@ export function EmbedChat({
             onClick={() => {
               window.parent.postMessage({ type: EMBED_CLOSE_MESSAGE }, "*");
             }}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+            className="btn btn-ghost btn-icon btn-sm"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -50,7 +50,7 @@ export function EmbedChat({
         maxQuestion={maxQuestion}
         compact
       />
-      <p className="border-t border-border px-3 py-1.5 text-center text-2xs text-text-subtle">
+      <p className="border-t border-border px-4 py-2 text-center text-2xs text-text-subtle">
         Powered by Delegate · may be wrong; check the sources
       </p>
     </div>

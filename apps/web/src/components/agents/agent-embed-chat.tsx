@@ -155,10 +155,10 @@ export function AgentEmbedChat({
 
   return (
     <div className="flex h-full flex-col bg-surface text-text" style={accentStyle}>
-      <header className="flex items-center gap-2 border-b border-border px-3 py-2">
+      <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
         <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="truncate text-sm font-medium text-text">{name}</h1>
+          <h1 className="title-card truncate">{name}</h1>
           {description === "" ? null : (
             <p className="truncate text-2xs text-text-subtle">{description}</p>
           )}
@@ -170,45 +170,54 @@ export function AgentEmbedChat({
             onClick={() => {
               window.parent.postMessage({ type: EMBED_CLOSE_MESSAGE }, "*");
             }}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+            className="btn btn-ghost btn-icon btn-sm"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
         ) : null}
       </header>
-      <div className="flex-1 overflow-y-auto px-3 py-3" aria-live="polite">
+      <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
         {turns.length === 0 ? (
           <p className="text-sm text-text-muted">Ask {name} a question.</p>
         ) : (
-          <ol className="flex flex-col gap-4">
+          <ol className="flex flex-col gap-5">
             {turns.map((turn, index) => (
-              <li key={String(index)} className="flex min-w-0 flex-col gap-2">
-                <p className="max-w-[85%] self-end rounded-lg bg-accent px-3 py-2 text-sm break-words whitespace-pre-wrap text-accent-fg">
+              <li key={String(index)} className="flex min-w-0 flex-col gap-2.5">
+                <p className="max-w-[85%] self-end rounded-xl bg-accent px-3.5 py-2 text-sm break-words whitespace-pre-wrap text-accent-fg">
                   {turn.message}
                 </p>
                 {turn.reply === null ? null : (
-                  <div className="flex max-w-[92%] min-w-0 flex-col gap-2 self-start rounded-lg bg-surface-2 px-3 py-2">
-                    <p className="text-sm break-words whitespace-pre-wrap text-text">
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <p className="text-sm leading-6 break-words whitespace-pre-wrap text-text">
                       {turn.reply.text}
                     </p>
                     {turn.reply.citations.length === 0 ? null : (
-                      <ol className="flex flex-col gap-0.5 border-t border-border pt-2">
+                      <ol className="flex min-w-0 flex-wrap gap-1.5">
                         {turn.reply.citations.map((citation, cited) => (
                           <li
                             key={`${citation.title}-${String(cited)}`}
-                            className="text-2xs break-all text-text-subtle"
+                            className="min-w-0 max-w-full"
                           >
-                            {`[${String(cited + 1)}] `}
                             {citation.url === "" ? (
-                              citation.title
+                              <span className="chip">
+                                <span className="text-text-subtle tabular">
+                                  {String(cited + 1)}
+                                </span>
+                                <span className="min-w-0 truncate">{citation.title}</span>
+                              </span>
                             ) : (
                               <a
                                 href={citation.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="underline underline-offset-2 transition-colors hover:text-text"
+                                className="chip"
                               >
-                                {citation.title || citation.url}
+                                <span className="text-text-subtle tabular">
+                                  {String(cited + 1)}
+                                </span>
+                                <span className="min-w-0 truncate">
+                                  {citation.title || citation.url}
+                                </span>
                               </a>
                             )}
                           </li>
@@ -241,7 +250,7 @@ export function AgentEmbedChat({
         <div ref={end} />
       </div>
       <form
-        className="m-3 mt-0 flex items-end gap-2 rounded-xl border border-border bg-surface p-1.5 transition-colors focus-within:border-accent"
+        className="panel m-3 mt-0 flex items-end gap-2 p-1.5 transition-colors focus-within:border-accent"
         onSubmit={(event) => {
           event.preventDefault();
           void send();
@@ -271,12 +280,12 @@ export function AgentEmbedChat({
           type="submit"
           aria-label="Send"
           disabled={busy || message.trim() === ""}
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-fg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="btn btn-accent btn-icon btn-sm"
         >
           <ArrowUp className="size-4" aria-hidden="true" />
         </button>
       </form>
-      <p className="border-t border-border px-3 py-1.5 text-center text-2xs text-text-subtle">
+      <p className="border-t border-border px-4 py-2 text-center text-2xs text-text-subtle">
         Powered by Delegate · answers may be wrong; check the sources
       </p>
     </div>

@@ -40,15 +40,22 @@ function NodeCard({ node, index }: { node: GraphNode; index: number }) {
       data-node={node.nodeId}
       data-status={node.status}
       className={cn(
-        "card relative flex min-w-0 flex-col gap-2 p-3",
-        node.status === "queued" && "border-dashed",
+        "card relative flex min-w-0 flex-col gap-2.5 p-4",
+        node.status === "queued" && "border-dashed bg-surface-2/50 shadow-none",
         (node.status === "awaiting_plan_approval" || node.status === "awaiting_approval") &&
           "border-warning/50",
         node.status === "failed" && "border-danger/40",
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-text-subtle tabular">
+        <span
+          className={cn(
+            "flex size-6 shrink-0 items-center justify-center rounded-full text-2xs font-medium tabular",
+            node.runId === null
+              ? "border border-border-strong text-text-subtle"
+              : "bg-ink text-ink-fg",
+          )}
+        >
           {String(index + 1).padStart(2, "0")}
         </span>
         <Chip tone={status.tone}>
@@ -56,7 +63,7 @@ function NodeCard({ node, index }: { node: GraphNode; index: number }) {
           {status.label}
         </Chip>
       </div>
-      <p className="text-sm font-medium text-text">{node.label}</p>
+      <p className="title-card">{node.label}</p>
       {node.handoff === null ? null : (
         <p className="text-xs text-text-muted">
           <span className="text-text-subtle">From </span>
@@ -104,15 +111,15 @@ export function MissionGraph({
 }) {
   return (
     <section aria-labelledby="mission-graph" className="flex flex-col gap-3">
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <h2 id="mission-graph" className="text-sm font-medium text-text">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
+        <h2 id="mission-graph" className="title-section">
           Mission graph
         </h2>
         <Eyebrow className="tabular">
           {nodes.filter((node) => node.runId !== null).length} of {nodes.length} launched
         </Eyebrow>
       </div>
-      <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <ol className="auto-grid gap-3 [--auto-grid-min:14rem]">
         {nodes.map((node, index) => (
           <NodeCard key={node.nodeId} node={node} index={index} />
         ))}
@@ -134,10 +141,13 @@ const REPORT_TONE: Record<AutopilotReport["status"], "success" | "warning" | "da
 
 export function AutopilotReportPanel({ report }: { report: AutopilotReport }) {
   return (
-    <section aria-labelledby="autopilot-report" className="card flex flex-col gap-6 p-4 sm:p-6">
+    <section
+      aria-labelledby="autopilot-report"
+      className="@container panel flex flex-col gap-6 p-4 @xl:p-6"
+    >
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="autopilot-report" className="font-serif text-xl tracking-heading">
+          <h2 id="autopilot-report" className="title-section">
             Autopilot report
           </h2>
           <Chip tone={REPORT_TONE[report.status]}>{report.status}</Chip>
@@ -145,7 +155,7 @@ export function AutopilotReportPanel({ report }: { report: AutopilotReport }) {
             <Chip>GitHub not connected: read-only and patches</Chip>
           ) : null}
         </div>
-        <p className="max-w-prose text-base text-pretty text-text">{report.headline}</p>
+        <p className="lead max-w-prose text-text">{report.headline}</p>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -154,7 +164,7 @@ export function AutopilotReportPanel({ report }: { report: AutopilotReport }) {
           {report.steps.map((step) => (
             <li key={step.nodeId} className="flex flex-col gap-1 px-3 py-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium text-text">{step.label}</span>
+                <span className="title-card">{step.label}</span>
                 <Chip
                   tone={
                     step.status === "completed"
@@ -202,23 +212,23 @@ export function AutopilotReportPanel({ report }: { report: AutopilotReport }) {
         </div>
       )}
 
-      <dl className="grid grid-cols-1 gap-3 border-t border-border pt-4 text-xs sm:grid-cols-3">
-        <div>
-          <dt className="text-text-subtle">Child runs</dt>
-          <dd className="text-sm text-text tabular">
+      <dl className="grid grid-cols-1 gap-3 text-xs @xl:grid-cols-3">
+        <div className="card-muted flex flex-col gap-1 px-4 py-3">
+          <dt className="eyebrow">Child runs</dt>
+          <dd className="text-lg font-semibold tracking-heading text-text tabular">
             {report.usage.children} / {report.limits.maxChildren}
           </dd>
         </div>
-        <div>
-          <dt className="text-text-subtle">Tokens</dt>
-          <dd className="text-sm text-text tabular">
+        <div className="card-muted flex flex-col gap-1 px-4 py-3">
+          <dt className="eyebrow">Tokens</dt>
+          <dd className="text-lg font-semibold tracking-heading text-text tabular">
             {report.usage.tokens.toLocaleString("en-US")} /{" "}
             {report.limits.maxTokens.toLocaleString("en-US")}
           </dd>
         </div>
-        <div>
-          <dt className="text-text-subtle">Wall time</dt>
-          <dd className="text-sm text-text tabular">
+        <div className="card-muted flex flex-col gap-1 px-4 py-3">
+          <dt className="eyebrow">Wall time</dt>
+          <dd className="text-lg font-semibold tracking-heading text-text tabular">
             {formatMinutes(report.usage.wallMs)} / {formatMinutes(report.limits.maxWallMs)}
           </dd>
         </div>

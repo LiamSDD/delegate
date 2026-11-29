@@ -37,7 +37,17 @@ export function AgentWorkflowsTab({ agentId, agentName }: { agentId: string; age
         <span className="sr-only">Loading workflows…</span>
         <span aria-hidden="true" className="skeleton h-6 w-32" />
         <span aria-hidden="true" className="skeleton h-4 w-full max-w-xl" />
-        <span aria-hidden="true" className="skeleton h-28 w-full" />
+        <div aria-hidden="true" className="auto-grid [--auto-grid-min:16rem]">
+          {[0, 1].map((card) => (
+            <div key={card} className="card flex flex-col gap-3 p-4">
+              <span className="skeleton h-4 w-40 max-w-full" />
+              <span className="flex gap-1.5">
+                <span className="skeleton h-5 w-20" />
+                <span className="skeleton h-5 w-14" />
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
     );
   return <WorkflowsView agentId={agentId} agentName={agentName} workflows={workflows} />;

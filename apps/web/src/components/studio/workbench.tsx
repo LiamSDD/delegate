@@ -25,6 +25,7 @@ import {
   threadEntries,
   versionAllowance,
 } from "@/lib/studio/workbench-model";
+import { PageShell } from "@/components/ui/page";
 import { STUDIO_SETTINGS } from "@/flags";
 import { cn } from "@/lib/utils";
 
@@ -79,6 +80,7 @@ type RightTab =
   | "trace"
   | "settings";
 type Area = "thread" | "preview" | "panel";
+type Side = Exclude<Area, "preview">;
 type Loaded =
   { kind: "loading" } | { kind: "error"; notice: Notice } | { kind: "ready"; view: ProjectView };
 type Cached = VersionView | "loading" | Notice;
@@ -88,6 +90,11 @@ const POLL_MS = 4_000;
 const AREAS: readonly TabItem<Area>[] = [
   { id: "thread", label: "Thread" },
   { id: "preview", label: "Preview" },
+  { id: "panel", label: "Inspect" },
+];
+
+const SIDES: readonly { id: Side; label: string }[] = [
+  { id: "thread", label: "Thread" },
   { id: "panel", label: "Inspect" },
 ];
 
@@ -120,6 +127,7 @@ export function Workbench({
   const [scope, setScope] = useState<BlockScope | null>(null);
   const [rightTab, setRightTab] = useState<RightTab>("checks");
   const [area, setArea] = useState<Area>("preview");
+  const [side, setSide] = useState<Side>("thread");
   const [comparing, setComparing] = useState<{ from: string; to: string } | null>(null);
   const [request, setRequest] = useState("");
   const [sending, setSending] = useState(false);
@@ -136,6 +144,10 @@ export function Workbench({
   const files = useAttachments(client);
   const extras = useWorkbenchExtras(projectId);
   const [approving, setApproving] = useState(false);
+  const show = useCallback((next: Area) => {
+    setArea(next);
+    if (next !== "preview") setSide(next);
+  }, []);
 
   const view = loaded.kind === "ready" ? loaded.view : null;
   const head = view?.head ?? null;
@@ -259,7 +271,7 @@ export function Workbench({
     setHighlight(null);
     const url = versionId === head?.id ? studioPath(projectId) : studioPath(projectId, versionId);
     window.history.replaceState(window.history.state, "", url);
-    setArea("preview");
+    show("preview");
   };
 
   const startChange = async (
@@ -335,7 +347,7 @@ export function Workbench({
       return;
     }
     setEditing(on);
-    if (on) setArea("thread");
+    if (on) show("thread");
   };
 
   const restore = (versionId: string) => {
@@ -369,7 +381,7 @@ export function Workbench({
         blockId: message.blockId,
         pageTitle: page?.title ?? message.pageId,
       });
-      setArea("thread");
+      show("thread");
       requestAnimationFrame(() => composerRef.current?.focus());
     }
   };
@@ -380,7 +392,7 @@ export function Workbench({
       (candidate) => candidate.pageId === target.pageId,
     );
     if (page !== undefined) setPath(page.path);
-    setArea("preview");
+    show("preview");
   };
 
   const onCommitted = useCallback(() => {
@@ -399,9 +411,9 @@ export function Workbench({
   if (loaded.kind === "loading") return <WorkbenchSkeleton />;
   if (loaded.kind === "error" || view === null)
     return (
-      <div className="page py-8 sm:py-10">
+      <PageShell width="narrow">
         <StudioNotice
-          className="mx-auto w-full max-w-2xl"
+          className="w-full"
           role="alert"
           tone={loaded.kind === "error" ? loaded.notice.tone : "danger"}
           title={loaded.kind === "error" ? loaded.notice.title : "Not found"}
@@ -427,7 +439,7 @@ export function Workbench({
         >
           {loaded.kind === "error" ? loaded.notice.body : WORKBENCH_COPY.notFound}
         </StudioNotice>
-      </div>
+      </PageShell>
     );
 
   const gate = changeGate(view, now);
@@ -530,37 +542,62 @@ export function Workbench({
       </StudioNotice>
     );
 
+  const versionCount = view.versions.length;
+
   return (
-    <div className="flex flex-col lg:h-[calc(100dvh-3.5rem-1px)]">
-      <header className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border px-3 py-2 sm:gap-x-3 sm:px-4">
-        <Link
-          href="/studio"
-          className="btn btn-ghost btn-sm w-8 shrink-0 px-0"
-          aria-label="All Studio projects"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-        </Link>
-        <div className="flex min-w-0 flex-1 basis-48 flex-col">
-          <h1 className="truncate font-serif text-lg tracking-heading">{view.project.name}</h1>
-          <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-text-subtle">
-            <span className="truncate">{archetypeLabel(view.project.archetype)}</span>
-            <span aria-hidden="true">·</span>
-            <span className="shrink-0 tabular">
-              {head === null ? "no version yet" : `v${String(head.number)}`}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="truncate tabular">
-              {allowance.left} of {allowance.limit} versions left
-            </span>
-          </p>
+    <div className={WORKBENCH_FRAME}>
+      <header className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 sm:px-4 lg:min-h-14">
+        <div className="flex min-w-0 flex-1 basis-56 items-center gap-2">
+          <Link
+            href="/studio"
+            className="btn btn-ghost btn-sm btn-icon"
+            aria-label="All Studio projects"
+          >
+            <ArrowLeft aria-hidden="true" />
+          </Link>
+          <span aria-hidden="true" className="hidden h-5 w-px shrink-0 bg-border sm:block" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h1 className="truncate text-sm font-semibold tracking-heading text-text sm:text-base">
+              {view.project.name}
+            </h1>
+            <p className="flex min-w-0 items-center gap-1.5 text-xs text-text-subtle">
+              <span className="truncate">{archetypeLabel(view.project.archetype)}</span>
+              <span aria-hidden="true">·</span>
+              <span className="shrink-0 tabular">
+                {head === null ? "no version yet" : `v${String(head.number)}`}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="truncate tabular">
+                {allowance.left} of {allowance.limit} versions left
+              </span>
+            </p>
+          </div>
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
+          <div className="hidden lg:block xl:hidden">
+            <div role="group" aria-label="Side panel" className="segmented">
+              {SIDES.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={side === option.id}
+                  data-state={side === option.id ? "active" : undefined}
+                  onClick={() => {
+                    show(option.id);
+                  }}
+                  className="tab h-7 px-2.5 text-xs"
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
           {expiry === null ? null : (
             <button
               type="button"
               onClick={() => {
                 setRightTab("ship");
-                setArea("panel");
+                show("panel");
               }}
               className="btn btn-ghost btn-sm px-2"
               title="Projects expire; download to keep yours"
@@ -568,7 +605,7 @@ export function Workbench({
               <span className={cn("badge", expiry.urgent ? "badge-warning" : "")}>
                 {expiry.text}
               </span>
-              <span className="hidden sm:inline">Download to keep it</span>
+              <span className="hidden sm:inline lg:hidden xl:inline">Download to keep it</span>
             </button>
           )}
           <button
@@ -585,20 +622,22 @@ export function Workbench({
         </div>
       </header>
 
-      <div className="border-b border-border px-3 py-1.5 lg:hidden">
+      <div className="shrink-0 border-b border-border px-3 py-2 lg:hidden">
         <StudioTabs
           group="studio-area"
           label="Workbench area"
           items={AREAS}
           active={area}
-          onChange={setArea}
+          onChange={show}
+          className="w-full *:flex-1 *:justify-center"
         />
       </div>
 
       {actionNotice === null ? null : (
-        <div className="px-3 pt-3 sm:px-4">
+        <div className="shrink-0 border-b border-border px-3 py-2 sm:px-4">
           <StudioNotice
             role="alert"
+            compact
             tone={actionNotice.tone}
             title={actionNotice.title}
             action={
@@ -621,114 +660,129 @@ export function Workbench({
         </div>
       )}
 
-      <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(17rem,20rem)_minmax(0,1fr)_minmax(20rem,24rem)] lg:gap-2 lg:p-2 lg:pl-0">
+      <div className={WORKBENCH_GRID}>
         <section
           aria-label={editing ? "Direct edits" : "Thread"}
           className={cn(
-            "min-h-[60dvh] min-w-0 lg:min-h-0",
-            area === "thread" ? "block" : "hidden lg:block",
+            "min-h-0 min-w-0 flex-col bg-bg lg:col-start-1 lg:row-start-1 lg:border-r lg:border-border",
+            area === "thread" ? "flex" : "hidden",
+            side === "thread" ? "lg:flex" : "lg:hidden",
+            "xl:flex",
           )}
         >
-          {editing && headView !== null ? (
-            <div className="h-full overflow-y-auto">
-              <div className="sticky top-0 z-10 bg-bg lg:hidden">{draftBar}</div>
-              <EditPanel
-                draft={draft}
-                dispatch={dispatch}
-                catalogue={catalogue}
-                pageId={headView.preview.pages.find((page) => page.path === path)?.pageId ?? null}
-                disabled={!gate.allowed || saving}
-              />
-            </div>
-          ) : (
-            <ThreadPanel
-              entries={entries}
-              selectedId={selectedId}
-              now={now}
-              onSelect={selectVersion}
-              onCompare={(versionId) => {
-                const version = view.versions.find((candidate) => candidate.id === versionId);
-                const from = version?.parentVersionId ?? null;
-                if (from === null) return;
-                ensure(from);
-                ensure(versionId);
-                setComparing({ from, to: versionId });
-                setArea("preview");
-              }}
-              onRestore={restore}
-              restoring={restoring}
-              canRestore={gate.allowed}
-              filesUsed={filesUsed}
-              bookmarks={extras.bookmarks.bookmarks}
-              {...(STUDIO_SETTINGS.bookmarks ? { onBookmark: extras.bookmarks.onBookmark } : {})}
-              live={
-                <>
-                  {live}
-                  {failure}
-                  {features.hosting === true ? (
-                    <AutoDeployNotes
-                      tier="kit"
-                      projectId={projectId}
-                      refreshKey={head?.id ?? null}
-                    />
-                  ) : null}
-                  {features.hostedApps === true ? (
-                    <HostedAppNotes
-                      tier="kit"
-                      projectId={projectId}
-                      refreshKey={head?.id ?? null}
-                    />
-                  ) : null}
-                  <ChatTurns entries={extras.chat.entries} />
-                  <PlanCard
-                    state={extras.plan.state}
-                    onEdit={extras.plan.edit}
-                    onDiscard={extras.plan.discard}
-                    onRetry={extras.plan.draft}
-                    approving={approving}
-                    approveDisabled={gate.allowed ? null : gate.reason}
-                    approveLabel="Approve and build"
-                    onApprove={(plan, text) => {
-                      setApproving(true);
-                      void startChange({ request: text, plan }).then((ok) => {
-                        setApproving(false);
-                        if (!ok) return;
-                        extras.plan.discard();
-                        extras.setMode("build");
-                      });
-                    }}
-                  />
-                </>
-              }
-            >
-              <ChangeComposer
-                value={request}
-                onChange={setRequest}
-                onSubmit={sendRequest}
-                scope={scope}
-                onClearScope={() => {
-                  setScope(null);
+          <div className={cn(PANE_HEAD, "hidden justify-between gap-3 px-4 lg:flex")}>
+            <span className="truncate title-card">{editing ? "Direct edits" : "Thread"}</span>
+            <span className="shrink-0 text-xs text-text-subtle tabular">
+              {editing
+                ? head === null
+                  ? null
+                  : `from v${String(head.number)}`
+                : `${String(versionCount)} ${versionCount === 1 ? "version" : "versions"}`}
+            </span>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col">
+            {editing && headView !== null ? (
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="sticky top-0 z-10 bg-bg lg:hidden">{draftBar}</div>
+                <EditPanel
+                  draft={draft}
+                  dispatch={dispatch}
+                  catalogue={catalogue}
+                  pageId={headView.preview.pages.find((page) => page.path === path)?.pageId ?? null}
+                  disabled={!gate.allowed || saving}
+                />
+              </div>
+            ) : (
+              <ThreadPanel
+                entries={entries}
+                selectedId={selectedId}
+                now={now}
+                onSelect={selectVersion}
+                onCompare={(versionId) => {
+                  const version = view.versions.find((candidate) => candidate.id === versionId);
+                  const from = version?.parentVersionId ?? null;
+                  if (from === null) return;
+                  ensure(from);
+                  ensure(versionId);
+                  setComparing({ from, to: versionId });
+                  show("preview");
                 }}
-                gate={gate}
-                allowance={allowance}
-                sending={sending}
-                onBranch={branch}
-                branching={branching}
-                inputRef={composerRef}
-                attachments={files}
-                mode={extras.mode}
-                {...(STUDIO_SETTINGS.modes ? { onMode: extras.setMode } : {})}
-                skills={extras.skills}
-              />
-            </ThreadPanel>
-          )}
+                onRestore={restore}
+                restoring={restoring}
+                canRestore={gate.allowed}
+                filesUsed={filesUsed}
+                bookmarks={extras.bookmarks.bookmarks}
+                {...(STUDIO_SETTINGS.bookmarks ? { onBookmark: extras.bookmarks.onBookmark } : {})}
+                live={
+                  <>
+                    {live}
+                    {failure}
+                    {features.hosting === true ? (
+                      <AutoDeployNotes
+                        tier="kit"
+                        projectId={projectId}
+                        refreshKey={head?.id ?? null}
+                      />
+                    ) : null}
+                    {features.hostedApps === true ? (
+                      <HostedAppNotes
+                        tier="kit"
+                        projectId={projectId}
+                        refreshKey={head?.id ?? null}
+                      />
+                    ) : null}
+                    <ChatTurns entries={extras.chat.entries} />
+                    <PlanCard
+                      state={extras.plan.state}
+                      onEdit={extras.plan.edit}
+                      onDiscard={extras.plan.discard}
+                      onRetry={extras.plan.draft}
+                      approving={approving}
+                      approveDisabled={gate.allowed ? null : gate.reason}
+                      approveLabel="Approve and build"
+                      onApprove={(plan, text) => {
+                        setApproving(true);
+                        void startChange({ request: text, plan }).then((ok) => {
+                          setApproving(false);
+                          if (!ok) return;
+                          extras.plan.discard();
+                          extras.setMode("build");
+                        });
+                      }}
+                    />
+                  </>
+                }
+              >
+                <ChangeComposer
+                  value={request}
+                  onChange={setRequest}
+                  onSubmit={sendRequest}
+                  scope={scope}
+                  onClearScope={() => {
+                    setScope(null);
+                  }}
+                  gate={gate}
+                  allowance={allowance}
+                  sending={sending}
+                  onBranch={branch}
+                  branching={branching}
+                  inputRef={composerRef}
+                  attachments={files}
+                  mode={extras.mode}
+                  {...(STUDIO_SETTINGS.modes ? { onMode: extras.setMode } : {})}
+                  skills={extras.skills}
+                />
+              </ThreadPanel>
+            )}
+          </div>
         </section>
 
         <section
           aria-label="Preview"
           className={cn(
-            "m-2 min-h-[70dvh] min-w-0 overflow-hidden rounded-lg border border-border bg-surface lg:m-0 lg:min-h-0",
-            area === "preview" ? "block" : "hidden lg:block",
+            "min-h-0 min-w-0 flex-col bg-bg lg:col-start-2 lg:row-start-1",
+            area === "preview" ? "flex" : "hidden",
+            "lg:flex",
           )}
         >
           {comparing === null ? (
@@ -782,12 +836,13 @@ export function Workbench({
         <section
           aria-label="Inspect"
           className={cn(
-            "min-h-[60dvh] min-w-0 bg-surface lg:min-h-0 lg:overflow-hidden lg:rounded-lg lg:border lg:border-border",
-            area === "panel" ? "flex" : "hidden lg:flex",
-            "flex-col",
+            "min-h-0 min-w-0 flex-col bg-bg lg:col-start-1 lg:row-start-1 lg:border-r lg:border-border xl:col-start-3 xl:border-r-0 xl:border-l",
+            area === "panel" ? "flex" : "hidden",
+            side === "panel" ? "lg:flex" : "lg:hidden",
+            "xl:flex",
           )}
         >
-          <div className="border-b border-border px-2 py-1.5">
+          <div className={cn(PANE_HEAD, "px-3 max-lg:h-auto max-lg:py-2")}>
             <StudioTabs
               group="studio-inspect"
               label="Inspect this version"
@@ -881,6 +936,14 @@ export function Workbench({
   );
 }
 
+const WORKBENCH_FRAME =
+  "flex h-[calc(100dvh-var(--shell-top))] min-h-[34rem] min-w-0 flex-col lg:h-[calc(100dvh-2*var(--shell-gap)-2px)] lg:min-h-0";
+
+const WORKBENCH_GRID =
+  "grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-1 lg:grid-cols-[clamp(20rem,38%,26rem)_minmax(0,1fr)] xl:grid-cols-[clamp(18rem,24%,24rem)_minmax(0,1fr)_clamp(20rem,28%,30rem)]";
+
+const PANE_HEAD = "flex h-[calc(3rem+1px)] shrink-0 items-center border-b border-border";
+
 function emptyPlaceholder(): ProjectSpec {
   return {
     schemaVersion: 1,
@@ -902,39 +965,52 @@ function emptyPlaceholder(): ProjectSpec {
 
 function WorkbenchSkeleton() {
   return (
-    <div
-      aria-busy="true"
-      aria-label="Loading the project"
-      className="flex flex-col lg:h-[calc(100dvh-3.5rem-1px)]"
-    >
-      <div className="flex items-center gap-3 border-b border-border px-3 py-2 sm:px-4">
-        <span className="skeleton size-8 shrink-0" />
+    <div aria-busy="true" aria-label="Loading the project" className={WORKBENCH_FRAME}>
+      <div className="flex min-w-0 shrink-0 items-center gap-3 border-b border-border px-3 py-2 sm:px-4 lg:min-h-14">
+        <span className="skeleton size-8 shrink-0 rounded-md" />
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="skeleton h-5 w-48 max-w-full" />
-          <span className="skeleton h-3 w-32 max-w-full" />
+          <span className="skeleton h-4 w-44 max-w-full" />
+          <span className="skeleton h-3 w-60 max-w-full" />
         </span>
-        <span className="skeleton h-8 w-20 shrink-0" />
+        <span className="skeleton hidden h-8 w-20 shrink-0 rounded-md sm:block" />
+        <span className="skeleton h-8 w-28 shrink-0 rounded-md" />
       </div>
-      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(17rem,20rem)_minmax(0,1fr)_minmax(20rem,24rem)] lg:gap-2 lg:p-2 lg:pl-0">
-        <div className="hidden flex-col gap-3 p-3 lg:flex">
-          {[0, 1].map((row) => (
-            <span key={row} className="skeleton h-28 rounded-lg" />
-          ))}
-        </div>
-        <div className="m-2 flex min-h-[60dvh] flex-col overflow-hidden rounded-lg border border-border bg-surface lg:m-0 lg:min-h-0">
-          <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-            <span className="skeleton h-8 w-40" />
-            <span className="skeleton ml-auto h-8 w-24" />
+      <div className="shrink-0 border-b border-border px-3 py-2 lg:hidden">
+        <span className="skeleton block h-10 w-full rounded-lg" />
+      </div>
+      <div className={WORKBENCH_GRID}>
+        <div className="hidden min-h-0 flex-col border-r border-border lg:col-start-1 lg:row-start-1 lg:flex">
+          <div className={cn(PANE_HEAD, "justify-between px-4")}>
+            <span className="skeleton h-4 w-16" />
+            <span className="skeleton h-3 w-14" />
           </div>
-          <div className="flex-1 p-3">
-            <span className="skeleton block h-full min-h-96 rounded-lg" />
-          </div>
-        </div>
-        <div className="hidden flex-col overflow-hidden rounded-lg border border-border bg-surface lg:flex">
-          <div className="flex gap-1 border-b border-border px-2 py-1.5">
-            {[0, 1, 2, 3].map((tab) => (
-              <span key={tab} className="skeleton h-7 w-14" />
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-3">
+            {[0, 1, 2].map((row) => (
+              <span key={row} className="skeleton h-28 shrink-0 rounded-lg" />
             ))}
+          </div>
+          <div className="border-t border-border p-3">
+            <span className="skeleton block h-24 rounded-lg" />
+          </div>
+        </div>
+        <div className="flex min-h-0 flex-col lg:col-start-2 lg:row-start-1">
+          <div className="flex min-w-0 items-center gap-2 border-b border-border px-3 py-2">
+            <span className="skeleton h-8 w-40 max-w-full rounded-md" />
+            <span className="skeleton h-8 w-24 shrink-0 rounded-md" />
+            <span className="skeleton ml-auto hidden h-8 w-36 shrink-0 rounded-md sm:block" />
+          </div>
+          <div className="flex min-h-0 flex-1 bg-surface-2 p-3">
+            <div className="flex min-h-96 flex-1 flex-col gap-4 overflow-hidden rounded-lg border border-border bg-surface p-6">
+              <span className="skeleton h-3 w-24" />
+              <span className="skeleton h-8 w-2/3" />
+              <span className="skeleton h-4 w-1/2" />
+              <span className="skeleton mt-2 h-48 w-full rounded-lg" />
+            </div>
+          </div>
+        </div>
+        <div className="hidden min-h-0 flex-col border-l border-border xl:col-start-3 xl:row-start-1 xl:flex">
+          <div className={cn(PANE_HEAD, "px-3")}>
+            <span className="skeleton h-9 w-full max-w-72 rounded-lg" />
           </div>
           <div className="flex flex-col gap-3 p-4">
             <span className="skeleton h-4 w-24" />

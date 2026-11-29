@@ -26,9 +26,11 @@ export function LearnedRoutingTable({ state }: { state: RoutingState }) {
   const learned = routing.entries.filter((entry) => entry.decision === "learned").length;
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-text-muted tabular">
-        {learned} of {routing.entries.length} mission and role pairs learned ·{" "}
-        {routing.source.trials} graded trials from {routing.source.resultFiles.length} result{" "}
+      <p className="text-xs text-text-subtle tabular">
+        <span className="font-medium text-text">
+          {learned} of {routing.entries.length} mission and role pairs learned
+        </span>{" "}
+        · {routing.source.trials} graded trials from {routing.source.resultFiles.length} result{" "}
         {routing.source.resultFiles.length === 1 ? "file" : "files"} · at least {routing.minTrials}{" "}
         trials per model ·{" "}
         <time dateTime={routing.generatedAt}>
@@ -43,8 +45,8 @@ export function LearnedRoutingTable({ state }: { state: RoutingState }) {
           </p>
         </Empty>
       ) : (
-        <div className="card overflow-x-auto">
-          <table className={`${rowHeaderTable} min-w-[56rem]`}>
+        <div className="table-wrap">
+          <table className={`${rowHeaderTable} min-w-[52rem]`}>
             <caption className="sr-only">Learned model order per mission and role</caption>
             <thead>
               <tr>

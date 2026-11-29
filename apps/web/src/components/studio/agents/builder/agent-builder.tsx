@@ -18,8 +18,9 @@ import {
   FieldError,
   inputClass,
   noticeClass,
+  OptionCard,
   primaryButton,
-  quietButton,
+  secondaryButton,
   Section,
   textareaClass,
   toneClass,
@@ -108,36 +109,34 @@ function TemplatePicker({
         }
       }}
     >
-      <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <fieldset className="auto-grid gap-3 [--auto-grid-min:13rem]">
         <legend className="sr-only">Template</legend>
         {templates.map((candidate) => (
           <label
             key={candidate.id}
             htmlFor={`template-${candidate.id}`}
-            className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
+            className={`relative flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border bg-surface p-4 pr-10 transition-[border-color,box-shadow] ${
               candidate.id === chosen
-                ? "border-accent/50 bg-accent-soft"
-                : "border-border bg-surface hover:border-border-strong"
+                ? "border-ink shadow-xs ring-1 ring-ink"
+                : "border-border hover:border-border-strong hover:shadow-xs"
             }`}
           >
             <input
               id={`template-${candidate.id}`}
               type="radio"
               name="template"
-              className="mt-0.5 size-4 shrink-0 accent-accent"
+              className="absolute top-4 right-4 size-4 shrink-0 accent-ink"
               checked={candidate.id === chosen}
               onChange={() => {
                 setChosen(candidate.id);
               }}
             />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-sm font-medium text-text">{candidate.title}</span>
-              <span className="text-xs text-pretty text-text-muted">{candidate.description}</span>
-            </span>
+            <span className="title-card break-words">{candidate.title}</span>
+            <span className="text-xs text-pretty text-text-muted">{candidate.description}</span>
           </label>
         ))}
       </fieldset>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="template-name" className="field-label">
             Name
@@ -197,7 +196,7 @@ function TemplatePicker({
           {error}
         </p>
       )}
-      <button type="submit" className={`${quietButton} self-start`}>
+      <button type="submit" className={`${secondaryButton} self-start`}>
         Start from this template
       </button>
     </form>
@@ -333,7 +332,7 @@ export function AgentBuilder({
   };
 
   return (
-    <div className="flex w-full max-w-3xl min-w-0 flex-col gap-8">
+    <div className="@container mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
       {agentId === null ? (
         <Section
           id="builder-template"
@@ -374,7 +373,7 @@ export function AgentBuilder({
               change(identityPrompt === "" ? { identityPrompt: undefined } : { identityPrompt });
             }}
           />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
             <TextField
               id="agent-work-domain"
               label="Work field"
@@ -448,7 +447,7 @@ export function AgentBuilder({
         title="Instructions"
         lede="What the agent is for and how it should answer. Security does not depend on these words: tools, approvals and the quarantined reader are enforced in the runtime."
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
           <TextField
             id="agent-name"
             label="Name"
@@ -515,13 +514,13 @@ export function AgentBuilder({
         title="Model"
         lede="The model that runs this agent everywhere: test chat, embeds, the API and triggers. Free models are the default; a key saved in Settings, Models stays on the server."
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-1.5">
             <span id="agent-model-label" className="field-label">
               Model
             </span>
             <div
-              className="self-start rounded-md border border-border"
+              className="flex h-9 max-w-full min-w-0 items-center self-start rounded-md border border-border bg-surface px-0.5 shadow-xs"
               aria-labelledby="agent-model-label"
             >
               <ModelPicker
@@ -565,29 +564,23 @@ export function AgentBuilder({
         lede="The agent can call only what is ticked here. Tools that change things wait for an approval, or are not offered at all when changes are set to never."
       >
         <div className="flex flex-col gap-6">
-          <fieldset className="flex flex-col gap-3">
-            <legend className="mb-3 text-sm font-medium text-text">Changes and started runs</legend>
-            {(["ask", "deny"] as const).map((mode) => (
-              <label
-                key={mode}
-                htmlFor={`side-effects-${mode}`}
-                className="flex items-start gap-2 text-sm"
-              >
-                <input
+          <fieldset className="flex min-w-0 flex-col gap-3">
+            <legend className="title-card mb-3">Changes and started runs</legend>
+            <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
+              {(["ask", "deny"] as const).map((mode) => (
+                <OptionCard
+                  key={mode}
                   id={`side-effects-${mode}`}
-                  type="radio"
                   name="side-effects"
-                  className="mt-0.5 size-4 shrink-0 accent-accent"
                   checked={spec.approvals.sideEffects === mode}
                   onChange={() => {
                     change({ approvals: { sideEffects: mode } });
                   }}
-                />
-                <span className="text-pretty text-text">
+                >
                   {mode === "ask" ? BUILDER_COPY.askMode : BUILDER_COPY.denyMode}
-                </span>
-              </label>
-            ))}
+                </OptionCard>
+              ))}
+            </div>
           </fieldset>
           <ToolPicker
             tools={spec.tools}
@@ -666,10 +659,24 @@ export function AgentBuilder({
         />
       </Section>
 
-      <div className="sticky bottom-0 z-10 flex flex-col gap-3 border-t border-border bg-bg py-3 sm:flex-row sm:items-center">
+      <div className="sticky bottom-0 z-10 flex flex-col gap-3 border-t border-border bg-bg/95 py-3 @md:flex-row @md:items-center">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 empty:hidden">
+          {check.ok ? null : (
+            <p className="min-w-0 text-xs text-pretty break-words text-text-muted">
+              {spec.name.trim() === "" && spec.instructions.trim() === ""
+                ? "Pick a template or write a name and instructions to save."
+                : `${BUILDER_COPY.invalid} ${Object.keys(errors).slice(0, 4).join(", ")}`}
+            </p>
+          )}
+          {notice === null ? null : (
+            <p className={`${noticeClass} min-w-0 ${toneClass[notice.tone]}`} role="status">
+              {notice.text}
+            </p>
+          )}
+        </div>
         <button
           type="button"
-          className={`${primaryButton} self-start sm:self-auto`}
+          className={`${primaryButton} w-full @md:ml-auto @md:w-auto`}
           disabled={!check.ok || saving}
           onClick={() => {
             void save();
@@ -677,18 +684,6 @@ export function AgentBuilder({
         >
           {saving ? "Saving…" : "Save agent"}
         </button>
-        {check.ok ? null : (
-          <p className="min-w-0 text-xs text-pretty break-words text-text-muted">
-            {spec.name.trim() === "" && spec.instructions.trim() === ""
-              ? "Pick a template or write a name and instructions to save."
-              : `${BUILDER_COPY.invalid} ${Object.keys(errors).slice(0, 4).join(", ")}`}
-          </p>
-        )}
-        {notice === null ? null : (
-          <p className={`${noticeClass} min-w-0 ${toneClass[notice.tone]}`} role="status">
-            {notice.text}
-          </p>
-        )}
       </div>
 
       {showTestChat ? (

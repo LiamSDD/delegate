@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { missionLabel } from "@/lib/m2-contract";
 import type { AppliedPolicy, PolicyFacts, RunOrigin } from "@/server/control/policies";
 
+import { innerList, monoChip, SettingsBody, settingsList } from "./section";
+
 const RULE_KIND: Record<Rule["kind"], string> = {
   require_approval: "Ask a person first",
   deny_tools: "Always deny",
@@ -115,7 +117,7 @@ function RuleBody({ rule }: { rule: Rule }): ReactNode {
 function Uses({ applied }: { applied: AppliedPolicy }) {
   const origins = [...new Set(applied.uses.map((use) => use.origin))];
   return (
-    <dl className="flex flex-col gap-2">
+    <dl className="flex min-w-0 flex-col gap-2">
       {origins.map((origin) => (
         <div key={origin} className="flex min-w-0 flex-col gap-1">
           <dt className="text-xs text-text-subtle">{ORIGIN_LABEL[origin]}</dt>
@@ -142,30 +144,30 @@ export function PolicySets({
   facts: Pick<PolicyFacts, "audience" | "tier" | "connectorHosts">;
 }) {
   return (
-    <div className="flex flex-col gap-4">
-      <p className="max-w-2xl text-sm break-words text-text-muted text-pretty">
-        Built for this workspace as it is now:{" "}
-        {facts.audience === "owner" ? "owner mode" : "the hosted site"},{" "}
-        {facts.tier === "connected" ? "GitHub or a connector linked" : "nothing linked yet"},{" "}
-        {facts.connectorHosts.length === 0
-          ? "no connector hosts"
-          : `connector hosts ${facts.connectorHosts.join(", ")}`}
-        . These sets are defined in code and cannot be edited here. On top of them the engine always
-        denies a capability the mission was never granted.
-      </p>
-      <ol className="flex flex-col gap-4">
+    <>
+      <SettingsBody>
+        <p className="max-w-2xl text-sm break-words text-text-muted text-pretty">
+          Built for this workspace as it is now:{" "}
+          {facts.audience === "owner" ? "owner mode" : "the hosted site"},{" "}
+          {facts.tier === "connected" ? "GitHub or a connector linked" : "nothing linked yet"},{" "}
+          {facts.connectorHosts.length === 0
+            ? "no connector hosts"
+            : `connector hosts ${facts.connectorHosts.join(", ")}`}
+          . These sets are defined in code and cannot be edited here. On top of them the engine
+          always denies a capability the mission was never granted.
+        </p>
+      </SettingsBody>
+      <ol className={settingsList}>
         {applied.map((entry) => (
           <li
             key={entry.policy.id}
             data-policy={entry.policy.id}
-            className="card flex min-w-0 flex-col gap-4 p-4"
+            className="flex min-w-0 flex-col gap-4 px-4 py-4 @lg:px-5 @lg:py-5"
           >
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <h3 className="text-sm font-medium text-text">{entry.policy.name}</h3>
-                <code className="font-mono text-2xs break-all text-text-subtle">
-                  {policyLabel(entry.policy.id)}
-                </code>
+                <h3 className="title-card">{entry.policy.name}</h3>
+                <code className={monoChip}>{policyLabel(entry.policy.id)}</code>
                 <span className="badge">read-only</span>
               </div>
               {entry.policy.description === undefined ? null : (
@@ -175,11 +177,11 @@ export function PolicySets({
               )}
             </div>
             <Uses applied={entry} />
-            <ol className="flex flex-col rounded-md border border-border">
+            <ol className={innerList}>
               {entry.policy.rules.map((rule, index) => (
                 <li
                   key={rule.id ?? `${rule.kind}-${String(index)}`}
-                  className="grid min-w-0 grid-cols-1 gap-2 border-b border-border px-3 py-3 last:border-b-0 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-4"
+                  className="grid min-w-0 grid-cols-1 gap-2 px-3 py-3 @xl:grid-cols-[11rem_minmax(0,1fr)] @xl:gap-4"
                 >
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <span className="text-sm font-medium text-text">{RULE_KIND[rule.kind]}</span>
@@ -196,6 +198,6 @@ export function PolicySets({
           </li>
         ))}
       </ol>
-    </div>
+    </>
   );
 }

@@ -6,7 +6,20 @@ import { z } from "zod";
 
 import { postJson, readErrorLines } from "@/components/control/http";
 
-import { callout, checkboxClass } from "./section";
+import {
+  callout,
+  checkboxClass,
+  fieldGrid,
+  fieldStack,
+  SettingsBody,
+  SettingsEmpty,
+  SettingsFooter,
+  SettingsSection,
+} from "./section";
+
+export const DRY_RUN_TITLE = "Dry run";
+export const DRY_RUN_LEDE =
+  "Describe a tool call. The server resolves it the way the runtime would and asks the real policy engine. No model is called and nothing leaves Delegate.";
 
 const decisionSchema = z.object({
   decision: z.enum(["allow", "deny", "require_approval"]),
@@ -56,7 +69,7 @@ function Result({ result }: { result: SimulationResult }) {
     <div
       role="status"
       data-simulation={result.decision.decision}
-      className="card flex min-w-0 flex-col gap-4 p-4"
+      className="@container card flex min-w-0 flex-col gap-4 p-4 animate-card-in @lg:p-5"
     >
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -70,7 +83,7 @@ function Result({ result }: { result: SimulationResult }) {
         </div>
         <p className="text-sm break-words text-text">{policyLabel(result.decision.reason)}</p>
       </div>
-      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 border-t border-border pt-4 sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-8 gap-y-3 border-t border-border pt-4 @md:grid-cols-2">
         {(
           [
             ["Tool checked", result.call.tool, true],
@@ -184,129 +197,128 @@ export function PolicySimulator({ options }: { options: SimulatorOptions }) {
     setBusy(false);
   };
 
+  const needsInput = capability === "" && tool.trim() === "";
+
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <form
-        onSubmit={(event) => {
-          void submit(event);
-        }}
-        className="card flex min-w-0 flex-col gap-4 p-4"
-      >
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="field-label">Mission</span>
-            <select
-              value={missionId}
-              onChange={(event) => {
-                setMissionId(event.target.value);
-              }}
-              className="field"
-            >
-              {options.missions.map((mission) => (
-                <option key={mission.id} value={mission.id}>
-                  {mission.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="field-label">How the run starts</span>
-            <select
-              value={origin}
-              onChange={(event) => {
-                setOrigin(event.target.value === "autopilot" ? "autopilot" : "direct");
-              }}
-              className="field"
-            >
-              <option value="direct">Started by you</option>
-              <option value="autopilot">A step of an Autopilot run</option>
-            </select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="field-label">Capability</span>
-            <select
-              value={capability}
-              onChange={(event) => {
-                const next = event.target.value;
-                setCapability(next);
-                if (next !== "") setSideEffect(options.sideEffectCapabilities.includes(next));
-              }}
-              className="field"
-            >
-              <option value="">Work it out from the tool</option>
-              {options.capabilities.map((id) => (
-                <option key={id} value={id}>
-                  {id}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="field-label">Tool (optional with a capability)</span>
-            <input
-              value={tool}
-              maxLength={140}
-              list={`${formId}-tools`}
-              placeholder="mcp__server__tool or github.open_pr"
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => {
-                setTool(event.target.value);
-              }}
-              className="field font-mono"
-            />
-            <datalist id={`${formId}-tools`}>
-              {options.knownTools.map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-            <span className="field-label">Target host (optional)</span>
-            <input
-              value={host}
-              maxLength={2048}
-              placeholder="api.example.com"
-              autoComplete="off"
-              spellCheck={false}
-              inputMode="url"
-              onChange={(event) => {
-                setHost(event.target.value);
-              }}
-              className="field font-mono"
-            />
-          </label>
-        </div>
-        <label className="flex items-start gap-3">
-          <input
-            type="checkbox"
-            checked={sideEffect}
-            onChange={(event) => {
-              setSideEffect(event.target.checked);
-            }}
-            className={`mt-0.5 ${checkboxClass}`}
-          />
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-sm text-text">The call has a side effect</span>
-            <span className="field-hint">
-              It changes something outside the run: opens a pull request, sends a message, writes
-              through a connector.
-            </span>
-          </span>
-        </label>
-        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-          <button
-            type="submit"
-            disabled={busy || (capability === "" && tool.trim() === "")}
-            className="btn btn-primary"
-          >
-            {busy ? "Checking…" : "Run the dry run"}
-          </button>
-          {capability === "" && tool.trim() === "" ? (
-            <span className="field-hint">Choose a capability or name a tool.</span>
-          ) : null}
-        </div>
-      </form>
+      <SettingsSection id="dry-run" title={DRY_RUN_TITLE} lede={DRY_RUN_LEDE}>
+        <form
+          onSubmit={(event) => {
+            void submit(event);
+          }}
+          className="contents"
+        >
+          <SettingsBody>
+            <div className={fieldGrid}>
+              <label className={fieldStack}>
+                <span className="field-label">Mission</span>
+                <select
+                  value={missionId}
+                  onChange={(event) => {
+                    setMissionId(event.target.value);
+                  }}
+                  className="field"
+                >
+                  {options.missions.map((mission) => (
+                    <option key={mission.id} value={mission.id}>
+                      {mission.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={fieldStack}>
+                <span className="field-label">How the run starts</span>
+                <select
+                  value={origin}
+                  onChange={(event) => {
+                    setOrigin(event.target.value === "autopilot" ? "autopilot" : "direct");
+                  }}
+                  className="field"
+                >
+                  <option value="direct">Started by you</option>
+                  <option value="autopilot">A step of an Autopilot run</option>
+                </select>
+              </label>
+              <label className={fieldStack}>
+                <span className="field-label">Capability</span>
+                <select
+                  value={capability}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setCapability(next);
+                    if (next !== "") setSideEffect(options.sideEffectCapabilities.includes(next));
+                  }}
+                  className="field"
+                >
+                  <option value="">Work it out from the tool</option>
+                  {options.capabilities.map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={fieldStack}>
+                <span className="field-label">Tool (optional with a capability)</span>
+                <input
+                  value={tool}
+                  maxLength={140}
+                  list={`${formId}-tools`}
+                  placeholder="mcp__server__tool or github.open_pr"
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(event) => {
+                    setTool(event.target.value);
+                  }}
+                  className="field font-mono"
+                />
+                <datalist id={`${formId}-tools`}>
+                  {options.knownTools.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+              </label>
+              <label className={`${fieldStack} @md:col-span-2`}>
+                <span className="field-label">Target host (optional)</span>
+                <input
+                  value={host}
+                  maxLength={2048}
+                  placeholder="api.example.com"
+                  autoComplete="off"
+                  spellCheck={false}
+                  inputMode="url"
+                  onChange={(event) => {
+                    setHost(event.target.value);
+                  }}
+                  className="field font-mono"
+                />
+              </label>
+            </div>
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-3">
+              <input
+                type="checkbox"
+                checked={sideEffect}
+                onChange={(event) => {
+                  setSideEffect(event.target.checked);
+                }}
+                className={`mt-0.5 ${checkboxClass}`}
+              />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-sm text-text">The call has a side effect</span>
+                <span className="field-hint">
+                  It changes something outside the run: opens a pull request, sends a message,
+                  writes through a connector.
+                </span>
+              </span>
+            </label>
+          </SettingsBody>
+          <SettingsFooter hint={needsInput ? "Choose a capability or name a tool." : null}>
+            <button type="submit" disabled={busy || needsInput} className="btn btn-primary">
+              {busy ? "Checking…" : "Run the dry run"}
+            </button>
+          </SettingsFooter>
+        </form>
+      </SettingsSection>
       {errors === null ? null : (
         <ul role="alert" className={`flex flex-col gap-1 ${callout.danger}`}>
           {errors.map((line) => (
@@ -318,13 +330,10 @@ export function PolicySimulator({ options }: { options: SimulatorOptions }) {
       )}
       {result === null ? (
         errors === null ? (
-          <div
-            data-empty-state=""
-            className="rounded-lg border border-dashed border-border-strong p-4 text-sm text-text-muted"
-          >
+          <SettingsEmpty>
             The decision will appear here: allowed, denied or needs approval, with the rule that
             produced it and its reason.
-          </div>
+          </SettingsEmpty>
         ) : null
       ) : (
         <Result result={result} />

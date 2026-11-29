@@ -8,7 +8,7 @@ import { elapsedMs, formatDuration } from "@/lib/runs/run-view";
 import { cn } from "@/lib/utils";
 
 import { ActivityItemCard } from "./activity-lane";
-import { Chip, emptyCard, panelMeta, panelTitle } from "./primitives";
+import { Chip, LiveDot, PanelHeading, PanelPlaceholder, StatusDot } from "./primitives";
 
 function LaneCard({
   lane,
@@ -29,8 +29,8 @@ function LaneCard({
   return (
     <li
       className={cn(
-        "card overflow-hidden",
-        running && "border-accent/40",
+        "@container card overflow-hidden transition-colors",
+        running && "border-accent/40 shadow-sm",
         fresh && "motion-safe:animate-card-in",
       )}
     >
@@ -39,36 +39,30 @@ function LaneCard({
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-surface-2/60"
+        className="flex w-full flex-wrap items-center gap-x-2.5 gap-y-1.5 px-3 py-2.5 text-left transition-colors hover:bg-surface-2/60"
       >
-        <ChevronRight
-          aria-hidden="true"
-          className={cn(
-            "size-3.5 shrink-0 text-text-subtle transition-transform",
-            open && "rotate-90",
-          )}
-        />
-        {running ? (
-          <span
-            aria-hidden="true"
-            className="size-2 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
-          />
-        ) : (
-          <span
+        <span className="flex min-w-0 flex-1 items-center gap-2.5">
+          <ChevronRight
             aria-hidden="true"
             className={cn(
-              "size-2 shrink-0 rounded-full",
-              lane.status === "done" ? "bg-success" : "bg-danger",
+              "size-3.5 shrink-0 text-text-subtle transition-transform",
+              open && "rotate-90",
             )}
           />
-        )}
-        <span className="text-sm font-medium text-text">
-          {lane.id === RUN_LANE ? "Orchestrator" : (lane.role ?? "agent")}
+          <StatusDot
+            tone={running ? "accent" : lane.status === "done" ? "success" : "danger"}
+            live={running}
+          />
+          <span className="flex min-w-0 flex-col">
+            <span className="title-card truncate">
+              {lane.id === RUN_LANE ? "Orchestrator" : (lane.role ?? "agent")}
+            </span>
+            <span className="truncate font-mono text-2xs text-text-subtle">
+              {lane.id === RUN_LANE ? "run" : lane.id}
+            </span>
+          </span>
         </span>
-        <span className="min-w-0 truncate font-mono text-xs text-text-subtle">
-          {lane.id === RUN_LANE ? "run" : lane.id}
-        </span>
-        <span className="ml-auto flex flex-wrap items-center gap-1.5">
+        <span className="flex basis-full flex-wrap items-center gap-1.5 pl-6 @sm:ml-auto @sm:basis-auto @sm:pl-0">
           {lane.flags > 0 ? (
             <Chip tone="warning">
               <TriangleAlert className="size-3" aria-hidden="true" />
@@ -81,7 +75,9 @@ function LaneCard({
             )
           ) : (
             <Chip className="max-w-48">
-              <span className="truncate">{lane.model}</span>
+              <span className="truncate" title={lane.model}>
+                {lane.model}
+              </span>
             </Chip>
           )}
           <span className="text-xs text-text-subtle tabular">
@@ -90,9 +86,10 @@ function LaneCard({
         </span>
       </button>
       {open ? (
-        <div id={bodyId} className="border-t border-border">
+        <div id={bodyId} className="border-t border-border bg-surface-2/30">
           {lane.items.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-text-muted">
+            <p className="flex items-center gap-2 px-3 py-2.5 text-xs text-text-muted">
+              {running ? <LiveDot className="text-accent" /> : null}
               {running ? "Spawned. Waiting for its first tool call…" : "No activity recorded."}
             </p>
           ) : (
@@ -128,40 +125,38 @@ export function AgentLanes({
   const allClosed = lanes.every((lane) => !(overrides[lane.id] ?? lane.status === "running"));
   return (
     <section aria-labelledby="lanes-heading" className="flex flex-col gap-3">
-      <div className="flex min-h-8 items-center justify-between gap-2">
-        <h2 id="lanes-heading" className={cn(panelTitle, "flex items-baseline gap-2")}>
-          Sub-agents
-          <span className={cn(panelMeta, "font-normal")}>
+      <PanelHeading
+        id="lanes-heading"
+        title="Sub-agents"
+        meta={
+          <>
             {lanes.length} lane{lanes.length === 1 ? "" : "s"}
             {running > 0 ? ` · ${running} running` : ""}
-          </span>
-        </h2>
-        {lanes.length > 0 ? (
-          <button
-            type="button"
-            onClick={() => {
-              setOverrides(Object.fromEntries(lanes.map((lane) => [lane.id, allClosed])));
-            }}
-            className="btn btn-ghost btn-xs"
-          >
-            {allClosed ? "Expand all" : "Collapse all"}
-          </button>
-        ) : null}
-      </div>
+          </>
+        }
+        actions={
+          lanes.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setOverrides(Object.fromEntries(lanes.map((lane) => [lane.id, allClosed])));
+              }}
+              className="btn btn-ghost btn-xs"
+            >
+              {allClosed ? "Expand all" : "Collapse all"}
+            </button>
+          ) : undefined
+        }
+      />
       {lanes.length === 0 ? (
-        <div className={emptyCard}>
-          <p>
-            {waiting
-              ? "Each sub-agent gets its own lane here once the plan is approved."
-              : "This run recorded no agent activity."}
-          </p>
-          {waiting ? (
-            <div aria-hidden="true" className="flex flex-col gap-2">
-              <span className="skeleton h-10 rounded-lg" />
-              <span className="skeleton h-10 rounded-lg" />
-            </div>
-          ) : null}
-        </div>
+        <PanelPlaceholder
+          waiting={waiting}
+          waitingText="Each sub-agent gets its own lane here once the plan is approved."
+          emptyText="This run recorded no agent activity."
+        >
+          <span className="skeleton h-12 rounded-lg" />
+          <span className="skeleton h-12 rounded-lg" />
+        </PanelPlaceholder>
       ) : (
         <ol className="flex flex-col gap-2">
           {lanes.map((lane) => (

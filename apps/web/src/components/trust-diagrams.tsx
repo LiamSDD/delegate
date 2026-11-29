@@ -7,7 +7,7 @@ function Frame({ children, label }: { children: ReactNode; label: string }) {
       fill="none"
       role="img"
       aria-label={label}
-      className="h-12 w-40 shrink-0 text-text-subtle"
+      className="h-15 w-50 max-w-full shrink-0 text-text-subtle"
       strokeWidth="1.25"
       strokeLinecap="round"
       strokeLinejoin="round"

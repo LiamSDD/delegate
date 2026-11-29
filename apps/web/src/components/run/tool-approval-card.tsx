@@ -2,12 +2,13 @@
 
 import { policyLabel } from "@delegate/policy/display";
 import type { RunEvent } from "@delegate/runtime";
+import { Hand } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { z } from "zod";
 
 import { pendingToolCalls, type PendingToolCall } from "@/lib/runs/tool-approvals";
 
-import { actionButton, Chip, Eyebrow, primaryButton } from "./primitives";
+import { actionButton, alertBox, Chip, Eyebrow, primaryButton } from "./primitives";
 
 const errorSchema = z.object({ error: z.object({ message: z.string() }) });
 
@@ -111,22 +112,28 @@ function Card({ runId, call }: { runId: string; call: PendingToolCall }) {
   return (
     <section
       aria-labelledby={headingId}
-      className="card flex flex-col gap-4 border-accent/40 p-4 motion-safe:animate-card-in"
+      className="@container panel overflow-hidden border-warning/40 motion-safe:animate-card-in"
     >
-      <div className="flex min-w-0 flex-col gap-1">
-        <Eyebrow>Approval needed · connector tool</Eyebrow>
-        <h2 id={headingId} className="font-serif text-lg tracking-heading break-words text-text">
-          Run <span className="font-mono text-base">{call.action}</span>
+      <div className="flex min-w-0 flex-col gap-1.5 border-b border-warning/20 bg-warning-soft/60 px-4 py-4 @xl:px-6">
+        <span className="flex flex-wrap items-center gap-2">
+          <Chip tone="warning">
+            <Hand className="size-3" aria-hidden="true" />
+            Approval needed
+          </Chip>
+          <Eyebrow>connector tool</Eyebrow>
+        </span>
+        <h2 id={headingId} className="title-section break-words">
+          Run <code className="font-mono text-base font-medium">{call.action}</code>
           {call.server === null ? null : (
             <>
               {" "}
-              on <span className="font-mono text-base">{call.server}</span>?
+              on <code className="font-mono text-base font-medium">{call.server}</code>?
             </>
           )}
         </h2>
         <p className="text-sm text-text-muted">{policyLabel(call.reason)}</p>
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3 px-4 py-4 @xl:px-6">
         <div className="flex flex-wrap items-center gap-2">
           <Chip tone="warning">side effects</Chip>
           <Chip>full arguments, exactly as they will be sent</Chip>
@@ -134,7 +141,7 @@ function Card({ runId, call }: { runId: string; call: PendingToolCall }) {
         <pre
           tabIndex={0}
           aria-label="Full tool arguments"
-          className="max-h-80 overflow-auto rounded-md border border-border bg-surface-2 p-3 font-mono text-xs break-all whitespace-pre-wrap text-text"
+          className="code-block max-h-80 overflow-auto break-all whitespace-pre-wrap"
         >
           {args !== null ? (
             args.text
@@ -158,16 +165,13 @@ function Card({ runId, call }: { runId: string; call: PendingToolCall }) {
           The run is paused. Unanswered requests are rejected after 10 minutes. The decision is
           recorded in the run log and the audit view.
         </p>
+        {error === null ? null : (
+          <p role="alert" className={alertBox}>
+            {error}
+          </p>
+        )}
       </div>
-      {error === null ? null : (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
-        >
-          {error}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 border-t border-border bg-surface-2/60 px-4 py-3 @xl:px-6">
         <button
           type="button"
           className={primaryButton}
@@ -205,7 +209,7 @@ export function ToolApprovalCards({
   const pending = useMemo(() => pendingToolCalls(events), [events]);
   if (!running || pending.length === 0) return null;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {pending.map((call) => (
         <Card key={call.approvalId} runId={runId} call={call} />
       ))}

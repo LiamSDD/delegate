@@ -4,7 +4,9 @@ import type { CodeTemplateId } from "@delegate/studio";
 import Link from "next/link";
 import { useState } from "react";
 
+import { PageHeader, PageShell, Section } from "@/components/ui/page";
 import { STUDIO_SETTINGS } from "@/flags";
+import { cn } from "@/lib/utils";
 import type { CodeHead, CodeProjectPage } from "@/server/studio/code-project-page";
 
 import { DatabasePanel } from "../studio/database-panel";
@@ -50,6 +52,13 @@ export const CODE_PROJECT_COPY = {
 
 type CodeTab = "deploy" | "database" | "users" | "storage" | "integrations" | "embed" | "settings";
 
+const HEAD_BADGE: Readonly<Record<CodeHead["status"], string>> = {
+  scaffold: "",
+  verified: "badge-success",
+  partial: "badge-warning",
+  failed: "badge-danger",
+};
+
 function headLine(head: CodeHead | null): string {
   if (head === null) return CODE_PROJECT_COPY.noVersion;
   const label = `Version ${String(head.number)}`;
@@ -93,53 +102,58 @@ export function CodeProjectView({
   const [chosen, setChosen] = useState<CodeTab | null>(null);
   const active = tabs.find((tab) => tab.id === chosen)?.id ?? tabs[0]?.id ?? null;
   return (
-    <div className="page flex flex-col gap-8 py-8 sm:py-10">
-      <header className="flex min-w-0 flex-col gap-2">
-        <p className="eyebrow">
-          {CODE_PROJECT_COPY.eyebrow} · {CODE_TEMPLATE_LABELS[project.templateId]}
-        </p>
-        <h1 className="font-serif text-display-sm tracking-display break-words text-balance">
-          {project.name}
-        </h1>
-        <p className="text-sm text-text-muted">{headLine(head)}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {hosting && hostedApps && head !== null ? (
-            <HostButton tier="code" projectId={project.id} />
-          ) : null}
-          {project.activeRunId === null ? null : (
-            <Link href={`/runs/${project.activeRunId}`} className="btn btn-secondary btn-sm">
-              {CODE_PROJECT_COPY.followBuild}
+    <PageShell>
+      <PageHeader
+        eyebrow={
+          <>
+            {CODE_PROJECT_COPY.eyebrow} · {CODE_TEMPLATE_LABELS[project.templateId]}
+          </>
+        }
+        title={project.name}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {head === null ? null : (
+              <span className={cn("badge", HEAD_BADGE[head.status])}>{head.status}</span>
+            )}
+            <span>{headLine(head)}</span>
+          </span>
+        }
+        actions={
+          <>
+            {hosting && hostedApps && head !== null ? (
+              <HostButton tier="code" projectId={project.id} />
+            ) : null}
+            {project.activeRunId === null ? null : (
+              <Link href={`/runs/${project.activeRunId}`} className="btn btn-secondary btn-sm">
+                {CODE_PROJECT_COPY.followBuild}
+              </Link>
+            )}
+            <Link href="/studio" className="btn btn-ghost btn-sm">
+              {CODE_PROJECT_COPY.allProjects}
             </Link>
-          )}
-          <Link href="/studio" className="btn btn-secondary btn-sm">
-            {CODE_PROJECT_COPY.allProjects}
-          </Link>
-        </div>
-      </header>
+          </>
+        }
+      />
       {active === null ? null : (
         <section aria-label={CODE_PROJECT_COPY.tabsLabel} className="flex min-w-0 flex-col gap-6">
-          <div className="border-b border-border py-1.5">
-            <StudioTabs
-              group="code-project"
-              label={CODE_PROJECT_COPY.tabsLabel}
-              items={tabs}
-              active={active}
-              onChange={setChosen}
-            />
-          </div>
+          <StudioTabs
+            group="code-project"
+            label={CODE_PROJECT_COPY.tabsLabel}
+            items={tabs}
+            active={active}
+            onChange={setChosen}
+            className="tablist self-start"
+          />
           {tabs.map((tab) => (
             <StudioTabPanel
               key={tab.id}
               group="code-project"
               id={tab.id}
               active={active === tab.id}
-              className="flex min-w-0 max-w-3xl flex-col gap-4"
+              className="min-w-0 max-w-4xl"
             >
               {tab.id === "deploy" ? (
-                <>
-                  <h2 className="font-serif text-xl tracking-heading text-text">
-                    {CODE_PROJECT_COPY.deploy}
-                  </h2>
+                <Section title={CODE_PROJECT_COPY.deploy}>
                   <AutoDeployNotes
                     tier="code"
                     projectId={project.id}
@@ -153,76 +167,49 @@ export function CodeProjectView({
                     />
                   ) : null}
                   <DeployPanel tier="code" projectId={project.id} hostedApps={hostedApps} />
-                </>
+                </Section>
               ) : tab.id === "settings" ? (
-                <>
-                  <h2 className="font-serif text-xl tracking-heading text-text">Settings</h2>
+                <Section title="Settings">
                   <ProjectSettingsPanel projectId={project.id} />
-                </>
+                </Section>
               ) : tab.id === "database" ? (
-                <>
-                  <div className="flex flex-col gap-1">
-                    <h2 className="font-serif text-xl tracking-heading text-text">
-                      {CODE_PROJECT_COPY.database}
-                    </h2>
-                    <p className="text-sm text-text-muted text-pretty">
-                      {CODE_PROJECT_COPY.databaseIntro}
-                    </p>
-                  </div>
+                <Section
+                  title={CODE_PROJECT_COPY.database}
+                  description={CODE_PROJECT_COPY.databaseIntro}
+                >
                   <DatabasePanel projectId={project.id} />
-                </>
+                </Section>
               ) : tab.id === "users" ? (
-                <>
-                  <div className="flex flex-col gap-1">
-                    <h2 className="font-serif text-xl tracking-heading text-text">
-                      {CODE_PROJECT_COPY.users}
-                    </h2>
-                    <p className="text-sm text-text-muted text-pretty">
-                      {CODE_PROJECT_COPY.usersIntro}
-                    </p>
-                  </div>
+                <Section title={CODE_PROJECT_COPY.users} description={CODE_PROJECT_COPY.usersIntro}>
                   <UsersPanel projectId={project.id} />
-                </>
+                </Section>
               ) : tab.id === "storage" ? (
-                <>
-                  <div className="flex flex-col gap-1">
-                    <h2 className="font-serif text-xl tracking-heading text-text">
-                      {CODE_PROJECT_COPY.storage}
-                    </h2>
-                    <p className="text-sm text-text-muted text-pretty">
-                      {CODE_PROJECT_COPY.storageIntro}
-                    </p>
-                  </div>
+                <Section
+                  title={CODE_PROJECT_COPY.storage}
+                  description={CODE_PROJECT_COPY.storageIntro}
+                >
                   <StoragePanel projectId={project.id} />
-                </>
+                </Section>
               ) : tab.id === "integrations" ? (
-                <>
-                  <div className="flex flex-col gap-1">
-                    <h2 className="font-serif text-xl tracking-heading text-text">
-                      {CODE_PROJECT_COPY.integrations}
-                    </h2>
-                    <p className="text-sm text-text-muted text-pretty">
-                      {CODE_PROJECT_COPY.integrationsIntro}
-                    </p>
-                  </div>
+                <Section
+                  title={CODE_PROJECT_COPY.integrations}
+                  description={CODE_PROJECT_COPY.integrationsIntro}
+                >
                   <IntegrationsPanel projectId={project.id} />
-                </>
+                </Section>
               ) : (
-                <>
-                  <h2 className="font-serif text-xl tracking-heading text-text">
-                    {EMBED_PANEL_COPY.title}
-                  </h2>
+                <Section title={EMBED_PANEL_COPY.title}>
                   <EmbedPanel
                     projectId={project.id}
                     versionId={embed.versionId}
                     kind={embed.kind}
                   />
-                </>
+                </Section>
               )}
             </StudioTabPanel>
           ))}
         </section>
       )}
-    </div>
+    </PageShell>
   );
 }

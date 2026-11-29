@@ -73,9 +73,9 @@ function ResultRow({
     </>
   );
   return (
-    <li className="border-b border-border last:border-0">
+    <li className="min-w-0">
       {target === null ? (
-        <div className="flex gap-3 px-2 py-3">{body}</div>
+        <div className="flex gap-3 px-3 py-3">{body}</div>
       ) : (
         <button
           type="button"
@@ -85,7 +85,7 @@ function ResultRow({
           aria-pressed={active}
           title="Show this block in the preview"
           className={cn(
-            "flex w-full gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-surface-2",
+            "flex w-full gap-3 px-3 py-3 text-left transition-colors hover:bg-surface-2 focus-visible:-outline-offset-2",
             active ? "bg-accent-soft hover:bg-accent-soft" : "",
           )}
         >
@@ -108,7 +108,7 @@ export function ChecksTab({
   const view = checksView(version?.report ?? null);
   if (view === null)
     return (
-      <p className="text-sm text-text-muted">
+      <p className="card-muted px-3 py-2.5 text-sm text-text-muted">
         {version === null
           ? "Loading this version's report…"
           : "No check report was stored for this version."}
@@ -119,10 +119,10 @@ export function ChecksTab({
     result.pageId === highlight.pageId &&
     (result.blockId ?? null) === highlight.blockId;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2">
         {view.label === null ? null : (
-          <span className="text-base font-medium tabular">{view.label.text}</span>
+          <span className="title-section tabular">{view.label.text}</span>
         )}
         <span className={badgeClass(view.gate === "pass" ? "success" : "danger")}>
           gate {view.gate === "pass" ? "passes" : "fails"}
@@ -133,11 +133,11 @@ export function ChecksTab({
           </span>
         ) : null}
       </div>
-      <section aria-labelledby="checks-static" className="flex flex-col gap-1">
+      <section aria-labelledby="checks-static" className="flex flex-col gap-2">
         <h3 id="checks-static" className="eyebrow">
           Checked by Delegate on the exact files
         </h3>
-        <ul>
+        <ul className="card flex flex-col divide-y divide-border overflow-hidden">
           {view.staticResults.map((result, index) => (
             <ResultRow
               key={`${result.id}-${String(index)}`}
@@ -148,7 +148,7 @@ export function ChecksTab({
           ))}
         </ul>
       </section>
-      <section aria-labelledby="checks-browser" className="flex flex-col gap-1">
+      <section aria-labelledby="checks-browser" className="flex flex-col gap-2">
         <h3 id="checks-browser" className="eyebrow">
           {view.browser.badge}
         </h3>
@@ -160,7 +160,7 @@ export function ChecksTab({
               : "Your browser has not reported yet."}
           </p>
         ) : (
-          <ul>
+          <ul className="card flex flex-col divide-y divide-border overflow-hidden">
             {view.browserResults.map((result, index) => (
               <ResultRow
                 key={`${result.id}-${String(index)}`}
@@ -172,13 +172,13 @@ export function ChecksTab({
           </ul>
         )}
       </section>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-t border-border pt-3 text-xs text-text-subtle">
+      <dl className="code-block grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-text-subtle">
         <dt>spec</dt>
-        <dd className="truncate font-mono" title={view.hashes.specHash}>
+        <dd className="truncate text-text" title={view.hashes.specHash}>
           {shortHash(view.hashes.specHash)}
         </dd>
         <dt>output</dt>
-        <dd className="truncate font-mono" title={view.hashes.outputHash}>
+        <dd className="truncate text-text" title={view.hashes.outputHash}>
           {shortHash(view.hashes.outputHash)}
         </dd>
       </dl>
@@ -200,7 +200,8 @@ export function FilesTab({
   version: VersionView | null;
   parent: VersionView | null | "none";
 }) {
-  if (version === null) return <p className="text-sm text-text-muted">Loading the manifest…</p>;
+  if (version === null)
+    return <p className="card-muted px-3 py-2.5 text-sm text-text-muted">Loading the manifest…</p>;
   const { manifest } = version;
   const changes = diffManifests(
     parent === "none" || parent === null ? null : parent.manifest,
@@ -208,8 +209,8 @@ export function FilesTab({
   );
   const parentNumber = parent === "none" || parent === null ? null : parent.version.number;
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-text-muted">
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-xs text-text-subtle tabular">
         {manifest.files.length} files · {formatBytes(manifest.totalBytes)} · kit{" "}
         {manifest.kitVersion}
         {parentNumber === null
@@ -218,7 +219,7 @@ export function FilesTab({
             : " · loading the parent"
           : ` · compared with v${String(parentNumber)}`}
       </p>
-      <div className="card overflow-x-auto">
+      <div className="table-wrap">
         <table className="table-ui text-xs">
           <caption className="sr-only">Files served by this version</caption>
           <thead>
@@ -239,7 +240,7 @@ export function FilesTab({
                 key={change.path}
                 className={change.kind === "removed" ? "text-text-subtle line-through" : undefined}
               >
-                <td className="max-w-48 truncate py-2 font-mono" title={change.path}>
+                <td className="max-w-48 truncate py-2 font-mono text-text" title={change.path}>
                   {change.path}
                 </td>
                 <td className="py-2 text-right tabular whitespace-nowrap">
@@ -263,13 +264,13 @@ export function FilesTab({
           </tbody>
         </table>
       </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs text-text-subtle">
-        <dt>Output hash</dt>
-        <dd className="truncate font-mono" title={manifest.outputHash}>
+      <dl className="code-block grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-text-subtle">
+        <dt className="font-sans">Output hash</dt>
+        <dd className="truncate text-text" title={manifest.outputHash}>
           {manifest.outputHash}
         </dd>
-        <dt>Executable</dt>
-        <dd className="font-mono break-all">
+        <dt className="font-sans">Executable</dt>
+        <dd className="break-all text-text">
           {manifest.executable.map((entry) => entry.path).join(", ") || "none"}
         </dd>
       </dl>
@@ -296,21 +297,23 @@ export function TraceTab({
         ]),
   ];
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <p className="text-sm text-text-muted text-pretty">
         Every build and change is an ordinary run: its event log is the source of truth, with the
         trace, replay and compare.
       </p>
       <ul className="flex flex-col gap-3">
         {runs.map((run) => (
-          <li key={`${run.id}-${run.label}`} className="card flex flex-col gap-1 p-3">
-            <span className="text-sm font-medium">{run.label}</span>
-            <span className="font-mono text-xs break-all text-text-subtle">{run.id}</span>
-            <span className="mt-1 flex gap-4 text-sm">
-              <Link href={`/runs/${run.id}`} className="link">
+          <li key={`${run.id}-${run.label}`} className="card flex min-w-0 flex-col gap-2 p-3.5">
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="title-card">{run.label}</span>
+              <span className="font-mono text-2xs break-all text-text-subtle">{run.id}</span>
+            </span>
+            <span className="flex flex-wrap gap-1.5">
+              <Link href={`/runs/${run.id}`} className="btn btn-secondary btn-xs">
                 Run page
               </Link>
-              <Link href={`/runs/${run.id}/trace`} className="link">
+              <Link href={`/runs/${run.id}/trace`} className="btn btn-secondary btn-xs">
                 Trace
               </Link>
             </span>

@@ -26,10 +26,10 @@ export function Section({
   return (
     <section
       aria-labelledby={id}
-      className="flex min-w-0 flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0"
+      className="flex min-w-0 flex-col gap-3 border-t border-border pt-5 first:border-t-0 first:pt-0"
     >
-      <header className="flex items-center justify-between gap-3">
-        <h3 id={id} className="text-sm font-medium text-text">
+      <header className="flex min-w-0 items-center justify-between gap-3">
+        <h3 id={id} className="title-card min-w-0 break-words">
           {title}
         </h3>
         {aside}
@@ -52,7 +52,7 @@ export function Notice({
     <div
       role={tone === "danger" || tone === "warning" ? "status" : undefined}
       className={cn(
-        "flex flex-col gap-1 rounded-lg border px-3 py-2 text-sm",
+        "flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2.5 text-sm break-words",
         tone === "neutral" && "border-border bg-surface-2 text-text-muted",
         tone === "warning" && "border-warning/30 bg-warning-soft text-text",
         tone === "danger" && "border-danger/30 bg-danger-soft text-text",
@@ -77,7 +77,7 @@ export function Meter({ used, limit, label }: { used: number; limit: number; lab
       aria-valuemax={limit}
       aria-valuenow={Math.min(used, limit)}
       aria-valuetext={`${String(used)} of ${String(limit)}`}
-      className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
+      className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3"
     >
       <div
         className={cn("h-full rounded-full", share >= 1 ? "bg-warning" : "bg-accent")}

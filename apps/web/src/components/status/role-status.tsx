@@ -6,6 +6,7 @@ import type {
   StatusLoad,
 } from "@delegate/runtime";
 
+import { EmptyState, PageHeader, PageShell } from "@/components/ui/page";
 import { cn } from "@/lib/utils";
 
 const ROLE_LABEL: Record<ModelRole, string> = {
@@ -62,15 +63,26 @@ function RoleRow({ status }: { status: RoleStatus }) {
   return (
     <li
       data-stale={status.stale ? "true" : undefined}
-      className="grid grid-cols-1 gap-3 px-4 py-4 md:grid-cols-[9rem_minmax(0,1fr)_minmax(0,16rem)] md:items-center md:gap-6"
+      className="card flex min-w-0 flex-col gap-4 p-4 @md:p-5"
     >
-      <div className="flex items-baseline justify-between gap-3 md:flex-col md:items-start md:gap-1">
-        <h2 className="text-sm font-medium text-text">{ROLE_LABEL[status.role]}</h2>
-        <p className="text-xs text-text-subtle tabular">
-          {status.entries} {status.entries === 1 ? "model" : "models"} checked
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="title-card">{ROLE_LABEL[status.role]}</h2>
+          <p className="text-xs text-text-subtle tabular">
+            {status.entries} {status.entries === 1 ? "model" : "models"} checked
+          </p>
+        </div>
+        <p
+          aria-hidden="true"
+          className={cn(
+            "shrink-0 text-xl font-semibold tracking-heading tabular",
+            checked && status.availability !== null ? "text-text" : "text-text-subtle",
+          )}
+        >
+          {checked && status.availability !== null ? percent(status.availability) : "–"}
         </p>
       </div>
-      <div className={cn("flex flex-col gap-2", status.stale && "opacity-70")}>
+      <div className={cn("flex min-w-0 flex-col gap-2", status.stale && "opacity-70")}>
         <AvailabilityBar status={status} />
         <p className="text-sm tabular">
           {checked && status.availability !== null
@@ -78,7 +90,7 @@ function RoleRow({ status }: { status: RoleStatus }) {
             : "No probes in the last 24 hours"}
         </p>
       </div>
-      <div className="flex min-w-0 flex-col gap-1 text-xs text-text-muted">
+      <div className="mt-auto flex min-w-0 flex-col gap-1 border-t border-border pt-3 text-xs text-text-muted">
         <p className="tabular">
           {checked ? `Last checked ${status.checkedAgo}` : "Not checked yet"}
           {checked && status.stale ? <span className="text-text-subtle"> · stale</span> : null}
@@ -86,8 +98,10 @@ function RoleRow({ status }: { status: RoleStatus }) {
         {status.lastFailure === null ? null : (
           <p className="min-w-0 break-words">
             Last failure:{" "}
-            <code className="font-mono text-2xs text-text">{status.lastFailure.model}</code>,{" "}
-            {FAILURE_LABEL[status.lastFailure.failure]}
+            <code className="rounded-xs bg-surface-2 px-1 py-0.5 font-mono text-2xs text-text">
+              {status.lastFailure.model}
+            </code>
+            , {FAILURE_LABEL[status.lastFailure.failure]}
           </p>
         )}
       </div>
@@ -98,20 +112,30 @@ function RoleRow({ status }: { status: RoleStatus }) {
 export function RoleStatusList({ summary }: { summary: HealthSummary }) {
   const checked = summary.lastCheckedAt !== null;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-6 @container">
       {checked ? (
-        <p className="text-sm text-text-muted tabular">
-          Last checked {summary.checkedAgo}
-          {summary.stale ? <span className="text-text-subtle"> · results are stale</span> : null}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted tabular">
+          <span
+            aria-hidden="true"
+            className={cn(
+              "dot",
+              summary.totalOutage
+                ? "text-danger"
+                : summary.stale
+                  ? "text-text-subtle"
+                  : "text-success",
+            )}
+          />
+          <span>
+            Last checked {summary.checkedAgo}
+            {summary.stale ? <span className="text-text-subtle"> · results are stale</span> : null}
+          </span>
         </p>
       ) : (
-        <div className="card flex flex-col items-start gap-1 p-4">
-          <h2 className="text-sm font-medium text-text">No checks yet</h2>
-          <p className="max-w-xl text-sm text-text-muted text-pretty">
-            The first check runs with the daily job or shortly after a mission finishes. Results
-            appear here once it has run.
-          </p>
-        </div>
+        <EmptyState
+          title="No checks yet"
+          description="The first check runs with the daily job or shortly after a mission finishes. Results appear here once it has run."
+        />
       )}
       {summary.totalOutage ? (
         <p
@@ -122,20 +146,23 @@ export function RoleStatusList({ summary }: { summary: HealthSummary }) {
         </p>
       ) : null}
       {checked ? (
-        <ul className="card flex flex-col divide-y divide-border">
+        <ul className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
           {summary.roles.map((status) => (
             <RoleRow key={status.role} status={status} />
           ))}
         </ul>
       ) : null}
       {summary.drift.length === 0 ? null : (
-        <section aria-labelledby="catalogue-changes" className="flex flex-col gap-2">
-          <h2 id="catalogue-changes" className="text-sm font-medium text-text">
+        <section aria-labelledby="catalogue-changes" className="flex min-w-0 flex-col gap-3">
+          <h2 id="catalogue-changes" className="title-section">
             Catalogue changes
           </h2>
-          <ul className="flex flex-col gap-1 text-sm text-text-muted">
+          <ul className="card flex min-w-0 flex-col divide-y divide-border text-sm text-text-muted">
             {summary.drift.map((warning) => (
-              <li key={`${warning.provider}/${warning.model}`} className="break-words">
+              <li
+                key={`${warning.provider}/${warning.model}`}
+                className="min-w-0 px-4 py-3 break-words"
+              >
                 {warning.message}
               </li>
             ))}
@@ -148,19 +175,12 @@ export function RoleStatusList({ summary }: { summary: HealthSummary }) {
 
 export function StatusView({ load }: { load: StatusLoad }) {
   return (
-    <div className="page flex min-w-0 flex-col gap-8 py-8 sm:py-10">
-      <header className="flex max-w-2xl flex-col gap-2">
-        <p className="eyebrow">Status</p>
-        <h1 className="font-serif text-display-sm tracking-display text-balance">
-          Free models, last 24 hours
-        </h1>
-        <p className="text-base text-text-muted text-pretty">
-          Measured by Delegate&apos;s own probes: one short text call and one tool call per model.
-          Models without tool support, and providers with a daily cap or one call at a time, get the
-          text call only. Models used only when a run can wait minutes for an answer are not
-          checked. Checks run once a day and after missions, at most every 10 minutes.
-        </p>
-      </header>
+    <PageShell>
+      <PageHeader
+        eyebrow="Status"
+        title="Free models, last 24 hours"
+        description="Measured by Delegate's own probes: one short text call and one tool call per model. Models without tool support, and providers with a daily cap or one call at a time, get the text call only. Models used only when a run can wait minutes for an answer are not checked. Checks run once a day and after missions, at most every 10 minutes."
+      />
       {load.state === "ready" ? (
         <RoleStatusList summary={load.summary} />
       ) : (
@@ -168,6 +188,6 @@ export function StatusView({ load }: { load: StatusLoad }) {
           Status is unavailable right now. Try again in a minute.
         </p>
       )}
-    </div>
+    </PageShell>
   );
 }

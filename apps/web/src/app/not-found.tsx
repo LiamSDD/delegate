@@ -1,20 +1,22 @@
 import Link from "next/link";
 
+import { PageShell } from "@/components/ui/page";
+
 export default function NotFound() {
   return (
-    <div className="page flex flex-col py-16">
-      <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 text-center">
-        <p className="eyebrow tabular" aria-hidden="true">
+    <PageShell width="narrow" className="flex-1 justify-center">
+      <div className="flex flex-col items-center gap-6 text-center">
+        <span className="badge tabular" aria-hidden="true">
           404
-        </p>
-        <h1 className="font-serif text-display-sm tracking-display text-balance">
-          This route is not part of Delegate
-        </h1>
-        <p className="text-base text-text-muted text-pretty">
-          The link may be mistyped, or it points at a screen from a later milestone that does not
-          exist yet.
-        </p>
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+        </span>
+        <div className="flex flex-col items-center gap-3">
+          <h1 className="title-page">This route is not part of Delegate</h1>
+          <p className="lead max-w-md">
+            The link may be mistyped, or it points at a screen from a later milestone that does not
+            exist yet.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <Link href="/" className="btn btn-primary">
             Go home
           </Link>
@@ -26,6 +28,6 @@ export default function NotFound() {
           </Link>
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 }

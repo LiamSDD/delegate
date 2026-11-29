@@ -5,6 +5,8 @@ import { useState } from "react";
 
 import { ConnectedAccount, ConnectVercelForm } from "../studio-hosting/connect-vercel";
 
+import { SettingsBody, SettingsSection } from "./section";
+
 export function HostingPanel({
   initial,
   available,
@@ -15,27 +17,34 @@ export function HostingPanel({
   unavailableMessage: string;
 }) {
   const [connection, setConnection] = useState(initial);
-  if (!available && connection === null)
-    return (
-      <p className="max-w-2xl border-t border-border pt-6 text-sm text-text-muted text-pretty">
-        {unavailableMessage}
-      </p>
-    );
   return (
-    <section
-      aria-label="Vercel account"
-      className="flex max-w-xl min-w-0 flex-col gap-3 border-t border-border pt-6"
+    <SettingsSection
+      id="vercel-account"
+      title="Vercel account"
+      actions={
+        connection === null ? (
+          <span className="badge">Not connected</span>
+        ) : (
+          <span className="badge badge-success">Connected</span>
+        )
+      }
     >
-      {connection === null ? (
-        <ConnectVercelForm onConnected={setConnection} />
-      ) : (
-        <ConnectedAccount
-          connection={connection}
-          onDisconnected={() => {
-            setConnection(null);
-          }}
-        />
-      )}
-    </section>
+      <SettingsBody>
+        {!available && connection === null ? (
+          <p className="max-w-2xl text-sm text-text-muted text-pretty">{unavailableMessage}</p>
+        ) : connection === null ? (
+          <div className="flex max-w-xl min-w-0 flex-col break-words">
+            <ConnectVercelForm onConnected={setConnection} />
+          </div>
+        ) : (
+          <ConnectedAccount
+            connection={connection}
+            onDisconnected={() => {
+              setConnection(null);
+            }}
+          />
+        )}
+      </SettingsBody>
+    </SettingsSection>
   );
 }

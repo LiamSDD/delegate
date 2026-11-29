@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { AgentEmbedChat } from "@/components/agents/agent-embed-chat";
 import { EmbedChat } from "@/components/agents/embed-chat";
+import { EmptyState } from "@/components/ui/page";
 import { readEmbedLook } from "@/lib/agents/embed";
 import { isAgentEmbedOn } from "@/server/agents/builder";
 import { publicAgentView } from "@/server/agents/studio-api";
@@ -49,11 +50,12 @@ export default async function EmbedPage({ params, searchParams }: PageProps<"/em
   const record = UUID.test(id) ? await loadAssistant(id) : null;
   if (record === null) {
     return (
-      <div className="flex h-full min-h-48 flex-col items-center justify-center gap-1 px-4 py-8 text-center">
-        <p className="text-sm font-medium text-text">This assistant is offline</p>
-        <p className="max-w-xs text-xs text-text-muted text-pretty">
-          It may have been deleted, or the server restarted and its index is being rebuilt.
-        </p>
+      <div className="flex h-full min-h-48 flex-col items-center justify-center p-4">
+        <EmptyState
+          className="w-full max-w-sm"
+          title="This assistant is offline"
+          description="It may have been deleted, or the server restarted and its index is being rebuilt."
+        />
       </div>
     );
   }

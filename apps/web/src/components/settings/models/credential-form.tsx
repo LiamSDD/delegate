@@ -4,6 +4,9 @@ import { type CatalogProvider } from "@delegate/runtime";
 import { useState, type SyntheticEvent } from "react";
 
 import { checkMessage, fieldsFor, pastedKeyPreview, type CheckLike } from "@/lib/models-settings";
+import { cn } from "@/lib/utils";
+
+import { fieldGrid, fieldStack, SettingsBody, SettingsFooter } from "../section";
 
 import { inputClass, primaryButton, send, toneClass } from "./shared";
 
@@ -15,9 +18,11 @@ export interface SavedCredential {
 export function CredentialForm({
   provider,
   onSaved,
+  layout = "plain",
 }: {
   provider: CatalogProvider;
   onSaved: (saved: SavedCredential) => void;
+  layout?: "plain" | "card";
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [label, setLabel] = useState("");
@@ -48,94 +53,89 @@ export function CredentialForm({
   }
 
   const message = result === null ? null : checkMessage(result.check);
-  return (
-    <form
-      onSubmit={(event) => {
-        void submit(event);
-      }}
-      className="flex flex-col gap-4"
-      aria-busy={busy ? "true" : undefined}
-    >
-      {fieldsFor(provider).map(({ field, requiredText }) => {
-        const id = `field-${provider.id}-${field.name}`;
-        const multiline = field.name === "serviceAccountJson";
-        return (
-          <div key={field.name} className="flex min-w-0 flex-col gap-1.5">
-            <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor={id} className="field-label">
-                {field.label}
-              </label>
-              <span id={`${id}-need`} className="field-hint">
-                {requiredText ?? "Optional"}
-              </span>
-            </div>
-            {multiline ? (
-              <textarea
-                id={id}
-                aria-describedby={`${id}-need`}
-                required={field.required}
-                rows={4}
-                spellCheck={false}
-                autoComplete="off"
-                className={`${inputClass} field-area font-mono`}
-                value={values[field.name] ?? ""}
-                onChange={(event) => {
-                  setValues({ ...values, [field.name]: event.target.value });
-                }}
-              />
-            ) : (
-              <input
-                id={id}
-                aria-describedby={`${id}-need`}
-                required={field.required}
-                type={field.secret ? "password" : "text"}
-                spellCheck={false}
-                autoComplete="off"
-                className={`${inputClass} font-mono`}
-                value={values[field.name] ?? ""}
-                onChange={(event) => {
-                  setValues({ ...values, [field.name]: event.target.value });
-                }}
-              />
-            )}
-            {field.help === undefined ? null : <p className="field-hint">{field.help}</p>}
-            {field.name === "apiKey" && preview !== null ? (
-              <div className="flex flex-col gap-1" aria-live="polite">
-                <p className="field-hint">Will be saved as …{preview.tail}</p>
-                {preview.hints.map((hint) => (
-                  <p
-                    key={hint.message}
-                    className={hint.severity === "warn" ? "text-xs text-warning" : "field-hint"}
-                  >
-                    {hint.message}
-                  </p>
-                ))}
-              </div>
-            ) : null}
+  const card = layout === "card";
+
+  const fields = fieldsFor(provider).map(({ field, requiredText }) => {
+    const id = `field-${provider.id}-${field.name}`;
+    const multiline = field.name === "serviceAccountJson";
+    const wide = multiline || field.name === "apiKey" || field.secret;
+    return (
+      <div key={field.name} className={cn(fieldStack, card && wide ? "@md:col-span-2" : null)}>
+        <div className="flex items-baseline justify-between gap-3">
+          <label htmlFor={id} className="field-label">
+            {field.label}
+          </label>
+          <span id={`${id}-need`} className="field-hint">
+            {requiredText ?? "Optional"}
+          </span>
+        </div>
+        {multiline ? (
+          <textarea
+            id={id}
+            aria-describedby={`${id}-need`}
+            required={field.required}
+            rows={4}
+            spellCheck={false}
+            autoComplete="off"
+            className={`${inputClass} field-area font-mono`}
+            value={values[field.name] ?? ""}
+            onChange={(event) => {
+              setValues({ ...values, [field.name]: event.target.value });
+            }}
+          />
+        ) : (
+          <input
+            id={id}
+            aria-describedby={`${id}-need`}
+            required={field.required}
+            type={field.secret ? "password" : "text"}
+            spellCheck={false}
+            autoComplete="off"
+            className={`${inputClass} font-mono`}
+            value={values[field.name] ?? ""}
+            onChange={(event) => {
+              setValues({ ...values, [field.name]: event.target.value });
+            }}
+          />
+        )}
+        {field.help === undefined ? null : <p className="field-hint">{field.help}</p>}
+        {field.name === "apiKey" && preview !== null ? (
+          <div className="flex flex-col gap-1" aria-live="polite">
+            <p className="field-hint">Will be saved as …{preview.tail}</p>
+            {preview.hints.map((hint) => (
+              <p
+                key={hint.message}
+                className={hint.severity === "warn" ? "text-xs text-warning" : "field-hint"}
+              >
+                {hint.message}
+              </p>
+            ))}
           </div>
-        );
-      })}
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <label htmlFor={`label-${provider.id}`} className="field-label">
-          Name
-        </label>
-        <input
-          id={`label-${provider.id}`}
-          className={inputClass}
-          placeholder={provider.name}
-          maxLength={60}
-          value={label}
-          onChange={(event) => {
-            setLabel(event.target.value);
-          }}
-        />
+        ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-        <button type="submit" className={primaryButton} disabled={busy}>
-          {busy ? "Testing key…" : "Test key and save"}
-        </button>
-        <p className="field-hint">One cheap request to {provider.name} checks the key.</p>
-      </div>
+    );
+  });
+
+  const nameField = (
+    <div className={fieldStack}>
+      <label htmlFor={`label-${provider.id}`} className="field-label">
+        Name
+      </label>
+      <input
+        id={`label-${provider.id}`}
+        className={inputClass}
+        placeholder={provider.name}
+        maxLength={60}
+        value={label}
+        onChange={(event) => {
+          setLabel(event.target.value);
+        }}
+      />
+    </div>
+  );
+
+  const notes = (
+    <>
       {error === null ? null : (
         <p role="alert" className={`rounded-lg border px-3 py-2 text-sm ${toneClass.error}`}>
           {error}
@@ -149,6 +149,51 @@ export function CredentialForm({
           {message.text}
         </p>
       )}
+    </>
+  );
+
+  const submitButton = (
+    <button type="submit" className={primaryButton} disabled={busy}>
+      {busy ? "Testing key…" : "Test key and save"}
+    </button>
+  );
+  const checkHint = `One cheap request to ${provider.name} checks the key.`;
+
+  if (card)
+    return (
+      <form
+        onSubmit={(event) => {
+          void submit(event);
+        }}
+        className="contents"
+        aria-busy={busy ? "true" : undefined}
+      >
+        <SettingsBody>
+          <div className={fieldGrid}>
+            {fields}
+            {nameField}
+          </div>
+          {notes}
+        </SettingsBody>
+        <SettingsFooter hint={checkHint}>{submitButton}</SettingsFooter>
+      </form>
+    );
+
+  return (
+    <form
+      onSubmit={(event) => {
+        void submit(event);
+      }}
+      className="flex flex-col gap-4"
+      aria-busy={busy ? "true" : undefined}
+    >
+      {fields}
+      {nameField}
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+        {submitButton}
+        <p className="field-hint">{checkHint}</p>
+      </div>
+      {notes}
     </form>
   );
 }

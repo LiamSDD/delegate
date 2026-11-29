@@ -254,7 +254,7 @@ describe("next to the mission input", () => {
     const html = renderToStaticMarkup(createElement(MissionInput, { examples: [] }));
     expect(html).toContain('aria-label="Model: Loading models"');
     expect(html.indexOf('aria-haspopup="menu"')).toBeLessThan(html.indexOf('type="submit"'));
-    expect(html).toMatch(/<div class="relative"><form/);
+    expect(html).toMatch(/<div class="[^"]*\brelative\b[^"]*"><form/);
     expect(html.match(/<form/g)).toHaveLength(1);
   });
 
@@ -290,7 +290,7 @@ describe("next to Studio's prompts", () => {
     expect(html).toContain('aria-label="Model: Loading models"');
     expect(html.indexOf('aria-haspopup="menu"')).toBeGreaterThan(html.indexOf('id="studio-brief"'));
     expect(html.indexOf('aria-haspopup="menu"')).toBeLessThan(html.indexOf('type="submit"'));
-    expect(html).toMatch(/<div class="relative"><form/);
+    expect(html).toMatch(/<div class="[^"]*\brelative\b[^"]*"><form/);
   });
 
   it("sits in the Ask for a change composer, before Send, with its menu outside the form", () => {
@@ -305,7 +305,7 @@ describe("next to Studio's prompts", () => {
   it("sits beside the code tier's Write it as code button", () => {
     const html = renderToStaticMarkup(createElement(CodeTierEntry));
     expect(html.indexOf('aria-haspopup="menu"')).toBeGreaterThan(html.indexOf('type="submit"'));
-    expect(html).toMatch(/<div class="relative"><form/);
+    expect(html).toMatch(/<div class="[^"]*\brelative\b[^"]*"><form/);
   });
 
   it("is absent from every Studio prompt when the flag is off", () => {

@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { useId, useState } from "react";
 
+import { EmptyState } from "@/components/ui/page";
 import { shortHash } from "@/lib/studio/labels";
 import { linkExpiry } from "@/lib/studio-ship/labels";
 import { SETTLED_SHIP_STATES } from "@/lib/studio-ship/run-view";
@@ -55,31 +56,51 @@ const EXPIRY_CHOICES = [1, 7, 14, 30] as const;
 
 function Section({
   title,
+  description,
   children,
   id,
 }: {
   title: string;
+  description?: string;
   children: React.ReactNode;
   id: string;
 }) {
   return (
     <section
       aria-labelledby={id}
-      className="flex min-w-0 flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0"
+      className="@container card flex min-w-0 flex-col gap-3 p-4 @lg:gap-4 @lg:p-5"
     >
-      <h3 id={id} className="text-sm font-medium text-text">
-        {title}
-      </h3>
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 id={id} className="title-card">
+          {title}
+        </h3>
+        {description === undefined ? null : <p className="field-hint text-pretty">{description}</p>}
+      </div>
       {children}
     </section>
   );
 }
 
+function Alert({ message }: { message: string | null }) {
+  if (message === null) return null;
+  return (
+    <p
+      role="alert"
+      className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
+    >
+      {message}
+    </p>
+  );
+}
+
 function GithubNotice({ text }: { text: string }) {
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-3">
-      <p className="text-sm text-text-muted">{text}</p>
-      <Link href="/settings/connections" className="btn btn-secondary btn-sm self-start">
+    <div className="card-muted flex min-w-0 flex-col gap-3 p-3 @lg:flex-row @lg:items-center @lg:justify-between">
+      <p className="min-w-0 text-sm text-text-muted text-pretty">{text}</p>
+      <Link
+        href="/settings/connections"
+        className="btn btn-secondary btn-sm self-start @lg:self-auto"
+      >
         Connect GitHub
       </Link>
     </div>
@@ -105,31 +126,41 @@ function LiveLinks({
   if (shown.length === 0) return null;
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <p className="eyebrow">Links of this project</p>
-      <ul className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-text-muted">Links of this project</p>
+        <span className="badge tabular">{shown.length}</span>
+      </div>
+      <ul className="flex min-w-0 flex-col divide-y divide-border rounded-lg border border-border">
         {shown.map((publication) => {
           const live = publication.status === "live" && Date.parse(publication.expiresAt) > now;
           return (
             <li
               key={publication.id}
-              className="card flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2"
+              className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5"
             >
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                {live ? (
-                  <a
-                    href={sharePath(publication.slug)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="link block truncate font-mono text-xs"
-                  >
-                    {`${origin}${sharePath(publication.slug)}`}
-                  </a>
-                ) : (
-                  <span className="block truncate font-mono text-xs text-text-subtle">
-                    {sharePath(publication.slug)}
-                  </span>
-                )}
-                <p className="text-xs text-text-muted">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex min-w-0 items-center gap-2">
+                  {live ? (
+                    <span className="badge badge-success shrink-0">live</span>
+                  ) : publication.status === "suspended" ? (
+                    <span className="badge badge-danger shrink-0">suspended</span>
+                  ) : null}
+                  {live ? (
+                    <a
+                      href={sharePath(publication.slug)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="link block min-w-0 truncate font-mono text-xs"
+                    >
+                      {`${origin}${sharePath(publication.slug)}`}
+                    </a>
+                  ) : (
+                    <span className="block min-w-0 truncate font-mono text-xs text-text-subtle">
+                      {sharePath(publication.slug)}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs break-words text-text-muted">
                   {publication.status === "suspended"
                     ? `Taken down${publication.suspendedReason === null ? "" : `: ${publication.suspendedReason}`}. Only Delegate's operator can restore it.`
                     : live
@@ -144,7 +175,7 @@ function LiveLinks({
               {live ? (
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  className="btn btn-danger-ghost btn-xs"
                   disabled={busy === publication.slug}
                   onClick={() => {
                     setBusy(publication.slug);
@@ -163,14 +194,7 @@ function LiveLinks({
           );
         })}
       </ul>
-      {error === null ? null : (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
-        >
-          {error}
-        </p>
-      )}
+      <Alert message={error} />
     </div>
   );
 }
@@ -204,7 +228,7 @@ export function ShipPanel({
   const pull = useShipRun();
 
   if (version === null)
-    return <p className="text-sm text-text-muted">Pick a version to download or ship it.</p>;
+    return <EmptyState title="Pick a version to download or ship it." className="py-8" />;
   const versionId = version.version.id;
   const scaffold = version.version.status === "scaffold";
 
@@ -233,18 +257,19 @@ export function ShipPanel({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className="text-sm font-medium text-text">
-          Ship version {String(version.version.number)}
-        </p>
+    <div className="@container flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p className="title-card">Ship version {String(version.version.number)}</p>
         <p className="text-xs text-text-subtle">
           output <code className="font-mono">{shortHash(version.version.outputHash)}</code>
         </p>
       </div>
 
-      <Section id={`${ids}-download`} title="Download or open elsewhere">
-        <p className="field-hint text-pretty">{SHIP_PANEL_COPY.zip}</p>
+      <Section
+        id={`${ids}-download`}
+        title="Download or open elsewhere"
+        description={SHIP_PANEL_COPY.zip}
+      >
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -274,26 +299,18 @@ export function ShipPanel({
             {exportState.busy === "stackblitz" ? "Opening…" : "Open in StackBlitz"}
           </button>
         </div>
-        <p className="field-hint">{SHIP_PANEL_COPY.stackblitz}</p>
-        {exportState.message === null ? null : (
-          <p
-            role="alert"
-            className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
-          >
-            {exportState.message}
-          </p>
-        )}
+        <p className="field-hint text-pretty">{SHIP_PANEL_COPY.stackblitz}</p>
+        <Alert message={exportState.message} />
       </Section>
 
       {sharing ? (
-        <Section id={`${ids}-share`} title="Share link">
-          <p className="field-hint text-pretty">{SHIP_PANEL_COPY.shareIntro}</p>
+        <Section id={`${ids}-share`} title="Share link" description={SHIP_PANEL_COPY.shareIntro}>
           {!connected ? (
             <GithubNotice text={STUDIO_COPY.shareNeedsGithub} />
           ) : (
             <>
-              <div className="flex flex-wrap items-end gap-2">
-                <label className="flex w-36 flex-col gap-1.5">
+              <div className="flex min-w-0 flex-col gap-3 @md:flex-row @md:items-end">
+                <label className="flex min-w-0 flex-col gap-1.5 @md:w-40">
                   <span className="field-label">Expires after</span>
                   <select
                     value={days}
@@ -311,7 +328,7 @@ export function ShipPanel({
                 </label>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-secondary self-start @md:self-auto"
                   disabled={
                     scaffold ||
                     starting !== null ||
@@ -340,14 +357,7 @@ export function ShipPanel({
               origin={origin}
             />
           )}
-          {share.error === null ? null : (
-            <p
-              role="alert"
-              className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
-            >
-              {share.error}
-            </p>
-          )}
+          <Alert message={share.error} />
           <LiveLinks projectId={projectId} publications={project.publications} origin={origin} />
         </Section>
       ) : null}
@@ -365,19 +375,18 @@ export function ShipPanel({
       ) : null}
 
       {pullRequests ? (
-        <Section id={`${ids}-pull`} title="Pull request">
-          <p className="field-hint text-pretty">{SHIP_PANEL_COPY.pullIntro}</p>
+        <Section id={`${ids}-pull`} title="Pull request" description={SHIP_PANEL_COPY.pullIntro}>
           {!connected ? (
             <GithubNotice text={SHIP_PANEL_COPY.pullNeedsGithub} />
           ) : (
             <form
-              className="flex min-w-0 flex-col gap-3"
+              className="grid min-w-0 grid-cols-1 gap-3 @md:grid-cols-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 begin("pull_request");
               }}
             >
-              <label className="flex min-w-0 flex-col gap-1.5">
+              <label className="flex min-w-0 flex-col gap-1.5 @md:col-span-2">
                 <span className="field-label">Repository (owner/name)</span>
                 <input
                   value={repo}
@@ -391,34 +400,32 @@ export function ShipPanel({
                   className="field font-mono"
                 />
               </label>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="flex min-w-0 flex-col gap-1.5">
-                  <span className="field-label">Base branch (default branch if empty)</span>
-                  <input
-                    value={base}
-                    placeholder="main"
-                    autoComplete="off"
-                    onChange={(event) => {
-                      setBase(event.target.value);
-                    }}
-                    className="field font-mono"
-                  />
-                </label>
-                <label className="flex min-w-0 flex-col gap-1.5">
-                  <span className="field-label">Directory (never .github)</span>
-                  <input
-                    value={directory}
-                    autoComplete="off"
-                    onChange={(event) => {
-                      setDirectory(event.target.value);
-                    }}
-                    className="field font-mono"
-                  />
-                </label>
-              </div>
+              <label className="flex min-w-0 flex-col gap-1.5">
+                <span className="field-label">Base branch (default branch if empty)</span>
+                <input
+                  value={base}
+                  placeholder="main"
+                  autoComplete="off"
+                  onChange={(event) => {
+                    setBase(event.target.value);
+                  }}
+                  className="field font-mono"
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1.5">
+                <span className="field-label">Directory (never .github)</span>
+                <input
+                  value={directory}
+                  autoComplete="off"
+                  onChange={(event) => {
+                    setDirectory(event.target.value);
+                  }}
+                  className="field font-mono"
+                />
+              </label>
               <button
                 type="submit"
-                className="btn btn-primary btn-sm self-start"
+                className="btn btn-secondary btn-sm self-start justify-self-start @md:col-span-2"
                 disabled={scaffold || starting !== null}
               >
                 {starting === "pull_request" ? "Starting…" : "Review and open a pull request"}
@@ -428,25 +435,11 @@ export function ShipPanel({
           {pull.view === null ? null : (
             <ShipRunCard view={pull.view} busy={pull.busy} onDecide={pull.decide} origin={origin} />
           )}
-          {pull.error === null ? null : (
-            <p
-              role="alert"
-              className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
-            >
-              {pull.error}
-            </p>
-          )}
+          <Alert message={pull.error} />
         </Section>
       ) : null}
 
-      {startError === null ? null : (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
-        >
-          {startError}
-        </p>
-      )}
+      <Alert message={startError} />
     </div>
   );
 }

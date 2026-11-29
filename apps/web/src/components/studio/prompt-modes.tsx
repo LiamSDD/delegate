@@ -81,10 +81,7 @@ export function ModeSwitch({
         aria-label="Prompt mode (Alt + P to switch)"
         aria-describedby={showHint ? hintId : undefined}
         title={MODE_COPY[mode].hint}
-        className={cn(
-          "inline-flex shrink-0 items-center rounded-md bg-surface-2 p-0.5",
-          size === "sm" ? "h-7" : "h-8",
-        )}
+        className="segmented shrink-0"
       >
         {STUDIO_PROMPT_MODES.map((entry) => {
           const active = entry === mode;
@@ -94,14 +91,14 @@ export function ModeSwitch({
               type="button"
               role="radio"
               aria-checked={active}
+              data-state={active ? "active" : undefined}
               disabled={disabled}
               onClick={() => {
                 onMode(entry);
               }}
               className={cn(
-                "inline-flex h-full items-center rounded-sm text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-                size === "sm" ? "px-2" : "px-3",
-                active ? "bg-surface text-text shadow-sm" : "text-text-muted hover:text-text",
+                "tab text-xs disabled:cursor-not-allowed disabled:opacity-60",
+                size === "sm" ? "h-5.5 px-2" : "h-6.5 px-2.5",
               )}
             >
               {MODE_COPY[entry].label}
@@ -110,7 +107,7 @@ export function ModeSwitch({
         })}
       </div>
       {showHint ? (
-        <span id={hintId} className="hidden min-w-0 truncate text-xs text-text-subtle sm:inline">
+        <span id={hintId} className="hidden min-w-0 truncate text-xs text-text-subtle @sm:inline">
           {MODE_COPY[mode].hint} <kbd className="kbd">Alt + P</kbd>
         </span>
       ) : null}
@@ -304,18 +301,18 @@ export function useStudioChat(projectId: string | null) {
 export function ChatTurns({ entries }: { entries: readonly ChatEntry[] }) {
   if (entries.length === 0) return null;
   return (
-    <ol className="flex flex-col gap-3" aria-label="Chat about this project">
+    <ol className="flex flex-col gap-5" aria-label="Chat about this project">
       {entries.map((entry) => (
-        <li key={entry.id} className="flex flex-col gap-2">
-          <p className="ml-8 max-w-full self-end rounded-lg bg-surface-2 px-3 py-2 text-sm break-words text-text text-pretty">
+        <li key={entry.id} className="flex flex-col gap-3">
+          <p className="card-muted ml-8 max-w-full self-end rounded-br-sm px-3.5 py-2 text-sm break-words text-text text-pretty">
             {entry.question}
           </p>
           <div
-            className="flex flex-col gap-2 rounded-lg border border-dashed border-border-strong bg-surface p-3"
+            className="flex flex-col gap-2"
             aria-live={entry.state === "streaming" ? "polite" : undefined}
             aria-busy={entry.state === "streaming"}
           >
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className={badgeClass()}>Chat</span>
               <span className="text-xs text-text-subtle">No version made</span>
               {entry.skills.map((skill) => (
@@ -337,7 +334,7 @@ export function ChatTurns({ entries }: { entries: readonly ChatEntry[] }) {
               )}
               {entry.state === "streaming" ? (
                 <span
-                  className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 bg-accent motion-safe:animate-pulse"
+                  className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 rounded-xs bg-accent motion-safe:animate-pulse"
                   aria-hidden="true"
                 />
               ) : null}
@@ -416,12 +413,14 @@ export function PlanCard({
   if (state.kind === "idle") return null;
   if (state.kind === "drafting")
     return (
-      <div role="status" className="card flex items-center gap-2 p-3 text-sm text-text-muted">
+      <div role="status" className="flex items-center gap-2.5 py-1 text-sm text-text-muted">
         <span
           className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
           aria-hidden="true"
         />
-        Writing a plan for “{state.request.slice(0, 80)}”…
+        <span className="min-w-0 break-words">
+          Writing a plan for “{state.request.slice(0, 80)}”…
+        </span>
       </div>
     );
   if (state.kind === "failed")
@@ -461,11 +460,13 @@ export function PlanCard({
     });
   };
   return (
-    <section aria-label="Plan" className="card flex flex-col gap-4 p-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <section aria-label="Plan" className="@container card flex min-w-0 flex-col gap-4 p-4">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={badgeClass("accent")}>Plan</span>
         <span className="text-xs text-text-subtle">Nothing is built until you approve it</span>
-        <span className="ml-auto min-w-0 truncate text-xs text-text-subtle">{state.servedBy}</span>
+        <span className="min-w-0 truncate text-xs text-text-subtle @md:ml-auto">
+          {state.servedBy}
+        </span>
       </div>
       {editing ? (
         <div className="flex flex-col gap-3">
@@ -493,12 +494,9 @@ export function PlanCard({
             />
           </label>
           {plan.pages.map((page, index) => (
-            <fieldset
-              key={index}
-              className="flex flex-col gap-2 rounded-lg border border-border p-3"
-            >
+            <fieldset key={index} className="card-muted flex min-w-0 flex-col gap-2 p-3">
               <legend className="px-1 text-xs font-medium text-text-muted">Page {index + 1}</legend>
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <input
                   aria-label={`Page ${String(index + 1)} title`}
                   className="field"
@@ -576,10 +574,10 @@ export function PlanCard({
           </label>
         </div>
       ) : (
-        <div className="flex flex-col gap-3 text-sm">
+        <div className="flex min-w-0 flex-col gap-4 text-sm">
           <div className="flex flex-col gap-1">
-            <h3 className="text-base font-medium text-text">{plan.title}</h3>
-            <p className="text-text-muted text-pretty">{plan.summary}</p>
+            <h3 className="title-card text-base break-words">{plan.title}</h3>
+            <p className="break-words text-text-muted text-pretty">{plan.summary}</p>
           </div>
           <PlanList title="Pages">
             {plan.pages.map((page, index) => (
@@ -649,7 +647,11 @@ export function PlanCard({
         <button type="button" className="btn btn-ghost btn-sm" onClick={onDiscard}>
           Discard
         </button>
-        {blocked === null ? null : <span className="text-xs text-text-muted">{blocked}</span>}
+        {blocked === null ? null : (
+          <span className="basis-full text-xs text-text-muted text-pretty @lg:basis-auto">
+            {blocked}
+          </span>
+        )}
       </div>
     </section>
   );
@@ -666,9 +668,14 @@ function PlanList({
 }) {
   const List = ordered ? "ol" : "ul";
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <h4 className="eyebrow">{title}</h4>
-      <List className={cn("flex flex-col gap-1.5", ordered ? "ml-4 list-decimal" : "")}>
+      <List
+        className={cn(
+          "flex flex-col gap-1.5 break-words",
+          ordered ? "ml-4 list-decimal marker:text-text-subtle" : "",
+        )}
+      >
         {children}
       </List>
     </div>

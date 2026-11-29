@@ -5,6 +5,8 @@ import { useState } from "react";
 import { providerDisplayName } from "@/lib/fallback-copy";
 import { checkMessage, CREDENTIAL_STATUS_TEXT, type CheckLike } from "@/lib/models-settings";
 
+import { SettingsBody, SettingsEmpty, settingsList, settingsRow } from "../section";
+
 import { quietButton, send, toneClass } from "./shared";
 
 export interface CredentialRow {
@@ -32,9 +34,9 @@ export function CredentialList({
 
   if (credentials.length === 0)
     return (
-      <p className="rounded-lg border border-dashed border-border-strong p-4 text-sm text-text-muted">
-        {emptyText}
-      </p>
+      <SettingsBody>
+        <SettingsEmpty>{emptyText}</SettingsEmpty>
+      </SettingsBody>
     );
 
   async function act(id: string, action: "test" | "delete") {
@@ -62,60 +64,62 @@ export function CredentialList({
   }
 
   return (
-    <ul className="card flex flex-col">
-      {credentials.map((credential) => (
-        <li
-          key={credential.id}
-          className="flex flex-col gap-2 border-b border-border px-4 py-3 last:border-b-0"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <p className="truncate text-sm font-medium text-text">
-                {credential.label}{" "}
-                <span className="font-mono text-xs font-normal text-text-subtle">
-                  …{credential.keyTail}
-                </span>
-              </p>
-              <p className="text-xs text-text-subtle">
-                {providerDisplayName(credential.providerId)}
-                {credential.lastStatus === null
-                  ? null
-                  : ` · ${CREDENTIAL_STATUS_TEXT[credential.lastStatus]}`}
-              </p>
+    <ul className={settingsList}>
+      {credentials.map((credential) => {
+        const note = notes[credential.id];
+        return (
+          <li key={credential.id} className={settingsRow}>
+            <div className="flex min-w-0 flex-col gap-2 @md:flex-row @md:items-center @md:justify-between @md:gap-4">
+              <div className="flex min-w-0 flex-col gap-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <p className="min-w-0 truncate text-sm font-medium text-text">
+                    {credential.label}
+                  </p>
+                  <code className="rounded-xs bg-surface-2 px-1.5 py-0.5 font-mono text-2xs text-text-muted">
+                    …{credential.keyTail}
+                  </code>
+                </div>
+                <p className="text-xs text-text-subtle">
+                  {providerDisplayName(credential.providerId)}
+                  {credential.lastStatus === null
+                    ? null
+                    : ` · ${CREDENTIAL_STATUS_TEXT[credential.lastStatus]}`}
+                </p>
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  className={quietButton}
+                  disabled={busy === credential.id}
+                  onClick={() => {
+                    void act(credential.id, "test");
+                  }}
+                >
+                  Test
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger-ghost btn-sm"
+                  disabled={busy === credential.id}
+                  onClick={() => {
+                    void act(credential.id, "delete");
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
             </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className={quietButton}
-                disabled={busy === credential.id}
-                onClick={() => {
-                  void act(credential.id, "test");
-                }}
+            {note === undefined ? null : (
+              <p
+                role="status"
+                className={`rounded-lg border px-3 py-2 text-xs ${toneClass[note.tone]}`}
               >
-                Test
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger-ghost btn-sm"
-                disabled={busy === credential.id}
-                onClick={() => {
-                  void act(credential.id, "delete");
-                }}
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-          {notes[credential.id] === undefined ? null : (
-            <p
-              role="status"
-              className={`rounded-lg border px-3 py-2 text-xs ${toneClass[notes[credential.id]?.tone ?? "ok"]}`}
-            >
-              {notes[credential.id]?.text}
-            </p>
-          )}
-        </li>
-      ))}
+                {note.text}
+              </p>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

@@ -13,7 +13,7 @@ import {
   type RowBuild,
 } from "@/lib/runs/build-review";
 
-import { actionButton, Chip, Eyebrow, LiveDot, primaryButton } from "./primitives";
+import { actionButton, alertBox, Chip, Eyebrow, LiveDot, primaryButton } from "./primitives";
 import { type BuildActions, type BuildRequestBody, useBuilds } from "./use-builds";
 
 export interface ReviewItem {
@@ -35,7 +35,7 @@ export function BuildCell({
   const view = rowView(build);
   const buildable = canBuild(build);
   return (
-    <div className="flex flex-col items-start gap-1 sm:items-end">
+    <div className="flex flex-col items-start gap-1 @xl:items-end">
       {buildable && onBuild === undefined && view.href === null ? null : buildable ? (
         <div className="flex flex-wrap items-center gap-2">
           {onBuild === undefined ? null : (
@@ -94,11 +94,14 @@ export function BuildReview({
   const ready = buildableKeys(state, keys);
   const allApproved = keys.every((key) => state.approved[key] === true);
   return (
-    <section aria-labelledby={headingId} className="card flex flex-col gap-4 p-4 print:hidden">
+    <section
+      aria-labelledby={headingId}
+      className="@container card flex flex-col gap-4 p-4 print:hidden @xl:p-5"
+    >
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <Eyebrow>Build</Eyebrow>
-          <h3 id={headingId} className="text-base font-medium text-text">
+          <h3 id={headingId} className="title-section">
             {heading}
           </h3>
           <p className="max-w-prose text-sm text-text-muted">{intro}</p>
@@ -127,10 +130,7 @@ export function BuildReview({
         </div>
       </div>
       {state.error === null ? null : (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
-        >
+        <p role="alert" className={alertBox}>
           {state.error}
         </p>
       )}
@@ -141,10 +141,10 @@ export function BuildReview({
             <li
               key={item.key}
               data-build-row={item.key}
-              className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center"
+              className="flex flex-col gap-2 px-3 py-3 @xl:flex-row @xl:items-center @xl:gap-3"
             >
               <div className="flex min-w-0 flex-1 items-start gap-3">
-                <span className="w-5 shrink-0 text-xs leading-5 text-text-subtle tabular">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border-strong text-2xs font-medium text-text-muted tabular">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <div className="flex min-w-0 flex-col gap-1">
@@ -167,7 +167,7 @@ export function BuildReview({
                   </div>
                 </div>
               </div>
-              <div className="pl-8 sm:pl-0">
+              <div className="pl-9 @xl:pl-0">
                 <BuildCell
                   build={buildOf(state, item.key)}
                   label={item.title}

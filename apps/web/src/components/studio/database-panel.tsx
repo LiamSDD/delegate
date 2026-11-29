@@ -26,7 +26,7 @@ import {
   KeyRound,
   RefreshCw,
 } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 
 import {
   createDataClient,
@@ -38,6 +38,7 @@ import {
   type RowFilter,
   type RowPage,
 } from "@/lib/studio/data-client";
+import { EmptyState, Stat } from "@/components/ui/page";
 import { formatBytes, relativeTime } from "@/lib/studio/labels";
 import { cn } from "@/lib/utils";
 
@@ -100,19 +101,126 @@ export const dangerButton = "btn btn-danger btn-sm";
 
 const cellField = "field h-7 min-w-32 rounded-sm px-2 text-xs";
 
-const sectionTitle = "text-sm font-medium text-text";
-
-const subsectionTitle = "text-xs font-medium text-text-muted";
-
-const listCard = "card flex min-w-0 flex-col divide-y divide-border overflow-hidden";
+const listBox =
+  "flex min-w-0 flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface";
 
 const checkbox = "mt-0.5 size-4 shrink-0 accent-accent";
 
-const emptyState =
-  "rounded-lg border border-dashed border-border p-4 text-sm text-text-muted text-pretty";
+const codeBlock = "code-block block min-w-0 text-xs break-all whitespace-pre-wrap select-all";
 
-const codeBlock =
-  "block min-w-0 rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-xs break-all text-text select-all";
+const detailSection = "border-t border-border p-3 @sm:p-4";
+
+export const panelEmpty = "px-4 py-6";
+
+export const tileButton =
+  "card card-interactive flex h-full w-full min-w-0 flex-col items-start gap-1.5 p-3 text-left aria-pressed:border-ink aria-pressed:ring-1 aria-pressed:ring-ink";
+
+export function usageShare(used: number, limit: number): number {
+  return limit <= 0 ? 0 : Math.min(100, (used / limit) * 100);
+}
+
+export function UsageStat({
+  label,
+  value,
+  limit,
+  share,
+  className,
+}: {
+  label: string;
+  value: string;
+  limit: string;
+  share: number;
+  className?: string;
+}) {
+  return (
+    <Stat
+      className={cn("p-3", className)}
+      label={label}
+      value={value}
+      hint={
+        <span className="flex flex-col gap-2">
+          <span className="tabular">{limit}</span>
+          <span aria-hidden="true" className="block h-1 overflow-hidden rounded-full bg-surface-3">
+            <span
+              className={cn("block h-full rounded-full", share >= 90 ? "bg-warning" : "bg-accent")}
+              style={{ width: `${String(share)}%` }}
+            />
+          </span>
+        </span>
+      }
+    />
+  );
+}
+
+export function PanelHeading({
+  id,
+  title,
+  count,
+  description,
+  actions,
+  level = 3,
+}: {
+  id: string;
+  title: ReactNode;
+  count?: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  level?: 3 | 4;
+}) {
+  const Heading = level === 3 ? "h3" : "h4";
+  return (
+    <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
+      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+        <Heading id={id} className="flex min-w-0 flex-wrap items-center gap-2 title-card">
+          {title}
+          {count === undefined ? null : <span className="badge tabular">{count}</span>}
+        </Heading>
+        {description === undefined ? null : (
+          <p className="text-xs text-text-muted text-pretty">{description}</p>
+        )}
+      </div>
+      {actions === undefined ? null : (
+        <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+      )}
+    </div>
+  );
+}
+
+export function SettingToggle({
+  label,
+  help,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  help: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <label className="flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-border bg-surface p-3 transition-colors hover:border-border-strong has-checked:border-border-strong has-checked:bg-surface-2 has-disabled:cursor-not-allowed has-disabled:opacity-70">
+      <input
+        type="checkbox"
+        className={checkbox}
+        checked={checked}
+        disabled={disabled}
+        aria-describedby={id}
+        onChange={(event) => {
+          onChange(event.target.checked);
+        }}
+      />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-sm font-medium text-text">{label}</span>
+        <span id={id} className="text-xs text-text-muted text-pretty">
+          {help}
+        </span>
+      </span>
+    </label>
+  );
+}
 
 export function localError(message: string, issues: readonly string[] = []): DataClientError {
   return { status: 0, code: "invalid", message, issues: [...issues] };
@@ -449,50 +557,32 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
 }
 
 function UsageSummary({ usage }: { usage: DataUsage }) {
-  const lines = [
-    {
-      label: "Tables",
-      used: usage.tables,
-      limit: usage.limits.tables,
-      text: `${usage.tables.toLocaleString("en-GB")} of ${usage.limits.tables.toLocaleString("en-GB")}`,
-    },
-    {
-      label: "Rows",
-      used: usage.rows,
-      limit: usage.limits.rows,
-      text: `${usage.rows.toLocaleString("en-GB")} of ${usage.limits.rows.toLocaleString("en-GB")}`,
-    },
-    {
-      label: "Storage",
-      used: usage.bytes,
-      limit: usage.limits.bytes,
-      text: `${formatBytes(usage.bytes)} of ${formatBytes(usage.limits.bytes)}`,
-    },
-  ];
   return (
-    <section aria-labelledby="database-usage" className="flex flex-col gap-3">
-      <h3 id="database-usage" className={sectionTitle}>
+    <section aria-labelledby="database-usage" className="flex min-w-0 flex-col gap-3">
+      <h3 id="database-usage" className="title-card">
         Usage
       </h3>
-      <dl className="flex flex-col gap-3">
-        {lines.map((line) => {
-          const share = line.limit <= 0 ? 0 : Math.min(100, (line.used / line.limit) * 100);
-          return (
-            <div key={line.label} className="flex flex-col gap-1.5">
-              <div className="flex items-baseline justify-between gap-3 text-xs">
-                <dt className="text-text-muted">{line.label}</dt>
-                <dd className="text-text tabular">{line.text}</dd>
-              </div>
-              <div aria-hidden="true" className="h-1 overflow-hidden rounded-xs bg-surface-2">
-                <div
-                  className={cn("h-full rounded-xs", share >= 90 ? "bg-warning" : "bg-accent")}
-                  style={{ width: `${String(share)}%` }}
-                />
-              </div>
-            </div>
-          );
-        })}
-      </dl>
+      <div className="grid min-w-0 grid-cols-2 gap-2 @md:grid-cols-3">
+        <UsageStat
+          label="Tables"
+          value={usage.tables.toLocaleString("en-GB")}
+          limit={`of ${usage.limits.tables.toLocaleString("en-GB")}`}
+          share={usageShare(usage.tables, usage.limits.tables)}
+        />
+        <UsageStat
+          label="Rows"
+          value={usage.rows.toLocaleString("en-GB")}
+          limit={`of ${usage.limits.rows.toLocaleString("en-GB")}`}
+          share={usageShare(usage.rows, usage.limits.rows)}
+        />
+        <UsageStat
+          className="col-span-2 @md:col-span-1"
+          label="Storage"
+          value={formatBytes(usage.bytes)}
+          limit={`of ${formatBytes(usage.limits.bytes)}`}
+          share={usageShare(usage.bytes, usage.limits.bytes)}
+        />
+      </div>
     </section>
   );
 }
@@ -518,7 +608,7 @@ function NameForm({
   const [name, setName] = useState(initial);
   return (
     <form
-      className="flex flex-col gap-1.5"
+      className="flex min-w-0 flex-col gap-1.5"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit(name.trim());
@@ -527,10 +617,10 @@ function NameForm({
       <label htmlFor={`${id}-name`} className="field-label">
         {label}
       </label>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex min-w-0 flex-wrap gap-2">
         <input
           id={`${id}-name`}
-          className="field w-auto min-w-40 flex-1"
+          className="field w-auto min-w-40 flex-1 font-mono"
           value={name}
           maxLength={48}
           autoComplete="off"
@@ -542,7 +632,7 @@ function NameForm({
           }}
           placeholder="orders"
         />
-        <span className="flex gap-2">
+        <span className="flex shrink-0 gap-2">
           <button
             type="submit"
             className="btn btn-secondary"
@@ -622,21 +712,37 @@ export function DatabasePanel({ projectId }: { projectId: string }) {
 
   if (state.kind === "loading")
     return (
-      <div role="status" aria-busy="true" className="flex flex-col gap-6">
+      <div role="status" aria-busy="true" className="@container flex min-w-0 flex-col gap-6">
         <span className="sr-only">{DATABASE_COPY.loading}</span>
         <div aria-hidden="true" className="flex flex-col gap-3">
           <span className="skeleton h-4 w-16" />
-          {[0, 1, 2].map((line) => (
-            <span key={line} className="flex flex-col gap-1.5">
-              <span className="skeleton h-3 w-full" />
-              <span className="skeleton h-1 w-full" />
-            </span>
-          ))}
+          <span className="grid grid-cols-2 gap-2 @md:grid-cols-3">
+            {[0, 1, 2].map((tile) => (
+              <span
+                key={tile}
+                className={cn(
+                  "card flex flex-col gap-2 p-3",
+                  tile === 2 ? "col-span-2 @md:col-span-1" : "",
+                )}
+              >
+                <span className="skeleton h-3 w-14" />
+                <span className="skeleton h-6 w-20" />
+                <span className="skeleton h-1 w-full rounded-full" />
+              </span>
+            ))}
+          </span>
         </div>
         <div aria-hidden="true" className="flex flex-col gap-3">
           <span className="skeleton h-4 w-28" />
-          <span className="skeleton h-24 rounded-lg" />
-          <span className="skeleton h-9" />
+          <span className="grid gap-2 @md:grid-cols-2">
+            {[0, 1].map((tile) => (
+              <span key={tile} className="card flex flex-col gap-2 p-3">
+                <span className="skeleton h-4 w-24" />
+                <span className="skeleton h-3 w-36 max-w-full" />
+              </span>
+            ))}
+          </span>
+          <span className="skeleton h-9 rounded-md" />
         </div>
       </div>
     );
@@ -691,45 +797,45 @@ export function DatabasePanel({ projectId }: { projectId: string }) {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="@container flex min-w-0 flex-col gap-6">
       <UsageSummary usage={overview.usage} />
       {state.refreshError === null ? null : (
         <RequestError error={state.refreshError} title="The latest figures could not be loaded" />
       )}
-      <section aria-labelledby="database-tables" className="flex flex-col gap-3">
-        <h3 id="database-tables" className={sectionTitle}>
-          Tables{" "}
-          <span className="font-normal text-text-subtle tabular">
-            · {overview.usage.tables} of {overview.usage.limits.tables}
-          </span>
-        </h3>
+      <section aria-labelledby="database-tables" className="flex min-w-0 flex-col gap-3">
+        <PanelHeading
+          id="database-tables"
+          title="Tables"
+          count={`${String(overview.usage.tables)} of ${String(overview.usage.limits.tables)}`}
+        />
         {overview.tables.length === 0 ? (
-          <p className={emptyState}>{DATABASE_COPY.noTables}</p>
+          <EmptyState title={DATABASE_COPY.noTables} className={panelEmpty} />
         ) : (
-          <ul className={listCard}>
+          <ul className="grid min-w-0 gap-2 @md:grid-cols-2">
             {overview.tables.map((table) => {
               const active = table.id === current?.id;
               return (
-                <li key={table.id}>
+                <li key={table.id} className="min-w-0">
                   <button
                     type="button"
                     aria-pressed={active}
                     onClick={() => {
                       setSelected(table.name);
                     }}
-                    className={cn(
-                      "flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-left transition-colors focus-visible:-outline-offset-2",
-                      active ? "bg-surface-2" : "hover:bg-surface-2/60",
-                    )}
+                    className={tileButton}
                   >
-                    <span className="min-w-0 text-sm font-medium break-all text-text">
+                    <span className="max-w-full min-w-0 font-mono text-sm break-all text-text">
                       {table.name}
                     </span>
-                    {table.publicRead ? (
-                      <span className="badge badge-accent">public read</span>
+                    {table.publicRead || table.ownedRows ? (
+                      <span className="flex flex-wrap gap-1">
+                        {table.publicRead ? (
+                          <span className="badge badge-accent">public read</span>
+                        ) : null}
+                        {table.ownedRows ? <span className="badge">owned rows</span> : null}
+                      </span>
                     ) : null}
-                    {table.ownedRows ? <span className="badge">owned rows</span> : null}
-                    <span className="ml-auto text-xs text-text-subtle tabular">
+                    <span className="text-xs text-text-subtle tabular">
                       {table.rows.toLocaleString("en-GB")} rows · {table.columns.length} columns ·{" "}
                       {formatBytes(table.bytes)}
                     </span>
@@ -864,18 +970,41 @@ function TableDetail({
   };
 
   return (
-    <section
-      aria-labelledby={`${id}-title`}
-      className="card flex min-w-0 flex-col gap-6 p-3 sm:p-4"
-    >
-      <header className="flex flex-col gap-3">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-          <h3 id={`${id}-title`} className="min-w-0 text-sm font-medium break-all text-text">
-            {table.name}
-          </h3>
-          <span className="text-xs text-text-subtle tabular">
-            {table.rows.toLocaleString("en-GB")} rows · {formatBytes(table.bytes)}
-          </span>
+    <section aria-labelledby={`${id}-title`} className="card flex min-w-0 flex-col">
+      <header className="flex min-w-0 flex-col gap-3 p-3 @sm:p-4">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
+          <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
+            <h3
+              id={`${id}-title`}
+              className="min-w-0 font-mono text-base font-medium break-all text-text"
+            >
+              {table.name}
+            </h3>
+            <span className="text-xs text-text-subtle tabular">
+              {table.rows.toLocaleString("en-GB")} rows · {formatBytes(table.bytes)}
+            </span>
+          </div>
+          {renaming ? null : (
+            <div className="flex max-w-full flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={busy}
+                onClick={() => {
+                  setRenaming(true);
+                }}
+              >
+                Rename
+              </button>
+              <ConfirmAction
+                label="Delete table"
+                prompt={`Delete ${table.name} and its ${table.rows.toLocaleString("en-GB")} rows? This cannot be undone.`}
+                confirmLabel="Delete table"
+                busy={busy}
+                onConfirm={remove}
+              />
+            </div>
+          )}
         </div>
         {renaming ? (
           <NameForm
@@ -888,90 +1017,60 @@ function TableDetail({
               setRenaming(false);
             }}
           />
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={busy}
-              onClick={() => {
-                setRenaming(true);
-              }}
-            >
-              Rename
-            </button>
-            <ConfirmAction
-              label="Delete table"
-              prompt={`Delete ${table.name} and its ${table.rows.toLocaleString("en-GB")} rows? This cannot be undone.`}
-              confirmLabel="Delete table"
-              busy={busy}
-              onConfirm={remove}
-            />
-          </div>
-        )}
-        <label className="flex items-start gap-2 text-sm text-text">
-          <input
-            type="checkbox"
-            className={checkbox}
+        ) : null}
+        <div className="grid min-w-0 gap-2 @md:grid-cols-2">
+          <SettingToggle
+            label="Public read"
+            help={DATABASE_COPY.publicRead}
             checked={table.publicRead}
             disabled={busy}
-            aria-describedby={`${id}-public`}
-            onChange={(event) => {
-              changeSetting({ publicRead: event.target.checked });
+            onChange={(publicRead) => {
+              changeSetting({ publicRead });
             }}
           />
-          <span className="flex min-w-0 flex-col gap-0.5">
-            Public read
-            <span id={`${id}-public`} className="text-xs text-text-muted text-pretty">
-              {DATABASE_COPY.publicRead}
-            </span>
-          </span>
-        </label>
-        <label className="flex items-start gap-2 text-sm text-text">
-          <input
-            type="checkbox"
-            className={checkbox}
+          <SettingToggle
+            label={DATABASE_COPY.ownedRowsLabel}
+            help={DATABASE_COPY.ownedRows}
             checked={table.ownedRows}
             disabled={busy}
-            aria-describedby={`${id}-owned`}
-            onChange={(event) => {
-              changeSetting({ ownedRows: event.target.checked });
+            onChange={(ownedRows) => {
+              changeSetting({ ownedRows });
             }}
           />
-          <span className="flex min-w-0 flex-col gap-0.5">
-            {DATABASE_COPY.ownedRowsLabel}
-            <span id={`${id}-owned`} className="text-xs text-text-muted text-pretty">
-              {DATABASE_COPY.ownedRows}
-            </span>
-          </span>
-        </label>
+        </div>
         {error === null ? null : <RequestError error={error.error} title={error.title} />}
       </header>
-      <ColumnsEditor
-        client={client}
-        projectId={projectId}
-        table={table}
-        tableNames={tableNames}
-        columnLimit={columnLimit}
-        onChanged={onChanged}
-      />
-      <RowsGrid
-        client={client}
-        projectId={projectId}
-        table={table}
-        reloadToken={rowsToken}
-        onChanged={onChanged}
-      />
-      <CsvImport
-        client={client}
-        projectId={projectId}
-        table={table}
-        importLimit={importLimit}
-        onImported={() => {
-          setRowsToken((count) => count + 1);
-          onChanged();
-        }}
-      />
+      <div className={detailSection}>
+        <ColumnsEditor
+          client={client}
+          projectId={projectId}
+          table={table}
+          tableNames={tableNames}
+          columnLimit={columnLimit}
+          onChanged={onChanged}
+        />
+      </div>
+      <div className={detailSection}>
+        <RowsGrid
+          client={client}
+          projectId={projectId}
+          table={table}
+          reloadToken={rowsToken}
+          onChanged={onChanged}
+        />
+      </div>
+      <div className={detailSection}>
+        <CsvImport
+          client={client}
+          projectId={projectId}
+          table={table}
+          importLimit={importLimit}
+          onImported={() => {
+            setRowsToken((count) => count + 1);
+            onChanged();
+          }}
+        />
+      </div>
     </section>
   );
 }
@@ -1038,18 +1137,33 @@ function ColumnsEditor({
 
   return (
     <section aria-labelledby={`${id}-columns`} className="flex min-w-0 flex-col gap-3">
-      <h4 id={`${id}-columns`} className={subsectionTitle}>
-        Columns{" "}
-        <span className="font-normal text-text-subtle tabular">
-          · {table.columns.length} of {columnLimit}
-        </span>
-      </h4>
+      <PanelHeading
+        id={`${id}-columns`}
+        level={4}
+        title="Columns"
+        count={`${String(table.columns.length)} of ${String(columnLimit)}`}
+        actions={
+          editing?.mode === "add" || full ? undefined : (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={busy}
+              onClick={() => {
+                setError(null);
+                setEditing({ mode: "add" });
+              }}
+            >
+              Add a column
+            </button>
+          )
+        }
+      />
       {table.columns.length === 0 ? (
-        <p className={emptyState}>{DATABASE_COPY.noColumns}</p>
+        <EmptyState title={DATABASE_COPY.noColumns} className={panelEmpty} />
       ) : (
-        <ul className={listCard}>
+        <ul className={listBox}>
           {table.columns.map((column) => (
-            <li key={column.name} className="flex min-w-0 flex-col gap-2 px-3 py-2">
+            <li key={column.name} className="flex min-w-0 flex-col gap-2 px-3 py-2.5">
               {editing?.mode === "edit" && editing.name === column.name ? (
                 <ColumnForm
                   initial={columnDraft(column)}
@@ -1064,8 +1178,10 @@ function ColumnsEditor({
                   }}
                 />
               ) : (
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <span className="mr-1 min-w-0 text-sm break-all text-text">{column.name}</span>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-2">
+                  <span className="mr-1 min-w-0 font-mono text-sm break-all text-text">
+                    {column.name}
+                  </span>
                   <span className="badge">
                     {TYPE_LABELS[column.type]}
                     {column.references === undefined ? "" : ` → ${column.references}`}
@@ -1110,7 +1226,7 @@ function ColumnsEditor({
         </ul>
       )}
       {editing?.mode === "add" ? (
-        <div className="rounded-lg border border-border bg-surface-2/40 p-3">
+        <div className="card-muted p-3">
           <ColumnForm
             initial={columnDraft()}
             tableNames={tableNames}
@@ -1128,19 +1244,7 @@ function ColumnsEditor({
         <p className="text-xs text-text-muted text-pretty">
           This table has {columnLimit} columns, the most a table can hold.
         </p>
-      ) : (
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm self-start"
-          disabled={busy}
-          onClick={() => {
-            setError(null);
-            setEditing({ mode: "add" });
-          }}
-        >
-          Add a column
-        </button>
-      )}
+      ) : null}
       {error === null ? null : <RequestError error={error.error} title={error.title} />}
     </section>
   );
@@ -1175,14 +1279,14 @@ function ColumnForm({
         onSubmit(draft);
       }}
     >
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1.5">
           <label htmlFor={`${id}-name`} className="field-label">
             Name
           </label>
           <input
             id={`${id}-name`}
-            className="field"
+            className="field font-mono"
             value={draft.name}
             maxLength={48}
             autoComplete="off"
@@ -1241,8 +1345,8 @@ function ColumnForm({
           </select>
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-text">
-        <label className="flex items-center gap-2">
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-text">
+        <label className="flex cursor-pointer items-center gap-2">
           <input
             type="checkbox"
             className="size-4 shrink-0 accent-accent"
@@ -1253,7 +1357,7 @@ function ColumnForm({
           />
           Required
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex cursor-pointer items-center gap-2 has-disabled:cursor-not-allowed has-disabled:text-text-subtle">
           <input
             type="checkbox"
             className="size-4 shrink-0 accent-accent"
@@ -1315,7 +1419,7 @@ function ColumnForm({
           )}
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 border-t border-border pt-3">
         <button
           type="submit"
           className="btn btn-primary btn-sm"
@@ -1483,20 +1587,20 @@ function FilterRow({
 
   return (
     <form
-      className="flex min-w-0 flex-wrap items-end gap-2"
+      className="grid min-w-0 grid-cols-2 items-end gap-2 rounded-lg bg-surface-2 p-2.5 @lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto]"
       aria-label="Filter rows"
       onSubmit={(event) => {
         event.preventDefault();
         apply();
       }}
     >
-      <div className="flex min-w-28 flex-1 flex-col gap-1.5">
-        <label htmlFor={`${id}-column`} className="field-label">
+      <div className="flex min-w-0 flex-col gap-1">
+        <label htmlFor={`${id}-column`} className="field-label text-xs text-text-muted">
           Column
         </label>
         <select
           id={`${id}-column`}
-          className="field"
+          className="field h-8 px-2 text-xs"
           value={target.name}
           onChange={(event) => {
             setColumnName(event.target.value);
@@ -1510,13 +1614,13 @@ function FilterRow({
           ))}
         </select>
       </div>
-      <div className="flex min-w-28 flex-1 flex-col gap-1.5">
-        <label htmlFor={`${id}-op`} className="field-label">
+      <div className="flex min-w-0 flex-col gap-1">
+        <label htmlFor={`${id}-op`} className="field-label text-xs text-text-muted">
           Condition
         </label>
         <select
           id={`${id}-op`}
-          className="field"
+          className="field h-8 px-2 text-xs"
           value={currentOp}
           onChange={(event) => {
             const next = DATA_FILTER_OPS.find((candidate) => candidate === event.target.value);
@@ -1532,14 +1636,14 @@ function FilterRow({
           ))}
         </select>
       </div>
-      <div className="flex min-w-32 flex-2 flex-col gap-1.5">
-        <label htmlFor={`${id}-value`} className="field-label">
+      <div className="col-span-2 flex min-w-0 flex-col gap-1 @lg:col-span-1">
+        <label htmlFor={`${id}-value`} className="field-label text-xs text-text-muted">
           Value
         </label>
         {currentOp === "is" ? (
           <select
             id={`${id}-value`}
-            className="field"
+            className="field h-8 px-2 text-xs"
             value={value === "notnull" ? "notnull" : "null"}
             onChange={(event) => {
               setValue(event.target.value);
@@ -1551,7 +1655,7 @@ function FilterRow({
         ) : target.type === "boolean" ? (
           <select
             id={`${id}-value`}
-            className="field"
+            className="field h-8 px-2 text-xs"
             value={value === "false" ? "false" : "true"}
             onChange={(event) => {
               setValue(event.target.value);
@@ -1563,7 +1667,7 @@ function FilterRow({
         ) : (
           <input
             id={`${id}-value`}
-            className={cn("field", target.type === "reference" ? "font-mono" : "")}
+            className={cn("field h-8 px-2 text-xs", target.type === "reference" ? "font-mono" : "")}
             type={
               target.type === "number" || target.type === "integer"
                 ? "number"
@@ -1581,14 +1685,14 @@ function FilterRow({
           />
         )}
       </div>
-      <div className="flex gap-2">
-        <button type="submit" className="btn btn-secondary">
+      <div className="col-span-2 flex gap-2 @lg:col-span-1">
+        <button type="submit" className="btn btn-secondary btn-sm">
           Filter
         </button>
         {active === null ? null : (
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn btn-ghost btn-sm"
             onClick={() => {
               setValue("");
               setProblem(null);
@@ -1600,7 +1704,7 @@ function FilterRow({
         )}
       </div>
       {problem === null ? null : (
-        <p id={`${id}-problem`} role="alert" className="w-full text-xs text-danger">
+        <p id={`${id}-problem`} role="alert" className="col-span-full text-xs text-danger">
           {problem}
         </p>
       )}
@@ -1782,7 +1886,7 @@ function RowsGrid({
           <button
             type="button"
             className={cn(
-              "-mx-1 inline-flex h-6 items-center gap-1 rounded-xs px-1 transition-colors hover:bg-surface-2 hover:text-text",
+              "-mx-1 inline-flex h-6 items-center gap-1 rounded-xs px-1 transition-colors hover:bg-surface-3 hover:text-text",
               sorted ? "text-text" : "",
             )}
             onClick={() => {
@@ -1860,22 +1964,25 @@ function RowsGrid({
 
   return (
     <section aria-labelledby={`${id}-rows`} className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 id={`${id}-rows`} className={subsectionTitle}>
-          Rows
-        </h4>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          disabled={busy || editing !== null}
-          onClick={() => {
-            setError(null);
-            setEditing({ rowId: null, draft: rowDrafts(columns, null), original: null });
-          }}
-        >
-          Add a row
-        </button>
-      </div>
+      <PanelHeading
+        id={`${id}-rows`}
+        level={4}
+        title="Rows"
+        {...(page === null ? {} : { count: total.toLocaleString("en-GB") })}
+        actions={
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={busy || editing !== null}
+            onClick={() => {
+              setError(null);
+              setEditing({ rowId: null, draft: rowDrafts(columns, null), original: null });
+            }}
+          >
+            Add a row
+          </button>
+        }
+      />
       <FilterRow
         columns={columns}
         active={filter}
@@ -1889,12 +1996,12 @@ function RowsGrid({
       {loadError?.key === key ? (
         <RequestError error={loadError.error} title="The rows could not be loaded" />
       ) : null}
-      <div className="min-w-0 overflow-x-auto rounded-lg border border-border bg-surface">
-        <table className="table-ui min-w-max">
+      <div className="table-wrap min-w-0 shadow-none">
+        <table className="table-ui min-w-max [&_td]:px-3 [&_td]:py-2 [&_thead_th]:h-9 [&_thead_th]:px-3">
           <caption className="sr-only">
             Rows of {tableName}, sorted by {sort.column} {sort.desc ? "descending" : "ascending"}
           </caption>
-          <thead className="bg-surface-2/60">
+          <thead>
             <tr>
               {header("id", "id")}
               {owned ? header("owner_id", "owner_id") : null}
@@ -1910,19 +2017,21 @@ function RowsGrid({
             {rows.length === 0 && editing?.rowId !== null ? (
               <tr>
                 <td colSpan={columns.length + (owned ? 4 : 3)} className="text-text-muted">
-                  {page === null && loading ? (
-                    <span className="flex flex-col gap-2">
-                      <span className="sr-only">Loading rows…</span>
-                      <span aria-hidden="true" className="skeleton h-4 w-48 max-w-full" />
-                      <span aria-hidden="true" className="skeleton h-4 w-32 max-w-full" />
-                    </span>
-                  ) : page === null ? (
-                    "No rows to show."
-                  ) : filter === null ? (
-                    "No rows yet."
-                  ) : (
-                    "No rows match this filter."
-                  )}
+                  <span className="sticky left-0 block py-4">
+                    {page === null && loading ? (
+                      <span className="flex flex-col gap-2">
+                        <span className="sr-only">Loading rows…</span>
+                        <span aria-hidden="true" className="skeleton h-4 w-48 max-w-full" />
+                        <span aria-hidden="true" className="skeleton h-4 w-32 max-w-full" />
+                      </span>
+                    ) : page === null ? (
+                      "No rows to show."
+                    ) : filter === null ? (
+                      "No rows yet."
+                    ) : (
+                      "No rows match this filter."
+                    )}
+                  </span>
                 </td>
               </tr>
             ) : null}
@@ -2010,8 +2119,8 @@ function RowsGrid({
         </table>
       </div>
       {error === null ? null : <RequestError error={error.error} title={error.title} />}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p aria-live="polite" className="text-xs text-text-muted tabular">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p aria-live="polite" className="min-w-0 text-xs text-text-muted tabular">
           {page === null
             ? loading
               ? "Loading rows…"
@@ -2113,16 +2222,20 @@ function CsvImport({
 
   return (
     <section aria-labelledby={`${id}-csv`} className="flex min-w-0 flex-col gap-3">
-      <h4 id={`${id}-csv`} className={subsectionTitle}>
-        CSV
-      </h4>
-      <p className="text-xs text-text-muted text-pretty">
-        {table.columns.length === 0
-          ? "This table is empty, so the CSV header becomes its columns."
-          : DATABASE_COPY.importIntro}{" "}
-        At most {importLimit.toLocaleString("en-GB")} rows per file.
-      </p>
-      <div className="flex flex-wrap gap-2">
+      <PanelHeading
+        id={`${id}-csv`}
+        level={4}
+        title="CSV"
+        description={
+          <>
+            {table.columns.length === 0
+              ? "This table is empty, so the CSV header becomes its columns."
+              : DATABASE_COPY.importIntro}{" "}
+            At most {importLimit.toLocaleString("en-GB")} rows per file.
+          </>
+        }
+      />
+      <div className="flex flex-wrap items-center gap-2">
         <CsvButton
           label="Choose a CSV"
           disabled={busy}
@@ -2168,44 +2281,47 @@ function KeyRow({
 }) {
   const revoked = dataKey.revokedAt !== null;
   return (
-    <li className="flex min-w-0 flex-col gap-1 px-3 py-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span
-          className={cn(
-            "min-w-0 text-sm font-medium break-words",
-            revoked ? "text-text-subtle" : "text-text",
-          )}
-        >
-          {dataKey.name}
-        </span>
-        <code className="font-mono text-xs text-text-subtle">{dataKey.prefix}…</code>
-        {revoked ? (
-          <span className="badge badge-danger">revoked</span>
-        ) : (
-          <span className="badge badge-success">live</span>
-        )}
-        {revoked ? null : (
-          <span className="ml-auto">
-            <ConfirmAction
-              compact
-              label="Revoke"
-              prompt="Revoke this key? Apps using it lose access at once."
-              confirmLabel="Revoke key"
-              busy={busy}
-              onConfirm={() => {
-                onRevoke(dataKey.id);
-              }}
-            />
+    <li className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
+      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span
+            className={cn(
+              "min-w-0 text-sm font-medium break-words",
+              revoked ? "text-text-subtle" : "text-text",
+            )}
+          >
+            {dataKey.name}
           </span>
-        )}
+          <code className="rounded-xs bg-surface-2 px-1 py-0.5 font-mono text-xs text-text-subtle">
+            {dataKey.prefix}…
+          </code>
+          {revoked ? (
+            <span className="badge badge-danger">revoked</span>
+          ) : (
+            <span className="badge badge-success">live</span>
+          )}
+        </div>
+        <p className="text-xs text-text-subtle">
+          Created {shortDate(dataKey.createdAt)} ·{" "}
+          {dataKey.lastUsedAt === null
+            ? "never used"
+            : `last used ${relativeTime(dataKey.lastUsedAt, now)}`}
+          {dataKey.revokedAt === null ? "" : ` · revoked ${shortDate(dataKey.revokedAt)}`}
+        </p>
       </div>
-      <p className="text-xs text-text-subtle">
-        Created {shortDate(dataKey.createdAt)} ·{" "}
-        {dataKey.lastUsedAt === null
-          ? "never used"
-          : `last used ${relativeTime(dataKey.lastUsedAt, now)}`}
-        {dataKey.revokedAt === null ? "" : ` · revoked ${shortDate(dataKey.revokedAt)}`}
-      </p>
+      {revoked ? null : (
+        <span className="ml-auto max-w-full">
+          <ConfirmAction
+            label="Revoke"
+            prompt="Revoke this key? Apps using it lose access at once."
+            confirmLabel="Revoke key"
+            busy={busy}
+            onConfirm={() => {
+              onRevoke(dataKey.id);
+            }}
+          />
+        </span>
+      )}
     </li>
   );
 }
@@ -2266,40 +2382,39 @@ function DataApiSection({
   return (
     <section
       aria-labelledby={`${id}-api`}
-      className="flex min-w-0 flex-col gap-3 border-t border-border pt-6"
+      className="flex min-w-0 flex-col gap-4 border-t border-border pt-6"
     >
-      <h3 id={`${id}-api`} className={sectionTitle}>
-        Data API{" "}
-        <span className="font-normal text-text-subtle tabular">
-          · {live} of {overview.limits.keys} live keys
-        </span>
-      </h3>
-      <p className="text-xs text-text-muted text-pretty">{DATABASE_COPY.dataApi}</p>
+      <PanelHeading
+        id={`${id}-api`}
+        title="Data API"
+        count={`${String(live)} of ${String(overview.limits.keys)} live keys`}
+        description={DATABASE_COPY.dataApi}
+      />
       <div className="flex min-w-0 flex-col gap-1.5">
         <span className="field-label">Data URL</span>
-        <div className="flex min-w-0 items-start gap-2">
-          <code className={cn(codeBlock, "flex-1")}>{overview.dataUrl}</code>
+        <div className="flex min-w-0 flex-col gap-2 @sm:flex-row @sm:items-start">
+          <code className={cn(codeBlock, "@sm:flex-1")}>{overview.dataUrl}</code>
           <CopyButton text={overview.dataUrl} label="Copy URL" />
         </div>
       </div>
       {overview.keys.length === 0 ? (
-        <p className={emptyState}>No keys yet.</p>
+        <EmptyState title="No keys yet." className={panelEmpty} />
       ) : (
-        <ul aria-label="Data API keys" className={listCard}>
+        <ul aria-label="Data API keys" className={cn(listBox, "card")}>
           {overview.keys.map((key) => (
             <KeyRow key={key.id} dataKey={key} now={now} busy={busy} onRevoke={revoke} />
           ))}
         </ul>
       )}
       {created === null ? null : (
-        <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3">
+        <div className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-warning/30 bg-warning-soft p-3 @sm:p-4">
           <p role="status" className="flex items-center gap-2 text-sm font-medium text-text">
             <KeyRound className="size-4 shrink-0 text-warning" aria-hidden="true" />
             Copy {created.key.name} now
           </p>
           <p className="text-xs text-text-muted text-pretty">{DATABASE_COPY.keyOnce}</p>
-          <div className="flex min-w-0 items-start gap-2">
-            <code className={cn(codeBlock, "flex-1 bg-surface")}>{created.secret}</code>
+          <div className="flex min-w-0 flex-col gap-2 @sm:flex-row @sm:items-start">
+            <code className={cn(codeBlock, "bg-surface @sm:flex-1")}>{created.secret}</code>
             <CopyButton text={created.secret} label="Copy key" />
           </div>
           <p className="min-w-0 text-xs text-text-muted">
@@ -2328,7 +2443,7 @@ function DataApiSection({
         </p>
       ) : (
         <form
-          className="flex min-w-0 flex-col gap-1.5"
+          className="card-muted flex min-w-0 flex-col gap-1.5 p-3"
           onSubmit={(event) => {
             event.preventDefault();
             create();
@@ -2337,7 +2452,7 @@ function DataApiSection({
           <label htmlFor={`${id}-key-name`} className="field-label">
             New key name
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex min-w-0 flex-wrap gap-2">
             <input
               id={`${id}-key-name`}
               className="field w-auto min-w-40 flex-1"
@@ -2357,7 +2472,7 @@ function DataApiSection({
               {busy ? "Creating…" : "Create key"}
             </button>
           </div>
-          <label className="mt-1.5 flex items-start gap-2 text-sm text-text">
+          <label className="mt-1.5 flex cursor-pointer items-start gap-2 text-sm text-text has-disabled:cursor-not-allowed">
             <input
               type="checkbox"
               className={checkbox}

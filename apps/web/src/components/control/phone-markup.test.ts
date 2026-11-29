@@ -59,6 +59,10 @@ describe("the phone-width markup check", () => {
     ).toEqual([]);
     expect(phoneWidthProblems('<pre class="whitespace-pre-wrap">{}</pre>')).toHaveLength(1);
     expect(phoneWidthProblems('<pre class="overflow-auto">{}</pre>')).toEqual([]);
+    expect(
+      phoneWidthProblems('<div class="table-wrap"><table><tbody></tbody></table></div>'),
+    ).toEqual([]);
+    expect(phoneWidthProblems('<pre class="code-block">{}</pre>')).toEqual([]);
     expect(phoneWidthProblems('<div class="w-96"></div>')).toHaveLength(1);
     expect(phoneWidthProblems('<div class="min-w-[24rem]"></div>')).toHaveLength(1);
     expect(phoneWidthProblems('<div class="grid grid-cols-[14rem_minmax(0,1fr)]"></div>')).toEqual(

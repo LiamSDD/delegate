@@ -76,21 +76,26 @@ export function LiveBuildView({
   const blocks = build.blocks;
   const checks = build.checks === null ? null : checksLabel(build.checks.summary);
   return (
-    <section aria-labelledby="live-build-heading" className="card flex flex-col gap-3 p-3">
-      <div className="flex items-center gap-2">
-        {working ? (
-          <span
-            className="size-2 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
-            aria-hidden="true"
-          />
-        ) : null}
-        <h3 id="live-build-heading" className="min-w-0 truncate text-sm font-medium">
+    <section
+      aria-labelledby="live-build-heading"
+      className="@container card flex min-w-0 flex-col gap-3 p-3.5"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <span
+          className={cn(
+            "size-2 shrink-0 rounded-full",
+            working
+              ? "bg-accent motion-safe:animate-pulse"
+              : build.phase === "failed"
+                ? "bg-danger"
+                : "bg-success",
+          )}
+          aria-hidden="true"
+        />
+        <h3 id="live-build-heading" className="title-card min-w-0 truncate">
           {connecting ? "Connecting to the build…" : PHASE_LABELS[build.phase]}
         </h3>
-        <Link
-          href={`/runs/${runId}`}
-          className="ml-auto shrink-0 text-xs font-medium text-text-muted underline-offset-4 hover:text-text hover:underline"
-        >
+        <Link href={`/runs/${runId}`} className="btn btn-ghost btn-xs -mr-1.5 ml-auto">
           Run
         </Link>
       </div>
@@ -101,7 +106,7 @@ export function LiveBuildView({
       {build.phase === "yielded" ? (
         <p className="text-sm text-text-muted text-pretty">{STUDIO_COPY.continuing}</p>
       ) : null}
-      <ol className="grid grid-cols-6 gap-1.5" aria-label="Build steps">
+      <ol className="grid grid-cols-6 gap-1" aria-label="Build steps">
         {build.steps.map((step) => (
           <li key={step.id} className="flex flex-col gap-1">
             <span
@@ -111,7 +116,7 @@ export function LiveBuildView({
                   ? "bg-accent"
                   : step.status === "running"
                     ? "bg-accent/50 motion-safe:animate-pulse"
-                    : "bg-surface-2",
+                    : "bg-surface-3",
               )}
               aria-hidden="true"
             />
@@ -119,6 +124,7 @@ export function LiveBuildView({
               className={cn(
                 "truncate text-2xs",
                 step.status === "pending" ? "text-text-subtle" : "text-text-muted",
+                step.status === "running" ? "font-medium text-text" : "",
               )}
             >
               {STEP_NAMES[step.id]}
@@ -134,7 +140,7 @@ export function LiveBuildView({
             : "Choosing the blocks for this version."}
         </p>
       ) : (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-sm">
             <span className="tabular">
               <span className="font-medium">{blocks.settled}</span> of {blocks.total} blocks
@@ -145,7 +151,7 @@ export function LiveBuildView({
             </span>
           </div>
           <div
-            className="flex h-1.5 overflow-hidden rounded-full bg-surface-2"
+            className="flex h-1.5 overflow-hidden rounded-full bg-surface-3"
             role="img"
             aria-label={`${String(blocks.model)} blocks by a model, ${String(blocks.code)} by code, ${String(blocks.total - blocks.settled)} still to write`}
           >
@@ -182,7 +188,7 @@ export function LiveBuildView({
         </p>
       )}
       {build.recent.length === 0 ? null : (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 border-t border-border pt-2.5">
           <p className="eyebrow">Latest units</p>
           <ul className="flex flex-col">
             {build.recent.map((unit) => (

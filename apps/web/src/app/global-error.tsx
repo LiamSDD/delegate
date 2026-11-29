@@ -14,17 +14,17 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
       </head>
       <body className="flex min-h-dvh items-center bg-bg text-text">
         <main
-          className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 px-4 text-center"
+          className="mx-auto flex w-full max-w-xl flex-col items-center gap-6 px-4 py-12 text-center"
           role="alert"
         >
-          <p className="eyebrow text-danger">Error</p>
-          <h1 className="font-serif text-display-sm tracking-display text-balance">
-            Delegate failed to load
-          </h1>
-          <p className="text-base text-text-muted text-pretty">
-            Something broke before the page could render. Reloading usually fixes it.
-          </p>
-          <button type="button" onClick={retry} className="btn btn-primary mt-2">
+          <span className="badge badge-danger">Error</span>
+          <div className="flex flex-col items-center gap-3">
+            <h1 className="title-page">Delegate failed to load</h1>
+            <p className="lead max-w-md">
+              Something broke before the page could render. Reloading usually fixes it.
+            </p>
+          </div>
+          <button type="button" onClick={retry} className="btn btn-primary">
             Try again
           </button>
         </main>

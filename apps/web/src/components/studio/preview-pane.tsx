@@ -38,8 +38,10 @@ function Toggle({
       disabled={disabled}
       title={title}
       className={cn(
-        "btn btn-sm",
-        pressed ? "border-accent/40 bg-accent-soft text-accent" : "btn-secondary",
+        "btn btn-sm px-2.5",
+        pressed
+          ? "border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft"
+          : "btn-secondary",
       )}
     >
       {children}
@@ -87,10 +89,10 @@ export function PreviewPane({
   const pageSelectId = useId();
   const source: FrameSource | null = bundle === null ? null : { mode: "preview", bundle };
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+    <div className="@container flex h-full min-h-0 flex-col">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-2.5 py-2 @md:px-3">
         <h2 className="sr-only">Live preview</h2>
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 flex-1 items-center gap-2 @lg:flex-none">
           <label htmlFor={pageSelectId} className="sr-only">
             Page
           </label>
@@ -101,7 +103,7 @@ export function PreviewPane({
               onPath(event.target.value);
             }}
             disabled={bundle === null || bundle.pages.length === 0}
-            className="field h-8 w-auto max-w-44 min-w-0 px-2"
+            className="field h-8 w-auto min-w-0 flex-1 px-2 text-xs @lg:max-w-52 @lg:flex-none"
           >
             {(
               bundle?.pages ?? [{ pageId: "home", path: "/", title: "Home", file: "index.html" }]
@@ -111,40 +113,31 @@ export function PreviewPane({
               </option>
             ))}
           </select>
-          {versionNumber === null ? null : (
-            <span className="shrink-0 text-xs text-text-subtle tabular">v{versionNumber}</span>
-          )}
+          {versionNumber === null ? null : <span className="badge shrink-0">v{versionNumber}</span>}
         </span>
-        <div
-          role="group"
-          aria-label="Preview width"
-          className="flex h-8 items-center rounded-md bg-surface-2 p-0.5"
-        >
+        <div role="group" aria-label="Preview width" className="segmented">
           {WIDTHS.map((option) => {
             const Icon = option.icon;
+            const active = width === option.id;
             return (
               <button
                 key={option.id}
                 type="button"
-                aria-pressed={width === option.id}
+                aria-pressed={active}
                 aria-label={option.label}
                 title={option.label}
+                data-state={active ? "active" : undefined}
                 onClick={() => {
                   onWidth(option.id);
                 }}
-                className={cn(
-                  "inline-flex h-full w-8 items-center justify-center rounded-sm transition-colors",
-                  width === option.id
-                    ? "bg-surface text-text shadow-sm"
-                    : "text-text-muted hover:text-text",
-                )}
+                className="tab h-6.5 w-8 justify-center px-0"
               >
                 <Icon className="size-4" aria-hidden="true" />
               </button>
             );
           })}
         </div>
-        <span className="ml-auto flex flex-wrap gap-2">
+        <span className="ml-auto flex flex-wrap items-center gap-1.5">
           <Toggle
             pressed={selectMode}
             onClick={() => {
@@ -176,10 +169,10 @@ export function PreviewPane({
       </div>
       {draftBar}
       {notices}
-      <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-surface-2 p-3">
+      <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-surface-2 p-2 @md:p-3">
         <div
           className={cn(
-            "flex h-full min-h-96 w-full flex-col overflow-hidden rounded-lg border border-border bg-surface transition-[max-width] duration-250 motion-reduce:transition-none",
+            "flex h-full min-h-96 w-full flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm transition-[max-width] duration-250 motion-reduce:transition-none",
             width === "phone"
               ? "max-w-[390px]"
               : width === "tablet"

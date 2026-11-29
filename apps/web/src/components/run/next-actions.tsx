@@ -11,7 +11,7 @@ import { startRun } from "@/lib/runs/start-run";
 import { createStudioClient } from "@/lib/studio/api-client";
 
 import { BuildItButton } from "./build-it-button";
-import { actionButton, panelTitle, primaryButton } from "./primitives";
+import { actionButton, alertBox, cardTitle, primaryButton } from "./primitives";
 
 function isRunnable(id: string): id is RunnableMissionId {
   return id !== "build-agent" && (RUNNABLE_MISSION_IDS as readonly string[]).includes(id);
@@ -86,7 +86,7 @@ export function NextActions({ runId, actions }: { runId: string; actions: readon
 
   return (
     <div data-print="hide" className="card flex flex-col gap-3 p-4">
-      <p className={panelTitle}>Next actions</p>
+      <p className={cardTitle}>Next actions</p>
       <div className="flex flex-wrap items-center gap-2">
         {runnable.map((action, index) => {
           const url = typeof action.input.url === "string" ? action.input.url : null;
@@ -171,10 +171,7 @@ export function NextActions({ runId, actions }: { runId: string; actions: readon
         )}
       </div>
       {error === null ? null : (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
-        >
+        <p role="alert" className={alertBox}>
           {error}
         </p>
       )}

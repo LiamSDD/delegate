@@ -15,7 +15,7 @@ export function ProviderPicker({
 }) {
   const current = providers.find((provider) => provider.id === value);
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor="model-provider" className="field-label">
         Provider
       </label>

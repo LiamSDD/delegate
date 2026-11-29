@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -36,6 +36,26 @@ export function StudioTabs<T extends string>({
   size?: "sm" | "md";
 }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const listRef = useRef<HTMLDivElement>(null);
+  const shown = useRef<T | null>(null);
+  useEffect(() => {
+    const previous = shown.current;
+    shown.current = active;
+    const list = listRef.current;
+    const tab = refs.current[active];
+    if (
+      previous === null ||
+      previous === active ||
+      list === null ||
+      tab === undefined ||
+      tab === null
+    )
+      return;
+    const track = list.getBoundingClientRect();
+    const box = tab.getBoundingClientRect();
+    if (box.left < track.left) list.scrollLeft -= track.left - box.left + 8;
+    else if (box.right > track.right) list.scrollLeft += box.right - track.right + 8;
+  }, [active]);
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const delta =
       event.key === "ArrowRight"
@@ -56,12 +76,10 @@ export function StudioTabs<T extends string>({
   };
   return (
     <div
+      ref={listRef}
       role="tablist"
       aria-label={label}
-      className={cn(
-        "flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:thin]",
-        className,
-      )}
+      className={cn("tablist w-fit min-w-0 scroll-px-1", className)}
     >
       {items.map((item, index) => {
         const selected = item.id === active;
@@ -84,8 +102,8 @@ export function StudioTabs<T extends string>({
               onKeyDown(event, index);
             }}
             className={cn(
-              "tab shrink-0 focus-visible:-outline-offset-2",
-              size === "sm" ? "h-7 px-2 text-xs" : "",
+              "tab focus-visible:-outline-offset-2",
+              size === "sm" ? "h-7 px-2.5 text-xs" : "",
             )}
           >
             {item.label}

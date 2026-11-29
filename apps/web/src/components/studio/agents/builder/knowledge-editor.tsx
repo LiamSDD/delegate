@@ -43,11 +43,11 @@ export function KnowledgeEditor({
   return (
     <div className="flex flex-col gap-4">
       {knowledge.length === 0 ? (
-        <p className="text-sm text-text-muted">
+        <p className="rounded-lg border border-dashed border-border-strong bg-surface-2/60 px-4 py-3 text-sm text-pretty text-text-muted">
           No knowledge yet. The agent answers from its instructions and its tools only.
         </p>
       ) : (
-        <ul className="card flex flex-col divide-y divide-border">
+        <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border">
           {knowledge.map((source, index) => {
             const { title: name, detail } = describe(source);
             const error = Object.entries(errors).find(([key]) =>
@@ -56,7 +56,7 @@ export function KnowledgeEditor({
             return (
               <li
                 key={`${source.kind}-${String(index)}`}
-                className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
+                className="flex flex-col gap-2 px-4 py-3 @md:flex-row @md:items-center @md:gap-4"
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate text-sm font-medium text-text">{name}</span>
@@ -65,7 +65,7 @@ export function KnowledgeEditor({
                 </div>
                 <button
                   type="button"
-                  className={`${ghostButton} self-start sm:self-auto`}
+                  className={`${ghostButton} self-start @md:self-auto`}
                   onClick={() => {
                     onChange(knowledge.filter((_, other) => other !== index));
                   }}
@@ -77,7 +77,7 @@ export function KnowledgeEditor({
           })}
         </ul>
       )}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
         <form
           className="flex min-w-0 flex-col gap-1.5"
           onSubmit={(event) => {

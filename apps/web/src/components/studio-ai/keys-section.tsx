@@ -47,7 +47,7 @@ export function CreatedKey({ created, onDone }: { created: AiKeyCreated; onDone:
   const file = created.config === null ? null : `${JSON.stringify(created.config, null, 2)}\n`;
   return (
     <div
-      className="flex flex-col gap-3 rounded-lg border border-accent/40 bg-accent-soft p-3"
+      className="flex min-w-0 flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft p-3"
       role="status"
     >
       <p className="text-sm font-medium text-text">Copy this key now. It is shown once.</p>
@@ -55,7 +55,7 @@ export function CreatedKey({ created, onDone }: { created: AiKeyCreated; onDone:
         Delegate keeps only a hash of it. It works from {created.key.origins.join(", ")} until{" "}
         {formatDay(created.key.expiresAt)}. {created.followsHead}
       </p>
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <code className="flex h-8 min-w-0 flex-1 items-center truncate rounded-md border border-border bg-surface px-2 font-mono text-xs text-text">
           {created.secret}
         </code>
@@ -79,10 +79,8 @@ export function CreatedKey({ created, onDone }: { created: AiKeyCreated; onDone:
           <p className="text-xs text-text-muted">
             {EXPORT_AI_CONFIG_PATH}, next to index.html in the exported site
           </p>
-          <pre className="overflow-x-auto rounded-md border border-border bg-surface p-3 font-mono text-xs text-text">
-            {file}
-          </pre>
-          <div className="flex gap-2">
+          <pre className="code-block bg-surface">{file}</pre>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className={buttonClass}
@@ -186,11 +184,14 @@ export function KeysSection({
         />
       )}
       {keys.length === 0 ? null : (
-        <ul className="card flex flex-col divide-y divide-border">
+        <ul className="card flex min-w-0 flex-col divide-y divide-border">
           {keys.map((key) => {
             const status = keyStatus(key, now);
             return (
-              <li key={key.id} className="flex items-start justify-between gap-3 px-3 py-2">
+              <li
+                key={key.id}
+                className="flex min-w-0 items-start justify-between gap-3 px-3 py-2.5"
+              >
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="font-mono text-xs text-text">{key.prefix}…</span>
                   <span className="truncate text-xs text-text-muted">{key.origins.join(", ")}</span>
@@ -222,7 +223,7 @@ export function KeysSection({
       )}
       {creating ? (
         <form
-          className="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-3"
+          className="card-muted flex min-w-0 flex-col gap-3 p-3"
           aria-label="Create a publishable key"
           onSubmit={(event) => {
             event.preventDefault();

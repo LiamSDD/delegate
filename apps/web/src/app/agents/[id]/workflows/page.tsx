@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { AgentFlowsHeader } from "@/components/flows/agent-flows-nav";
 import { WorkflowViewSchema } from "@/components/flows/client";
 import { WorkflowsView } from "@/components/flows/workflows-view";
+import { PageShell } from "@/components/ui/page";
 import { requestOrigin } from "@/lib/agents/embed";
 import { workflowResource } from "@/server/flows/api";
 import { isFlowsPageOn, pageAgent } from "@/server/flows/pages";
@@ -25,9 +26,9 @@ export default async function AgentWorkflowsPage({ params }: { params: Promise<{
     (workflow) => WorkflowViewSchema.parse(workflowResource(workflow, origin)),
   );
   return (
-    <div className="page flex flex-col gap-8 py-8 sm:py-10">
+    <PageShell>
       <AgentFlowsHeader agentId={agent.id} agentName={agent.spec.name} current="workflows" />
       <WorkflowsView agentId={agent.id} agentName={agent.spec.name} workflows={workflows} />
-    </div>
+    </PageShell>
   );
 }

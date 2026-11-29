@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 export function RoadmapRail({ target }: { target: MilestoneId }) {
   const currentIndex = MILESTONES.findIndex((milestone) => milestone.id === CURRENT_MILESTONE);
   return (
-    <nav aria-label="Roadmap" className="flex flex-col gap-3">
-      <p className="text-sm font-medium text-text">Roadmap</p>
+    <nav aria-label="Roadmap" className="card flex min-w-0 flex-col gap-3 p-4">
+      <p className="title-card">Roadmap</p>
       <ol className="relative flex flex-col before:absolute before:top-3 before:bottom-3 before:left-[3.5px] before:w-px before:bg-border">
         {MILESTONES.map((milestone, index) => {
           const isCurrent = milestone.id === CURRENT_MILESTONE;

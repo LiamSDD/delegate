@@ -4,6 +4,7 @@ import { BuildBatchInputSchema, foldBuildBatch, type BuildBatchItem } from "@del
 import Link from "next/link";
 import { useMemo } from "react";
 
+import { EmptyState } from "@/components/ui/page";
 import { rowBuildFromBatchItem } from "@/lib/runs/build-review";
 
 import { BuildCell } from "./opportunity-review-card";
@@ -37,7 +38,7 @@ export function BuildBatchPanel({ runId, events }: MissionPanelProps) {
     }
   }, [events]);
   if (view === null)
-    return <p className="card p-4 text-sm text-text-muted">{BUILD_BATCH_PANEL_COPY.unreadable}</p>;
+    return <EmptyState title={BUILD_BATCH_PANEL_COPY.unreadable} className="px-4 py-8" />;
   const folded = new Map(view.items.map((item) => [item.key, item]));
   return (
     <section aria-labelledby={`${runId}-queue`} className="flex flex-col gap-3">
@@ -46,13 +47,13 @@ export function BuildBatchPanel({ runId, events }: MissionPanelProps) {
           <h2 id={`${runId}-queue`} className={panelTitle}>
             {BUILD_BATCH_PANEL_COPY.heading}
           </h2>
-          <p className="text-sm text-text-muted">{BUILD_BATCH_PANEL_COPY.intro}</p>
+          <p className="max-w-prose text-sm text-text-muted">{BUILD_BATCH_PANEL_COPY.intro}</p>
         </div>
         <Link href={`/runs/${view.input.sourceRunId}`} className="btn btn-ghost btn-sm">
           {BUILD_BATCH_PANEL_COPY.source}
         </Link>
       </div>
-      <ol className="card flex flex-col divide-y divide-border">
+      <ol className="@container card flex flex-col divide-y divide-border">
         {view.input.items.map((entry, index) => {
           const item = folded.get(entry.key);
           const label = itemLabel(entry.source);
@@ -60,12 +61,14 @@ export function BuildBatchPanel({ runId, events }: MissionPanelProps) {
             <li
               key={entry.key}
               data-build-row={entry.key}
-              className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center"
+              className="flex flex-col gap-2 px-4 py-3 @xl:flex-row @xl:items-center @xl:gap-3"
             >
-              <span className="w-5 text-xs text-text-subtle tabular">
-                {String(item?.position ?? index + 1).padStart(2, "0")}
+              <span className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border-strong text-2xs font-medium text-text-muted tabular">
+                  {String(item?.position ?? index + 1).padStart(2, "0")}
+                </span>
+                <span className="title-card min-w-0 break-words">{label}</span>
               </span>
-              <span className="min-w-0 flex-1 text-sm text-text">{label}</span>
               <BuildCell
                 build={
                   item === undefined

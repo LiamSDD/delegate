@@ -1,7 +1,7 @@
 "use client";
 
 import { STUDIO_COPY } from "@delegate/studio";
-import { X } from "lucide-react";
+import { FileSpreadsheet, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import { readCsvFile, type CsvPreview } from "@/lib/studio/csv";
@@ -40,10 +40,12 @@ export function CsvButton({
   onPick,
   disabled,
   label = "Use a CSV",
+  collapse = false,
 }: {
   onPick: (file: File) => void;
   disabled?: boolean;
   label?: string;
+  collapse?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -65,11 +67,17 @@ export function CsvButton({
       />
       <button
         type="button"
-        className="btn btn-ghost btn-sm"
+        className={cn(
+          "btn btn-ghost btn-sm",
+          collapse ? "w-8 px-0 @md:w-auto @md:px-2.5" : "px-2.5",
+        )}
         disabled={disabled}
+        aria-label={collapse ? label : undefined}
+        title={collapse ? label : undefined}
         onClick={() => inputRef.current?.click()}
       >
-        {label}
+        <FileSpreadsheet className="size-4" aria-hidden="true" />
+        <span className={collapse ? "hidden @md:inline" : undefined}>{label}</span>
       </button>
     </>
   );
@@ -94,8 +102,12 @@ export function CsvPreviewCard({
   if (state.kind === "idle") return null;
   if (state.kind === "reading")
     return (
-      <p role="status" className="text-sm text-text-muted">
-        Reading {state.name} in your browser…
+      <p role="status" className="flex items-center gap-2 text-sm text-text-muted">
+        <span
+          className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
+          aria-hidden="true"
+        />
+        <span className="min-w-0 break-words">Reading {state.name} in your browser…</span>
       </p>
     );
   if (state.kind === "invalid")
@@ -115,8 +127,9 @@ export function CsvPreviewCard({
     );
   const { preview } = state;
   return (
-    <figure className="card flex min-w-0 flex-col gap-3 p-3">
+    <figure className="card flex min-w-0 flex-col gap-3 overflow-hidden p-3">
       <figcaption className="flex items-center gap-3 text-sm">
+        <FileSpreadsheet className="size-4 shrink-0 text-text-subtle" aria-hidden="true" />
         <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <span className="min-w-0 truncate font-medium">{preview.upload.name}</span>
           <span className="text-xs text-text-subtle tabular">
@@ -133,7 +146,7 @@ export function CsvPreviewCard({
           <X className="size-3.5" aria-hidden="true" />
         </button>
       </figcaption>
-      <div className="-mx-3 overflow-x-auto border-y border-border">
+      <div className="-mx-3 overflow-x-auto border-y border-border bg-surface">
         <table className="table-ui text-xs">
           <caption className="sr-only">
             First rows of {preview.upload.name}, as typed by the preview

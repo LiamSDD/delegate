@@ -89,7 +89,7 @@ export function ToolPicker({
   return (
     <div className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-3 text-sm font-medium text-text">Web</legend>
+        <legend className="title-card mb-3">Web</legend>
         <Check
           id="tool-web-fetch"
           label="Read public web pages"
@@ -106,28 +106,30 @@ export function ToolPicker({
       </fieldset>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-3 text-sm font-medium text-text">Missions it may start</legend>
-        {AGENT_START_MISSIONS.map((missionId) => (
-          <Check
-            key={missionId}
-            id={`tool-mission-${missionId}`}
-            label={missionLabel(missionId)}
-            detail={`Starts a new ${missionLabel(missionId)} run; ${BUILDER_COPY.writeTool}.`}
-            checked={missions.has(missionId)}
-            onChange={(on) => {
-              const rest = tools.filter(
-                (ref) => !(ref.kind === "mission" && ref.missionId === missionId),
-              );
-              onChange(on ? [...rest, { kind: "mission", missionId }] : rest);
-            }}
-          />
-        ))}
+        <legend className="title-card mb-3">Missions it may start</legend>
+        <div className="grid grid-cols-1 gap-x-6 gap-y-3 @xl:grid-cols-2">
+          {AGENT_START_MISSIONS.map((missionId) => (
+            <Check
+              key={missionId}
+              id={`tool-mission-${missionId}`}
+              label={missionLabel(missionId)}
+              detail={`Starts a new ${missionLabel(missionId)} run; ${BUILDER_COPY.writeTool}.`}
+              checked={missions.has(missionId)}
+              onChange={(on) => {
+                const rest = tools.filter(
+                  (ref) => !(ref.kind === "mission" && ref.missionId === missionId),
+                );
+                onChange(on ? [...rest, { kind: "mission", missionId }] : rest);
+              }}
+            />
+          ))}
+        </div>
       </fieldset>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-3 text-sm font-medium text-text">Connector tools</legend>
+        <legend className="title-card mb-3">Connector tools</legend>
         {usable.length === 0 ? (
-          <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border p-4">
+          <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border-strong bg-surface-2/60 p-4">
             <div className="flex flex-col gap-1">
               <p className="text-sm font-medium text-text">{BUILDER_COPY.noConnector}</p>
               <p className="max-w-lg text-sm text-pretty text-text-muted">
@@ -146,8 +148,11 @@ export function ToolPicker({
               ),
             );
             return (
-              <div key={connector.id} className="card flex flex-col gap-3 p-4">
-                <p className="text-sm font-medium break-words text-text">{connector.name}</p>
+              <div
+                key={connector.id}
+                className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface-2/40 p-4"
+              >
+                <p className="title-card break-words">{connector.name}</p>
                 {offeredTools(connector).map((tool) => (
                   <Check
                     key={tool.name}

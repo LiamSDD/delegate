@@ -17,7 +17,14 @@ import {
 import type { BriefArtifact } from "@/lib/runs/run-view";
 import { cn } from "@/lib/utils";
 
-import { actionButton, Chip, emptyCard, errorCard, panelMeta, panelTitle } from "./primitives";
+import {
+  actionButton,
+  Chip,
+  errorCard,
+  PanelHeading,
+  PanelPlaceholder,
+  panelMeta,
+} from "./primitives";
 
 function Citations({
   citations,
@@ -78,7 +85,7 @@ export function CitationMarker({ target }: { target: CitationTarget }) {
           if (event.key === "Escape") setOpen(false);
         }}
         className={cn(
-          "ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-xs px-1 text-2xs leading-none font-medium tabular transition-colors",
+          "ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1.5 text-2xs leading-none font-medium tabular transition-colors",
           target.source === null
             ? "bg-danger-soft text-danger"
             : "bg-accent-soft text-accent hover:bg-accent hover:text-accent-fg",
@@ -188,6 +195,92 @@ function Exports({
   );
 }
 
+export const docCard = "@container card overflow-hidden";
+
+export const docHeader = "flex flex-col gap-2.5 border-b border-border px-4 py-5 @xl:px-8 @xl:py-6";
+
+export const docBody = "flex flex-col gap-7 px-4 py-5 @xl:px-8 @xl:py-7";
+
+export const docTitle = "text-xl font-semibold tracking-heading text-balance text-text";
+
+export const docLead = "text-sm leading-6 text-text-muted @xl:text-base @xl:leading-7";
+
+export const docSectionTitle = "title-card";
+
+export const docList =
+  "flex list-disc flex-col gap-2 pl-5 text-sm leading-6 text-text marker:text-text-subtle @xl:text-base @xl:leading-7";
+
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+export interface SourceEntry {
+  sourceId: string;
+  url: string;
+  title: string;
+  detail: string;
+  number: number | undefined;
+}
+
+export function SourceList({
+  id,
+  sources,
+  empty,
+  className,
+}: {
+  id: string;
+  sources: readonly SourceEntry[];
+  empty: string;
+  className?: string;
+}) {
+  return (
+    <section
+      aria-labelledby={id}
+      className={cn(
+        "flex flex-col gap-3 border-t border-border bg-surface-2/50 px-4 py-5 @xl:px-8",
+        className,
+      )}
+    >
+      <h4 id={id} className="title-card flex items-baseline gap-2">
+        Sources <span className={panelMeta}>{sources.length}</span>
+      </h4>
+      {sources.length === 0 ? (
+        <p className="text-sm text-text-subtle">{empty}</p>
+      ) : (
+        <ol className="grid grid-cols-1 gap-2 @2xl:grid-cols-2">
+          {sources.map((source) => (
+            <li
+              key={source.sourceId}
+              className="flex min-w-0 gap-2.5 rounded-md border border-border bg-surface px-3 py-2"
+            >
+              <span className="mt-0.5 flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-accent-soft px-1.5 text-2xs leading-none font-medium text-accent tabular">
+                {source.number ?? "–"}
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <a
+                  href={source.url}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="link truncate text-sm"
+                >
+                  {source.title || source.url}
+                </a>
+                <span className="truncate text-xs text-text-subtle">
+                  {hostOf(source.url) ?? source.url} · {source.detail}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 export function BriefPanel({
   artifact,
   target,
@@ -210,34 +303,28 @@ export function BriefPanel({
 
   return (
     <section aria-labelledby="brief-heading" className="flex flex-col gap-4">
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <h2 id="brief-heading" className={panelTitle}>
-            Brief
-          </h2>
-          {artifact === null ? null : <span className={panelMeta}>v{artifact.version}</span>}
-        </div>
-        {brief === null ? null : (
-          <Exports brief={brief} heading={heading} fileStem={`xray-${target ?? "brief"}`} />
-        )}
-      </div>
+      <PanelHeading
+        id="brief-heading"
+        title="Brief"
+        meta={artifact === null ? undefined : `v${artifact.version}`}
+        actions={
+          brief === null ? undefined : (
+            <Exports brief={brief} heading={heading} fileStem={`xray-${target ?? "brief"}`} />
+          )
+        }
+      />
 
       {artifact === null || artifact.content === null ? (
-        <div className={emptyCard}>
-          <p>
-            {running
-              ? "The brief renders here section by section as the editor writes it."
-              : "This run produced no brief."}
-          </p>
-          {running ? (
-            <div aria-hidden="true" className="flex flex-col gap-2">
-              <span className="skeleton h-6 w-2/3" />
-              <span className="skeleton h-3 w-11/12" />
-              <span className="skeleton h-3 w-4/5" />
-              <span className="skeleton h-3 w-5/6" />
-            </div>
-          ) : null}
-        </div>
+        <PanelPlaceholder
+          waiting={running}
+          waitingText="The brief renders here section by section as the editor writes it."
+          emptyText="This run produced no brief."
+        >
+          <span className="skeleton h-6 w-2/3" />
+          <span className="skeleton h-3 w-11/12" />
+          <span className="skeleton h-3 w-4/5" />
+          <span className="skeleton h-3 w-5/6" />
+        </PanelPlaceholder>
       ) : parsed?.ok === false ? (
         <div role="alert" className={errorCard}>
           <p className="flex items-center gap-2 text-sm font-medium text-danger">
@@ -255,13 +342,11 @@ export function BriefPanel({
           </ul>
         </div>
       ) : brief === null ? null : (
-        <article className="card flex flex-col gap-6 p-4 sm:p-6">
-          <div className="flex flex-col gap-2">
-            <h3 className="font-serif text-xl tracking-heading text-balance text-text">
-              {artifact.title}
-            </h3>
+        <article className={docCard}>
+          <header className={docHeader}>
+            <h3 className={docTitle}>{artifact.title}</h3>
             {brief.company.oneLiner === null ? null : (
-              <p className="text-sm leading-6 text-text-muted">
+              <p className={cn(docLead, "max-w-prose")}>
                 {brief.company.oneLiner.text}
                 <Citations citations={brief.company.oneLiner.citations} index={index} />
               </p>
@@ -271,81 +356,58 @@ export function BriefPanel({
                 draft
               </Chip>
             ) : null}
-          </div>
-          {orderedSections(brief).map(({ key, title, section }) => (
-            <section key={key} aria-labelledby={`brief-${key}`} className="flex flex-col gap-2">
-              <h4 id={`brief-${key}`} className="text-sm font-medium text-text">
-                {title}
-              </h4>
-              {section === null ? (
-                running ? (
-                  <div aria-hidden="true" className="flex flex-col gap-2 py-1">
-                    <span className="skeleton h-3 w-11/12" />
-                    <span className="skeleton h-3 w-2/3" />
-                  </div>
+          </header>
+          <div className={docBody}>
+            {orderedSections(brief).map(({ key, title, section }) => (
+              <section
+                key={key}
+                aria-labelledby={`brief-${key}`}
+                className="flex max-w-prose flex-col gap-2"
+              >
+                <h4 id={`brief-${key}`} className={docSectionTitle}>
+                  {title}
+                </h4>
+                {section === null ? (
+                  running ? (
+                    <div aria-hidden="true" className="flex flex-col gap-2 py-1">
+                      <span className="skeleton h-3 w-11/12" />
+                      <span className="skeleton h-3 w-2/3" />
+                    </div>
+                  ) : (
+                    <p className="text-sm text-text-subtle">Not covered in this run.</p>
+                  )
+                ) : section.status === "ok" ? (
+                  <ul className={docList}>
+                    {sectionRows(section).map((row, position) => (
+                      <li key={`${key}-${String(position)}`}>
+                        {row.label === null ? null : (
+                          <span className="mr-1.5 font-medium text-text">{row.label}:</span>
+                        )}
+                        {row.claim.text}
+                        <Citations citations={row.claim.citations} index={index} />
+                      </li>
+                    ))}
+                  </ul>
                 ) : (
-                  <p className="text-sm text-text-subtle">Not covered in this run.</p>
-                )
-              ) : section.status === "ok" ? (
-                <ul className="flex flex-col gap-1.5">
-                  {sectionRows(section).map((row, position) => (
-                    <li key={`${key}-${String(position)}`} className="text-sm leading-6 text-text">
-                      {row.label === null ? null : (
-                        <span className="mr-1.5 font-medium text-text">{row.label}:</span>
-                      )}
-                      {row.claim.text}
-                      <Citations citations={row.claim.citations} index={index} />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="flex flex-col items-start gap-1.5 rounded-md bg-surface-2 px-3 py-2">
-                  <Chip>Insufficient evidence</Chip>
-                  <p className="text-sm text-text-muted">{section.note}</p>
-                </div>
-              )}
-            </section>
-          ))}
-          <section
-            aria-labelledby="brief-sources"
-            className="flex flex-col gap-2 border-t border-border pt-4"
-          >
-            <h4 id="brief-sources" className="text-sm font-medium text-text">
-              Sources{" "}
-              <span className="text-xs font-normal text-text-subtle tabular">
-                {brief.sources.length}
-              </span>
-            </h4>
-            {brief.sources.length === 0 ? (
-              <p className="text-sm text-text-subtle">No sources recorded yet.</p>
-            ) : (
-              <ol className="flex flex-col gap-2">
-                {brief.sources.map((source) => {
-                  const number = index.get(source.sourceId)?.number;
-                  return (
-                    <li key={source.sourceId} className="flex gap-2 text-sm">
-                      <span className="w-5 shrink-0 text-xs leading-5 text-text-subtle tabular">
-                        {number ?? "–"}
-                      </span>
-                      <span className="flex min-w-0 flex-col gap-0.5">
-                        <a
-                          href={source.url}
-                          target="_blank"
-                          rel="noopener noreferrer nofollow"
-                          className="link truncate"
-                        >
-                          {source.title || source.url}
-                        </a>
-                        <span className="text-xs text-text-subtle">
-                          {source.kind} · fetched {new Date(source.fetchedAt).toLocaleString()}
-                        </span>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
+                  <div className="card-muted flex flex-col items-start gap-1.5 px-3 py-2.5">
+                    <Chip>Insufficient evidence</Chip>
+                    <p className="text-sm text-text-muted">{section.note}</p>
+                  </div>
+                )}
+              </section>
+            ))}
+          </div>
+          <SourceList
+            id="brief-sources"
+            empty="No sources recorded yet."
+            sources={brief.sources.map((source) => ({
+              sourceId: source.sourceId,
+              url: source.url,
+              title: source.title,
+              detail: `${source.kind} · fetched ${new Date(source.fetchedAt).toLocaleString()}`,
+              number: index.get(source.sourceId)?.number,
+            }))}
+          />
         </article>
       )}
     </section>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AgentManager } from "@/components/studio/agents/agent-manager";
+import { PageHeader, PageShell } from "@/components/ui/page";
 import { requestOrigin } from "@/lib/agents/embed";
 import { isAgentTab } from "@/lib/agents/tabs";
 import { AgentApiError, readAgent } from "@/server/agents/api";
@@ -29,25 +30,25 @@ export default async function StudioAgentPage({
   const connectors = await builderConnectors(guest.app, guest.session);
   const tab = Array.isArray(query.tab) ? query.tab[0] : query.tab;
   return (
-    <div className="page flex flex-col gap-6 py-8 sm:py-10">
-      <header className="flex min-w-0 flex-col gap-2">
-        <Link
-          href="/studio/agents"
-          className="eyebrow self-start transition-colors hover:text-text"
-        >
-          Agents
-        </Link>
-        <h1 className="font-serif text-display-sm tracking-display break-words text-balance">
-          {agent.spec.name}
-        </h1>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-subtle">
-          <code className="break-all">{agent.slug}</code>
-          <span aria-hidden="true">·</span>
-          <span className="tabular">{`version ${String(agent.version)}`}</span>
-          <span aria-hidden="true">·</span>
-          <code>{agent.specHash.slice(0, 12)}</code>
-        </p>
-      </header>
+    <PageShell>
+      <PageHeader
+        eyebrow={
+          <Link href="/studio/agents" className="transition-colors hover:text-text">
+            Agents
+          </Link>
+        }
+        title={agent.spec.name}
+        description={agent.spec.description === "" ? undefined : agent.spec.description}
+        meta={
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <code className="break-all">{agent.slug}</code>
+            <span aria-hidden="true">·</span>
+            <span className="tabular">{`version ${String(agent.version)}`}</span>
+            <span aria-hidden="true">·</span>
+            <code>{agent.specHash.slice(0, 12)}</code>
+          </span>
+        }
+      />
       <AgentManager
         initial={{
           id: agent.id,
@@ -61,6 +62,6 @@ export default async function StudioAgentPage({
         triggersEnabled={isAgentTriggersOn()}
         origin={requestOrigin(await headers())}
       />
-    </div>
+    </PageShell>
   );
 }

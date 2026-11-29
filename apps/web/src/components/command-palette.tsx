@@ -194,13 +194,13 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="dialog fixed inset-x-0 top-[12vh] bottom-auto m-0 mx-auto h-fit w-[min(36rem,calc(100vw-2rem))] max-w-none overflow-hidden p-0 text-text backdrop:bg-overlay open:animate-pop-in"
+      className="dialog fixed inset-x-0 top-[clamp(1rem,12vh,8rem)] bottom-auto m-0 mx-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-2rem))] max-w-none flex-col overflow-hidden p-0 text-text backdrop:bg-overlay open:animate-pop-in"
     >
       <h2 id={titleId} className="sr-only">
         Command palette
       </h2>
-      <div className="flex h-12 items-center gap-3 border-b border-border px-4">
-        <Search className="size-4 shrink-0 text-text-subtle" strokeWidth={1.5} aria-hidden="true" />
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 sm:px-5">
+        <Search className="size-5 shrink-0 text-text-subtle" strokeWidth={1.5} aria-hidden="true" />
         <input
           ref={inputRef}
           value={query}
@@ -220,19 +220,25 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
           placeholder="Type a command"
           autoComplete="off"
           spellCheck={false}
-          className="h-full min-w-0 flex-1 bg-transparent text-base text-text outline-none placeholder:text-text-subtle focus-visible:outline-none"
+          className="h-full min-w-0 flex-1 bg-transparent text-md text-text outline-none placeholder:text-text-subtle focus-visible:outline-none"
         />
-        <Kbd>esc</Kbd>
+        <Kbd className="shrink-0">esc</Kbd>
       </div>
       <ul
         id={listId}
         role="listbox"
         aria-label="Commands"
-        className="max-h-80 overflow-y-auto p-1.5"
+        className="max-h-[min(24rem,60dvh)] min-h-0 overflow-y-auto overscroll-contain p-2"
       >
         {results.length === 0 ? (
-          <li role="presentation" className="px-3 py-8 text-center text-sm text-text-muted">
-            No commands match <span className="font-medium text-text">{query.trim()}</span>
+          <li
+            role="presentation"
+            className="flex flex-col items-center gap-1 px-3 py-10 text-center text-sm text-text-muted"
+          >
+            <Search className="mb-1 size-5 text-text-subtle" strokeWidth={1.5} aria-hidden="true" />
+            <span className="min-w-0 break-words">
+              No commands match <span className="font-medium text-text">{query.trim()}</span>
+            </span>
           </li>
         ) : (
           results.map((command, index) => {
@@ -243,7 +249,13 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
             return (
               <li key={command.id} role="presentation">
                 {showGroup ? (
-                  <div role="presentation" className="eyebrow px-2 pt-2 pb-1">
+                  <div
+                    role="presentation"
+                    className={cn(
+                      "px-2.5 pb-1.5 text-xs font-medium text-text-subtle",
+                      index === 0 ? "pt-1" : "pt-3",
+                    )}
+                  >
                     {command.group}
                   </div>
                 ) : null}
@@ -257,21 +269,32 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
                   onClick={() => {
                     run(command);
                   }}
-                  className={cn("menu-item", selected ? null : "text-text-muted")}
+                  className={cn(
+                    "menu-item min-h-10 gap-3 px-2.5",
+                    selected ? null : "text-text-muted",
+                  )}
                 >
                   <Icon
-                    className="size-4 shrink-0 text-text-subtle"
+                    className={cn(
+                      "size-4 shrink-0 transition-colors",
+                      selected ? "text-text" : "text-text-subtle",
+                    )}
                     strokeWidth={1.5}
                     aria-hidden="true"
                   />
                   <span className="min-w-0 flex-1 truncate">{command.label}</span>
+                  {selected ? (
+                    <span aria-hidden="true" className="inline-flex shrink-0">
+                      <Kbd>↵</Kbd>
+                    </span>
+                  ) : null}
                 </div>
               </li>
             );
           })
         )}
       </ul>
-      <div className="flex h-9 items-center gap-4 border-t border-border px-4 text-xs text-text-subtle">
+      <div className="flex h-10 shrink-0 items-center gap-4 border-t border-border bg-surface-2/60 px-4 text-xs text-text-subtle sm:px-5">
         <span className="flex items-center gap-1.5">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd>

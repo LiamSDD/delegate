@@ -1,7 +1,7 @@
 "use client";
 
 import { STUDIO_COPY, sharePath } from "@delegate/studio";
-import { Check, CircleSlash, Copy, ShieldCheck } from "lucide-react";
+import { Check, CircleSlash, Copy, ExternalLink, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
 
 import { formatBytes, shortHash } from "@/lib/studio/labels";
@@ -35,9 +35,89 @@ export function shipStateLabel(state: ShipRunState) {
   return STATE_LABELS[state];
 }
 
+export type StepState = "done" | "current" | "waiting" | "stopped";
+
+export function StepTrack({
+  label,
+  steps,
+}: {
+  label: string;
+  steps: readonly { label: string; state: StepState }[];
+}) {
+  return (
+    <ol aria-label={label} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+      {steps.map((step, index) => (
+        <li
+          key={step.label}
+          aria-current={step.state === "current" ? "step" : undefined}
+          className="flex min-w-0 items-center gap-2"
+        >
+          {index === 0 ? null : (
+            <span
+              aria-hidden="true"
+              className={cn(
+                "h-px w-3 shrink-0 @sm:w-5",
+                step.state === "waiting" ? "bg-border-strong" : "bg-text-subtle",
+              )}
+            />
+          )}
+          <span
+            aria-hidden="true"
+            className={cn(
+              "flex size-5 shrink-0 items-center justify-center rounded-full text-2xs font-medium tabular",
+              step.state === "done" && "bg-ink text-ink-fg",
+              step.state === "current" &&
+                "bg-accent-soft text-accent shadow-[inset_0_0_0_1px_var(--accent)]",
+              step.state === "waiting" &&
+                "bg-surface-2 text-text-subtle shadow-[inset_0_0_0_1px_var(--border)]",
+              step.state === "stopped" && "bg-danger-soft text-danger",
+            )}
+          >
+            {step.state === "done" ? (
+              <Check className="size-3" />
+            ) : step.state === "stopped" ? (
+              <X className="size-3" />
+            ) : (
+              index + 1
+            )}
+          </span>
+          <span
+            className={cn(
+              "text-xs whitespace-nowrap",
+              step.state === "waiting" ? "text-text-subtle" : "text-text",
+              step.state === "current" && "font-medium",
+            )}
+          >
+            {step.label}
+            <span className="sr-only">
+              {step.state === "done"
+                ? " (done)"
+                : step.state === "current"
+                  ? " (in progress)"
+                  : step.state === "stopped"
+                    ? " (stopped)"
+                    : ""}
+            </span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const SHIP_STEPS: Partial<Record<ShipRunState, readonly [StepState, StepState, StepState]>> = {
+  checking: ["current", "waiting", "waiting"],
+  awaiting_approval: ["done", "current", "waiting"],
+  shipping: ["done", "done", "current"],
+  published: ["done", "done", "done"],
+  pull_request_opened: ["done", "done", "done"],
+  rejected: ["done", "stopped", "waiting"],
+  blocked: ["stopped", "waiting", "waiting"],
+};
+
 function Progress({ text }: { text: string }) {
   return (
-    <p role="status" className="flex items-start gap-2 text-sm text-text-muted">
+    <p role="status" className="flex items-start gap-2 text-sm text-text-muted text-pretty">
       <span
         aria-hidden="true"
         className="mt-2 size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
@@ -47,10 +127,19 @@ function Progress({ text }: { text: string }) {
   );
 }
 
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-baseline justify-between gap-3 px-3 py-1.5">
+      <dt className="shrink-0 text-xs text-text-muted">{label}</dt>
+      <dd className="min-w-0 truncate text-right text-xs text-text">{children}</dd>
+    </div>
+  );
+}
+
 function Hash({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="text-xs text-text-muted">{label}</dt>
+    <div className="flex min-w-0 items-baseline justify-between gap-3 px-3 py-1.5">
+      <dt className="shrink-0 text-xs text-text-muted">{label}</dt>
       <dd className="font-mono text-xs text-text" title={value}>
         {shortHash(value)}
       </dd>
@@ -62,12 +151,12 @@ function Findings({ view }: { view: ShipRunView }) {
   const findings = view.verdict?.findings ?? [];
   if (findings.length === 0) return null;
   return (
-    <ul aria-label="Publish gate findings" className="flex flex-col gap-1.5">
+    <ul
+      aria-label="Publish gate findings"
+      className="flex min-w-0 flex-col divide-y divide-border rounded-lg border border-border bg-surface"
+    >
       {findings.slice(0, 12).map((finding, index) => (
-        <li
-          key={`${finding.rule}-${String(index)}`}
-          className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
-        >
+        <li key={`${finding.rule}-${String(index)}`} className="min-w-0 px-3 py-2 text-sm">
           <span
             className={cn(
               "font-medium",
@@ -77,7 +166,7 @@ function Findings({ view }: { view: ShipRunView }) {
             {PUBLISH_RULE_LABELS[finding.rule]}
           </span>
           {finding.pageId === undefined ? null : (
-            <span className="text-text-subtle">
+            <span className="break-all text-text-subtle">
               {" "}
               · {finding.pageId}
               {finding.blockId === undefined ? "" : ` / ${finding.blockId}`}
@@ -104,42 +193,36 @@ function ApprovalCard({
   const share = request.target === "share";
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft p-3">
-      <div className="flex flex-col gap-1">
-        <p className="text-sm font-medium text-text">{request.title}</p>
-        <p className="text-sm text-text-muted">{view.consent}</p>
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="text-sm font-medium break-words text-text">{request.title}</p>
+        <p className="text-sm text-text-muted text-pretty">{view.consent}</p>
       </div>
-      <dl className="flex flex-col gap-1 rounded-md border border-border bg-surface px-3 py-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-xs text-text-muted">Files</dt>
-          <dd className="text-xs text-text tabular">
+      <dl className="flex min-w-0 flex-col divide-y divide-border rounded-md border border-border bg-surface">
+        <Row label="Files">
+          <span className="tabular">
             {String(request.files)} files · {formatBytes(request.bytes)}
-          </dd>
-        </div>
+          </span>
+        </Row>
         {share && request.expiresAt !== undefined ? (
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-xs text-text-muted">Expires</dt>
-            <dd className="text-xs text-text">{expiryDate(request.expiresAt)}</dd>
-          </div>
+          <Row label="Expires">{expiryDate(request.expiresAt)}</Row>
         ) : null}
         {!share && request.repo !== undefined ? (
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-xs text-text-muted">Repository</dt>
-            <dd className="min-w-0 truncate font-mono text-xs text-text">
+          <Row label="Repository">
+            <span className="font-mono">
               {request.repo} · {request.branch ?? ""} → {request.base ?? ""}
-            </dd>
-          </div>
+            </span>
+          </Row>
         ) : null}
         <Hash label="Spec hash" value={request.specHash} />
         <Hash label="Output hash" value={request.outputHash} />
-        <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-xs text-text-muted">Kit</dt>
-          <dd className="font-mono text-xs text-text">{request.kitVersion}</dd>
-        </div>
+        <Row label="Kit">
+          <span className="font-mono">{request.kitVersion}</span>
+        </Row>
       </dl>
       {view.verdict === null ? null : (
-        <p className="flex items-start gap-2 text-xs text-text-muted">
+        <p className="flex items-start gap-2 text-xs text-text-muted text-pretty">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
-          <span>
+          <span className="min-w-0 break-words">
             Checks {view.verdict.checks.gate === "pass" ? "pass" : "fail"} on these exact bytes (
             {String(view.verdict.checks.summary.passed)} passed,{" "}
             {String(view.verdict.checks.summary.warned)} warnings). The publish gate allowed them
@@ -212,14 +295,28 @@ export function ShipRunCard({
   const state = STATE_LABELS[view.state];
   const publication = view.result?.publication;
   const pull = view.result?.pullRequest;
+  const steps = SHIP_STEPS[view.state];
   return (
-    <div className="flex min-w-0 flex-col gap-3" aria-live="polite">
-      <div className="flex items-center gap-2">
+    <div
+      className="@container flex min-w-0 flex-col gap-3 rounded-lg border border-border p-3"
+      aria-live="polite"
+    >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <span className={cn("badge", TONE_BADGE[state.tone])}>{state.label}</span>
         <span className="text-2xs text-text-subtle">
           run <code className="font-mono">{view.runId.slice(0, 8)}</code>
         </span>
       </div>
+      {steps === undefined ? null : (
+        <StepTrack
+          label="Ship steps"
+          steps={[
+            { label: "Check", state: steps[0] },
+            { label: "Approve", state: steps[1] },
+            { label: view.target === "share" ? "Publish" : "Open PR", state: steps[2] },
+          ]}
+        />
+      )}
       {view.state === "checking" ? (
         <Progress text="Rebuilding this version, running the checks and the publish gate, and pinning every file by SHA-256." />
       ) : null}
@@ -240,18 +337,18 @@ export function ShipRunCard({
           <p className="text-sm font-medium text-text">
             Unlisted link, {linkExpiry(publication.expiresAt, now).toLowerCase()}
           </p>
-          <div className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
+          <div className="flex h-9 min-w-0 items-center gap-2 rounded-md border border-border bg-surface pr-1 pl-3">
             <a
               href={sharePath(publication.slug)}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-w-0 flex-1 truncate py-0.5 font-mono text-xs text-text underline-offset-4 hover:underline"
+              className="min-w-0 flex-1 truncate font-mono text-xs text-text underline-offset-4 hover:underline"
             >
               {`${origin}${sharePath(publication.slug)}`}
             </a>
             <CopyLink url={`${origin}${sharePath(publication.slug)}`} />
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <a
               href={sharePath(publication.slug)}
               target="_blank"
@@ -259,9 +356,10 @@ export function ShipRunCard({
               className="btn btn-secondary btn-sm"
             >
               Open
+              <ExternalLink aria-hidden="true" />
             </a>
           </div>
-          <p className="field-hint">{STUDIO_COPY.shareReports}</p>
+          <p className="field-hint text-pretty">{STUDIO_COPY.shareReports}</p>
         </div>
       ) : null}
       {view.state === "pull_request_opened" && pull !== undefined ? (
@@ -281,25 +379,30 @@ export function ShipRunCard({
             className="btn btn-secondary btn-sm self-start"
           >
             Open on GitHub
+            <ExternalLink aria-hidden="true" />
           </a>
         </div>
       ) : null}
       {view.state === "blocked" ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <p className="flex items-start gap-2 text-sm text-text">
             <CircleSlash className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
-            <span>{view.result?.reason ?? "The publish gate blocked these bytes."}</span>
+            <span className="min-w-0 break-words">
+              {view.result?.reason ?? "The publish gate blocked these bytes."}
+            </span>
           </p>
           <Findings view={view} />
         </div>
       ) : null}
       {view.state === "rejected" || view.state === "not_authorised" ? (
-        <p className="text-sm text-text-muted">{view.result?.reason ?? "Nothing was shipped."}</p>
+        <p className="text-sm text-text-muted text-pretty">
+          {view.result?.reason ?? "Nothing was shipped."}
+        </p>
       ) : null}
       {view.state === "failed" ? (
         <p
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm break-words text-danger"
         >
           {view.error?.message ?? "The ship run failed. Nothing was shipped."}
         </p>

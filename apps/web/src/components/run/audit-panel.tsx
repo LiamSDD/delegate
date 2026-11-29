@@ -23,17 +23,16 @@ import type { CitationTarget } from "@/lib/runs/brief";
 import type { BriefArtifact } from "@/lib/runs/run-view";
 import { cn } from "@/lib/utils";
 
-import { CitationMarker, download } from "./brief-panel";
+import { CitationMarker, docHeader, docLead, docTitle, download, SourceList } from "./brief-panel";
 import { BuildItButton } from "./build-it-button";
 import { OpportunityReviewCard } from "./opportunity-review-card";
 import {
   actionButton,
   Chip,
-  emptyCard,
   errorCard,
   Eyebrow,
-  panelMeta,
-  panelTitle,
+  PanelHeading,
+  PanelPlaceholder,
   type Tone,
 } from "./primitives";
 
@@ -161,20 +160,20 @@ function OpportunityCard({
   const { opportunity, estimate } = entry;
   const bodyId = useId();
   return (
-    <li className="audit-card card overflow-hidden break-inside-avoid">
+    <li className="audit-card @container card overflow-hidden break-inside-avoid">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className="flex w-full flex-col gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2/60 sm:flex-row sm:items-center"
+        className="flex w-full flex-col gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-2/60 @xl:flex-row @xl:items-center @xl:gap-4"
       >
         <div className="flex min-w-0 flex-1 items-start gap-3">
-          <span className="w-5 shrink-0 text-xs leading-6 text-text-subtle tabular">
-            {String(entry.rank).padStart(2, "0")}
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-2xs font-medium text-ink-fg tabular">
+            {entry.rank}
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
-            <h4 className="text-base font-medium text-pretty text-text">{opportunity.title}</h4>
+            <h4 className="title-card text-pretty">{opportunity.title}</h4>
             <div className="flex flex-wrap items-center gap-1.5">
               <Chip>{opportunity.department}</Chip>
               <Chip tone={DIFFICULTY_TONE[opportunity.difficulty] ?? "neutral"}>
@@ -184,14 +183,14 @@ function OpportunityCard({
             </div>
           </div>
         </div>
-        <div className="flex items-end gap-6 pl-8 sm:pl-0">
-          <div className="flex flex-col items-end">
-            <span className="text-lg font-medium text-text tabular">
+        <div className="flex items-end gap-6 pl-9 @xl:pl-0">
+          <div className="flex flex-col @xl:items-end">
+            <span className="text-lg font-semibold tracking-heading text-text tabular">
               {formatEur(estimate.eurPerMonth)}
             </span>
             <span className="text-xs text-text-subtle">per month · est.</span>
           </div>
-          <div className="flex flex-col items-end">
+          <div className="flex flex-col @xl:items-end">
             <span className="text-lg text-text-muted tabular">
               {formatHours(estimate.hoursPerMonth)}
               <span className="text-sm">h</span>
@@ -201,7 +200,7 @@ function OpportunityCard({
           <ChevronRight
             aria-hidden="true"
             className={cn(
-              "mb-1 size-4 shrink-0 text-text-subtle transition-transform print:hidden",
+              "mb-1 ml-auto size-4 shrink-0 text-text-subtle transition-transform print:hidden @xl:ml-0",
               open && "rotate-90",
             )}
           />
@@ -212,18 +211,18 @@ function OpportunityCard({
         id={bodyId}
         className={cn("border-t border-border", open ? "block" : "hidden print:block")}
       >
-        <div className="grid grid-cols-1 gap-px bg-border md:grid-cols-2">
-          <div className="flex flex-col gap-1 bg-surface px-4 py-3">
+        <div className="grid grid-cols-1 gap-px bg-border @2xl:grid-cols-2">
+          <div className="flex flex-col gap-1 bg-surface px-4 py-3.5">
             <Eyebrow>Today</Eyebrow>
             <p className="text-sm leading-6 text-text">{opportunity.workflow}</p>
           </div>
-          <div className="flex flex-col gap-1 bg-surface px-4 py-3">
+          <div className="flex flex-col gap-1 bg-surface px-4 py-3.5">
             <Eyebrow>With automation</Eyebrow>
             <p className="text-sm leading-6 text-text">{opportunity.automation}</p>
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 border-t border-border bg-surface-2/40 px-4 py-4">
+        <div className="flex flex-col gap-4 border-t border-border bg-surface-2/50 px-4 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Eyebrow>ROI model · estimate</Eyebrow>
             {entry.edited ? (
@@ -232,7 +231,7 @@ function OpportunityCard({
               </button>
             ) : null}
           </div>
-          <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 print:hidden">
+          <div className="grid grid-cols-1 gap-x-6 gap-y-4 @md:grid-cols-2 @3xl:grid-cols-3 print:hidden">
             {sliderSpecs(opportunity).map((spec) => (
               <Slider
                 key={spec.key}
@@ -250,12 +249,12 @@ function OpportunityCard({
               />
             ))}
           </div>
-          <p className="rounded-md border border-border bg-surface px-3 py-2 text-xs leading-5 break-words text-text tabular">
+          <p className="code-block break-words tabular">
             {formulaWithValues(opportunity, overrides)}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 border-t border-border px-4 py-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 border-t border-border px-4 py-4 @2xl:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Eyebrow>Evidence</Eyebrow>
             {opportunity.evidence.length === 0 ? (
@@ -308,7 +307,7 @@ function OpportunityCard({
           </div>
         </div>
         {build === null ? null : (
-          <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3 print:hidden">
+          <div className="flex flex-wrap items-center gap-3 border-t border-border bg-surface-2/50 px-4 py-3 print:hidden">
             <BuildItButton
               action={build.action}
               runId={build.runId}
@@ -454,38 +453,32 @@ export function AuditPanel({
 
   return (
     <section aria-labelledby="audit-heading" className="audit-report flex flex-col gap-4">
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <h2 id="audit-heading" className={panelTitle}>
-            Audit
-          </h2>
-          {artifact === null ? null : <span className={panelMeta}>v{artifact.version}</span>}
-        </div>
-        {audit === null ? null : (
-          <AuditExports
-            audit={audit}
-            overrides={overrides}
-            heading={heading}
-            fileStem={`audit-${target ?? "report"}`}
-          />
-        )}
-      </div>
+      <PanelHeading
+        id="audit-heading"
+        title="Audit"
+        meta={artifact === null ? undefined : `v${artifact.version}`}
+        actions={
+          audit === null ? undefined : (
+            <AuditExports
+              audit={audit}
+              overrides={overrides}
+              heading={heading}
+              fileStem={`audit-${target ?? "report"}`}
+            />
+          )
+        }
+      />
 
       {artifact === null || artifact.content === null ? (
-        <div className={emptyCard}>
-          <p>
-            {running
-              ? "Ranked opportunities appear here with their ROI model as the editor writes them."
-              : "This run produced no audit."}
-          </p>
-          {running ? (
-            <div aria-hidden="true" className="flex flex-col gap-2">
-              {[0, 1, 2].map((row) => (
-                <span key={row} className="skeleton h-14 rounded-lg" />
-              ))}
-            </div>
-          ) : null}
-        </div>
+        <PanelPlaceholder
+          waiting={running}
+          waitingText="Ranked opportunities appear here with their ROI model as the editor writes them."
+          emptyText="This run produced no audit."
+        >
+          {[0, 1, 2].map((row) => (
+            <span key={row} className="skeleton h-16 rounded-lg" />
+          ))}
+        </PanelPlaceholder>
       ) : parsed?.ok === false ? (
         <div role="alert" className={errorCard}>
           <p className="flex items-center gap-2 text-sm font-medium text-danger">
@@ -519,50 +512,44 @@ export function AuditPanel({
               </p>
             </div>
           ) : null}
-          <header className="card flex flex-col gap-4 p-4 sm:p-6">
-            <div className="flex flex-col gap-2">
-              <h3 className="font-serif text-xl tracking-heading text-balance text-text">
-                {heading}
-              </h3>
-              <p className="max-w-prose text-sm leading-6 text-pretty text-text-muted">
-                {audit.summary}
-              </p>
+          <header className="audit-card @container card overflow-hidden">
+            <div className={docHeader}>
+              <h3 className={docTitle}>{heading}</h3>
+              <p className={cn(docLead, "max-w-prose")}>{audit.summary}</p>
             </div>
-            <div className="flex flex-wrap items-end gap-x-8 gap-y-4 border-t border-border pt-4">
-              <div className="flex flex-col gap-1">
+            <div className="grid grid-cols-1 divide-y divide-border @xl:grid-cols-3 @xl:divide-x @xl:divide-y-0">
+              <div className="flex flex-col gap-1 px-4 py-4 @xl:px-8">
                 <Eyebrow>Portfolio · per month</Eyebrow>
-                <span className="text-display-sm font-medium text-text tabular">
+                <span className="text-display-sm font-semibold tracking-display text-text tabular">
                   {formatEur(total.eurPerMonth)}
                 </span>
               </div>
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 px-4 py-4 @xl:px-6">
                 <Eyebrow>Hours saved · per month</Eyebrow>
-                <span className="text-display-sm text-text-muted tabular">
+                <span className="text-display-sm tracking-display text-text-muted tabular">
                   {formatHours(total.hoursPerMonth)}
                 </span>
               </div>
-              <div className="flex flex-col gap-1 pb-1.5">
-                <Chip tone="warning" className="w-fit">
-                  estimate
-                </Chip>
+              <div className="flex flex-col items-start justify-center gap-1.5 px-4 py-4 @xl:px-6">
+                <Chip tone="warning">estimate</Chip>
                 <span className="text-xs text-text-subtle tabular">
                   {audit.opportunities.length} opportunities
                   {adjusted ? ` · model said ${formatEur(model.eurPerMonth)}` : ""}
                 </span>
+                {adjusted ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOverrides({});
+                    }}
+                    className="btn btn-ghost btn-xs -ml-2 print:hidden"
+                  >
+                    Reset all to model&apos;s values
+                  </button>
+                ) : null}
               </div>
-              {adjusted ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOverrides({});
-                  }}
-                  className="btn btn-ghost btn-xs mb-1 ml-auto print:hidden"
-                >
-                  Reset all to model&apos;s values
-                </button>
-              ) : null}
             </div>
-            <p className="text-xs text-text-subtle">
+            <p className="border-t border-border bg-surface-2/50 px-4 py-3 text-xs text-text-subtle @xl:px-8">
               Formula: {audit.formula}. Estimates, not measured savings; adjust the sliders to match
               what you know.
             </p>
@@ -610,36 +597,20 @@ export function AuditPanel({
             ))}
           </ol>
 
-          <section aria-labelledby="audit-sources" className="card flex flex-col gap-3 p-4">
-            <h4 id="audit-sources" className="text-sm font-medium text-text">
-              Sources{" "}
-              <span className="text-xs font-normal text-text-subtle tabular">
-                {audit.sources.length}
-              </span>
-            </h4>
-            <ol className="flex flex-col gap-2">
-              {audit.sources.map((source) => (
-                <li key={source.sourceId} className="flex gap-2 text-sm">
-                  <span className="w-5 shrink-0 text-xs leading-5 text-text-subtle tabular">
-                    {citations.get(source.sourceId)?.number ?? "–"}
-                  </span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <a
-                      href={source.url}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                      className="link truncate"
-                    >
-                      {source.title || source.url}
-                    </a>
-                    <span className="text-xs text-text-subtle">
-                      {source.kind} · fetched {new Date(source.fetchedAt).toLocaleString()}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </section>
+          <div className="audit-card @container card overflow-hidden">
+            <SourceList
+              id="audit-sources"
+              empty="No sources recorded."
+              className="border-t-0"
+              sources={audit.sources.map((source) => ({
+                sourceId: source.sourceId,
+                url: source.url,
+                title: source.title,
+                detail: `${source.kind} · fetched ${new Date(source.fetchedAt).toLocaleString()}`,
+                number: citations.get(source.sourceId)?.number,
+              }))}
+            />
+          </div>
         </article>
       )}
     </section>

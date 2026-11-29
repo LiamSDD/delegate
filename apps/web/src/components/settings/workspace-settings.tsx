@@ -7,7 +7,16 @@ import { useId, useState, type ReactNode } from "react";
 
 import { settingsClient, type WorkspaceView } from "@/lib/studio/settings-client";
 
-import { callout, SettingsSection } from "./section";
+import {
+  callout,
+  fieldGrid,
+  fieldStack,
+  SettingsBody,
+  SettingsEmpty,
+  SettingsFooter,
+  settingsList,
+  SettingsSection,
+} from "./section";
 
 interface SkillForm {
   id: string | null;
@@ -152,87 +161,115 @@ export function WorkspaceSettings({
     });
   };
 
+  const atSkillLimit = view.skills.length >= GUIDANCE_LIMITS.skillsPerWorkspace;
+
   return (
-    <div className="flex min-w-0 flex-col gap-8">
+    <>
       <SettingsSection
+        id="workspace-profile"
         title="Workspace"
         lede="The name shown for this workspace, and instructions every Studio project and agent follows unless a project's own instructions say otherwise."
       >
         <form
-          className="card flex max-w-2xl flex-col gap-4 p-4"
+          className="contents"
           onSubmit={(event) => {
             event.preventDefault();
             if (dirty && !saving) saveProfile();
           }}
         >
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={ids.name} className="field-label">
-              Workspace name
-            </label>
-            <input
-              id={ids.name}
-              className="field"
-              value={name}
-              maxLength={80}
-              onChange={(event) => {
-                setName(event.target.value);
-                setSaved(null);
-              }}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor={ids.instructions} className="field-label">
-                Workspace instructions
-              </label>
-              <span className="field-hint tabular">
-                {instructions.length}/{GUIDANCE_LIMITS.instructionsChars}
-              </span>
+          <SettingsBody>
+            <div className={fieldGrid}>
+              <div className={fieldStack}>
+                <label htmlFor={ids.name} className="field-label">
+                  Workspace name
+                </label>
+                <input
+                  id={ids.name}
+                  className="field"
+                  value={name}
+                  maxLength={80}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setSaved(null);
+                  }}
+                />
+              </div>
+              <div className={`${fieldStack} @md:col-span-2`}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <label htmlFor={ids.instructions} className="field-label">
+                    Workspace instructions
+                  </label>
+                  <span className="field-hint tabular">
+                    {instructions.length}/{GUIDANCE_LIMITS.instructionsChars}
+                  </span>
+                </div>
+                <textarea
+                  id={ids.instructions}
+                  className="field field-area min-h-32"
+                  value={instructions}
+                  maxLength={GUIDANCE_LIMITS.instructionsChars}
+                  placeholder="Our brand voice is calm and direct. Use British spelling. Never promise delivery times."
+                  onChange={(event) => {
+                    setInstructions(event.target.value);
+                    setSaved(null);
+                  }}
+                />
+              </div>
             </div>
-            <textarea
-              id={ids.instructions}
-              className="field field-area min-h-32"
-              value={instructions}
-              maxLength={GUIDANCE_LIMITS.instructionsChars}
-              placeholder="Our brand voice is calm and direct. Use British spelling. Never promise delivery times."
-              onChange={(event) => {
-                setInstructions(event.target.value);
-                setSaved(null);
-              }}
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+          </SettingsBody>
+          <SettingsFooter
+            hint={
+              saved === null ? null : (
+                <span
+                  role={saved.tone === "error" ? "alert" : "status"}
+                  className={
+                    saved.tone === "error" ? "text-sm text-danger" : "text-sm text-text-muted"
+                  }
+                >
+                  {saved.text}
+                </span>
+              )
+            }
+          >
             <button type="submit" className="btn btn-primary" disabled={!dirty || saving}>
               {saving ? "Saving…" : "Save"}
             </button>
-            {saved === null ? null : (
-              <span
-                role={saved.tone === "error" ? "alert" : "status"}
-                className={
-                  saved.tone === "error" ? "text-sm text-danger" : "text-sm text-text-muted"
-                }
-              >
-                {saved.text}
-              </span>
-            )}
-          </div>
+          </SettingsFooter>
         </form>
       </SettingsSection>
 
       <SettingsSection
+        id="workspace-skills"
         title="Skills"
         lede="Saved how-tos. Type / and the skill's name in a Studio prompt to use one, or give it trigger words so it applies by itself when a prompt mentions them."
+        actions={
+          form === null ? (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={atSkillLimit}
+              onClick={() => {
+                setSkillError(null);
+                setForm(EMPTY_FORM);
+              }}
+            >
+              New skill
+            </button>
+          ) : undefined
+        }
       >
-        <div className="flex min-w-0 flex-col gap-4">
-          {view.skills.length === 0 && form === null ? (
-            <p className="rounded-lg border border-dashed border-border-strong p-4 text-sm text-text-muted">
-              No skills yet.
-            </p>
-          ) : (
-            <ul className="card flex flex-col divide-y divide-border">
-              {view.skills.map((skill) => (
-                <li key={skill.id} className="flex min-w-0 flex-col gap-1 px-4 py-3">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {view.skills.length === 0 ? (
+          form === null ? (
+            <SettingsBody>
+              <SettingsEmpty>No skills yet.</SettingsEmpty>
+            </SettingsBody>
+          ) : null
+        ) : (
+          <ul className={settingsList} aria-label="Skills">
+            {view.skills.map((skill) => (
+              <li key={skill.id} className="flex min-w-0 flex-col gap-1 px-4 py-3 @lg:px-5">
+                <div className="flex min-w-0 items-start gap-2">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                     <code className="min-w-0 font-mono text-sm break-all text-text">
                       /{skill.name}
                     </code>
@@ -242,75 +279,66 @@ export function WorkspaceSettings({
                         {trigger}
                       </span>
                     ))}
-                    <span className="ml-auto flex gap-1">
-                      <button
-                        type="button"
-                        aria-label={`Edit /${skill.name}`}
-                        className="btn btn-ghost btn-icon"
-                        onClick={() => {
-                          setSkillError(null);
-                          setForm({
-                            id: skill.id,
-                            name: skill.name,
-                            description: skill.description,
-                            triggers: skill.triggers.join(", "),
-                            body: skill.body,
-                            sourceUrl: skill.sourceUrl,
-                            note: null,
-                          });
-                        }}
-                      >
-                        <Pencil className="size-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete /${skill.name}`}
-                        className="btn btn-ghost btn-icon hover:text-danger"
-                        onClick={() => {
-                          removeSkill(skill);
-                        }}
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </button>
-                    </span>
                   </div>
-                  {skill.description === "" ? null : (
-                    <p className="text-sm break-words text-text-muted">{skill.description}</p>
-                  )}
-                  <p className="line-clamp-2 text-xs break-words text-text-subtle">{skill.body}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-          {form === null ? (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <button
-                type="button"
-                className="btn btn-secondary self-start sm:self-auto"
-                disabled={view.skills.length >= GUIDANCE_LIMITS.skillsPerWorkspace}
-                onClick={() => {
-                  setSkillError(null);
-                  setForm(EMPTY_FORM);
-                }}
-              >
-                New skill
-              </button>
-              <form
-                className="flex min-w-0 flex-1 flex-col gap-1.5"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (importUrl.trim() !== "" && !importing) importSkill();
-                }}
-              >
-                <label htmlFor={ids.url} className="field-hint">
+                  <span className="flex shrink-0 gap-1">
+                    <button
+                      type="button"
+                      aria-label={`Edit /${skill.name}`}
+                      className="btn btn-ghost btn-icon btn-sm"
+                      onClick={() => {
+                        setSkillError(null);
+                        setForm({
+                          id: skill.id,
+                          name: skill.name,
+                          description: skill.description,
+                          triggers: skill.triggers.join(", "),
+                          body: skill.body,
+                          sourceUrl: skill.sourceUrl,
+                          note: null,
+                        });
+                      }}
+                    >
+                      <Pencil className="size-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete /${skill.name}`}
+                      className="btn btn-danger-ghost btn-icon btn-sm"
+                      onClick={() => {
+                        removeSkill(skill);
+                      }}
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </button>
+                  </span>
+                </div>
+                {skill.description === "" ? null : (
+                  <p className="text-sm break-words text-text-muted">{skill.description}</p>
+                )}
+                <p className="line-clamp-2 text-xs break-words text-text-subtle">{skill.body}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        {form === null ? (
+          <form
+            className="contents"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (importUrl.trim() !== "" && !importing) importSkill();
+            }}
+          >
+            <SettingsBody divided>
+              <div className={fieldStack}>
+                <label htmlFor={ids.url} className="field-label">
                   Or import one from a public https page (Markdown, text or HTML)
                 </label>
-                <div className="flex min-w-0 gap-2">
+                <div className="flex min-w-0 flex-col gap-2 @md:flex-row">
                   <input
                     id={ids.url}
                     type="url"
                     inputMode="url"
-                    className="field"
+                    className="field font-mono"
                     placeholder="https://example.com/skills/seo.md"
                     value={importUrl}
                     onChange={(event) => {
@@ -319,7 +347,7 @@ export function WorkspaceSettings({
                   />
                   <button
                     type="submit"
-                    className="btn btn-secondary"
+                    className="btn btn-secondary self-start @md:self-auto"
                     disabled={importing || importUrl.trim() === ""}
                   >
                     {importing ? (
@@ -328,21 +356,29 @@ export function WorkspaceSettings({
                     {importing ? "Reading…" : "Import"}
                   </button>
                 </div>
-              </form>
-            </div>
-          ) : (
-            <form
-              className="card flex min-w-0 flex-col gap-4 p-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!skillBusy) saveSkill();
-              }}
-            >
+              </div>
+              {skillError === null ? null : (
+                <p role="alert" className={callout.danger}>
+                  {skillError}
+                </p>
+              )}
+            </SettingsBody>
+          </form>
+        ) : (
+          <form
+            className="contents"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!skillBusy) saveSkill();
+            }}
+          >
+            <SettingsBody divided={view.skills.length > 0}>
+              <p className="title-card">{form.id === null ? "New skill" : `Edit /${form.name}`}</p>
               {form.note === null ? null : (
                 <p className={`break-words ${callout.warning}`}>{form.note}</p>
               )}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="flex min-w-0 flex-col gap-1.5">
+              <div className={fieldGrid}>
+                <label className={fieldStack}>
                   <span className="field-label">Name (used as /name)</span>
                   <input
                     className="field font-mono"
@@ -355,7 +391,7 @@ export function WorkspaceSettings({
                     }}
                   />
                 </label>
-                <label className="flex min-w-0 flex-col gap-1.5">
+                <label className={fieldStack}>
                   <span className="field-label">Trigger words, separated by commas</span>
                   <input
                     className="field"
@@ -366,61 +402,65 @@ export function WorkspaceSettings({
                     }}
                   />
                 </label>
+                <label className={`${fieldStack} @md:col-span-2`}>
+                  <span className="field-label">Description</span>
+                  <input
+                    className="field"
+                    value={form.description}
+                    maxLength={GUIDANCE_LIMITS.skillDescriptionChars}
+                    onChange={(event) => {
+                      setForm({ ...form, description: event.target.value });
+                    }}
+                  />
+                </label>
+                <label className={`${fieldStack} @md:col-span-2`}>
+                  <span className="field-label">How-to</span>
+                  <textarea
+                    className="field field-area min-h-36"
+                    value={form.body}
+                    required
+                    maxLength={GUIDANCE_LIMITS.skillBodyChars}
+                    onChange={(event) => {
+                      setForm({ ...form, body: event.target.value });
+                    }}
+                  />
+                </label>
               </div>
-              <label className="flex min-w-0 flex-col gap-1.5">
-                <span className="field-label">Description</span>
-                <input
-                  className="field"
-                  value={form.description}
-                  maxLength={GUIDANCE_LIMITS.skillDescriptionChars}
-                  onChange={(event) => {
-                    setForm({ ...form, description: event.target.value });
-                  }}
-                />
-              </label>
-              <label className="flex min-w-0 flex-col gap-1.5">
-                <span className="field-label">How-to</span>
-                <textarea
-                  className="field field-area min-h-36"
-                  value={form.body}
-                  required
-                  maxLength={GUIDANCE_LIMITS.skillBodyChars}
-                  onChange={(event) => {
-                    setForm({ ...form, body: event.target.value });
-                  }}
-                />
-              </label>
-              <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={skillBusy || form.name.trim() === "" || form.body.trim() === ""}
-                >
-                  {skillBusy ? "Saving…" : form.id === null ? "Save skill" : "Save changes"}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => {
-                    setForm(null);
-                    setSkillError(null);
-                  }}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          )}
-          {skillError === null ? null : (
-            <p role="alert" className={callout.danger}>
-              {skillError}
-            </p>
-          )}
-        </div>
+              {skillError === null ? null : (
+                <p role="alert" className={callout.danger}>
+                  {skillError}
+                </p>
+              )}
+            </SettingsBody>
+            <SettingsFooter>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  setForm(null);
+                  setSkillError(null);
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={skillBusy || form.name.trim() === "" || form.body.trim() === ""}
+              >
+                {skillBusy ? "Saving…" : form.id === null ? "Save skill" : "Save changes"}
+              </button>
+            </SettingsFooter>
+          </form>
+        )}
       </SettingsSection>
 
-      <SettingsSection title="Connections" lede="Where this workspace connects to other tools.">
-        <ul className="card flex flex-col divide-y divide-border overflow-hidden">
+      <SettingsSection
+        id="workspace-connections"
+        title="Connections"
+        lede="Where this workspace connects to other tools."
+      >
+        <ul className={`${settingsList} overflow-hidden rounded-b-lg`}>
           {(
             [
               [
@@ -443,14 +483,14 @@ export function WorkspaceSettings({
             <li key={label}>
               <Link
                 href={href}
-                className="group flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-surface-2"
+                className="group flex min-w-0 items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-surface-2/60 @lg:px-5"
               >
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="text-sm font-medium text-text">{label}</span>
                   <span className="text-sm text-text-muted text-pretty">{summary}</span>
                 </span>
                 <ChevronRight
-                  className="size-4 shrink-0 text-text-subtle group-hover:text-text"
+                  className="size-4 shrink-0 text-text-subtle transition-colors group-hover:text-text"
                   aria-hidden="true"
                 />
               </Link>
@@ -460,21 +500,29 @@ export function WorkspaceSettings({
       </SettingsSection>
 
       <SettingsSection
+        id="workspace-data"
         title="Your data"
         lede="Download what this workspace holds in Studio, or delete everything for good."
       >
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-wrap gap-2">
-            <a href={STUDIO_SETTINGS_API.workspaceExport} className="btn btn-secondary" download>
-              Projects, versions and agents (JSON)
-            </a>
-            <Link href="/settings/data" className="btn btn-secondary">
-              Runs and everything else
-            </Link>
-          </div>
-          {deleteForm}
-        </div>
+        <SettingsFooter>
+          <Link href="/settings/data" className="btn btn-secondary">
+            Runs and everything else
+          </Link>
+          <a href={STUDIO_SETTINGS_API.workspaceExport} className="btn btn-primary" download>
+            Projects, versions and agents (JSON)
+          </a>
+        </SettingsFooter>
       </SettingsSection>
-    </div>
+
+      <SettingsSection
+        id="workspace-delete"
+        tone="danger"
+        eyebrow="Danger zone"
+        title="Delete my data"
+        lede="Permanently removes everything this workspace holds, then signs this browser out. It cannot be undone, and there is no backup to restore from."
+      >
+        {deleteForm}
+      </SettingsSection>
+    </>
   );
 }

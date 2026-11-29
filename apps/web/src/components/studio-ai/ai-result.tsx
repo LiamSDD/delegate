@@ -28,11 +28,11 @@ function Citations({
         <li
           key={`${citation.pageId}/${citation.blockId}/${String(index)}`}
           id={`ai-citation-${String(index + 1)}`}
-          className="card flex gap-3 p-3"
+          className="card flex min-w-0 gap-3 p-3"
         >
-          <span className="text-xs font-medium text-text-subtle tabular">{index + 1}</span>
+          <span className="badge size-5 shrink-0 justify-center px-0 tabular">{index + 1}</span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <p className="text-xs font-medium text-text">{citation.title}</p>
+            <p className="text-xs font-medium break-words text-text">{citation.title}</p>
             <blockquote className="border-l-2 border-border pl-2 text-xs text-text-muted text-pretty">
               <span>{citation.quote}</span>
             </blockquote>
@@ -164,7 +164,7 @@ export function AiResult({
     }
   }
   return (
-    <div className="flex flex-col gap-2" aria-live="polite">
+    <div className="flex min-w-0 flex-col gap-2 border-t border-border pt-3" aria-live="polite">
       {result.output.kind === "answer" ? (
         <Answer output={result.output} {...(onHighlight === undefined ? {} : { onHighlight })} />
       ) : (

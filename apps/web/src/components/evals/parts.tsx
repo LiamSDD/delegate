@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { EmptyState } from "@/components/ui/page";
+
 export const evalDateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -22,10 +24,10 @@ export function Code({ children }: { children: ReactNode }) {
 
 export function Empty({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-1 rounded-lg border border-dashed border-border-strong px-4 py-6">
-      <h3 className="text-sm font-medium text-text">{title}</h3>
-      <div className="max-w-2xl text-sm text-text-muted text-pretty">{children}</div>
-    </div>
+    <EmptyState
+      title={title}
+      description={<div className="flex flex-col gap-2 text-pretty">{children}</div>}
+    />
   );
 }
 

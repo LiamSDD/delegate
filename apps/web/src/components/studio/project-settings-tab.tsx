@@ -95,11 +95,16 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
         {loaded.message}
       </StudioNotice>
     ) : (
-      <div aria-busy="true" className="flex flex-col gap-6">
-        {[0, 1, 2].map((row) => (
-          <div key={row} className="flex flex-col gap-2">
-            <span className="skeleton h-4 w-24" />
-            <span className="skeleton h-9" />
+      <div aria-busy="true" className="flex flex-col gap-4">
+        {[3, 1, 2].map((rows, block) => (
+          <div key={block} className="card flex flex-col gap-4 p-4">
+            <span className="skeleton h-4 w-28" />
+            {Array.from({ length: rows }, (_, row) => (
+              <div key={row} className="flex flex-col gap-2">
+                <span className="skeleton h-3.5 w-20" />
+                <span className="skeleton h-9 rounded-md" />
+              </div>
+            ))}
           </div>
         ))}
       </div>
@@ -183,7 +188,7 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
 
   return (
     <form
-      className="flex flex-col gap-6"
+      className="@container flex min-w-0 flex-col gap-4"
       aria-label="Project settings"
       onSubmit={(event) => {
         event.preventDefault();
@@ -191,61 +196,63 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
       }}
     >
       <Section title="Project">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <label htmlFor={ids.name} className="field-label">
-            Name
-          </label>
-          <input
-            id={ids.name}
-            className="field"
-            value={draft.name}
-            maxLength={80}
-            disabled={isKit && kit !== undefined && kit.canChange !== null}
-            onChange={(event) => {
-              update({ name: event.target.value });
-            }}
-          />
-          {isKit ? (
-            <p className="field-hint">
-              {kit?.canChange ?? "A new name is saved as a direct edit, so it becomes a version."}
-            </p>
-          ) : null}
-        </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <label htmlFor={ids.description} className="field-label">
-            Description
-          </label>
-          <textarea
-            id={ids.description}
-            className="field field-area"
-            rows={2}
-            maxLength={GUIDANCE_LIMITS.descriptionChars}
-            value={draft.description}
-            placeholder="What this project is for, in a sentence"
-            onChange={(event) => {
-              update({ description: event.target.value });
-            }}
-          />
-        </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <label htmlFor={ids.category} className="field-label">
-            Category
-          </label>
-          <select
-            id={ids.category}
-            className="field"
-            value={draft.category}
-            onChange={(event) => {
-              const category = PROJECT_CATEGORIES.find((entry) => entry === event.target.value);
-              if (category !== undefined) update({ category });
-            }}
-          >
-            {PROJECT_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {CATEGORY_LABELS[category]}
-              </option>
-            ))}
-          </select>
+        <div className="grid min-w-0 grid-cols-1 gap-4 @md:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor={ids.name} className="field-label">
+              Name
+            </label>
+            <input
+              id={ids.name}
+              className="field"
+              value={draft.name}
+              maxLength={80}
+              disabled={isKit && kit !== undefined && kit.canChange !== null}
+              onChange={(event) => {
+                update({ name: event.target.value });
+              }}
+            />
+            {isKit ? (
+              <p className="field-hint text-pretty">
+                {kit?.canChange ?? "A new name is saved as a direct edit, so it becomes a version."}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor={ids.category} className="field-label">
+              Category
+            </label>
+            <select
+              id={ids.category}
+              className="field"
+              value={draft.category}
+              onChange={(event) => {
+                const category = PROJECT_CATEGORIES.find((entry) => entry === event.target.value);
+                if (category !== undefined) update({ category });
+              }}
+            >
+              {PROJECT_CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {CATEGORY_LABELS[category]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5 @md:col-span-2">
+            <label htmlFor={ids.description} className="field-label">
+              Description
+            </label>
+            <textarea
+              id={ids.description}
+              className="field field-area"
+              rows={2}
+              maxLength={GUIDANCE_LIMITS.descriptionChars}
+              value={draft.description}
+              placeholder="What this project is for, in a sentence"
+              onChange={(event) => {
+                update({ description: event.target.value });
+              }}
+            />
+          </div>
         </div>
       </Section>
 
@@ -273,7 +280,7 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
 
       {isKit ? (
         <Section title="Links">
-          <fieldset className="flex flex-col gap-2">
+          <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="field-label mb-2">Share and public links</legend>
             {(
               [
@@ -281,7 +288,10 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
                 ["paused", "Paused: links answer “not available” until you switch them back"],
               ] as const
             ).map(([value, label]) => (
-              <label key={value} className="flex items-start gap-2 text-sm text-text">
+              <label
+                key={value}
+                className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border px-3 py-2.5 text-sm text-text transition-colors hover:bg-surface-2 has-checked:border-border-strong has-checked:bg-surface-2"
+              >
                 <input
                   type="radio"
                   name={`visibility-${projectId}`}
@@ -291,11 +301,11 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
                     update({ linkVisibility: value });
                   }}
                 />
-                {label}
+                <span className="min-w-0 text-pretty">{label}</span>
               </label>
             ))}
           </fieldset>
-          <label className="flex items-start gap-2 text-sm text-text">
+          <label className="flex cursor-pointer items-start gap-2.5 border-t border-border pt-4 text-sm text-text">
             <input
               type="checkbox"
               className="mt-0.5 size-4 shrink-0 accent-accent"
@@ -304,63 +314,18 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
                 update({ analytics: event.target.checked });
               }}
             />
-            <span className="flex flex-col gap-0.5">
+            <span className="flex min-w-0 flex-col gap-0.5">
               Count visits to share and public links
-              <span className="field-hint">
+              <span className="field-hint text-pretty">
                 One counter per day. No cookies, no addresses, nothing about the visitor is kept.
               </span>
             </span>
           </label>
           {analyticsOn && views !== null ? <ViewsChart views={views} /> : null}
-          <div className="flex flex-wrap items-center gap-2">
-            {confirmUnpublish ? (
-              <div className="flex w-full flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3">
-                <span className="text-sm text-text">
-                  Revoke every share link, public page and embed of this project?
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    disabled={unpublishing}
-                    onClick={unpublish}
-                  >
-                    {unpublishing ? "Unpublishing…" : "Unpublish all"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      setConfirmUnpublish(false);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  setConfirmUnpublish(true);
-                  setUnpublished(null);
-                }}
-              >
-                Unpublish all links
-              </button>
-            )}
-            {unpublished === null ? null : (
-              <span role="status" className="text-xs text-text-muted">
-                Revoked {unpublished.shareLinks} share, {unpublished.publicLinks} public and{" "}
-                {unpublished.embeds} embed links.
-              </span>
-            )}
-          </div>
         </Section>
       ) : null}
 
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border bg-surface py-3">
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
         <button type="submit" className="btn btn-primary btn-sm" disabled={!dirty || saving}>
           {saving ? <RefreshCw className="motion-safe:animate-spin" aria-hidden="true" /> : null}
           {saving ? "Saving…" : "Save settings"}
@@ -377,18 +342,25 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
             Undo changes
           </button>
         ) : null}
-        {notice === null ? null : (
+        {notice === null ? (
+          dirty && !saving ? (
+            <span className="text-xs text-text-subtle">Unsaved changes</span>
+          ) : null
+        ) : (
           <span
             role={notice.tone === "danger" ? "alert" : "status"}
-            className={cn("text-xs", notice.tone === "danger" ? "text-danger" : "text-text-muted")}
+            className={cn(
+              "min-w-0 text-xs break-words",
+              notice.tone === "danger" ? "text-danger" : "text-text-muted",
+            )}
           >
             {notice.text}
           </span>
         )}
       </div>
 
-      <Section title="Project data">
-        {kit === undefined && !isKit ? null : (
+      {kit === undefined && !isKit ? null : (
+        <Section title="Project data">
           <div className="flex flex-wrap gap-2">
             {kit === undefined ? null : (
               <button
@@ -406,58 +378,139 @@ export function ProjectSettingsPanel({ projectId, kit }: { projectId: string; ki
               </a>
             ) : null}
           </div>
-        )}
-        <div className="flex flex-col gap-3 rounded-lg border border-danger/30 p-4">
-          <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium text-text">Delete this project</p>
-            <p className="field-hint text-pretty">
-              Removes every version, its share links, public pages, embeds and uploaded data. This
-              cannot be undone.
-            </p>
-          </div>
-          {confirmDelete ? (
-            <div className="flex flex-wrap items-center gap-2">
+        </Section>
+      )}
+
+      <section
+        aria-labelledby={`${ids.name}-danger`}
+        className="@container flex min-w-0 flex-col overflow-hidden rounded-lg border border-danger/30 bg-surface"
+      >
+        <h3 id={`${ids.name}-danger`} className="title-card border-b border-danger/20 px-4 py-3">
+          Danger zone
+        </h3>
+        <div className="flex min-w-0 flex-col divide-y divide-danger/15">
+          {isKit ? (
+            <div className="flex min-w-0 flex-col gap-3 px-4 py-4 @lg:flex-row @lg:items-start @lg:justify-between">
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="text-sm font-medium text-text">Unpublish all links</p>
+                <p className="field-hint text-pretty">
+                  Revokes every share link, public page and embed of this project.
+                </p>
+                {unpublished === null ? null : (
+                  <span role="status" className="text-xs text-text-muted">
+                    Revoked {unpublished.shareLinks} share, {unpublished.publicLinks} public and{" "}
+                    {unpublished.embeds} embed links.
+                  </span>
+                )}
+              </div>
+              {confirmUnpublish ? (
+                <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3 @lg:max-w-xs">
+                  <span className="text-sm text-text text-pretty">
+                    Revoke every share link, public page and embed of this project?
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      disabled={unpublishing}
+                      onClick={unpublish}
+                    >
+                      {unpublishing ? "Unpublishing…" : "Unpublish all"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        setConfirmUnpublish(false);
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-danger-ghost btn-sm self-start"
+                  onClick={() => {
+                    setConfirmUnpublish(true);
+                    setUnpublished(null);
+                  }}
+                >
+                  Unpublish all links
+                </button>
+              )}
+            </div>
+          ) : null}
+          <div className="flex min-w-0 flex-col gap-3 px-4 py-4 @lg:flex-row @lg:items-start @lg:justify-between">
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="text-sm font-medium text-text">Delete this project</p>
+              <p className="field-hint text-pretty">
+                Removes every version, its share links, public pages, embeds and uploaded data. This
+                cannot be undone.
+              </p>
+            </div>
+            {confirmDelete ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={remove}
+                  className="btn btn-danger btn-sm max-w-full"
+                >
+                  <span className="truncate">
+                    {deleting ? "Deleting…" : `Delete “${current.name}” for good`}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setConfirmDelete(false);
+                  }}
+                >
+                  Keep it
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
-                disabled={deleting}
-                onClick={remove}
-                className="btn btn-danger btn-sm max-w-full"
-              >
-                <span className="truncate">
-                  {deleting ? "Deleting…" : `Delete “${current.name}” for good`}
-                </span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-danger-ghost btn-sm self-start"
                 onClick={() => {
-                  setConfirmDelete(false);
+                  setConfirmDelete(true);
                 }}
               >
-                Keep it
+                Delete project…
               </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm self-start"
-              onClick={() => {
-                setConfirmDelete(true);
-              }}
-            >
-              Delete project…
-            </button>
-          )}
+            )}
+          </div>
         </div>
-      </Section>
+      </section>
     </form>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  const id = useId();
   return (
-    <section className="flex min-w-0 flex-col gap-4">
-      <h3 className="text-sm font-medium text-text">{title}</h3>
+    <section
+      aria-labelledby={id}
+      className="@container card flex min-w-0 flex-col gap-4 p-4 @lg:p-5"
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 id={id} className="title-card">
+          {title}
+        </h3>
+        {description === undefined ? null : <p className="field-hint text-pretty">{description}</p>}
+      </div>
       {children}
     </section>
   );
@@ -469,7 +522,10 @@ function ViewsChart({ views }: { views: PageViews }) {
   const max = Math.max(1, ...days.map((day) => day.views));
   const focused = hover === null ? null : days[hover];
   return (
-    <figure className="flex flex-col gap-2" aria-label="Visits per day, last 30 days">
+    <figure
+      className="card-muted flex min-w-0 flex-col gap-2 p-3"
+      aria-label="Visits per day, last 30 days"
+    >
       <figcaption className="flex items-baseline justify-between gap-2 text-xs text-text-muted">
         <span>Visits per day, last 30 days</span>
         <span className="text-text tabular">

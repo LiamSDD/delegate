@@ -4,7 +4,6 @@ import { useSyncExternalStore } from "react";
 
 import type { ThemePreference } from "@/lib/theme";
 import { applyPreference, currentPreference } from "@/lib/theme-dom";
-import { cn } from "@/lib/utils";
 
 const CHOICES: readonly { value: ThemePreference; label: string }[] = [
   { value: "system", label: "Match the system" },
@@ -30,18 +29,16 @@ function serverSnapshot(): null {
 export function ThemeChoice() {
   const preference = useSyncExternalStore(subscribe, currentPreference, serverSnapshot);
   return (
-    <fieldset className="flex min-w-0 flex-col items-start gap-2">
+    <fieldset className="min-w-0 max-w-full">
       <legend className="sr-only">Colour theme</legend>
-      <div className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md border border-border bg-surface p-0.5">
+      <div className="segmented max-w-full flex-wrap">
         {CHOICES.map((choice) => {
           const selected = preference === choice.value;
           return (
             <label
               key={choice.value}
-              className={cn(
-                "inline-flex h-8 cursor-pointer items-center rounded-sm px-3 text-sm font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
-                selected ? "bg-surface-2 text-text" : "text-text-muted hover:text-text",
-              )}
+              data-state={selected ? "active" : undefined}
+              className="tab cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
             >
               <input
                 type="radio"
@@ -58,9 +55,6 @@ export function ThemeChoice() {
           );
         })}
       </div>
-      <p className="field-hint">
-        Stored in this browser only. It is not part of your workspace data.
-      </p>
     </fieldset>
   );
 }

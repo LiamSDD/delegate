@@ -42,14 +42,14 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string | undefi
   const label = LANGUAGE_LABELS[name] ?? (name === "" ? "Code" : name);
   const tokens = highlight(code, lang);
   return (
-    <figure className="mt-6 overflow-hidden rounded-lg border border-border bg-surface">
-      <figcaption className="flex h-9 items-center justify-between gap-3 border-b border-border bg-surface-2 pr-1 pl-4">
+    <figure className="mt-6 min-w-0 overflow-hidden rounded-lg border border-border bg-surface-2 shadow-xs">
+      <figcaption className="flex h-9 items-center justify-between gap-3 border-b border-border bg-surface pr-1 pl-4">
         <span className="eyebrow">{label}</span>
         <CopyButton text={code} label={`${label} to the clipboard`} />
       </figcaption>
       <pre
         tabIndex={0}
-        className="overflow-x-auto px-4 py-3 font-mono text-xs leading-[1.7] text-text [tab-size:2]"
+        className="code-block overflow-x-auto rounded-none border-0 px-4 py-3.5 text-xs leading-[1.7] [tab-size:2]"
       >
         <code>
           {tokens.map((token, index) =>

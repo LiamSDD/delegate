@@ -37,16 +37,51 @@ export function Section({
   return (
     <section
       aria-labelledby={id}
-      className="flex min-w-0 flex-col gap-4 border-t border-border pt-8 first:border-t-0 first:pt-0"
+      className="card @container flex min-w-0 scroll-mt-6 flex-col gap-5 p-5"
     >
       <div className="flex max-w-2xl flex-col gap-1">
-        <h2 id={id} className="font-serif text-xl tracking-heading text-text">
+        <h2 id={id} className="title-section">
           {title}
         </h2>
         <p className="text-sm text-pretty text-text-muted">{lede}</p>
       </div>
       {children}
     </section>
+  );
+}
+
+export function OptionCard({
+  id,
+  name,
+  checked,
+  onChange,
+  children,
+}: {
+  id: string;
+  name: string;
+  checked: boolean;
+  onChange: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border bg-surface p-3 text-sm transition-[border-color,box-shadow] ${
+        checked
+          ? "border-ink shadow-xs ring-1 ring-ink"
+          : "border-border hover:border-border-strong"
+      }`}
+    >
+      <input
+        id={id}
+        type="radio"
+        name={name}
+        className="mt-0.5 size-4 shrink-0 accent-ink"
+        checked={checked}
+        onChange={onChange}
+      />
+      <span className="flex min-w-0 flex-col gap-0.5 text-pretty text-text">{children}</span>
+    </label>
   );
 }
 

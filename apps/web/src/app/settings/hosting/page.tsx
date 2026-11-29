@@ -31,7 +31,7 @@ export default async function HostingPage() {
             rollbacks then all happen from each project&apos;s Deploy tab. Delegate never hosts your
             app on its own account.
           </p>
-          <p className="field-hint">{HOSTING_COPY.tokenHelp}</p>
+          <p className="field-hint break-words">{HOSTING_COPY.tokenHelp}</p>
         </>
       }
     >

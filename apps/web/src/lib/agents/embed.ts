@@ -106,7 +106,8 @@ export function widgetScript(): string {
   root.id = "delegate-widget-" + id;
   Object.assign(root.style, {
     position: "fixed", bottom: "16px", zIndex: "2147483000",
-    display: "flex", flexDirection: "column", alignItems: left ? "flex-start" : "flex-end", gap: "12px"
+    display: "flex", flexDirection: "column", alignItems: left ? "flex-start" : "flex-end", gap: "12px",
+    font: '14px/20px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif'
   });
   root.style[left ? "left" : "right"] = "16px";
 
@@ -123,11 +124,11 @@ export function widgetScript(): string {
   frame.hidden = true;
   Object.assign(frame.style, {
     width: "min(380px, calc(100vw - 32px))", height: "min(600px, calc(100vh - 96px))",
-    border: dark ? "1px solid #28282c" : "1px solid #e7e7e4", borderRadius: "12px",
+    border: dark ? "1px solid #26262a" : "1px solid #e8e8ea", borderRadius: "12px",
     boxShadow: dark
-      ? "0 2px 6px rgba(0,0,0,0.4), 0 20px 44px -12px rgba(0,0,0,0.7)"
-      : "0 2px 6px rgba(24,24,27,0.04), 0 16px 36px -12px rgba(24,24,27,0.18)",
-    background: dark ? "#161618" : "#ffffff", colorScheme: "normal"
+      ? "0 2px 8px rgba(0,0,0,0.5), 0 24px 56px -12px rgba(0,0,0,0.8)"
+      : "0 2px 8px rgba(10,10,11,0.05), 0 24px 56px -12px rgba(10,10,11,0.22)",
+    background: dark ? "#151517" : "#ffffff", colorScheme: "normal"
   });
 
   var button = document.createElement("button");
@@ -135,10 +136,13 @@ export function widgetScript(): string {
   button.setAttribute("aria-label", label ? "Open " + label : "Open assistant");
   button.setAttribute("aria-expanded", "false");
   Object.assign(button.style, {
-    width: "48px", height: "48px", padding: "0", borderRadius: "999px", border: "0", cursor: "pointer",
-    background: accent || (dark ? "#86a5ff" : "#2f5bd6"), color: dark && !accent ? "#0a1124" : "#ffffff",
+    width: "48px", height: "48px", padding: "0", borderRadius: "999px", cursor: "pointer",
+    border: dark ? "1px solid rgba(10,10,11,0.14)" : "1px solid rgba(255,255,255,0.14)",
+    background: accent || (dark ? "#f4f4f5" : "#18181b"), color: dark ? "#0a0a0b" : "#fafafa",
     display: "flex", alignItems: "center", justifyContent: "center",
-    boxShadow: "0 1px 2px rgba(0,0,0,0.12), 0 6px 16px -4px rgba(0,0,0,0.28)"
+    boxShadow: dark
+      ? "0 1px 2px rgba(0,0,0,0.3), 0 8px 20px -6px rgba(0,0,0,0.45)"
+      : "inset 0 1px 0 rgba(255,255,255,0.14), 0 1px 2px rgba(10,10,11,0.12), 0 8px 20px -6px rgba(10,10,11,0.32)"
   });
   if (accent) {
     var rgb = parseInt(accent.slice(1), 16);

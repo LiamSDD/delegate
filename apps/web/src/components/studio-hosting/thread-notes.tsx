@@ -38,11 +38,11 @@ export function AutoDeployNotes({
   const notes = state === null ? [] : autoDeployNotes(state.deploys).slice(0, 5).reverse();
   if (notes.length === 0) return null;
   return (
-    <ul aria-label="Automatic deploys" className="flex flex-col gap-1">
+    <ul aria-label="Automatic deploys" className="flex min-w-0 flex-col gap-1.5">
       {notes.map((note) => (
         <li
           key={note.id}
-          className="min-w-0 rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs text-text-muted"
+          className="card-muted min-w-0 px-3 py-2 text-xs break-words text-text-muted"
         >
           {note.text}{" "}
           {note.url === null ? null : (

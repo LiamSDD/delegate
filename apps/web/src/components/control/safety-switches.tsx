@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { cn } from "@/lib/utils";
+
 import { plural, utcDateTime } from "./format";
 import { postJson, readError } from "./http";
 
@@ -56,51 +58,73 @@ function PauseSwitch({
   };
 
   return (
-    <div data-switch="pause" className="flex min-w-0 flex-col gap-3 p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-medium text-text">Pause new runs</h3>
-        <span className={paused ? "badge badge-warning" : "badge badge-success"}>
-          {paused ? "Paused" : "Accepting runs"}
-        </span>
+    <div data-switch="pause" className="@container min-w-0 p-4">
+      <div className="flex min-w-0 flex-col gap-3 @md:flex-row @md:items-start @md:justify-between @md:gap-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="title-card">Pause new runs</h3>
+            <span className={paused ? "badge badge-warning" : "badge badge-success"}>
+              {paused ? "Paused" : "Accepting runs"}
+            </span>
+          </div>
+          <p className="max-w-2xl text-sm text-text-muted text-pretty">
+            {paused ? (
+              <>
+                Paused since{" "}
+                <time dateTime={pausedAt} className="text-text tabular">
+                  {utcDateTime.format(new Date(pausedAt))} UTC
+                </time>
+                . Every way of starting a run in this workspace is refused with a clear error: the
+                web app, the API, MCP clients and the next step of an Autopilot run. Runs that were
+                already going keep going.
+              </>
+            ) : (
+              <>
+                While paused, every way of starting a run in this workspace is refused with a clear
+                error: the web app, the API, MCP clients and the next step of an Autopilot run. The
+                database enforces it. Runs that are already going keep going.
+              </>
+            )}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-col items-start gap-2">
+          <button
+            type="button"
+            disabled={busy || !hasWorkspace}
+            aria-pressed={paused}
+            onClick={() => {
+              void flip();
+            }}
+            className="btn btn-secondary btn-sm"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "relative inline-flex h-3.5 w-6 shrink-0 rounded-full transition-colors",
+                paused ? "bg-warning" : "bg-border-strong",
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-0.5 size-2.5 rounded-full bg-surface shadow-xs transition-transform",
+                  paused ? "translate-x-3" : "translate-x-0.5",
+                )}
+              />
+            </span>
+            {busy ? "Saving…" : paused ? "Resume new runs" : "Pause new runs"}
+          </button>
+          {hasWorkspace ? null : (
+            <span className="max-w-56 text-xs text-text-subtle">
+              Available once this browser has a workspace: start a run first.
+            </span>
+          )}
+        </div>
       </div>
-      <p className="max-w-2xl text-sm text-text-muted text-pretty">
-        {paused ? (
-          <>
-            Paused since{" "}
-            <time dateTime={pausedAt} className="text-text tabular">
-              {utcDateTime.format(new Date(pausedAt))} UTC
-            </time>
-            . Every way of starting a run in this workspace is refused with a clear error: the web
-            app, the API, MCP clients and the next step of an Autopilot run. Runs that were already
-            going keep going.
-          </>
-        ) : (
-          <>
-            While paused, every way of starting a run in this workspace is refused with a clear
-            error: the web app, the API, MCP clients and the next step of an Autopilot run. The
-            database enforces it. Runs that are already going keep going.
-          </>
-        )}
-      </p>
-      <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2">
-        <button
-          type="button"
-          disabled={busy || !hasWorkspace}
-          aria-pressed={paused}
-          onClick={() => {
-            void flip();
-          }}
-          className="btn btn-secondary btn-sm"
-        >
-          {busy ? "Saving…" : paused ? "Resume new runs" : "Pause new runs"}
-        </button>
-        {hasWorkspace ? null : (
-          <span className="text-xs text-text-subtle">
-            Available once this browser has a workspace: start a run first.
-          </span>
-        )}
-      </div>
-      <ErrorLine message={error} />
+      {error === null ? null : (
+        <div className="mt-3">
+          <ErrorLine message={error} />
+        </div>
+      )}
     </div>
   );
 }
@@ -130,21 +154,46 @@ function StopAll({ activeRuns }: { activeRuns: number }) {
   };
 
   return (
-    <div data-switch="stop-all" className="flex h-full min-w-0 flex-col gap-3 p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-medium text-text">Stop all active runs</h3>
-        <span className="badge">{plural(activeRuns, "active run")}</span>
+    <div data-switch="stop-all" className="@container flex min-w-0 flex-col gap-3 p-4">
+      <div className="flex min-w-0 flex-col gap-3 @md:flex-row @md:items-start @md:justify-between @md:gap-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="title-card">Stop all active runs</h3>
+            <span className="badge">{plural(activeRuns, "active run")}</span>
+          </div>
+          <p className="max-w-2xl text-sm text-text-muted text-pretty">
+            Cancels every run that has not finished, the same way the Stop button on a run does. It
+            cannot be undone: a stopped run keeps its log and the work it finished, and has to be
+            started again by hand. It does not pause new runs.
+          </p>
+        </div>
+        {confirming ? null : (
+          <div className="flex shrink-0 flex-col items-start gap-2">
+            <button
+              type="button"
+              disabled={activeRuns === 0}
+              onClick={() => {
+                setStopped(null);
+                setError(null);
+                setConfirming(true);
+              }}
+              className="btn btn-danger-ghost btn-sm border-danger/30"
+            >
+              Stop all active runs…
+            </button>
+            {activeRuns === 0 ? (
+              <span className="max-w-56 text-xs text-text-subtle">
+                Nothing is running, so nothing to stop.
+              </span>
+            ) : null}
+          </div>
+        )}
       </div>
-      <p className="max-w-2xl text-sm text-text-muted text-pretty">
-        Cancels every run that has not finished, the same way the Stop button on a run does. It
-        cannot be undone: a stopped run keeps its log and the work it finished, and has to be
-        started again by hand. It does not pause new runs.
-      </p>
       {confirming ? (
         <div
           role="group"
           aria-label="Confirm stopping all active runs"
-          className="mt-auto flex flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3"
+          className="flex flex-col gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3"
         >
           <p className="text-sm text-text">
             Stop {plural(activeRuns, "active run")} now? Approvals waiting on them are dropped.
@@ -172,27 +221,7 @@ function StopAll({ activeRuns }: { activeRuns: number }) {
             </button>
           </div>
         </div>
-      ) : (
-        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2">
-          <button
-            type="button"
-            disabled={activeRuns === 0}
-            onClick={() => {
-              setStopped(null);
-              setError(null);
-              setConfirming(true);
-            }}
-            className="btn btn-danger-ghost btn-sm border-danger/30"
-          >
-            Stop all active runs…
-          </button>
-          {activeRuns === 0 ? (
-            <span className="text-xs text-text-subtle">
-              Nothing is running, so nothing to stop.
-            </span>
-          ) : null}
-        </div>
-      )}
+      ) : null}
       {stopped === null ? null : (
         <p role="status" className="text-sm text-text-muted">
           Stopped {plural(stopped, "run")}. It is recorded in the workspace audit trail and listed
@@ -216,36 +245,34 @@ export function SafetySwitches({
   activity: SwitchEvent[];
 }) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="card grid grid-cols-1 md:grid-cols-2">
-        <PauseSwitch pausedAt={pausedAt} hasWorkspace={hasWorkspace} />
-        <div className="min-w-0 border-t border-border md:border-t-0 md:border-l">
-          <StopAll activeRuns={activeRuns} />
-        </div>
+    <div className="card flex min-w-0 flex-col divide-y divide-border">
+      <PauseSwitch pausedAt={pausedAt} hasWorkspace={hasWorkspace} />
+      <StopAll activeRuns={activeRuns} />
+      <div className="rounded-b-lg bg-surface-2/50 px-4 py-3">
+        {activity.length === 0 ? (
+          <p className="text-xs text-text-subtle">
+            Neither switch has been used in this workspace. Each use is written to the workspace
+            audit trail before it takes effect and listed here.
+          </p>
+        ) : (
+          <ol aria-label="Recent switch activity" className="flex flex-col gap-1.5">
+            {activity.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-text-subtle"
+              >
+                <time dateTime={entry.at} className="tabular">
+                  {utcDateTime.format(new Date(entry.at))} UTC
+                </time>
+                <span className="text-text-muted">
+                  {ACTIVITY_LABEL[entry.action]}
+                  {entry.runs === null ? "" : ` (${plural(entry.runs, "run")})`}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
-      {activity.length === 0 ? (
-        <p className="text-xs text-text-subtle">
-          Neither switch has been used in this workspace. Each use is written to the workspace audit
-          trail before it takes effect and listed here.
-        </p>
-      ) : (
-        <ol aria-label="Recent switch activity" className="flex flex-col gap-1">
-          {activity.map((entry) => (
-            <li
-              key={entry.id}
-              className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-text-subtle"
-            >
-              <time dateTime={entry.at} className="tabular">
-                {utcDateTime.format(new Date(entry.at))} UTC
-              </time>
-              <span className="text-text-muted">
-                {ACTIVITY_LABEL[entry.action]}
-                {entry.runs === null ? "" : ` (${plural(entry.runs, "run")})`}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
     </div>
   );
 }

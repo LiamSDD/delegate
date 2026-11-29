@@ -13,6 +13,7 @@ import {
   type EmbedPosition,
   type EmbedTheme,
 } from "@/lib/agents/embed";
+import { EmptyState, Stat } from "@/components/ui/page";
 
 import {
   type Activity,
@@ -24,9 +25,9 @@ import {
 import {
   Check,
   dangerButton,
-  ghostButton,
   inputClass,
   noticeClass,
+  OptionCard,
   primaryButton,
   quietButton,
   secondaryButton,
@@ -77,9 +78,9 @@ function useLoaded<T>(load: () => Promise<T>) {
 
 function Loading() {
   return (
-    <ul aria-hidden="true" className="card flex max-w-3xl flex-col divide-y divide-border">
-      {[0, 1].map((row) => (
-        <li key={row} className="flex items-center gap-4 px-4 py-3">
+    <ul aria-hidden="true" className="card flex flex-col divide-y divide-border">
+      {[0, 1, 2].map((row) => (
+        <li key={row} className="flex items-center gap-4 px-4 py-3.5">
           <span className="flex flex-1 flex-col gap-1.5">
             <span className="skeleton h-4 w-48 max-w-full" />
             <span className="skeleton h-3 w-32 max-w-full" />
@@ -125,170 +126,191 @@ export function KnowledgePanel({ agentId }: { agentId: string }) {
     }
   };
 
+  const sources = state.kind === "ready" ? state.value.length : null;
+
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="@container mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6">
       <p className="max-w-2xl text-sm text-pretty text-text-muted">
         Files, pages and notes are split into passages and indexed for hybrid search. The agent
         retrieves the closest passages for each message and cites them. Everything added here is
         read as untrusted data; passages that look like instructions to the agent are flagged and
         never retrieved.
       </p>
-      <div className="grid max-w-3xl grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="card flex min-w-0 flex-col gap-1.5 p-4">
-          <p className="field-label">Upload a file</p>
-          <p className="field-hint">Text, Markdown, CSV, JSON, HTML, PDF or DOCX, up to 5 MB.</p>
-          <input
-            ref={fileInput}
-            type="file"
-            className="sr-only"
-            id="knowledge-file"
-            accept=".txt,.md,.markdown,.csv,.tsv,.json,.yaml,.yml,.xml,.html,.htm,.pdf,.docx,text/*,application/pdf"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file !== undefined) void add(() => agentApi.addFile(agentId, file));
-            }}
-          />
-          <button
-            type="button"
-            className={`${quietButton} mt-1.5 self-start`}
-            disabled={busy}
-            onClick={() => fileInput.current?.click()}
-          >
-            Choose a file
-          </button>
-        </div>
-        <form
-          className="card flex min-w-0 flex-col gap-1.5 p-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const target = url.trim();
-            if (target === "") return;
-            void add(() =>
-              agentApi.addUrl(agentId, /^https:\/\//i.test(target) ? target : `https://${target}`),
-            ).then(() => {
-              setUrl("");
-            });
-          }}
-        >
-          <label htmlFor="knowledge-url" className="field-label">
-            Add a page
-          </label>
-          <input
-            id="knowledge-url"
-            className={inputClass}
-            inputMode="url"
-            placeholder="https://example.com/pricing"
-            value={url}
-            onChange={(event) => {
-              setUrl(event.target.value);
-            }}
-          />
-          <button type="submit" className={`${quietButton} mt-1.5 self-start`} disabled={busy}>
-            Fetch and index
-          </button>
-        </form>
-      </div>
-      <form
-        className="card flex max-w-3xl min-w-0 flex-col gap-1.5 p-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (title.trim() === "" || text.trim() === "") return;
-          void add(() => agentApi.addText(agentId, title, text)).then(() => {
-            setTitle("");
-            setText("");
-          });
-        }}
-      >
-        <label htmlFor="knowledge-title" className="field-label">
-          Add text
-        </label>
-        <input
-          id="knowledge-title"
-          className={inputClass}
-          placeholder="Title"
-          maxLength={200}
-          value={title}
-          onChange={(event) => {
-            setTitle(event.target.value);
-          }}
-        />
-        <textarea
-          aria-label="Text"
-          className={textareaClass}
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-          }}
-        />
-        <button type="submit" className={`${quietButton} mt-1.5 self-start`} disabled={busy}>
-          Index text
-        </button>
-      </form>
-      {busy ? (
-        <p className="flex items-center gap-2 text-xs text-text-subtle">
-          <span
-            aria-hidden="true"
-            className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
-          />
-          Reading and indexing…
-        </p>
-      ) : null}
-      <NoticeLine notice={notice} />
-      {state.kind === "loading" ? (
-        <Loading />
-      ) : state.kind === "error" ? (
-        <NoticeLine notice={{ tone: "error", text: state.text }} />
-      ) : state.value.length === 0 ? (
-        <p className="text-sm text-text-muted">No sources yet.</p>
-      ) : (
-        <ul className="card flex max-w-3xl flex-col divide-y divide-border">
-          {state.value.map((source) => (
-            <li
-              key={source.id}
-              className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
+      <div className="grid min-w-0 grid-cols-1 gap-6 @4xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="card flex min-w-0 flex-col gap-1.5 p-4">
+            <p className="field-label">Upload a file</p>
+            <p className="field-hint">Text, Markdown, CSV, JSON, HTML, PDF or DOCX, up to 5 MB.</p>
+            <input
+              ref={fileInput}
+              type="file"
+              className="sr-only"
+              id="knowledge-file"
+              accept=".txt,.md,.markdown,.csv,.tsv,.json,.yaml,.yml,.xml,.html,.htm,.pdf,.docx,text/*,application/pdf"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file !== undefined) void add(() => agentApi.addFile(agentId, file));
+              }}
+            />
+            <button
+              type="button"
+              className={`${quietButton} mt-1.5 self-start`}
+              disabled={busy}
+              onClick={() => fileInput.current?.click()}
             >
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-sm font-medium text-text">{source.title}</span>
-                <span className="text-xs break-all text-text-subtle">
-                  {[source.kind, source.sourceUrl, sizeLabel(source.bytes)]
-                    .filter((part) => part !== null && part !== "")
-                    .join(" · ")}
-                </span>
-                {source.status === "failed" ? (
-                  <span className="text-xs text-danger">{source.error}</span>
-                ) : null}
-              </div>
-              <span
-                className={`badge self-start sm:self-center ${
-                  source.status === "indexed" ? "badge-success" : "badge-danger"
-                }`}
-              >
-                {source.status === "indexed"
-                  ? `indexed · ${String(source.chunks)} chunks${source.flagged > 0 ? ` · ${String(source.flagged)} flagged` : ""}`
-                  : "failed"}
+              Choose a file
+            </button>
+          </div>
+          <form
+            className="card flex min-w-0 flex-col gap-1.5 p-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const target = url.trim();
+              if (target === "") return;
+              void add(() =>
+                agentApi.addUrl(
+                  agentId,
+                  /^https:\/\//i.test(target) ? target : `https://${target}`,
+                ),
+              ).then(() => {
+                setUrl("");
+              });
+            }}
+          >
+            <label htmlFor="knowledge-url" className="field-label">
+              Add a page
+            </label>
+            <input
+              id="knowledge-url"
+              className={inputClass}
+              inputMode="url"
+              placeholder="https://example.com/pricing"
+              value={url}
+              onChange={(event) => {
+                setUrl(event.target.value);
+              }}
+            />
+            <button type="submit" className={`${quietButton} mt-1.5 self-start`} disabled={busy}>
+              Fetch and index
+            </button>
+          </form>
+          <form
+            className="card flex min-w-0 flex-col gap-1.5 p-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (title.trim() === "" || text.trim() === "") return;
+              void add(() => agentApi.addText(agentId, title, text)).then(() => {
+                setTitle("");
+                setText("");
+              });
+            }}
+          >
+            <label htmlFor="knowledge-title" className="field-label">
+              Add text
+            </label>
+            <input
+              id="knowledge-title"
+              className={inputClass}
+              placeholder="Title"
+              maxLength={200}
+              value={title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+              }}
+            />
+            <textarea
+              aria-label="Text"
+              className={textareaClass}
+              value={text}
+              onChange={(event) => {
+                setText(event.target.value);
+              }}
+            />
+            <button type="submit" className={`${quietButton} mt-1.5 self-start`} disabled={busy}>
+              Index text
+            </button>
+          </form>
+        </div>
+        <section aria-labelledby="knowledge-sources" className="flex min-w-0 flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <h2 id="knowledge-sources" className="title-section">
+              Sources
+            </h2>
+            {sources === null ? null : (
+              <span className="text-xs text-text-subtle tabular">
+                {sources === 1 ? "1 source" : `${String(sources)} sources`}
               </span>
-              <button
-                type="button"
-                aria-label={`Remove ${source.title}`}
-                className="inline-flex size-8 shrink-0 items-center justify-center self-start rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-danger sm:self-center"
-                onClick={() => {
-                  void agentApi
-                    .removeKnowledge(agentId, source.id)
-                    .then(refresh, (error: unknown) => {
-                      setNotice({
-                        tone: "error",
-                        text: message(error, "It could not be removed."),
-                      });
-                    });
-                }}
-              >
-                <Trash2 className="size-4" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+            )}
+          </div>
+          {busy ? (
+            <p className="flex items-center gap-2 text-xs text-text-subtle">
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
+              />
+              Reading and indexing…
+            </p>
+          ) : null}
+          <NoticeLine notice={notice} />
+          {state.kind === "loading" ? (
+            <Loading />
+          ) : state.kind === "error" ? (
+            <NoticeLine notice={{ tone: "error", text: state.text }} />
+          ) : state.value.length === 0 ? (
+            <EmptyState
+              title="No sources yet"
+              description="Upload a file, fetch a page or paste text; each one is indexed and cited."
+            />
+          ) : (
+            <ul className="card flex min-w-0 flex-col divide-y divide-border overflow-hidden">
+              {state.value.map((source) => (
+                <li key={source.id} className="flex min-w-0 items-start gap-3 px-4 py-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="title-card min-w-0 truncate">{source.title}</span>
+                      <span
+                        className={`badge ${
+                          source.status === "indexed" ? "badge-success" : "badge-danger"
+                        }`}
+                      >
+                        {source.status === "indexed"
+                          ? `indexed · ${String(source.chunks)} chunks${source.flagged > 0 ? ` · ${String(source.flagged)} flagged` : ""}`
+                          : "failed"}
+                      </span>
+                    </div>
+                    <span className="text-xs break-all text-text-subtle">
+                      {[source.kind, source.sourceUrl, sizeLabel(source.bytes)]
+                        .filter((part) => part !== null && part !== "")
+                        .join(" · ")}
+                    </span>
+                    {source.status === "failed" ? (
+                      <span className="text-xs text-danger">{source.error}</span>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${source.title}`}
+                    className="btn btn-ghost btn-icon btn-sm hover:text-danger"
+                    onClick={() => {
+                      void agentApi
+                        .removeKnowledge(agentId, source.id)
+                        .then(refresh, (error: unknown) => {
+                          setNotice({
+                            tone: "error",
+                            text: message(error, "It could not be removed."),
+                          });
+                        });
+                    }}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -305,10 +327,10 @@ function MemoryRow({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(fact.fact);
   return (
-    <li className="flex flex-col gap-2 px-4 py-3">
+    <li className="flex min-w-0 flex-col gap-2 px-4 py-3">
       {editing ? (
         <form
-          className="flex flex-col gap-2 sm:flex-row"
+          className="flex flex-col gap-2 @md:flex-row"
           onSubmit={(event) => {
             event.preventDefault();
             void agentApi.editMemory(agentId, fact.id, draft).then(
@@ -336,42 +358,48 @@ function MemoryRow({
           </button>
         </form>
       ) : (
-        <p className="text-sm break-words text-text">{fact.fact}</p>
+        <p className="text-sm text-pretty break-words text-text">{fact.fact}</p>
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-subtle">
-        <span>{fact.scope === "global" ? "all visitors" : `visitor ${fact.visitor ?? ""}`}</span>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-text-subtle">
+        <span className="badge max-w-full">
+          <span className="truncate">
+            {fact.scope === "global" ? "all visitors" : `visitor ${fact.visitor ?? ""}`}
+          </span>
+        </span>
         <span className="tabular">until {fact.expiresAt.slice(0, 10)}</span>
         {fact.sourceRunId === null ? null : (
-          <a href={`/runs/${fact.sourceRunId}`} className="link hover:underline">
+          <a href={`/runs/${fact.sourceRunId}`} className="link">
             from run
           </a>
         )}
-        <button
-          type="button"
-          className="font-medium text-text-muted transition-colors hover:text-text"
-          onClick={() => {
-            setEditing(!editing);
-            setDraft(fact.fact);
-          }}
-        >
-          {editing ? "Cancel" : "Edit"}
-        </button>
-        <button
-          type="button"
-          className="font-medium text-text-muted transition-colors hover:text-danger"
-          onClick={() => {
-            void agentApi.forget(agentId, fact.id).then(
-              () => {
-                onChanged(null);
-              },
-              (error: unknown) => {
-                onChanged({ tone: "error", text: message(error, "The fact was not deleted.") });
-              },
-            );
-          }}
-        >
-          Delete
-        </button>
+        <span className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            onClick={() => {
+              setEditing(!editing);
+              setDraft(fact.fact);
+            }}
+          >
+            {editing ? "Cancel" : "Edit"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger-ghost btn-xs"
+            onClick={() => {
+              void agentApi.forget(agentId, fact.id).then(
+                () => {
+                  onChanged(null);
+                },
+                (error: unknown) => {
+                  onChanged({ tone: "error", text: message(error, "The fact was not deleted.") });
+                },
+              );
+            }}
+          >
+            Delete
+          </button>
+        </span>
       </div>
     </li>
   );
@@ -385,7 +413,13 @@ export function MemoryPanel({ agentId, spec }: { agentId: string; spec: AgentSpe
   const enabled = spec.memory?.enabled === true;
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="max-w-2xl text-sm text-pretty text-text-muted">
+      <p
+        className={
+          enabled
+            ? "max-w-2xl text-sm text-pretty text-text-muted"
+            : "card-muted px-4 py-3 text-sm text-pretty text-text-muted"
+        }
+      >
         {enabled
           ? "After each reply a small model call picks out durable facts and stores them here. Later conversations recall them. Instructions, secrets and payment details are never stored."
           : "Memory is off for this agent. Switch it on in Settings; facts stored before stay listed here until they expire or you delete them."}
@@ -396,10 +430,15 @@ export function MemoryPanel({ agentId, spec }: { agentId: string; spec: AgentSpe
       ) : state.kind === "error" ? (
         <NoticeLine notice={{ tone: "error", text: state.text }} />
       ) : state.value.length === 0 ? (
-        <p className="text-sm text-text-muted">Nothing remembered yet.</p>
+        <EmptyState
+          title="Nothing remembered yet"
+          description={
+            enabled ? "Facts appear here after the agent's next conversations." : undefined
+          }
+        />
       ) : (
         <>
-          <ul className="card flex max-w-3xl flex-col divide-y divide-border">
+          <ul className="card flex min-w-0 flex-col divide-y divide-border overflow-hidden">
             {state.value.map((fact) => (
               <MemoryRow
                 key={`${fact.id}-${fact.updatedAt}`}
@@ -412,10 +451,10 @@ export function MemoryPanel({ agentId, spec }: { agentId: string; spec: AgentSpe
               />
             ))}
           </ul>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3">
             {confirming ? (
               <>
-                <span className="text-sm text-text">
+                <span className="text-sm text-pretty text-text">
                   Delete all {state.value.length} facts? This cannot be undone.
                 </span>
                 <button
@@ -483,34 +522,31 @@ export function ActivityPanel({ agentId }: { agentId: string }) {
   const tokens = runs.reduce((sum, run) => sum + run.tokens, 0);
   const failed = runs.filter((run) => run.status === "failed").length;
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex max-w-3xl flex-wrap items-center gap-x-6 gap-y-2 text-sm text-text-muted tabular">
-        <span>
-          <span className="font-medium text-text">{runs.length}</span> recent runs
-        </span>
-        <span>
-          <span className="font-medium text-text">{failed}</span> failed
-        </span>
-        <span>
-          <span className="font-medium text-text">{tokens.toLocaleString("en-GB")}</span> tokens
-        </span>
-        <button type="button" className={`${ghostButton} sm:ml-auto`} onClick={refresh}>
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-pretty text-text-muted">
+          Recent runs from the test chat, embeds, the API and triggers.
+        </p>
+        <button type="button" className={quietButton} onClick={refresh}>
           Refresh
         </button>
       </div>
+      <div className="grid grid-cols-3 gap-2 @md:gap-3">
+        <Stat label="Recent runs" value={runs.length} />
+        <Stat label="Failed" value={failed} />
+        <Stat label="Tokens" value={tokens.toLocaleString("en-GB")} />
+      </div>
       {runs.length === 0 ? (
-        <p className="text-sm text-text-muted">No runs yet. Send a message in the test chat.</p>
+        <EmptyState title="No runs yet" description="Send a message in the test chat." />
       ) : (
-        <ul className="card flex max-w-3xl flex-col divide-y divide-border overflow-hidden">
+        <ul className="card flex min-w-0 flex-col divide-y divide-border overflow-hidden">
           {runs.map((run) => (
             <li key={run.runId}>
               <a
                 href={`/runs/${run.runId}`}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 px-4 py-3 transition-colors -outline-offset-2 hover:bg-surface-2"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors -outline-offset-2 hover:bg-surface-2"
               >
-                <span className="truncate text-sm font-medium text-text">
-                  {run.message || "(no message)"}
-                </span>
+                <span className="title-card truncate">{run.message || "(no message)"}</span>
                 <span
                   className={`badge ${
                     run.status === "completed"
@@ -561,91 +597,94 @@ export function SettingsPanel({
   const [saving, setSaving] = useState(false);
   const [archiving, setArchiving] = useState(false);
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-3 font-serif text-xl tracking-heading text-text">Memory</legend>
-        <Check
-          id="memory-enabled"
-          label="Remember durable facts between conversations"
-          detail="A small, capped model call after each reply; facts are listed in the Memory tab."
-          checked={memory.enabled}
-          onChange={(enabled) => {
-            setMemory({ ...memory, enabled });
-          }}
-        />
-        <Check
-          id="memory-visitor"
-          label="Per visitor"
-          detail="Facts about one person, recalled only for that person (embed visitor, API visitorId or you in the test chat)."
-          checked={memory.perVisitor}
-          disabled={!memory.enabled}
-          onChange={(perVisitor) => {
-            setMemory({ ...memory, perVisitor });
-          }}
-        />
-        <Check
-          id="memory-global"
-          label="Shared across visitors"
-          detail="Stable facts any later visitor benefits from. Off by default."
-          checked={memory.global}
-          disabled={!memory.enabled}
-          onChange={(global) => {
-            setMemory({ ...memory, global });
-          }}
-        />
-        <label htmlFor="memory-retention" className="mt-1 flex flex-col gap-1.5">
-          <span className="field-label">Keep facts for (days)</span>
-          <input
-            id="memory-retention"
-            type="number"
-            min={1}
-            max={AGENT_SPEC_LIMITS.memoryRetentionDays}
-            className={`${inputClass} w-28`}
-            value={memory.retentionDays}
-            disabled={!memory.enabled}
-            onChange={(event) => {
-              const days = Math.round(Number(event.target.value));
-              if (Number.isFinite(days))
-                setMemory({
-                  ...memory,
-                  retentionDays: Math.min(AGENT_SPEC_LIMITS.memoryRetentionDays, Math.max(1, days)),
-                });
+    <div className="flex min-w-0 flex-col gap-6">
+      <div className="card min-w-0 p-5">
+        <fieldset className="flex min-w-0 flex-col gap-3">
+          <legend className="title-section mb-4">Memory</legend>
+          <Check
+            id="memory-enabled"
+            label="Remember durable facts between conversations"
+            detail="A small, capped model call after each reply; facts are listed in the Memory tab."
+            checked={memory.enabled}
+            onChange={(enabled) => {
+              setMemory({ ...memory, enabled });
             }}
           />
-        </label>
-      </fieldset>
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-3 font-serif text-xl tracking-heading text-text">
-          Changes and started runs
-        </legend>
-        {(["ask", "deny"] as const).map((mode) => (
+          <Check
+            id="memory-visitor"
+            label="Per visitor"
+            detail="Facts about one person, recalled only for that person (embed visitor, API visitorId or you in the test chat)."
+            checked={memory.perVisitor}
+            disabled={!memory.enabled}
+            onChange={(perVisitor) => {
+              setMemory({ ...memory, perVisitor });
+            }}
+          />
+          <Check
+            id="memory-global"
+            label="Shared across visitors"
+            detail="Stable facts any later visitor benefits from. Off by default."
+            checked={memory.global}
+            disabled={!memory.enabled}
+            onChange={(global) => {
+              setMemory({ ...memory, global });
+            }}
+          />
           <label
-            key={mode}
-            htmlFor={`settings-side-${mode}`}
-            className="flex items-start gap-2 text-sm"
+            htmlFor="memory-retention"
+            className="mt-2 flex flex-col gap-1.5 border-t border-border pt-4"
           >
+            <span className="field-label">Keep facts for (days)</span>
             <input
-              id={`settings-side-${mode}`}
-              type="radio"
-              name="settings-side-effects"
-              className="mt-0.5 size-4 shrink-0 accent-accent"
-              checked={sideEffects === mode}
-              onChange={() => {
-                setSideEffects(mode);
+              id="memory-retention"
+              type="number"
+              min={1}
+              max={AGENT_SPEC_LIMITS.memoryRetentionDays}
+              className={`${inputClass} w-28`}
+              value={memory.retentionDays}
+              disabled={!memory.enabled}
+              onChange={(event) => {
+                const days = Math.round(Number(event.target.value));
+                if (Number.isFinite(days))
+                  setMemory({
+                    ...memory,
+                    retentionDays: Math.min(
+                      AGENT_SPEC_LIMITS.memoryRetentionDays,
+                      Math.max(1, days),
+                    ),
+                  });
               }}
             />
-            <span className="text-pretty text-text">
-              {mode === "ask"
-                ? "Ask me: every change waits for a human approval. Embeds never offer these tools."
-                : "Never: tools that change things are not offered."}
-            </span>
           </label>
-        ))}
-      </fieldset>
+        </fieldset>
+      </div>
+      <div className="card min-w-0 p-5">
+        <fieldset className="flex min-w-0 flex-col gap-3">
+          <legend className="title-section mb-4">Changes and started runs</legend>
+          <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
+            {(["ask", "deny"] as const).map((mode) => (
+              <OptionCard
+                key={mode}
+                id={`settings-side-${mode}`}
+                name="settings-side-effects"
+                checked={sideEffects === mode}
+                onChange={() => {
+                  setSideEffects(mode);
+                }}
+              >
+                {mode === "ask"
+                  ? "Ask me: every change waits for a human approval. Embeds never offer these tools."
+                  : "Never: tools that change things are not offered."}
+              </OptionCard>
+            ))}
+          </div>
+        </fieldset>
+      </div>
       <div className="flex flex-wrap items-center gap-3">
+        <NoticeLine notice={notice} />
         <button
           type="button"
-          className={primaryButton}
+          className={`${primaryButton} ml-auto`}
           disabled={saving}
           onClick={() => {
             setSaving(true);
@@ -666,11 +705,10 @@ export function SettingsPanel({
         >
           {saving ? "Saving…" : "Save settings"}
         </button>
-        <NoticeLine notice={notice} />
       </div>
-      <div className="flex flex-col items-start gap-3 border-t border-border pt-6">
+      <div className="card flex min-w-0 flex-col items-start gap-4 p-5">
         <div className="flex flex-col gap-1">
-          <h3 className="font-serif text-xl tracking-heading text-text">Archive</h3>
+          <h3 className="title-section">Archive</h3>
           <p className="text-sm text-pretty text-text-muted">
             The agent leaves the list, its embed, keys and triggers stop working. Past runs stay
             readable.
@@ -775,7 +813,7 @@ function KeysSection({ agentId, origin }: { agentId: string; origin: string }) {
       </p>
       <CopyField id="agent-api-curl" label="Example request" value={curl} />
       <form
-        className="flex flex-col gap-2 sm:flex-row sm:items-end"
+        className="flex flex-col gap-2 @md:flex-row @md:items-end"
         onSubmit={(event) => {
           event.preventDefault();
           if (name.trim() === "") return;
@@ -805,7 +843,7 @@ function KeysSection({ agentId, origin }: { agentId: string; origin: string }) {
             }}
           />
         </label>
-        <button type="submit" className={`${secondaryButton} self-start sm:self-auto`}>
+        <button type="submit" className={`${secondaryButton} self-start @md:self-auto`}>
           Create key
         </button>
       </form>
@@ -817,12 +855,10 @@ function KeysSection({ agentId, origin }: { agentId: string; origin: string }) {
       )}
       <NoticeLine notice={notice} />
       {state.kind === "ready" && state.value.length > 0 ? (
-        <ul className="card flex flex-col divide-y divide-border">
+        <ul className="flex min-w-0 flex-col divide-y divide-border overflow-hidden rounded-lg border border-border">
           {state.value.map((key: ApiKey) => (
             <li key={key.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-text">
-                {key.name}
-              </span>
+              <span className="title-card min-w-0 flex-1 truncate">{key.name}</span>
               <code className="text-xs text-text-subtle">{key.prefix}…</code>
               <span className="text-xs text-text-subtle tabular">
                 {key.revokedAt !== null
@@ -872,16 +908,23 @@ export function SharePanel({
   const [notice, setNotice] = useState<Notice>(null);
   const [saving, setSaving] = useState(false);
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
-      <section className="flex flex-col gap-3" aria-labelledby="share-public">
-        <h3 id="share-public" className="font-serif text-xl tracking-heading text-text">
-          Public access
-        </h3>
-        <p className="text-sm text-pretty text-text-muted">
-          {shared
-            ? "Anyone with the link or the embed can talk to this agent. Runs use your workspace, your model choice and your keys, which never leave the server. Tools that change things are never offered to the public."
-            : "Only you can talk to this agent. Turn public access on to use the link and the embed."}
-        </p>
+    <div className="flex min-w-0 flex-col gap-6">
+      <section className="card flex min-w-0 flex-col gap-4 p-5" aria-labelledby="share-public">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h3 id="share-public" className="title-section">
+              Public access
+            </h3>
+            <p className="max-w-2xl text-sm text-pretty text-text-muted">
+              {shared
+                ? "Anyone with the link or the embed can talk to this agent. Runs use your workspace, your model choice and your keys, which never leave the server. Tools that change things are never offered to the public."
+                : "Only you can talk to this agent. Turn public access on to use the link and the embed."}
+            </p>
+          </div>
+          <span className={shared ? "badge badge-success" : "badge"}>
+            {shared ? "Public" : "Private"}
+          </span>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -913,8 +956,8 @@ export function SharePanel({
         </div>
       </section>
       {shared ? (
-        <section className="flex flex-col gap-4" aria-labelledby="share-embed">
-          <h3 id="share-embed" className="font-serif text-xl tracking-heading text-text">
+        <section className="card flex min-w-0 flex-col gap-5 p-5" aria-labelledby="share-embed">
+          <h3 id="share-embed" className="title-section">
             Link and embed
           </h3>
           <CopyField
@@ -922,7 +965,7 @@ export function SharePanel({
             label="Share link"
             value={agentShareUrl(origin, agentId)}
           />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 @md:grid-cols-3">
             <label htmlFor="embed-theme" className="flex min-w-0 flex-col gap-1.5">
               <span className="field-label">Theme</span>
               <select
@@ -983,8 +1026,8 @@ export function SharePanel({
           </p>
         </section>
       ) : null}
-      <section className="flex flex-col gap-4" aria-labelledby="share-api">
-        <h3 id="share-api" className="font-serif text-xl tracking-heading text-text">
+      <section className="card flex min-w-0 flex-col gap-4 p-5" aria-labelledby="share-api">
+        <h3 id="share-api" className="title-section">
           API
         </h3>
         <KeysSection agentId={agentId} origin={origin} />
@@ -995,8 +1038,12 @@ export function SharePanel({
 
 export function ExportPanel({ agentId, slug }: { agentId: string; slug: string }) {
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
-      <p className="text-sm text-pretty text-text-muted">
+    <div className="card flex min-w-0 flex-col items-start gap-4 p-5">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 className="title-section">Export</h3>
+        <code className="text-xs break-all text-text-subtle">{`${slug}.agent.json`}</code>
+      </div>
+      <p className="max-w-2xl text-sm text-pretty text-text-muted">
         One JSON file with a schema version: the identity, work field, instructions, knowledge (text
         and the extracted text of files, with where each came from), memory settings, model choice,
         tools and triggers. Keys are never exported: on import the agent uses a key of the same
@@ -1005,9 +1052,9 @@ export function ExportPanel({ agentId, slug }: { agentId: string; slug: string }
       <a
         href={`/api/agents/${agentId}/export`}
         download={`${slug}.agent.json`}
-        className={`${primaryButton} self-start`}
+        className={`${primaryButton} max-w-full`}
       >
-        Download {slug}.agent.json
+        <span className="truncate">Download {slug}.agent.json</span>
       </a>
     </div>
   );

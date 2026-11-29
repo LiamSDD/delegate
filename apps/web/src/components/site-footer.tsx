@@ -15,19 +15,20 @@ export const FOOTER_LINKS = [
 export function SiteFooter() {
   const milestone = milestoneById(CURRENT_MILESTONE);
   return (
-    <footer data-print="hide" className="border-t border-border">
-      <div className="page grid grid-cols-1 gap-4 py-6 text-sm text-text-muted md:grid-cols-[1fr_auto_1fr] md:items-center">
+    <footer data-print="hide" className="mt-auto border-t border-border">
+      <div className="page flex flex-col gap-3 py-4 text-xs text-text-subtle sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Monogram className="size-4" />
-          <span className="font-serif text-base leading-none font-medium text-text">Delegate</span>
-          <span className="text-xs text-text-subtle tabular">
+          <Monogram className="size-3.5" />
+          <span className="font-serif text-sm leading-none font-medium text-text">Delegate</span>
+          <span className="tabular">
             v{APP_VERSION} · {milestone.id} {milestone.title}
           </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            <span className="font-medium text-text-muted">$0</span>, keyless by default
+          </span>
         </div>
-        <p className="text-xs">
-          <span className="font-medium text-text">$0</span> · keyless by default
-        </p>
-        <ul className="flex flex-wrap gap-x-4 gap-y-2 md:justify-end">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1">
           {isHealthEnabled(process.env, "statusPage") ? (
             <li>
               <Link href="/status" className="transition-colors hover:text-text">

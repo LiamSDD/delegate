@@ -13,6 +13,7 @@ import {
   textareaClass,
   toneClass,
 } from "@/components/studio/agents/builder/fields";
+import { EmptyState, Section } from "@/components/ui/page";
 import { describeSchedule } from "@/lib/flows/schedule";
 import {
   OUTPUT_FIELD_TYPES,
@@ -93,7 +94,7 @@ function InputsEditor({
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
       <legend className="field-label mb-2">Inputs</legend>
-      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-text">
+      <div className="flex flex-wrap gap-2 text-sm text-text">
         {(
           [
             ["none", "None"],
@@ -101,10 +102,13 @@ function InputsEditor({
             ["text", "Free text"],
           ] as const
         ).map(([kind, label]) => (
-          <label key={kind} className="flex items-center gap-2">
+          <label
+            key={kind}
+            className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 transition-[border-color,box-shadow] hover:border-border-strong has-checked:border-ink has-checked:ring-1 has-checked:ring-ink"
+          >
             <input
               type="radio"
-              className="size-4 shrink-0 accent-accent"
+              className="size-4 shrink-0 accent-ink"
               name="task-inputs"
               checked={value.kind === kind}
               onChange={() => {
@@ -120,10 +124,10 @@ function InputsEditor({
       {value.kind === "pairs" ? (
         <div className="flex flex-col gap-2">
           {value.pairs.map((pair, index) => (
-            <div key={index} className="flex min-w-0 flex-col gap-2 sm:flex-row">
+            <div key={index} className="flex min-w-0 flex-col gap-2 @md:flex-row">
               <input
                 aria-label={`Input ${String(index + 1)} name`}
-                className={`${inputClass} sm:w-48`}
+                className={`${inputClass} @md:w-48 @md:shrink-0`}
                 placeholder="region"
                 value={pair.key}
                 onChange={(event) => {
@@ -147,7 +151,7 @@ function InputsEditor({
               />
               <button
                 type="button"
-                className="btn btn-ghost self-start sm:self-auto"
+                className="btn btn-ghost self-start @md:self-auto"
                 disabled={value.pairs.length === 1}
                 onClick={() => {
                   onChange({
@@ -202,10 +206,10 @@ function OutputSchemaEditor({
         retried once, then the run is marked failed.
       </p>
       {fields.map((field, index) => (
-        <div key={index} className="flex min-w-0 flex-col gap-2 sm:flex-row">
+        <div key={index} className="flex min-w-0 flex-col gap-2 @md:flex-row">
           <input
             aria-label={`Field ${String(index + 1)} name`}
-            className={`${inputClass} sm:w-40`}
+            className={`${inputClass} @md:w-40 @md:shrink-0`}
             placeholder="atRisk"
             value={field.name}
             onChange={(event) => {
@@ -218,7 +222,7 @@ function OutputSchemaEditor({
           />
           <select
             aria-label={`Field ${String(index + 1)} type`}
-            className={`${inputClass} sm:w-32`}
+            className={`${inputClass} @md:w-32 @md:shrink-0`}
             value={field.type}
             onChange={(event) => {
               const type =
@@ -249,7 +253,7 @@ function OutputSchemaEditor({
           />
           <button
             type="button"
-            className="btn btn-ghost self-start sm:self-auto"
+            className="btn btn-ghost self-start @md:self-auto"
             onClick={() => {
               const rest = fields.filter((_entry, at) => at !== index);
               onChange(rest.length === 0 ? null : { fields: rest });
@@ -314,7 +318,7 @@ function TaskForm({
   };
   return (
     <form
-      className="card flex min-w-0 flex-col gap-6 p-4 sm:p-6"
+      className="card flex min-w-0 flex-col gap-6 p-5"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -373,11 +377,11 @@ function TaskForm({
       />
       <fieldset className="flex min-w-0 flex-col gap-3">
         <legend className="field-label mb-2">When it runs</legend>
-        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-text">
-          <label className="flex items-center gap-2">
+        <div className="flex flex-wrap gap-2 text-sm text-text">
+          <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 transition-[border-color,box-shadow] hover:border-border-strong has-checked:border-ink has-checked:ring-1 has-checked:ring-ink">
             <input
               type="radio"
-              className="size-4 shrink-0 accent-accent"
+              className="size-4 shrink-0 accent-ink"
               name="task-when"
               checked={spec.schedule === null}
               onChange={() => {
@@ -386,10 +390,10 @@ function TaskForm({
             />
             One-off, when you press Run
           </label>
-          <label className="flex items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 transition-[border-color,box-shadow] hover:border-border-strong has-checked:border-ink has-checked:ring-1 has-checked:ring-ink">
             <input
               type="radio"
-              className="size-4 shrink-0 accent-accent"
+              className="size-4 shrink-0 accent-ink"
               name="task-when"
               checked={spec.schedule !== null}
               onChange={() => {
@@ -416,12 +420,12 @@ function TaskForm({
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-        <button type="submit" className={primaryButton} disabled={saving}>
-          {saving ? "Saving…" : taskId === undefined ? "Add task" : "Save task"}
-        </button>
+      <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
         <button type="button" className={secondaryButton} onClick={onCancel}>
           Cancel
+        </button>
+        <button type="submit" className={primaryButton} disabled={saving}>
+          {saving ? "Saving…" : taskId === undefined ? "Add task" : "Save task"}
         </button>
       </div>
     </form>
@@ -430,7 +434,7 @@ function TaskForm({
 
 function RunRow({ run }: { run: TaskRunView }) {
   return (
-    <li className="flex min-w-0 flex-col gap-2 py-3">
+    <li className="flex min-w-0 flex-col gap-2 px-3 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted">
         <StatusPill status={run.status} />
         <span className="tabular">{formatTime(run.startedAt ?? run.createdAt)}</span>
@@ -444,7 +448,7 @@ function RunRow({ run }: { run: TaskRunView }) {
         <span className="tabular">{formatDuration(run.durationMs)}</span>
         {run.model === null ? null : <span className="break-all">{run.model}</span>}
         {run.runUrl === null ? null : (
-          <a className="link font-medium hover:underline" href={run.runUrl}>
+          <a className="link font-medium" href={run.runUrl}>
             Open run
           </a>
         )}
@@ -454,7 +458,7 @@ function RunRow({ run }: { run: TaskRunView }) {
         <div className="flex min-w-0 flex-col gap-2">
           <p className="text-sm whitespace-pre-wrap break-words text-text">{run.output.text}</p>
           {run.output.data === null ? null : (
-            <pre className="max-h-64 overflow-auto rounded-md bg-surface-2 p-3 text-xs text-text">
+            <pre className="code-block max-h-64 overflow-auto">
               {JSON.stringify(run.output.data, null, 2)}
             </pre>
           )}
@@ -495,20 +499,22 @@ function TaskCard({
     );
   return (
     <article className="card flex min-w-0 flex-col gap-3 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h3 className="text-sm font-medium break-words text-text">{task.spec.title}</h3>
+      <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-start @2xl:justify-between">
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h3 className="title-card min-w-0 break-words">{task.spec.title}</h3>
+            {latest === undefined ? (
+              <span className="badge">Not run yet</span>
+            ) : (
+              <StatusPill status={latest.status} />
+            )}
+          </div>
           <p className="text-xs text-text-subtle tabular">
             {task.spec.schedule === null ? "One-off" : describeSchedule(task.spec.schedule)}
             {task.nextRunAt === null ? "" : ` · next ${formatTime(task.nextRunAt)}`}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {latest === undefined ? (
-            <span className="badge">Not run yet</span>
-          ) : (
-            <StatusPill status={latest.status} />
-          )}
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           <button
             type="button"
             className={quietButton}
@@ -580,7 +586,7 @@ function TaskCard({
             {open ? "Hide results" : `Results (${String(task.runs.length)})`}
           </button>
           {open ? (
-            <ul className="flex flex-col divide-y divide-border rounded-md border border-border px-3">
+            <ul className="flex min-w-0 flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface-2/40">
               {task.runs.map((run) => (
                 <RunRow key={run.id} run={run} />
               ))}
@@ -620,69 +626,66 @@ export function TasksView({ agentId, agentName }: { agentId: string; agentName: 
     };
   }, [active, refresh]);
   return (
-    <section aria-labelledby="tasks-title" className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex max-w-2xl flex-col gap-1">
-          <h2 id="tasks-title" className="font-serif text-xl tracking-heading text-text">
-            Tasks
-          </h2>
-          <p className="text-sm text-pretty text-text-muted">
-            Work you hand to {agentName}. Each run is a full agent run you can open, with its
-            output, model and duration kept here.
-          </p>
-        </div>
-        {adding ? null : (
-          <button
-            type="button"
-            className={primaryButton}
-            onClick={() => {
-              setAdding(true);
+    <div className="@container min-w-0">
+      <Section
+        id="tasks-title"
+        title="Tasks"
+        description={`Work you hand to ${agentName}. Each run is a full agent run you can open, with its output, model and duration kept here.`}
+        actions={
+          adding ? undefined : (
+            <button
+              type="button"
+              className={primaryButton}
+              onClick={() => {
+                setAdding(true);
+              }}
+            >
+              New task
+            </button>
+          )
+        }
+      >
+        {adding ? (
+          <TaskForm
+            agentId={agentId}
+            initial={blankSpec()}
+            onSaved={() => {
+              setAdding(false);
+              refresh();
             }}
-          >
-            New task
-          </button>
+            onCancel={() => {
+              setAdding(false);
+            }}
+          />
+        ) : null}
+        {problem === null ? null : (
+          <p className={`${noticeClass} ${toneClass.error}`} role="alert">
+            {problem}
+          </p>
         )}
-      </div>
-      {adding ? (
-        <TaskForm
-          agentId={agentId}
-          initial={blankSpec()}
-          onSaved={() => {
-            setAdding(false);
-            refresh();
-          }}
-          onCancel={() => {
-            setAdding(false);
-          }}
-        />
-      ) : null}
-      {problem === null ? null : (
-        <p className={`${noticeClass} ${toneClass.error}`} role="alert">
-          {problem}
-        </p>
-      )}
-      {tasks === null && problem === null ? (
-        <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
-          <span className="sr-only">Loading tasks…</span>
-          {[0, 1].map((row) => (
-            <div key={row} aria-hidden="true" className="card flex flex-col gap-2 p-4">
-              <span className="skeleton h-4 w-48 max-w-full" />
-              <span className="skeleton h-3 w-32" />
-              <span className="skeleton h-3 w-full max-w-xl" />
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {tasks?.length === 0 && !adding ? (
-        <p className="rounded-lg border border-dashed border-border p-4 text-sm text-text-muted">
-          No tasks yet. Add one to give this agent real work.
-        </p>
-      ) : null}
-      <div className="flex flex-col gap-3">
-        {tasks?.map((task) => (
-          <TaskCard key={task.id} agentId={agentId} task={task} onChanged={refresh} />
-        ))}
-      </div>
-    </section>
+        {tasks === null && problem === null ? (
+          <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
+            <span className="sr-only">Loading tasks…</span>
+            {[0, 1].map((row) => (
+              <div key={row} aria-hidden="true" className="card flex flex-col gap-2 p-4">
+                <span className="skeleton h-4 w-48 max-w-full" />
+                <span className="skeleton h-3 w-32" />
+                <span className="skeleton h-3 w-full max-w-xl" />
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {tasks?.length === 0 && !adding ? (
+          <EmptyState title="No tasks yet" description="Add one to give this agent real work." />
+        ) : null}
+        {tasks === null || tasks.length === 0 ? null : (
+          <div className="flex flex-col gap-3">
+            {tasks.map((task) => (
+              <TaskCard key={task.id} agentId={agentId} task={task} onChanged={refresh} />
+            ))}
+          </div>
+        )}
+      </Section>
+    </div>
   );
 }

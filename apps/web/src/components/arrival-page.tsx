@@ -23,44 +23,49 @@ export function ArrivalPage({
 }: ArrivalPageProps) {
   const target = milestoneById(milestone);
   return (
-    <div className="page grid grid-cols-1 gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16">
-      <div className="flex max-w-2xl min-w-0 flex-col gap-8">
-        <header className="flex flex-col gap-3">
-          <p className="eyebrow">
-            {section} <span aria-hidden="true">·</span> arrives in{" "}
-            <span className="text-accent">{target.id}</span> <span aria-hidden="true">·</span>{" "}
-            {target.title}
+    <div className="page page-y @container">
+      <div className="grid grid-cols-1 gap-10 @4xl:grid-cols-[minmax(0,1fr)_18rem] @4xl:gap-14">
+        <div className="flex max-w-2xl min-w-0 flex-col gap-8">
+          <header className="flex flex-col gap-3">
+            <p className="eyebrow">
+              {section} <span aria-hidden="true">·</span> arrives in{" "}
+              <span className="text-accent">{target.id}</span> <span aria-hidden="true">·</span>{" "}
+              {target.title}
+            </p>
+            <h1 className="title-page">{title}</h1>
+            <p className="lead">{summary}</p>
+          </header>
+          <section aria-labelledby="will-show" className="flex flex-col gap-3">
+            <h2 id="will-show" className="title-section">
+              What this page will show
+            </h2>
+            <ol className="card divide-y divide-border">
+              {willShow.map((item, index) => (
+                <li key={item} className="flex items-start gap-3 px-4 py-3 text-sm">
+                  <span
+                    aria-hidden="true"
+                    className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-2 text-2xs font-medium text-text-muted tabular"
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="min-w-0 text-text">{item}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+          {children}
+          <p className="text-sm text-text-muted">
+            Nothing on this page is simulated. Until {target.id} ships it stays empty rather than
+            showing sample data.{" "}
+            <Link href="/" className="link">
+              Back to home
+            </Link>
           </p>
-          <h1 className="font-serif text-display-sm tracking-display text-balance sm:text-display-md">
-            {title}
-          </h1>
-          <p className="text-md text-text-muted text-pretty">{summary}</p>
-        </header>
-        <section aria-labelledby="will-show" className="flex flex-col gap-3">
-          <h2 id="will-show" className="text-sm font-medium text-text">
-            What this page will show
-          </h2>
-          <ol className="card divide-y divide-border">
-            {willShow.map((item, index) => (
-              <li key={item} className="flex gap-3 px-4 py-3 text-sm">
-                <span className="w-4 shrink-0 text-text-subtle tabular">{index + 1}</span>
-                <span className="min-w-0 text-text">{item}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-        {children}
-        <p className="text-sm text-text-muted">
-          Nothing on this page is simulated. Until {target.id} ships it stays empty rather than
-          showing sample data.{" "}
-          <Link href="/" className="link">
-            Back to home
-          </Link>
-        </p>
+        </div>
+        <aside className="min-w-0">
+          <RoadmapRail target={milestone} />
+        </aside>
       </div>
-      <aside className="min-w-0">
-        <RoadmapRail target={milestone} />
-      </aside>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { type StartRunRequest, startRun } from "@/lib/runs/start-run";
 
-import { LiveDot, primaryButton } from "./primitives";
+import { alertBox, LiveDot, primaryButton } from "./primitives";
 
 type Phase = { kind: "starting" } | { kind: "failed"; message: string };
 
@@ -41,10 +41,7 @@ export function AutoStartRun({ request }: { request: StartRunRequest }) {
   }
   return (
     <div className="flex flex-col items-start gap-3">
-      <p
-        role="alert"
-        className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
-      >
+      <p role="alert" className={alertBox}>
         {phase.message}
       </p>
       <button type="button" onClick={start} className={primaryButton}>
