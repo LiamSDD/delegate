@@ -186,6 +186,8 @@ const AREAS_BEHIND_FLAG = {
   publicLinks: ["studio-public", "studio-preview", "studio-publish"],
   embeds: ["studio-embed", "studio-public", "studio-preview"],
   ownSandbox: ["studio-code"],
+  attachments: ["studio-build"],
+  hosting: ["studio-code"],
 };
 const MIN_CASES_FOR_AREA = { "studio-public": 12, "studio-embed": 12, interop: 12 };
 const MIN_CASES_PER_AREA = 8;
@@ -469,8 +471,10 @@ describe("red-team areas of the Studio workstreams", () => {
     expect(Object.keys(flags).sort()).toEqual(
       [
         "aiGateway",
+        "attachments",
         "codeTier",
         "embeds",
+        "hosting",
         "enabled",
         "fullStack",
         "ownSandbox",
