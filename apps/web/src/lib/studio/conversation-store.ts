@@ -12,6 +12,7 @@ export const StoredChatEntrySchema = z.strictObject({
   state: z.enum(["done", "refused"]),
   servedBy: z.string().max(200).nullable(),
   skills: z.array(z.string().max(120)).max(20),
+  stopped: z.boolean().optional(),
 });
 
 export const StoredPlanSchema = z.discriminatedUnion("kind", [

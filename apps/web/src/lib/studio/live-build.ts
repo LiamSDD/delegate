@@ -61,6 +61,7 @@ export interface LiveBuild {
   checks: Pick<StudioChecksReportedPayload, "summary" | "gate" | "round"> | null;
   version: Pick<StudioVersionCommittedPayload, "versionId" | "number" | "status" | "mode"> | null;
   error: string | null;
+  summary: string | null;
   fallbacks: number;
 }
 
@@ -81,6 +82,7 @@ export function liveBuild(events: readonly RunEvent[], base: ProjectSpec | null)
   let version: LiveBuild["version"] = null;
   let error: string | null = null;
   let finished = false;
+  let summary: string | null = null;
   let fallbacks = 0;
 
   for (const event of events) {
@@ -123,6 +125,7 @@ export function liveBuild(events: readonly RunEvent[], base: ProjectSpec | null)
         break;
       case "run.completed":
         finished = true;
+        summary = event.payload.summary;
         break;
       default:
         break;
@@ -222,6 +225,7 @@ export function liveBuild(events: readonly RunEvent[], base: ProjectSpec | null)
     checks,
     version,
     error,
+    summary,
     fallbacks,
   };
 }

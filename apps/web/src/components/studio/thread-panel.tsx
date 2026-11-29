@@ -3,13 +3,22 @@
 import {
   STUDIO_COPY,
   STUDIO_LIMITS,
+  STUDIO_PROMPT_MODES,
   type FileUsed,
   type Skill,
   type StudioPromptMode,
 } from "@delegate/studio";
-import { ArrowDown, ArrowUp, RefreshCw, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Bookmark, ChevronDown, Pencil, Square, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { ModelPicker } from "@/components/model-picker/model-picker";
 import { isByokEnabled } from "@/flags";
@@ -21,23 +30,63 @@ import { cn } from "@/lib/utils";
 import {
   AttachButton,
   AttachmentChips,
-  DropOverlay,
+  filesFrom,
   FilesUsedList,
   useFileDrop,
 } from "./attachments";
+import {
+  AssistantMessage,
+  MessageAction,
+  StepLine,
+  UserMessage,
+  WorkBlock,
+  type StepStatus,
+} from "./chat/messages";
 import { badgeClass } from "./notice";
 import {
+  chatTime,
+  ChatTurn,
   MODE_COPY,
-  ModeSwitch,
   SkillMenu,
   usePromptModeShortcut,
   useSkillMenu,
+  type ChatEntry,
 } from "./prompt-modes";
+import { Menu, MenuChoice } from "./workbench-extras";
 
 export interface BlockScope {
   pageId: string;
   blockId: string;
   pageTitle: string;
+}
+
+type TimelineItem =
+  | { kind: "version"; at: number; entry: ThreadEntry }
+  | { kind: "chat"; at: number; entry: ChatEntry };
+
+function timeline(entries: readonly ThreadEntry[], chat: readonly ChatEntry[]): TimelineItem[] {
+  const items: TimelineItem[] = [
+    ...entries.map((entry) => ({
+      kind: "version" as const,
+      at: Date.parse(entry.version.createdAt),
+      entry,
+    })),
+    ...chat.map((entry) => ({ kind: "chat" as const, at: chatTime(entry), entry })),
+  ];
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => a.item.at - b.item.at || a.index - b.index)
+    .map(({ item }) => item);
+}
+
+export function lastUserText(
+  entries: readonly ThreadEntry[],
+  chat: readonly ChatEntry[],
+): string | null {
+  const items = timeline(entries, chat);
+  const last = items.at(-1);
+  if (last === undefined) return null;
+  return last.kind === "version" ? last.entry.version.label : last.entry.question;
 }
 
 export function ThreadPanel({
@@ -54,6 +103,12 @@ export function ThreadPanel({
   filesUsed,
   bookmarks,
   onBookmark,
+  chat = [],
+  onRetryChat,
+  onEditMessage,
+  onDropFiles,
+  footer,
+  empty,
 }: {
   entries: ThreadEntry[];
   selectedId: string | null;
@@ -68,28 +123,36 @@ export function ThreadPanel({
   filesUsed?: ReadonlyMap<string, readonly FileUsed[]>;
   bookmarks?: ReadonlyMap<string, string>;
   onBookmark?: (versionId: string, name: string | null) => void;
+  chat?: readonly ChatEntry[];
+  onRetryChat?: (question: string) => void;
+  onEditMessage?: (text: string) => void;
+  onDropFiles?: (files: File[]) => void;
+  footer?: ReactNode;
+  empty?: ReactNode;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
   const [pinned, setPinned] = useState(true);
-  const lastOfRun = new Map<string, string>();
+  const drop = useFileDrop(onDropFiles ?? (() => undefined), onDropFiles === undefined);
+  const lastOfRun = new Map<string, ThreadEntry>();
   for (const entry of entries) {
-    const known = entries.find((other) => other.version.id === lastOfRun.get(entry.version.runId));
+    const known = lastOfRun.get(entry.version.runId);
     if (known === undefined || known.version.number < entry.version.number)
-      lastOfRun.set(entry.version.runId, entry.version.id);
+      lastOfRun.set(entry.version.runId, entry);
   }
   const [onlyBookmarks, setOnlyBookmarks] = useState(false);
   const marked = bookmarks ?? new Map<string, string>();
-  const shown =
-    onlyBookmarks && marked.size > 0
-      ? entries.filter((entry) => marked.has(entry.version.id))
-      : entries;
-  const count = entries.length;
-  useEffect(() => {
+  const filtered = onlyBookmarks && marked.size > 0;
+  const shown = filtered ? entries.filter((entry) => marked.has(entry.version.id)) : entries;
+  const items = timeline(shown, filtered ? [] : chat);
+  const count = items.length;
+  useLayoutEffect(() => {
     const node = scrollRef.current;
     if (node === null) return;
     node.scrollTop = node.scrollHeight;
+    pinnedRef.current = true;
+    setPinned(true);
   }, [count]);
   useEffect(() => {
     const node = scrollRef.current;
@@ -106,89 +169,121 @@ export function ThreadPanel({
   const onScroll = () => {
     const node = scrollRef.current;
     if (node === null) return;
-    const near = node.scrollHeight - node.scrollTop - node.clientHeight < 96;
+    const near = node.scrollHeight - node.scrollTop - node.clientHeight < 80;
     if (near === pinnedRef.current) return;
     pinnedRef.current = near;
     setPinned(near);
   };
+  const quiet = items.length === 0 && live === null;
   return (
-    <div className="@container flex h-full min-h-0 flex-col">
+    <div className="@container relative flex h-full min-h-0 flex-col" {...drop.handlers}>
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={scrollRef}
           onScroll={onScroll}
-          className="relative min-h-0 flex-1 overflow-y-auto"
+          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
         >
           <div
             ref={contentRef}
-            className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-8 px-4 pt-6 pb-8 @md:px-6"
+            className={cn(
+              "mx-auto flex w-full max-w-[46rem] min-w-0 flex-col gap-7 px-4 pt-5 pb-6 @md:px-5",
+              quiet && empty !== undefined ? "min-h-full" : "",
+            )}
           >
-            <h2 className="sr-only">Requests and versions</h2>
+            <h2 className="sr-only">Conversation</h2>
             {onBookmark === undefined || marked.size === 0 ? null : (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-text-subtle tabular">
-                  {marked.size} {marked.size === 1 ? "bookmark" : "bookmarks"}
-                </span>
+              <div className="-mb-3 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   aria-pressed={onlyBookmarks}
                   onClick={() => {
                     setOnlyBookmarks((current) => !current);
                   }}
-                  className="chip"
+                  className="btn btn-ghost btn-xs text-text-muted"
                 >
-                  {onlyBookmarks ? "Showing bookmarks" : "Bookmarks only"}
+                  <Bookmark aria-hidden="true" className="size-3.5" />
+                  {onlyBookmarks
+                    ? "Show everything"
+                    : `${String(marked.size)} ${marked.size === 1 ? "bookmark" : "bookmarks"}`}
                 </button>
               </div>
             )}
-            <ol className="stagger flex flex-col gap-9">
-              {shown.map((entry) => (
-                <li key={entry.version.id}>
-                  <VersionCard
-                    bookmark={marked.get(entry.version.id) ?? null}
-                    {...(onBookmark === undefined ? {} : { onBookmark })}
-                    entry={entry}
-                    selected={entry.version.id === selectedId}
-                    now={now}
-                    onSelect={onSelect}
-                    onCompare={onCompare}
-                    onRestore={onRestore}
-                    restoring={restoring === entry.version.id}
-                    canRestore={canRestore}
-                    files={
-                      lastOfRun.get(entry.version.runId) === entry.version.id
-                        ? (filesUsed?.get(entry.version.runId) ?? [])
-                        : []
-                    }
-                  />
-                </li>
-              ))}
-            </ol>
+            {quiet && empty !== undefined ? empty : null}
+            {items.length === 0 ? null : (
+              <ol className="flex flex-col gap-7">
+                {items.map((item) =>
+                  item.kind === "version" ? (
+                    <li
+                      key={item.entry.version.id}
+                      className="[contain-intrinsic-size:auto_180px] [content-visibility:auto]"
+                    >
+                      <VersionTurn
+                        bookmark={marked.get(item.entry.version.id) ?? null}
+                        {...(onBookmark === undefined ? {} : { onBookmark })}
+                        {...(onEditMessage === undefined ? {} : { onEdit: onEditMessage })}
+                        entry={item.entry}
+                        selected={item.entry.version.id === selectedId}
+                        now={now}
+                        onSelect={onSelect}
+                        onCompare={onCompare}
+                        onRestore={onRestore}
+                        restoring={restoring === item.entry.version.id}
+                        canRestore={canRestore}
+                        files={
+                          lastOfRun.get(item.entry.version.runId) === item.entry
+                            ? (filesUsed?.get(item.entry.version.runId) ?? [])
+                            : []
+                        }
+                      />
+                    </li>
+                  ) : (
+                    <li
+                      key={item.entry.id}
+                      className="[contain-intrinsic-size:auto_160px] [content-visibility:auto]"
+                    >
+                      <ChatTurn
+                        entry={item.entry}
+                        now={now}
+                        {...(onRetryChat === undefined ? {} : { onRetry: onRetryChat })}
+                        {...(onEditMessage === undefined ? {} : { onEdit: onEditMessage })}
+                      />
+                    </li>
+                  ),
+                )}
+              </ol>
+            )}
             {live}
           </div>
         </div>
         {pinned ? null : (
           <button
             type="button"
+            aria-label="Jump to latest"
+            title="Jump to latest"
             onClick={() => {
               const node = scrollRef.current;
               node?.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
             }}
-            className="btn btn-secondary btn-sm absolute bottom-3 left-1/2 z-10 -translate-x-1/2 animate-pop-in shadow-md"
+            className="absolute bottom-3 left-1/2 z-10 inline-flex size-8 -translate-x-1/2 animate-pop-in items-center justify-center rounded-full border border-border bg-surface text-text-muted shadow-md transition-colors duration-150 hover:text-text"
           >
-            <ArrowDown aria-hidden="true" />
-            Latest
+            <ArrowDown className="size-4" aria-hidden="true" />
           </button>
         )}
       </div>
-      <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-3 @md:px-4 @md:pb-4">
+      <div className="mx-auto flex w-full max-w-[46rem] shrink-0 flex-col gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] @md:px-4">
+        {footer}
         {children}
       </div>
+      {drop.dragging ? (
+        <div className="pointer-events-none absolute inset-2 z-30 flex animate-fade-in items-center justify-center rounded-xl border-2 border-dashed border-accent bg-accent-soft/90 text-sm font-medium text-accent">
+          Drop files to attach them
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function VersionCard({
+function VersionTurn({
   entry,
   selected,
   now,
@@ -200,6 +295,7 @@ function VersionCard({
   files,
   bookmark,
   onBookmark,
+  onEdit,
 }: {
   entry: ThreadEntry;
   selected: boolean;
@@ -212,119 +308,163 @@ function VersionCard({
   files: readonly FileUsed[];
   bookmark: string | null;
   onBookmark?: (versionId: string, name: string | null) => void;
+  onEdit?: (text: string) => void;
 }) {
   const { version } = entry;
-  const generation = entry.badges[0];
+  const number = String(version.number);
   const [naming, setNaming] = useState<string | null>(null);
+  const checksStatus: StepStatus =
+    entry.checks === null ? "pending" : entry.checks.tone === "warning" ? "warning" : "done";
+  const scaffold = version.status === "scaffold";
+  const verb = scaffold ? "Set up" : entry.isRestore ? "Restored" : "Built";
+  const createdAt = new Date(version.createdAt);
   return (
     <article
-      aria-label={`Version ${String(version.number)}`}
+      aria-label={`Version ${number}`}
       aria-current={selected ? "true" : undefined}
-      className="flex min-w-0 flex-col gap-3"
+      className="flex min-w-0 flex-col gap-2.5"
     >
-      <p className="card-muted ml-10 max-w-full self-end rounded-br-sm px-3.5 py-2.5 text-sm break-words text-text text-pretty">
-        {version.label}
-      </p>
-      <div
-        className={cn(
-          "flex min-w-0 flex-col gap-2.5 rounded-lg border px-3.5 py-3 transition-colors duration-200",
-          selected
-            ? "border-accent/25 bg-accent-soft/50"
-            : "border-transparent hover:border-border hover:bg-surface-2/50",
-        )}
-      >
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              onSelect(version.id);
-            }}
-            aria-pressed={selected}
-            title={selected ? "Shown in the preview" : "Show this version in the preview"}
-            className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-sm text-left"
-          >
-            <span className="title-card mr-0.5 tabular">v{version.number}</span>
-            {entry.isHead ? <span className={badgeClass("accent")}>Current</span> : null}
+      {scaffold ? null : (
+        <UserMessage
+          text={version.label}
+          time={relativeTime(version.createdAt, now)}
+          timeTitle={createdAt.toLocaleString()}
+          actions={
+            onEdit === undefined ? undefined : (
+              <MessageAction
+                label="Edit and send again"
+                onClick={() => {
+                  onEdit(version.label);
+                }}
+              >
+                <Pencil aria-hidden="true" />
+              </MessageAction>
+            )
+          }
+        />
+      )}
+      <AssistantMessage>
+        <WorkBlock
+          status={checksStatus === "warning" ? "warning" : "done"}
+          summary={
+            <>
+              <span className="text-text">
+                {verb} v{number}
+              </span>
+              {` · ${String(version.blocks.total)} ${version.blocks.total === 1 ? "block" : "blocks"}`}
+              {entry.checks === null ? "" : ` · ${entry.checks.text}`}
+            </>
+          }
+        >
+          <ol aria-label={`What happened in version ${number}`} className="flex flex-col">
+            <StepLine status="done">
+              {scaffold ? "Laid out the starting pages" : "Read your request"}
+            </StepLine>
+            <StepLine status="done">Wrote {fillSummary(version.blocks)}</StepLine>
+            <StepLine status={checksStatus}>
+              {entry.checks === null ? "Checks not run" : `Checked the files: ${entry.checks.text}`}
+            </StepLine>
+            <StepLine status="done">
+              Committed v{number}
+              {entry.parentNumber === null ? "" : ` from v${String(entry.parentNumber)}`}
+            </StepLine>
+          </ol>
+          <FilesUsedList files={files} />
+          <div className="-ml-2 flex flex-wrap items-center gap-0.5">
+            <Link href={entry.runHref} className="btn btn-ghost btn-xs text-text-muted">
+              Run details
+            </Link>
+            {entry.parentNumber === null ? null : (
+              <button
+                type="button"
+                onClick={() => {
+                  onCompare(version.id);
+                }}
+                className="btn btn-ghost btn-xs text-text-muted"
+              >
+                Compare with v{entry.parentNumber}
+              </button>
+            )}
+          </div>
+        </WorkBlock>
+        <div
+          className={cn(
+            "group/checkpoint -mx-2 flex min-w-0 items-start gap-2 rounded-lg px-2 py-1 transition-colors duration-150",
+            selected ? "bg-accent-soft/60" : "hover:bg-surface-2/50",
+          )}
+        >
+          <div className="flex min-h-6 min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
+            <button
+              type="button"
+              onClick={() => {
+                onSelect(version.id);
+              }}
+              aria-pressed={selected}
+              title={selected ? "Shown in the preview" : "Show this version in the preview"}
+              className="rounded-sm text-xs font-medium text-text tabular transition-colors hover:text-accent"
+            >
+              v{number}
+            </button>
+            {entry.isHead ? (
+              <span className={badgeClass("accent")}>Current</span>
+            ) : selected ? (
+              <span className={badgeClass()}>In preview</span>
+            ) : null}
             {bookmark === null ? null : (
               <span className={cn(badgeClass(), "max-w-40")}>
                 <span className="truncate">{bookmark}</span>
               </span>
             )}
-            {generation === undefined ? null : (
-              <span className={badgeClass(generation.tone)}>{generation.label}</span>
+            {entry.badges.map((badge) => (
+              <span key={badge.key} className={badgeClass(badge.tone)}>
+                {badge.label}
+              </span>
+            ))}
+          </div>
+          <div className="flex h-6 shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/checkpoint:opacity-100 group-focus-within/checkpoint:opacity-100 group-hover/msg:opacity-100 [@media(hover:none)]:opacity-100">
+            {selected ? null : (
+              <button
+                type="button"
+                onClick={() => {
+                  onSelect(version.id);
+                }}
+                className="btn btn-ghost btn-xs h-6 text-text-muted"
+              >
+                Preview
+              </button>
             )}
-          </button>
-          <span className="mt-0.5 shrink-0 text-xs text-text-subtle tabular">
-            {relativeTime(version.createdAt, now)}
-          </span>
+            {entry.isHead || !canRestore ? null : (
+              <button
+                type="button"
+                disabled={restoring}
+                onClick={() => {
+                  onRestore(version.id);
+                }}
+                className="btn btn-ghost btn-xs h-6 text-text-muted"
+              >
+                {restoring ? "Restoring…" : "Restore"}
+              </button>
+            )}
+            {onBookmark === undefined ? null : (
+              <button
+                type="button"
+                aria-label={bookmark === null ? "Bookmark" : "Remove bookmark"}
+                title={bookmark === null ? "Bookmark this version" : "Remove bookmark"}
+                aria-pressed={bookmark !== null}
+                onClick={() => {
+                  if (bookmark === null) setNaming(`Version ${number}`);
+                  else onBookmark(version.id, null);
+                }}
+                className="btn btn-ghost btn-xs btn-icon size-6 text-text-muted aria-pressed:text-accent"
+              >
+                <Bookmark
+                  aria-hidden="true"
+                  className={cn("size-3.5", bookmark === null ? "" : "fill-current")}
+                />
+              </button>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {entry.badges.slice(1).map((badge) => (
-            <span key={badge.key} className={badgeClass(badge.tone)}>
-              {badge.label}
-            </span>
-          ))}
-          {entry.checks === null ? (
-            <span className={badgeClass()}>Checks not run</span>
-          ) : (
-            <span
-              className={badgeClass(
-                entry.checks.tone === "success"
-                  ? "success"
-                  : entry.checks.tone === "warning"
-                    ? "warning"
-                    : "neutral",
-              )}
-            >
-              {entry.checks.text}
-            </span>
-          )}
-        </div>
-        <p className="text-sm text-text-muted text-pretty">
-          {fillSummary(version.blocks)}
-          {entry.parentNumber === null ? "" : ` · from v${String(entry.parentNumber)}`}
-        </p>
-        <div className="-mb-1 -ml-2 flex flex-wrap items-center gap-0.5">
-          <Link href={entry.runHref} className="btn btn-ghost btn-xs">
-            Run
-          </Link>
-          {entry.parentNumber === null ? null : (
-            <button
-              type="button"
-              onClick={() => {
-                onCompare(version.id);
-              }}
-              className="btn btn-ghost btn-xs"
-            >
-              Compare with v{entry.parentNumber}
-            </button>
-          )}
-          {onBookmark === undefined ? null : (
-            <button
-              type="button"
-              onClick={() => {
-                if (bookmark === null) setNaming(`Version ${String(version.number)}`);
-                else onBookmark(version.id, null);
-              }}
-              className="btn btn-ghost btn-xs"
-            >
-              {bookmark === null ? "Bookmark" : "Remove bookmark"}
-            </button>
-          )}
-          {entry.isHead || !canRestore ? null : (
-            <button
-              type="button"
-              disabled={restoring}
-              onClick={() => {
-                onRestore(version.id);
-              }}
-              className="btn btn-ghost btn-xs"
-            >
-              {restoring ? "Restoring…" : "Restore"}
-            </button>
-          )}
-        </div>
-        <FilesUsedList files={files} />
         {naming === null || onBookmark === undefined ? null : (
           <form
             className="flex min-w-0 animate-fade-in items-center gap-1.5"
@@ -337,7 +477,7 @@ function VersionCard({
             }}
           >
             <input
-              aria-label={`Bookmark name for version ${String(version.number)}`}
+              aria-label={`Bookmark name for version ${number}`}
               value={naming}
               maxLength={60}
               autoFocus
@@ -364,9 +504,61 @@ function VersionCard({
             </button>
           </form>
         )}
-      </div>
+      </AssistantMessage>
     </article>
   );
+}
+
+export function ModeMenu({
+  mode,
+  onMode,
+}: {
+  mode: StudioPromptMode;
+  onMode: (mode: StudioPromptMode) => void;
+}) {
+  return (
+    <Menu
+      label="Prompt mode"
+      side="top"
+      triggerLabel={`Mode: ${MODE_COPY[mode].label}. Alt + P to switch.`}
+      triggerClassName="btn btn-ghost btn-xs h-8 gap-1 px-2 text-text-muted hover:text-text"
+      trigger={
+        <>
+          {MODE_COPY[mode].label}
+          <ChevronDown className="size-3.5 text-text-subtle" aria-hidden="true" />
+        </>
+      }
+    >
+      {STUDIO_PROMPT_MODES.map((entry) => (
+        <MenuChoice
+          key={entry}
+          checked={entry === mode}
+          detail={MODE_COPY[entry].hint}
+          onSelect={() => {
+            onMode(entry);
+          }}
+        >
+          {MODE_COPY[entry].label}
+        </MenuChoice>
+      ))}
+    </Menu>
+  );
+}
+
+const PLACEHOLDER: Record<StudioPromptMode, string> = {
+  build: "Ask Delegate to build or change something…",
+  chat: "Ask a question about this project…",
+  plan: "Describe what to plan before building…",
+};
+
+function useAutoGrow(ref: RefObject<HTMLTextAreaElement | null>, value: string) {
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (node === null || typeof CSS === "undefined" || CSS.supports("field-sizing", "content"))
+      return;
+    node.style.height = "auto";
+    node.style.height = `${String(node.scrollHeight)}px`;
+  }, [ref, value]);
 }
 
 export function ChangeComposer({
@@ -386,6 +578,10 @@ export function ChangeComposer({
   mode = "build",
   onMode,
   skills = [],
+  generating = false,
+  onStop,
+  stopping = false,
+  onRecall,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -408,6 +604,10 @@ export function ChangeComposer({
   mode?: StudioPromptMode;
   onMode?: (mode: StudioPromptMode) => void;
   skills?: readonly Skill[];
+  generating?: boolean;
+  onStop?: () => void;
+  stopping?: boolean;
+  onRecall?: () => string | null;
 }) {
   const id = useId();
   const reasonId = useId();
@@ -418,42 +618,39 @@ export function ChangeComposer({
   const building = mode === "build";
   const disabled = (building && !gate.allowed) || sending;
   const busy = attachments?.busy === true;
-  const drop = useFileDrop(
-    attachments?.add ?? (() => undefined),
-    disabled || attachments === undefined,
-  );
   const ready = !disabled && !busy && value.trim() !== "";
   const shortcut = usePromptModeShortcut(mode, onMode ?? (() => undefined));
   const menu = useSkillMenu(value, onChange, inputRef, skills);
-  const switcher =
-    onMode === undefined ? null : (
-      <ModeSwitch mode={mode} onMode={onMode} size="sm" showHint={false} />
-    );
-  const hint = busy
-    ? ATTACHMENT_UI_COPY.waiting
-    : `${onMode === undefined ? "" : `${MODE_COPY[mode].hint} `}Enter to send · Shift + Enter for a new line`;
+  const canStop = generating && onStop !== undefined;
+  useAutoGrow(inputRef, value);
   if (gate.block === "version_cap" && building)
     return (
-      <div className="@container flex flex-col gap-3" role="status">
-        {onMode === undefined ? null : <ModeSwitch mode={mode} onMode={onMode} size="sm" />}
-        <div className="panel flex flex-col gap-3 p-4">
+      <div className="@container flex flex-col gap-2" role="status">
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 shadow-xs">
           <p className="text-sm text-text text-pretty">{STUDIO_COPY.versionLimit}</p>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm self-start"
-            onClick={onBranch}
-            disabled={branching}
-          >
-            {branching ? "Branching…" : "Branch into a new project"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={onBranch}
+              disabled={branching}
+            >
+              {branching ? "Branching…" : "Branch into a new project"}
+            </button>
+            {onMode === undefined ? null : <ModeMenu mode={mode} onMode={onMode} />}
+          </div>
         </div>
       </div>
     );
+  const footnote = busy
+    ? ATTACHMENT_UI_COPY.waiting
+    : mode === "plan"
+      ? "Writes a plan first. Nothing is built until you approve it."
+      : null;
   return (
     <div ref={setPanelHost} className="relative">
       <form
-        className="@container flex flex-col gap-2"
-        {...drop.handlers}
+        className="@container flex flex-col gap-1.5"
         onSubmit={(event) => {
           event.preventDefault();
           if (ready) onSubmit();
@@ -466,126 +663,153 @@ export function ChangeComposer({
               ? "Plan a change"
               : "Ask for a change"}
         </label>
-        <DropOverlay active={drop.dragging}>
-          <div className="panel flex flex-col transition-[border-color,box-shadow] duration-200 focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent/15">
-            {scope === null ? null : (
-              <span className="mx-3 mt-3 inline-flex h-7 max-w-[calc(100%-1.5rem)] animate-fade-in items-center gap-1.5 self-start rounded-md bg-accent-soft pr-1 pl-2.5 text-xs text-accent">
-                <span className="truncate">
-                  Scoped to <span className="font-mono">{scope.blockId}</span> on {scope.pageTitle}
-                </span>
+        <div className="flex flex-col rounded-2xl border border-border bg-surface shadow-xs transition-[border-color,box-shadow] duration-200 focus-within:border-border-strong focus-within:shadow-sm">
+          {scope === null ? null : (
+            <span className="mx-2.5 mt-2.5 inline-flex h-7 max-w-[calc(100%-1.25rem)] animate-fade-in items-center gap-1.5 self-start rounded-lg bg-accent-soft pr-1 pl-2.5 text-xs text-accent">
+              <span className="truncate">
+                Scoped to <span className="font-mono">{scope.blockId}</span> on {scope.pageTitle}
+              </span>
+              <button
+                type="button"
+                onClick={onClearScope}
+                aria-label="Remove the block scope"
+                className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-accent/10"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            </span>
+          )}
+          {attachments === undefined || attachments.items.length === 0 ? null : (
+            <div className="px-2.5 pt-2.5">
+              <AttachmentChips
+                items={attachments.items}
+                onRemove={attachments.remove}
+                rulesId={rulesId}
+                quietRules
+              />
+            </div>
+          )}
+          <textarea
+            id={id}
+            ref={inputRef}
+            value={value}
+            rows={2}
+            maxLength={STUDIO_LIMITS.changeRequestChars}
+            disabled={disabled}
+            aria-describedby={gate.reason === null || !building ? hintId : `${hintId} ${reasonId}`}
+            onChange={(event) => {
+              onChange(event.target.value);
+              menu.track(event.target);
+            }}
+            onSelect={(event) => {
+              menu.track(event.currentTarget);
+            }}
+            onPaste={(event) => {
+              if (attachments === undefined || disabled) return;
+              const pasted = filesFrom(event.clipboardData.files);
+              if (pasted.length === 0) return;
+              attachments.add(pasted);
+              if (event.clipboardData.getData("text") === "") event.preventDefault();
+            }}
+            onKeyDown={(event) => {
+              if (shortcut(event) || menu.onKeyDown(event)) return;
+              if (event.key === "Escape") {
+                if (canStop) {
+                  event.preventDefault();
+                  onStop();
+                } else if (scope !== null) {
+                  event.preventDefault();
+                  onClearScope();
+                }
+                return;
+              }
+              if (event.key === "ArrowUp" && value === "" && onRecall !== undefined) {
+                const recalled = onRecall();
+                if (recalled === null) return;
+                event.preventDefault();
+                onChange(recalled);
+                return;
+              }
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                if (ready) onSubmit();
+              }
+            }}
+            placeholder={scope === null ? PLACEHOLDER[mode] : "What should change in this block?"}
+            className="block max-h-60 min-h-14 w-full resize-none overflow-y-auto bg-transparent px-3.5 pt-3 pb-1 text-sm leading-6 text-text outline-none field-sizing-content placeholder:text-text-subtle disabled:cursor-not-allowed"
+          />
+          <SkillMenu matches={menu.matches} active={menu.active} onPick={menu.pick} />
+          <div className="flex min-w-0 items-center gap-1 px-2 pt-1 pb-2">
+            {attachments === undefined ? null : (
+              <AttachButton
+                compact
+                disabled={disabled}
+                onFiles={attachments.add}
+                {...(attachments.items.length === 0 ? {} : { describedBy: rulesId })}
+              />
+            )}
+            {onMode === undefined ? null : <ModeMenu mode={mode} onMode={onMode} />}
+            <div className="ml-auto flex max-w-full min-w-0 items-center gap-1.5">
+              {models ? (
+                <div className="min-w-0">
+                  <ModelPicker
+                    placement="above"
+                    onError={setModelError}
+                    {...(panelHost === null ? {} : { panelHost })}
+                  />
+                </div>
+              ) : null}
+              {canStop ? (
                 <button
                   type="button"
-                  onClick={onClearScope}
-                  aria-label="Remove the block scope"
-                  className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-accent/10"
+                  onClick={onStop}
+                  disabled={stopping}
+                  aria-label={stopping ? "Stopping" : "Stop"}
+                  title="Stop (Esc)"
+                  className="inline-flex size-8 shrink-0 animate-pop-in items-center justify-center rounded-full bg-ink text-ink-fg transition-opacity duration-150 hover:opacity-85 disabled:opacity-50"
                 >
-                  <X className="size-3.5" aria-hidden="true" />
+                  <Square className="size-3 fill-current" aria-hidden="true" />
                 </button>
-              </span>
-            )}
-            <textarea
-              id={id}
-              ref={inputRef}
-              value={value}
-              rows={3}
-              maxLength={STUDIO_LIMITS.changeRequestChars}
-              disabled={disabled}
-              aria-describedby={
-                gate.reason === null || !building ? hintId : `${hintId} ${reasonId}`
-              }
-              onChange={(event) => {
-                onChange(event.target.value);
-                menu.track(event.target);
-              }}
-              onSelect={(event) => {
-                menu.track(event.currentTarget);
-              }}
-              onKeyDown={(event) => {
-                if (shortcut(event) || menu.onKeyDown(event)) return;
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  if (ready) onSubmit();
-                }
-              }}
-              placeholder={
-                mode === "chat"
-                  ? "Which pages link to pricing? How do I add a form?"
-                  : mode === "plan"
-                    ? "Plan a booking page with a FAQ…"
-                    : scope === null
-                      ? "Add a pricing section, warmer copy, a dark theme… Type / for a skill"
-                      : "What should change in this block?"
-              }
-              className="block max-h-64 min-h-20 w-full resize-none overflow-y-auto bg-transparent px-4 pt-3.5 pb-2 text-sm text-text outline-none field-sizing-content placeholder:text-text-subtle disabled:cursor-not-allowed"
-            />
-            <SkillMenu matches={menu.matches} active={menu.active} onPick={menu.pick} />
-            {attachments === undefined || attachments.items.length === 0 ? null : (
-              <div className="px-3 pb-1.5">
-                <AttachmentChips
-                  items={attachments.items}
-                  onRemove={attachments.remove}
-                  rulesId={rulesId}
-                />
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 px-2.5 pb-2.5">
-              {switcher === null && attachments === undefined ? null : (
-                <div className="flex min-w-0 items-center gap-1">
-                  {switcher}
-                  {attachments === undefined ? null : (
-                    <AttachButton
-                      compact
-                      disabled={disabled}
-                      onFiles={attachments.add}
-                      {...(attachments.items.length === 0 ? {} : { describedBy: rulesId })}
-                    />
-                  )}
-                </div>
-              )}
-              <div className="ml-auto flex max-w-full min-w-0 items-center gap-1.5">
-                {models ? (
-                  <div className="min-w-0">
-                    <ModelPicker
-                      placement="above"
-                      onError={setModelError}
-                      {...(panelHost === null ? {} : { panelHost })}
-                    />
-                  </div>
-                ) : null}
+              ) : (
                 <button
                   type="submit"
                   aria-disabled={!ready}
-                  className="btn btn-primary btn-sm aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed"
+                  aria-label={MODE_COPY[mode].send}
+                  title={`${MODE_COPY[mode].send} (Enter)`}
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-ink-fg transition-[opacity,transform,background-color] duration-150 hover:opacity-85 active:scale-95 aria-disabled:cursor-not-allowed aria-disabled:bg-surface-3 aria-disabled:text-text-subtle aria-disabled:hover:opacity-100 aria-disabled:active:scale-100"
                 >
                   {sending ? (
-                    <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-                  ) : null}
-                  {MODE_COPY[mode].send}
-                  {sending ? null : (
-                    <ArrowUp className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                    <span
+                      className="size-3.5 rounded-full border-[1.5px] border-current/30 border-t-current motion-safe:animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <ArrowUp className="size-4" strokeWidth={2.25} aria-hidden="true" />
                   )}
                 </button>
-              </div>
+              )}
             </div>
           </div>
-        </DropOverlay>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-1.5">
-          <p id={hintId} className="min-w-0 text-xs text-text-subtle text-pretty">
-            {hint}
+        </div>
+        <div className="flex min-h-4 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-2 text-xs text-text-subtle">
+          <p id={hintId} className="min-w-0 text-pretty">
+            {footnote ?? (
+              <span className="sr-only">Enter to send, Shift + Enter for a new line.</span>
+            )}
           </p>
-          <span className="shrink-0 text-xs text-text-subtle tabular">
+          <span className="shrink-0 tabular">
             {mode === "chat"
-              ? "no version used"
+              ? "No version used"
               : `${String(allowance.left)} of ${String(allowance.limit)} versions left`}
           </span>
         </div>
         {modelError === null ? null : (
-          <p role="alert" className="px-1.5 text-xs text-danger">
+          <p role="alert" className="px-2 text-xs text-danger">
             {modelError}
           </p>
         )}
         {gate.reason === null || !building ? null : (
-          <p id={reasonId} className="px-1.5 text-xs text-text-muted text-pretty">
+          <p id={reasonId} className="px-2 text-xs text-text-muted text-pretty">
             {gate.reason}
           </p>
         )}

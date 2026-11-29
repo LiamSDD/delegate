@@ -11,7 +11,7 @@ import {
   type StudioPlan,
   type StudioPromptMode,
 } from "@delegate/studio";
-import { RefreshCw, Trash2 } from "lucide-react";
+import { Pencil, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -30,10 +30,20 @@ import {
   StoredChatEntrySchema,
   writeConversation,
 } from "@/lib/studio/conversation-store";
+import { relativeTime } from "@/lib/studio/labels";
 import { settingsClient, streamChat } from "@/lib/studio/settings-client";
 import { cn } from "@/lib/utils";
 
-import { badgeClass, StudioNotice } from "./notice";
+import { Markdown } from "./chat/markdown";
+import {
+  AssistantMessage,
+  CopyAction,
+  InlineError,
+  MessageAction,
+  ThinkingLine,
+  UserMessage,
+} from "./chat/messages";
+import { badgeClass } from "./notice";
 
 export const MODE_COPY: Record<StudioPromptMode, { label: string; hint: string; send: string }> = {
   build: { label: "Build", hint: "Makes a new, checked version.", send: "Build" },
@@ -239,6 +249,7 @@ export interface ChatEntry {
   state: "streaming" | "done" | "refused";
   servedBy: string | null;
   skills: string[];
+  stopped?: boolean | undefined;
 }
 
 function subscribeNever(): () => void {
@@ -329,54 +340,131 @@ export function useStudioChat(projectId: string | null) {
   const clear = () => {
     setEntries((current) => current.filter((entry) => entry.state === "streaming"));
   };
-  return { entries, ask, busy, clear };
+  const stop = () => {
+    controller.current?.abort();
+    setEntries((current) =>
+      current.map((entry) =>
+        entry.state === "streaming"
+          ? {
+              ...entry,
+              state: entry.answer === "" ? "refused" : "done",
+              stopped: true,
+            }
+          : entry,
+      ),
+    );
+  };
+  return { entries, ask, busy, clear, stop };
 }
 
-export function ChatTurns({ entries }: { entries: readonly ChatEntry[] }) {
+export function chatTime(entry: Pick<ChatEntry, "id">): number {
+  const stamp = Number(entry.id.split("-")[0]);
+  return Number.isFinite(stamp) ? stamp : Number.MAX_SAFE_INTEGER;
+}
+
+function chatMeta(entry: ChatEntry): string {
+  const parts = [
+    entry.stopped === true ? "Stopped" : "Chat, no version made",
+    ...entry.skills.map((skill) => `/${skill}`),
+  ];
+  if (entry.servedBy !== null) parts.push(entry.servedBy);
+  return parts.join(" · ");
+}
+
+export function ChatTurn({
+  entry,
+  now,
+  onRetry,
+  onEdit,
+}: {
+  entry: ChatEntry;
+  now?: number;
+  onRetry?: (question: string) => void;
+  onEdit?: (text: string) => void;
+}) {
+  const streaming = entry.state === "streaming";
+  const at = chatTime(entry);
+  const known = at !== Number.MAX_SAFE_INTEGER;
+  return (
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <UserMessage
+        text={entry.question}
+        time={known && now !== undefined ? relativeTime(new Date(at).toISOString(), now) : null}
+        {...(known ? { timeTitle: new Date(at).toLocaleString() } : {})}
+        actions={
+          onEdit === undefined ? undefined : (
+            <MessageAction
+              label="Edit and ask again"
+              onClick={() => {
+                onEdit(entry.question);
+              }}
+            >
+              <Pencil aria-hidden="true" />
+            </MessageAction>
+          )
+        }
+      />
+      <AssistantMessage
+        busy={streaming}
+        meta={streaming ? (entry.answer === "" ? undefined : "Writing…") : chatMeta(entry)}
+        actions={
+          streaming ? undefined : (
+            <>
+              {entry.state === "done" ? (
+                <CopyAction text={entry.answer} label="Copy answer" />
+              ) : null}
+              {onRetry === undefined ? null : (
+                <MessageAction
+                  label="Ask again"
+                  onClick={() => {
+                    onRetry(entry.question);
+                  }}
+                >
+                  <RotateCcw aria-hidden="true" />
+                </MessageAction>
+              )}
+            </>
+          )
+        }
+      >
+        {entry.stopped === true && entry.answer === "" ? (
+          <p className="text-sm text-text-muted">You stopped this answer.</p>
+        ) : entry.state === "refused" ? (
+          <InlineError tone="neutral" title="No answer this time">
+            {entry.answer}
+          </InlineError>
+        ) : streaming && entry.answer === "" ? (
+          <ThinkingLine>Thinking…</ThinkingLine>
+        ) : (
+          <Markdown text={entry.answer} />
+        )}
+      </AssistantMessage>
+    </div>
+  );
+}
+
+export function ChatTurns({
+  entries,
+  now,
+  onRetry,
+  onEdit,
+}: {
+  entries: readonly ChatEntry[];
+  now?: number;
+  onRetry?: (question: string) => void;
+  onEdit?: (text: string) => void;
+}) {
   if (entries.length === 0) return null;
   return (
-    <ol className="stagger flex flex-col gap-5" aria-label="Chat about this project">
+    <ol className="flex flex-col gap-7" aria-label="Chat about this project">
       {entries.map((entry) => (
-        <li key={entry.id} className="flex flex-col gap-3">
-          <p className="card-muted ml-8 max-w-full self-end rounded-br-sm px-3.5 py-2 text-sm break-words text-text text-pretty">
-            {entry.question}
-          </p>
-          <div
-            className="flex flex-col gap-2"
-            aria-live={entry.state === "streaming" ? "polite" : undefined}
-            aria-busy={entry.state === "streaming"}
-          >
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className={badgeClass()}>Chat</span>
-              <span className="text-xs text-text-subtle">No version made</span>
-              {entry.skills.map((skill) => (
-                <span key={skill} className={badgeClass()}>
-                  /{skill}
-                </span>
-              ))}
-            </div>
-            <p
-              className={cn(
-                "text-sm break-words whitespace-pre-wrap text-pretty",
-                entry.state === "refused" ? "text-text-muted" : "text-text",
-              )}
-            >
-              {entry.state === "streaming" && entry.answer === "" ? (
-                <span className="text-text-muted">Waiting for a model to answer…</span>
-              ) : (
-                entry.answer
-              )}
-              {entry.state === "streaming" ? (
-                <span
-                  className="ml-0.5 inline-block h-3.5 w-1.5 translate-y-0.5 rounded-xs bg-accent motion-safe:animate-pulse"
-                  aria-hidden="true"
-                />
-              ) : null}
-            </p>
-            {entry.servedBy === null ? null : (
-              <span className="text-xs break-all text-text-subtle">{entry.servedBy}</span>
-            )}
-          </div>
+        <li key={entry.id}>
+          <ChatTurn
+            entry={entry}
+            {...(now === undefined ? {} : { now })}
+            {...(onRetry === undefined ? {} : { onRetry })}
+            {...(onEdit === undefined ? {} : { onEdit })}
+          />
         </li>
       ))}
     </ol>
@@ -459,41 +547,37 @@ export function PlanCard({
   if (state.kind === "idle") return null;
   if (state.kind === "drafting")
     return (
-      <div role="status" className="flex items-center gap-2.5 py-1 text-sm text-text-muted">
-        <span
-          className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
-          aria-hidden="true"
-        />
-        <span className="min-w-0 break-words">
-          Writing a plan for “{state.request.slice(0, 80)}”…
-        </span>
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <UserMessage text={state.request} />
+        <ThinkingLine>Writing a plan…</ThinkingLine>
       </div>
     );
   if (state.kind === "failed")
     return (
-      <StudioNotice
-        role="alert"
-        tone="warning"
-        title="The plan could not be written"
-        action={
-          <>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => {
-                onRetry(state.request);
-              }}
-            >
-              Try again
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onDiscard}>
-              Dismiss
-            </button>
-          </>
-        }
-      >
-        {state.message}
-      </StudioNotice>
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <UserMessage text={state.request} />
+        <InlineError
+          title="The plan could not be written"
+          actions={
+            <>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  onRetry(state.request);
+                }}
+              >
+                Try again
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onDiscard}>
+                Dismiss
+              </button>
+            </>
+          }
+        >
+          {state.message}
+        </InlineError>
+      </div>
     );
   const plan = state.plan;
   const valid = StudioPlanSchema.safeParse(plan).success;
@@ -506,203 +590,208 @@ export function PlanCard({
     });
   };
   return (
-    <section
-      aria-label="Plan"
-      className="@container card flex min-w-0 animate-fade-in flex-col gap-4 p-4"
-    >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className={badgeClass("accent")}>Plan</span>
-        <span className="text-xs text-text-subtle">Nothing is built until you approve it</span>
-        <span className="min-w-0 truncate text-xs text-text-subtle @md:ml-auto">
-          {state.servedBy}
-        </span>
-      </div>
-      {editing ? (
-        <div key="editing" className="flex animate-fade-in flex-col gap-3">
-          <label className="flex flex-col gap-1.5">
-            <span className="field-label">Title</span>
-            <input
-              className="field"
-              value={plan.title}
-              maxLength={80}
-              onChange={(event) => {
-                onEdit({ ...plan, title: event.target.value });
-              }}
-            />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="field-label">Summary</span>
-            <textarea
-              className="field field-area"
-              rows={3}
-              value={plan.summary}
-              maxLength={PLAN_LIMITS.summaryChars}
-              onChange={(event) => {
-                onEdit({ ...plan, summary: event.target.value });
-              }}
-            />
-          </label>
-          {plan.pages.map((page, index) => (
-            <fieldset key={index} className="card-muted flex min-w-0 flex-col gap-2 p-3">
-              <legend className="px-1 text-xs font-medium text-text-muted">Page {index + 1}</legend>
-              <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <UserMessage text={state.request} />
+      <section
+        aria-label="Plan"
+        className="@container flex min-w-0 animate-fade-in flex-col gap-4 rounded-xl border border-border bg-surface p-4"
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className={badgeClass("accent")}>Plan</span>
+          <span className="text-xs text-text-subtle">Nothing is built until you approve it</span>
+          <span className="min-w-0 truncate text-xs text-text-subtle @md:ml-auto">
+            {state.servedBy}
+          </span>
+        </div>
+        {editing ? (
+          <div key="editing" className="flex animate-fade-in flex-col gap-3">
+            <label className="flex flex-col gap-1.5">
+              <span className="field-label">Title</span>
+              <input
+                className="field"
+                value={plan.title}
+                maxLength={80}
+                onChange={(event) => {
+                  onEdit({ ...plan, title: event.target.value });
+                }}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="field-label">Summary</span>
+              <textarea
+                className="field field-area"
+                rows={3}
+                value={plan.summary}
+                maxLength={PLAN_LIMITS.summaryChars}
+                onChange={(event) => {
+                  onEdit({ ...plan, summary: event.target.value });
+                }}
+              />
+            </label>
+            {plan.pages.map((page, index) => (
+              <fieldset key={index} className="card-muted flex min-w-0 flex-col gap-2 p-3">
+                <legend className="px-1 text-xs font-medium text-text-muted">
+                  Page {index + 1}
+                </legend>
+                <div className="flex min-w-0 items-center gap-2">
+                  <input
+                    aria-label={`Page ${String(index + 1)} title`}
+                    className="field"
+                    value={page.title}
+                    maxLength={60}
+                    onChange={(event) => {
+                      setPage(index, { title: event.target.value });
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Remove page ${page.title}`}
+                    disabled={plan.pages.length === 1}
+                    onClick={() => {
+                      onEdit({ ...plan, pages: plan.pages.filter((_, at) => at !== index) });
+                    }}
+                    className="btn btn-ghost btn-icon"
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
                 <input
-                  aria-label={`Page ${String(index + 1)} title`}
+                  aria-label={`Purpose of ${page.title}`}
                   className="field"
-                  value={page.title}
-                  maxLength={60}
+                  value={page.purpose}
+                  maxLength={PLAN_LIMITS.textChars}
                   onChange={(event) => {
-                    setPage(index, { title: event.target.value });
+                    setPage(index, { purpose: event.target.value });
                   }}
                 />
-                <button
-                  type="button"
-                  aria-label={`Remove page ${page.title}`}
-                  disabled={plan.pages.length === 1}
-                  onClick={() => {
-                    onEdit({ ...plan, pages: plan.pages.filter((_, at) => at !== index) });
+                <textarea
+                  aria-label={`Sections of ${page.title}, one per line`}
+                  className="field field-area"
+                  rows={Math.min(6, page.sections.length + 1)}
+                  defaultValue={page.sections.join("\n")}
+                  onBlur={(event) => {
+                    const sections = lines(
+                      event.target.value,
+                      PLAN_LIMITS.sections,
+                      PLAN_LIMITS.textChars,
+                    );
+                    if (sections.length > 0) setPage(index, { sections });
                   }}
-                  className="btn btn-ghost btn-icon"
-                >
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </button>
-              </div>
-              <input
-                aria-label={`Purpose of ${page.title}`}
-                className="field"
-                value={page.purpose}
-                maxLength={PLAN_LIMITS.textChars}
-                onChange={(event) => {
-                  setPage(index, { purpose: event.target.value });
+                />
+              </fieldset>
+            ))}
+            {plan.pages.length < PLAN_LIMITS.pages ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm self-start"
+                onClick={() => {
+                  onEdit({
+                    ...plan,
+                    pages: [
+                      ...plan.pages,
+                      { title: "New page", purpose: "What this page is for.", sections: ["Hero"] },
+                    ],
+                  });
                 }}
-              />
+              >
+                Add a page
+              </button>
+            ) : null}
+            <label className="flex flex-col gap-1.5">
+              <span className="field-label">Build steps, one per line</span>
               <textarea
-                aria-label={`Sections of ${page.title}, one per line`}
                 className="field field-area"
-                rows={Math.min(6, page.sections.length + 1)}
-                defaultValue={page.sections.join("\n")}
+                rows={Math.min(8, plan.steps.length + 1)}
+                defaultValue={plan.steps.join("\n")}
                 onBlur={(event) => {
-                  const sections = lines(
-                    event.target.value,
-                    PLAN_LIMITS.sections,
-                    PLAN_LIMITS.textChars,
-                  );
-                  if (sections.length > 0) setPage(index, { sections });
+                  const steps = lines(event.target.value, PLAN_LIMITS.steps, PLAN_LIMITS.textChars);
+                  if (steps.length > 0) onEdit({ ...plan, steps });
                 }}
               />
-            </fieldset>
-          ))}
-          {plan.pages.length < PLAN_LIMITS.pages ? (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm self-start"
-              onClick={() => {
-                onEdit({
-                  ...plan,
-                  pages: [
-                    ...plan.pages,
-                    { title: "New page", purpose: "What this page is for.", sections: ["Hero"] },
-                  ],
-                });
-              }}
-            >
-              Add a page
-            </button>
-          ) : null}
-          <label className="flex flex-col gap-1.5">
-            <span className="field-label">Build steps, one per line</span>
-            <textarea
-              className="field field-area"
-              rows={Math.min(8, plan.steps.length + 1)}
-              defaultValue={plan.steps.join("\n")}
-              onBlur={(event) => {
-                const steps = lines(event.target.value, PLAN_LIMITS.steps, PLAN_LIMITS.textChars);
-                if (steps.length > 0) onEdit({ ...plan, steps });
-              }}
-            />
-          </label>
-        </div>
-      ) : (
-        <div key="summary" className="flex min-w-0 animate-fade-in flex-col gap-4 text-sm">
-          <div className="flex flex-col gap-1">
-            <h3 className="title-card text-base break-words">{plan.title}</h3>
-            <p className="break-words text-text-muted text-pretty">{plan.summary}</p>
+            </label>
           </div>
-          <PlanList title="Pages">
-            {plan.pages.map((page, index) => (
-              <li key={index}>
-                <span className="font-medium text-text">{page.title}</span>
-                <span className="text-text-muted"> · {page.purpose}</span>
-                <ul className="mt-1 ml-4 flex list-disc flex-col gap-0.5 text-xs text-text-muted marker:text-text-subtle">
-                  {page.sections.map((section, at) => (
-                    <li key={at}>{section}</li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </PlanList>
-          {plan.data.length === 0 ? null : (
-            <PlanList title="Data">
-              {plan.data.map((entry, index) => (
+        ) : (
+          <div key="summary" className="flex min-w-0 animate-fade-in flex-col gap-4 text-sm">
+            <div className="flex flex-col gap-1">
+              <h3 className="title-card text-base break-words">{plan.title}</h3>
+              <p className="break-words text-text-muted text-pretty">{plan.summary}</p>
+            </div>
+            <PlanList title="Pages">
+              {plan.pages.map((page, index) => (
                 <li key={index}>
-                  <span className="font-medium text-text">{entry.name}</span>
-                  <span className="text-text-muted"> · {entry.fields.join(", ")}</span>
+                  <span className="font-medium text-text">{page.title}</span>
+                  <span className="text-text-muted"> · {page.purpose}</span>
+                  <ul className="mt-1 ml-4 flex list-disc flex-col gap-0.5 text-xs text-text-muted marker:text-text-subtle">
+                    {page.sections.map((section, at) => (
+                      <li key={at}>{section}</li>
+                    ))}
+                  </ul>
                 </li>
               ))}
             </PlanList>
-          )}
-          {plan.integrations.length === 0 ? null : (
-            <PlanList title="Integrations">
-              {plan.integrations.map((entry, index) => (
-                <li key={index}>
-                  <span className="font-medium text-text">{entry.name}</span>
-                  <span className="text-text-muted"> · {entry.purpose}</span>
+            {plan.data.length === 0 ? null : (
+              <PlanList title="Data">
+                {plan.data.map((entry, index) => (
+                  <li key={index}>
+                    <span className="font-medium text-text">{entry.name}</span>
+                    <span className="text-text-muted"> · {entry.fields.join(", ")}</span>
+                  </li>
+                ))}
+              </PlanList>
+            )}
+            {plan.integrations.length === 0 ? null : (
+              <PlanList title="Integrations">
+                {plan.integrations.map((entry, index) => (
+                  <li key={index}>
+                    <span className="font-medium text-text">{entry.name}</span>
+                    <span className="text-text-muted"> · {entry.purpose}</span>
+                  </li>
+                ))}
+              </PlanList>
+            )}
+            <PlanList title="Steps" ordered>
+              {plan.steps.map((step, index) => (
+                <li key={index} className="text-text-muted">
+                  {step}
                 </li>
               ))}
             </PlanList>
-          )}
-          <PlanList title="Steps" ordered>
-            {plan.steps.map((step, index) => (
-              <li key={index} className="text-text-muted">
-                {step}
-              </li>
-            ))}
-          </PlanList>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          disabled={approving || blocked !== null}
-          onClick={() => {
-            onApprove(plan, state.request);
-          }}
-        >
-          {approving ? (
-            <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
-          ) : null}
-          {approveLabel}
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={() => {
-            setEditing((current) => !current);
-          }}
-        >
-          {editing ? "Done editing" : "Edit"}
-        </button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onDiscard}>
-          Discard
-        </button>
-        {blocked === null ? null : (
-          <span className="basis-full text-xs text-text-muted text-pretty @lg:basis-auto">
-            {blocked}
-          </span>
+          </div>
         )}
-      </div>
-    </section>
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={approving || blocked !== null}
+            onClick={() => {
+              onApprove(plan, state.request);
+            }}
+          >
+            {approving ? (
+              <RefreshCw className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+            ) : null}
+            {approveLabel}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              setEditing((current) => !current);
+            }}
+          >
+            {editing ? "Done editing" : "Edit"}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onDiscard}>
+            Discard
+          </button>
+          {blocked === null ? null : (
+            <span className="basis-full text-xs text-text-muted text-pretty @lg:basis-auto">
+              {blocked}
+            </span>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -718,7 +807,7 @@ function PlanList({
   const List = ordered ? "ol" : "ul";
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <h4 className="eyebrow">{title}</h4>
+      <h4 className="text-xs font-medium text-text-muted">{title}</h4>
       <List
         className={cn(
           "flex flex-col gap-1.5 break-words",

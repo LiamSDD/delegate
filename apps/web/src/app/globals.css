@@ -39,6 +39,16 @@
   --color-danger-soft: var(--danger-soft);
   --color-focus: var(--focus);
   --color-overlay: var(--overlay);
+  --color-syntax-keyword: var(--syntax-keyword);
+  --color-syntax-tag: var(--syntax-tag);
+  --color-syntax-string: var(--syntax-string);
+  --color-syntax-number: var(--syntax-number);
+  --color-syntax-attr: var(--syntax-attr);
+  --color-syntax-function: var(--syntax-function);
+  --color-syntax-comment: var(--syntax-comment);
+  --color-syntax-punct: var(--syntax-punct);
+  --color-syntax-inserted: var(--syntax-inserted);
+  --color-syntax-deleted: var(--syntax-deleted);
   --color-transparent: transparent;
   --color-current: currentColor;
 

@@ -126,6 +126,7 @@ export function Menu({
   triggerLabel,
   triggerTitle,
   align = "start",
+  side = "bottom",
   className,
   panelClassName,
   children,
@@ -136,6 +137,7 @@ export function Menu({
   triggerLabel?: string;
   triggerTitle?: string;
   align?: "start" | "end";
+  side?: "top" | "bottom";
   className?: string;
   panelClassName?: string;
   children: ReactNode;
@@ -236,8 +238,15 @@ export function Menu({
             if (item !== null && item.getAttribute("aria-disabled") !== "true") close(true);
           }}
           className={cn(
-            "popover absolute top-full z-50 mt-1.5 flex w-64 max-w-[calc(100vw-1.5rem)] animate-pop-in flex-col",
-            align === "end" ? "right-0 origin-top-right" : "left-0 origin-top-left",
+            "popover absolute z-50 flex w-64 max-w-[calc(100vw-1.5rem)] animate-pop-in flex-col",
+            side === "top" ? "bottom-full mb-1.5" : "top-full mt-1.5",
+            align === "end"
+              ? side === "top"
+                ? "right-0 origin-bottom-right"
+                : "right-0 origin-top-right"
+              : side === "top"
+                ? "left-0 origin-bottom-left"
+                : "left-0 origin-top-left",
             panelClassName,
           )}
         >

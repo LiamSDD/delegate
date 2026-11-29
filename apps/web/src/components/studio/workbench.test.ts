@@ -157,6 +157,7 @@ describe("workbench screens render from the API's data only", () => {
       checks: null,
       version: null,
       error: null,
+      summary: null,
       fallbacks: 2,
     };
     const markup = text(html(createElement(LiveBuildView, { build, runId: "r" })));

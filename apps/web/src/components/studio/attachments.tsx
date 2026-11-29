@@ -189,10 +189,12 @@ export function AttachmentChips({
   items,
   onRemove,
   rulesId,
+  quietRules = false,
 }: {
   items: readonly AttachmentItem[];
   onRemove: (key: string) => void;
   rulesId?: string;
+  quietRules?: boolean;
 }) {
   if (items.length === 0) return null;
   return (
@@ -249,7 +251,7 @@ export function AttachmentChips({
           );
         })}
       </ul>
-      <p id={rulesId} className="text-xs text-text-subtle text-pretty">
+      <p id={rulesId} className={quietRules ? "sr-only" : "text-xs text-text-subtle text-pretty"}>
         {ATTACHMENT_COPY.rules} {ATTACHMENT_COPY.untrusted}
       </p>
     </div>

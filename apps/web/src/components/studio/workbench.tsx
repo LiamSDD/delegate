@@ -51,6 +51,7 @@ import { Group, Panel, Separator, usePanelRef, type PanelSize } from "react-resi
 import { Monogram } from "@/components/monogram";
 import { createStudioClient, type StudioResult } from "@/lib/studio/api-client";
 import { createDraft, draftOps, draftReducer, draftRequest, isDirty } from "@/lib/studio/draft";
+import { followUps, STARTER_PROMPTS } from "@/lib/studio/follow-ups";
 import { archetypeLabel, expiryLabel } from "@/lib/studio/labels";
 import { errorNotice, WORKBENCH_COPY, type Notice } from "@/lib/studio/notices";
 import {
@@ -78,11 +79,12 @@ import { LiveBuildPanel } from "./live-build-panel";
 import { StudioNotice } from "./notice";
 import { DeviceToggle, PreviewControls, PreviewPane, type DeviceWidth } from "./preview-pane";
 import { ProjectSettingsPanel } from "./project-settings-tab";
-import { ChatTurns, PlanCard } from "./prompt-modes";
+import { EmptyChat, InlineError, Suggestions, UserMessage } from "./chat/messages";
+import { PlanCard } from "./prompt-modes";
 import { StoragePanel } from "./storage-panel";
 import { panelId, StudioTabPanel, StudioTabs, type TabItem } from "./tabs";
 import { useAttachments } from "./attachments";
-import { ChangeComposer, ThreadPanel, type BlockScope } from "./thread-panel";
+import { ChangeComposer, lastUserText, ThreadPanel, type BlockScope } from "./thread-panel";
 import { UsersPanel } from "./users-panel";
 import { VersionStates } from "./version-states";
 import {
@@ -301,6 +303,11 @@ export function Workbench({
   const files = useAttachments(client);
   const extras = useWorkbenchExtras(projectId);
   const [approving, setApproving] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [stoppedRun, setStoppedRun] = useState<string | null>(null);
+  const [runNote, setRunNote] = useState<string | null>(null);
+  const [outcomeRun, setOutcomeRun] = useState<string | null>(null);
+  const [hiddenSuggestions, setHiddenSuggestions] = useState<string | null>(null);
 
   const expandChat = useCallback(() => {
     const panel = chatRef.current;
@@ -492,6 +499,8 @@ export function Workbench({
     if (head === null) return false;
     setActionNotice(null);
     setRunFailure(null);
+    setStoppedRun(null);
+    setRunNote(null);
     const result = await client.createChange(projectId, { parentVersionId: head.id, ...change });
     if (!result.ok) {
       setActionNotice(errorNotice(result.error, "change"));
@@ -501,6 +510,46 @@ export function Workbench({
     setRequested(null);
     await refresh();
     return true;
+  };
+
+  const useText = (text: string) => {
+    setRequest(text);
+    revealChat();
+    requestAnimationFrame(() => {
+      const node = composerRef.current;
+      if (node === null) return;
+      node.focus();
+      node.setSelectionRange(text.length, text.length);
+    });
+  };
+
+  const stopGeneration = () => {
+    if (extras.chat.busy) {
+      extras.chat.stop();
+      return;
+    }
+    if (activeRunId === null || stopping) return;
+    const runId = activeRunId;
+    setStopping(true);
+    void fetch(`/api/runs/${runId}/cancel`, { method: "POST" })
+      .then((response) => {
+        if (response.ok) {
+          setStoppedRun(runId);
+          setOutcomeRun(runId);
+        } else
+          setActionNotice({
+            tone: "warning",
+            title: "The build is still running",
+            body: "It could not be stopped just now. Try again in a moment.",
+            retryAfterSeconds: null,
+            retryable: false,
+          });
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        setStopping(false);
+        void refresh();
+      });
   };
 
   const sendRequest = () => {
@@ -613,8 +662,14 @@ export function Workbench({
   }, [refresh]);
 
   const onSettled = useCallback(
-    (outcome: "completed" | "failed", error: string | null) => {
+    (
+      outcome: "completed" | "failed",
+      error: string | null,
+      result: { runId: string; summary: string | null; committed: boolean },
+    ) => {
+      setOutcomeRun(result.runId);
       if (outcome === "failed") setRunFailure(error ?? WORKBENCH_COPY.runFailed);
+      else if (!result.committed && result.summary !== null) setRunNote(result.summary);
       void refresh();
     },
     [refresh],
@@ -729,51 +784,132 @@ export function Workbench({
     />
   );
 
+  const runHasVersion =
+    activeRunId !== null && project.versions.some((version) => version.runId === activeRunId);
+  const pendingRequest =
+    activeRunId === null || runHasVersion ? null : (lastChange?.request ?? null);
+
   const live =
     activeRunId === null ? null : (
-      <LiveBuildPanel
-        key={activeRunId}
-        runId={activeRunId}
-        base={headView?.spec ?? null}
-        onCommitted={onCommitted}
-        onSettled={onSettled}
-      />
+      <div className="flex min-w-0 flex-col gap-2.5">
+        {pendingRequest === null ? null : <UserMessage text={pendingRequest} />}
+        <LiveBuildPanel
+          key={activeRunId}
+          runId={activeRunId}
+          base={headView?.spec ?? null}
+          onCommitted={onCommitted}
+          onSettled={onSettled}
+          onFocusBlock={(target) => {
+            onHighlight({ pageId: target.pageId, blockId: target.blockId });
+          }}
+        />
+      </div>
     );
 
-  const failure =
-    runFailure === null ? null : (
-      <StudioNotice
-        role="alert"
-        tone="danger"
-        title="The build stopped"
-        action={
+  const retryLast =
+    lastChange === null ? null : (
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        disabled={!gate.allowed}
+        onClick={() => {
+          setStoppedRun(null);
+          void startChange(lastChange);
+        }}
+      >
+        Retry
+      </button>
+    );
+
+  const outcomeCommitted =
+    outcomeRun !== null && project.versions.some((version) => version.runId === outcomeRun);
+  const dismissOutcome = (
+    <button
+      type="button"
+      className="btn btn-ghost btn-sm"
+      onClick={() => {
+        setRunFailure(null);
+        setStoppedRun(null);
+        setRunNote(null);
+      }}
+    >
+      Dismiss
+    </button>
+  );
+
+  const outcome =
+    activeRunId !== null ? null : stoppedRun !== null ? (
+      <InlineError
+        tone="neutral"
+        title="You stopped the build"
+        actions={
           <>
-            {lastChange === null ? null : (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={!gate.allowed}
-                onClick={() => {
-                  void startChange(lastChange);
-                }}
-              >
-                Retry
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                setRunFailure(null);
-              }}
-            >
-              Dismiss
-            </button>
+            {retryLast}
+            {dismissOutcome}
           </>
         }
       >
-        {runFailure} {WORKBENCH_COPY.runFailed}
-      </StudioNotice>
+        {outcomeCommitted
+          ? "The version it had already committed is kept."
+          : "Nothing new was committed. The preview still shows the last version."}
+      </InlineError>
+    ) : runFailure !== null ? (
+      <InlineError
+        title="The build stopped"
+        details={runFailure}
+        actions={
+          <>
+            {retryLast}
+            {dismissOutcome}
+          </>
+        }
+      >
+        {WORKBENCH_COPY.runFailed}
+      </InlineError>
+    ) : runNote !== null ? (
+      <InlineError
+        tone="neutral"
+        title="No new version this time"
+        actions={
+          <>
+            {retryLast}
+            {dismissOutcome}
+          </>
+        }
+      >
+        {runNote}
+      </InlineError>
+    ) : null;
+
+  const failure =
+    outcome === null ? null : (
+      <div className="flex min-w-0 flex-col gap-2.5">
+        {outcomeCommitted || lastChange?.request === undefined ? null : (
+          <UserMessage text={lastChange.request} />
+        )}
+        {outcome}
+      </div>
+    );
+
+  const idle =
+    activeRunId === null &&
+    !extras.chat.busy &&
+    extras.plan.state.kind === "idle" &&
+    extras.mode === "build" &&
+    request === "";
+  const ideas =
+    idle && head !== null && hiddenSuggestions !== head.id && gate.allowed
+      ? followUps(headView?.spec ?? null)
+      : [];
+  const suggestions =
+    ideas.length === 0 ? null : (
+      <Suggestions
+        items={ideas}
+        onPick={useText}
+        onDismiss={() => {
+          setHiddenSuggestions(head?.id ?? null);
+        }}
+      />
     );
 
   const hostSlot =
@@ -792,6 +928,14 @@ export function Workbench({
       trigger={
         <>
           <span className="truncate">{project.project.name}</span>
+          {activeRunId === null ? null : (
+            <span
+              title="A build is running"
+              className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse"
+            >
+              <span className="sr-only">Building</span>
+            </span>
+          )}
           <ChevronDown className="size-3.5 text-text-subtle" aria-hidden="true" />
         </>
       }
@@ -1081,6 +1225,21 @@ export function Workbench({
           filesUsed={filesUsed}
           bookmarks={extras.bookmarks.bookmarks}
           {...(STUDIO_SETTINGS.bookmarks ? { onBookmark: extras.bookmarks.onBookmark } : {})}
+          chat={extras.chat.entries}
+          onRetryChat={(question) => {
+            extras.chat.ask(question, selectedId ?? undefined);
+          }}
+          onEditMessage={useText}
+          {...(gate.allowed ? { onDropFiles: files.add } : {})}
+          footer={suggestions}
+          empty={
+            <EmptyChat
+              title="What should we build next?"
+              body="Describe a change and Delegate builds a new version, checks it and shows it in the preview."
+              items={STARTER_PROMPTS}
+              onPick={useText}
+            />
+          }
           live={
             <>
               {live}
@@ -1091,7 +1250,6 @@ export function Workbench({
               {features.hostedApps === true ? (
                 <HostedAppNotes tier="kit" projectId={projectId} refreshKey={head?.id ?? null} />
               ) : null}
-              <ChatTurns entries={extras.chat.entries} />
               <PlanCard
                 state={extras.plan.state}
                 onEdit={extras.plan.edit}
@@ -1131,6 +1289,10 @@ export function Workbench({
             mode={extras.mode}
             {...(STUDIO_SETTINGS.modes ? { onMode: extras.setMode } : {})}
             skills={extras.skills}
+            generating={extras.chat.busy || activeRunId !== null}
+            onStop={stopGeneration}
+            stopping={stopping}
+            onRecall={() => lastUserText(entries, extras.chat.entries)}
           />
         </ThreadPanel>
       )}
@@ -1456,16 +1618,17 @@ function WorkbenchSkeleton() {
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="hidden w-[32%] min-w-75 shrink-0 flex-col border-r border-border lg:flex">
-          <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-hidden px-6 pt-6">
-            {[0, 1].map((row) => (
-              <div key={row} className="flex flex-col gap-3">
-                <span className="skeleton ml-auto h-10 w-3/4 rounded-lg" />
-                <span className="skeleton h-28 rounded-lg" />
+          <div className="flex min-h-0 flex-1 flex-col gap-7 overflow-hidden px-5 pt-5">
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="flex flex-col gap-2.5">
+                <span className="skeleton ml-auto h-9 w-2/3 rounded-2xl rounded-br-md" />
+                <span className="skeleton h-10 rounded-xl" />
+                <span className="skeleton h-4 w-24" />
               </div>
             ))}
           </div>
           <div className="px-4 pb-4">
-            <span className="skeleton block h-32 rounded-xl" />
+            <span className="skeleton block h-24 rounded-2xl" />
           </div>
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 bg-canvas p-2">
