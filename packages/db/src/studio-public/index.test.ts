@@ -8,6 +8,7 @@ import { z } from "zod";
 import { appendRunEvent, createGuestWorkspace, withTenant, type TenantTx } from "../client";
 import { approvals, runs, studioProjects, studioVersions } from "../schema";
 import { EMBED_READER_FUNCTIONS } from "../studio-embeds";
+import { DATA_READER_FUNCTIONS } from "../studio-data";
 import { LINK_ACCESS_FUNCTIONS } from "../studio-settings";
 import {
   asAppLogin,
@@ -479,7 +480,7 @@ describe("migration 0017: public links for guests", () => {
     ).rejects.toSatisfy(deniedError);
   });
 
-  it("lets the public reader execute the public link and embed functions and read nothing else", async () => {
+  it("lets the public reader execute the public link, embed and public-table functions and read nothing else", async () => {
     const tables = await rowsOf(
       z.object({ name: z.string(), readable: z.boolean() }),
       db.execute(
@@ -502,7 +503,12 @@ describe("migration 0017: public links for guests", () => {
       ),
     );
     expect(definers.map((row) => row.signature).sort()).toEqual(
-      [...PUBLIC_READER_FUNCTIONS, ...EMBED_READER_FUNCTIONS, ...LINK_ACCESS_FUNCTIONS]
+      [
+        ...PUBLIC_READER_FUNCTIONS,
+        ...EMBED_READER_FUNCTIONS,
+        ...LINK_ACCESS_FUNCTIONS,
+        ...DATA_READER_FUNCTIONS,
+      ]
         .map((name) => name.replace(/, /g, ","))
         .sort(),
     );

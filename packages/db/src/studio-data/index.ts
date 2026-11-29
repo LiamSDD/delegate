@@ -23,6 +23,8 @@ import { withTenant, type Database, type TenantTx } from "../client";
 
 export const PUBLIC_DATA_READER_ROLE = "delegate_public_reader" as const;
 
+export const DATA_READER_FUNCTIONS = ["studio_data_project_open(uuid)"] as const;
+
 export interface DataTenant {
   userId: string;
 }
