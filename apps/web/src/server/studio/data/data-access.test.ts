@@ -24,7 +24,9 @@ const RowResponse = z.object({ row: z.object({ id: z.uuid() }).catchall(z.unknow
 let app: AppDatabase;
 const box = createSecretBox(randomBytes(32));
 const kept: Promise<void>[] = [];
+const ADDRESS_HEADER = "x-forwarded-for";
 const harness = dataHarness(() => app, box, {
+  addressHeader: ADDRESS_HEADER,
   api: {
     keepAlive: (work) => {
       kept.push(work);
@@ -82,7 +84,10 @@ describe("data changes from generated apps", () => {
 
 describe("upload limit", () => {
   it("reports and enforces the platform's smaller body limit on Vercel", async () => {
-    const vercel = dataHarness(() => app, box, { env: { ...STUDIO_ON, VERCEL: "1" } });
+    const vercel = dataHarness(() => app, box, {
+      addressHeader: ADDRESS_HEADER,
+      env: { ...STUDIO_ON, VERCEL: "1" },
+    });
     expect(uploadLimit({})).toBe(5_242_880);
     expect(uploadLimit({ VERCEL: "1" })).toBe(4_194_304);
     const who = await vercel.owner();

@@ -36,7 +36,11 @@ const SessionResponse = z.object({
 export function dataHarness(
   app: () => AppDatabase,
   box: SecretBox,
-  options: { env?: Record<string, string | undefined>; api?: Partial<DataApiDeps> } = {},
+  options: {
+    addressHeader: string;
+    env?: Record<string, string | undefined>;
+    api?: Partial<DataApiDeps>;
+  },
 ) {
   const env = options.env ?? STUDIO_ON;
   const ownerParts: OwnerDataParts = {
@@ -93,7 +97,7 @@ export function dataHarness(
     address += 1;
     const headers: Record<string, string> = {
       "content-type": init.type ?? "application/json",
-      "x-forwarded-for": init.address ?? `203.0.113.${String(address % 250)}`,
+      [options.addressHeader]: init.address ?? `203.0.113.${String(address % 250)}`,
       ...init.headers,
     };
     if (init.token !== undefined) headers.authorization = `Bearer ${init.token}`;

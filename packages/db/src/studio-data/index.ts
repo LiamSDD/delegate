@@ -6,6 +6,7 @@ import {
   type DataColumn,
   type DataColumnInput,
   type DataFilter,
+  type DataKeyAccess,
   type DataKeyView,
   type DataQuery,
   type DataRow,
@@ -24,6 +25,10 @@ import { withTenant, type Database, type TenantTx } from "../client";
 export const PUBLIC_DATA_READER_ROLE = "delegate_public_reader" as const;
 
 export const DATA_READER_FUNCTIONS = ["studio_data_project_open(uuid)"] as const;
+
+export const APP_ANALYTICS_FUNCTIONS = [
+  "record_studio_app_view(uuid, text, text, text, text, text, text)",
+] as const;
 
 export interface DataTenant {
   userId: string;
@@ -155,6 +160,7 @@ const TableRow = z.object({
   name: z.string(),
   columns: z.unknown(),
   public_read: z.boolean(),
+  public_insert: z.boolean().default(false),
   owned_rows: z.boolean().default(false),
   row_count: count.optional(),
   bytes: count.optional(),
@@ -169,6 +175,7 @@ export interface StoredTable {
   name: string;
   columns: DataColumn[];
   publicRead: boolean;
+  publicInsert: boolean;
   ownedRows: boolean;
 }
 
@@ -182,6 +189,7 @@ function tableView(row: z.infer<typeof TableRow>): DataTableView {
     name: row.name,
     columns: columnsOf(row.columns),
     publicRead: row.public_read,
+    publicInsert: row.public_insert,
     ownedRows: row.owned_rows,
     rows: row.row_count ?? 0,
     bytes: row.bytes ?? 0,
@@ -276,10 +284,11 @@ async function readTable(
       name: z.string(),
       columns: z.unknown(),
       public_read: z.boolean(),
+      public_insert: z.boolean(),
       owned_rows: z.boolean(),
     }),
     tx,
-    sql`select id, project_id, name, columns, public_read, owned_rows from studio_data_tables
+    sql`select id, project_id, name, columns, public_read, public_insert, owned_rows from studio_data_tables
         where project_id = ${projectId} and name = ${name}`,
   );
   if (row === undefined) return null;
@@ -290,6 +299,7 @@ async function readTable(
     name: row.name,
     columns: columnsOf(row.columns),
     publicRead: row.public_read,
+    publicInsert: row.public_insert,
     ownedRows: row.owned_rows,
   };
 }
@@ -427,7 +437,7 @@ async function referencingColumns(
   const all = await rows(
     TableRow,
     tx,
-    sql`select id, name, columns, public_read, owned_rows, created_at, updated_at from studio_data_tables where project_id = ${projectId}`,
+    sql`select id, name, columns, public_read, public_insert, owned_rows, created_at, updated_at from studio_data_tables where project_id = ${projectId}`,
   );
   const out: { table: StoredTable; column: DataColumn }[] = [];
   for (const row of all) {
@@ -442,6 +452,7 @@ async function referencingColumns(
             name: row.name,
             columns,
             publicRead: row.public_read,
+            publicInsert: row.public_insert,
             ownedRows: row.owned_rows,
           },
           column,
@@ -571,6 +582,8 @@ const KeyRow = z.object({
   id: z.uuid(),
   name: z.string(),
   prefix: z.string(),
+  access: z.enum(["read", "read_write"]).default("read_write"),
+  tables: z.array(z.string()).nullable().default(null),
   created_at: iso,
   last_used_at: isoOrNull,
   revoked_at: isoOrNull,
@@ -593,6 +606,28 @@ const IntegrationRow = z.object({
   last_test_detail: z.string().nullable(),
   updated_at: iso,
 });
+
+function keyView(row: z.infer<typeof KeyRow>): DataKeyView {
+  return {
+    id: row.id,
+    name: row.name,
+    prefix: row.prefix,
+    access: row.access,
+    tables: row.tables,
+    createdAt: row.created_at,
+    lastUsedAt: row.last_used_at,
+    revokedAt: row.revoked_at,
+  };
+}
+
+function textArray(values: readonly string[] | null): SQL {
+  return values === null
+    ? sql`null::text[]`
+    : sql`array[${sql.join(
+        values.map((value) => sql`${value}`),
+        sql`, `,
+      )}]::text[]`;
+}
 
 function integrationView(row: z.infer<typeof IntegrationRow>): IntegrationView {
   return {
@@ -682,7 +717,7 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
         const found = await rows(
           TableRow,
           tx,
-          sql`select id, name, columns, public_read, owned_rows, row_count, bytes, created_at, updated_at
+          sql`select id, name, columns, public_read, public_insert, owned_rows, row_count, bytes, created_at, updated_at
               from studio_data_tables where project_id = ${projectId} order by name`,
         );
         return found.map(tableView);
@@ -714,7 +749,7 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
             tx,
             sql`insert into studio_data_tables (project_id, workspace_id, name, columns, public_read)
                 values (${projectId}, ${ref.workspaceId}, ${input.name}, ${JSON.stringify(columns)}::jsonb, ${input.publicRead === true})
-                returning id, name, columns, public_read, owned_rows, row_count, bytes, created_at, updated_at`,
+                returning id, name, columns, public_read, public_insert, owned_rows, row_count, bytes, created_at, updated_at`,
           );
           return tableView(required(row ?? null));
         }),
@@ -724,7 +759,7 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
     updateTable(
       projectId: string,
       name: string,
-      change: { name?: string; publicRead?: boolean; ownedRows?: boolean },
+      change: { name?: string; publicRead?: boolean; publicInsert?: boolean; ownedRows?: boolean },
     ) {
       return guarded(() =>
         as(async (tx) => {
@@ -743,13 +778,18 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
                 sql`update studio_data_tables set columns = ${JSON.stringify(columns)}::jsonb, updated_at = now() where id = ${other.id}`,
               );
             }
+            await tx.execute(
+              sql`update studio_data_keys set tables = array_replace(tables, ${current.name}::text, ${nextName}::text)
+                  where project_id = ${projectId} and ${current.name}::text = any(tables)`,
+            );
           }
           const [row] = await rows(
             TableRow,
             tx,
             sql`update studio_data_tables set name = ${nextName}, public_read = ${change.publicRead ?? current.publicRead},
+                  public_insert = ${change.publicInsert ?? current.publicInsert},
                   owned_rows = ${change.ownedRows ?? current.ownedRows}, updated_at = now()
-                where id = ${current.id} returning id, name, columns, public_read, owned_rows, row_count, bytes, created_at, updated_at`,
+                where id = ${current.id} returning id, name, columns, public_read, public_insert, owned_rows, row_count, bytes, created_at, updated_at`,
           );
           return tableView(required(row ?? null));
         }),
@@ -973,21 +1013,23 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
         const found = await rows(
           KeyRow,
           tx,
-          sql`select id, name, prefix, created_at, last_used_at, revoked_at from studio_data_keys
+          sql`select id, name, prefix, access, tables, created_at, last_used_at, revoked_at from studio_data_keys
               where project_id = ${projectId} order by created_at desc`,
         );
-        return found.map((row) => ({
-          id: row.id,
-          name: row.name,
-          prefix: row.prefix,
-          createdAt: row.created_at,
-          lastUsedAt: row.last_used_at,
-          revokedAt: row.revoked_at,
-        }));
+        return found.map(keyView);
       });
     },
 
-    createKey(projectId: string, input: { name: string; prefix: string; keyHash: string }) {
+    createKey(
+      projectId: string,
+      input: {
+        name: string;
+        prefix: string;
+        keyHash: string;
+        access?: DataKeyAccess;
+        tables?: readonly string[] | null;
+      },
+    ) {
       return guarded(() =>
         as(async (tx) => {
           const ref = await services(tx, projectId);
@@ -1004,19 +1046,12 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
           const [row] = await rows(
             KeyRow,
             tx,
-            sql`insert into studio_data_keys (project_id, workspace_id, name, prefix, key_hash)
-                values (${projectId}, ${ref.workspaceId}, ${input.name}, ${input.prefix}, ${input.keyHash})
-                returning id, name, prefix, created_at, last_used_at, revoked_at`,
+            sql`insert into studio_data_keys (project_id, workspace_id, name, prefix, key_hash, access, tables)
+                values (${projectId}, ${ref.workspaceId}, ${input.name}, ${input.prefix}, ${input.keyHash},
+                        ${input.access ?? "read_write"}, ${textArray(input.tables ?? null)})
+                returning id, name, prefix, access, tables, created_at, last_used_at, revoked_at`,
           );
-          const created = required(row ?? null, "The key was not created.");
-          return {
-            id: created.id,
-            name: created.name,
-            prefix: created.prefix,
-            createdAt: created.created_at,
-            lastUsedAt: created.last_used_at,
-            revokedAt: created.revoked_at,
-          } satisfies DataKeyView;
+          return keyView(required(row ?? null, "The key was not created."));
         }),
       );
     },
@@ -1132,6 +1167,31 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
       );
     },
 
+    syncDomains(
+      projectId: string,
+      source: "hosted" | "deploy",
+      domains: readonly { host: string; verified: boolean }[],
+    ) {
+      return guarded(() =>
+        as(async (tx) => {
+          const ref = await services(tx, projectId);
+          const hosts = domains.map((domain) => domain.host.toLowerCase());
+          await tx.execute(
+            sql`delete from studio_project_domains where project_id = ${projectId} and source = ${source}
+                ${hosts.length === 0 ? sql`` : sql`and host <> all(${textArray(hosts)})`}`,
+          );
+          for (const domain of domains)
+            await tx.execute(
+              sql`insert into studio_project_domains (project_id, workspace_id, source, host, verified)
+                  values (${projectId}, ${ref.workspaceId}, ${source}, ${domain.host.toLowerCase()}, ${domain.verified})
+                  on conflict (project_id, source, host) do update
+                  set verified = excluded.verified, updated_at = now()`,
+            );
+          return hosts;
+        }),
+      );
+    },
+
     async listIntegrations(projectId: string): Promise<IntegrationView[] | null> {
       return as(async (tx) => {
         if ((await project(tx, projectId)) === null) return null;
@@ -1221,6 +1281,8 @@ export interface ResolvedDataKey {
   projectId: string;
   workspaceId: string;
   userId: string;
+  access: DataKeyAccess;
+  tables: string[] | null;
 }
 
 export async function resolveDataKey(
@@ -1236,6 +1298,8 @@ export async function resolveDataKey(
         project_id: z.uuid(),
         workspace_id: z.uuid(),
         user_id: z.uuid(),
+        access: z.enum(["read", "read_write"]),
+        tables: z.array(z.string()).nullable(),
       }),
       tx,
       sql`select * from resolve_studio_data_key(${prefix}, ${keyHash})`,
@@ -1248,6 +1312,8 @@ export async function resolveDataKey(
         projectId: row.project_id,
         workspaceId: row.workspace_id,
         userId: row.user_id,
+        access: row.access,
+        tables: row.tables,
       };
 }
 
@@ -1287,3 +1353,5 @@ export async function projectDataOrigins(db: Database, projectId: string): Promi
 }
 
 export * from "./app-services";
+export * from "./query";
+export * from "./analytics";

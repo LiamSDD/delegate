@@ -82,6 +82,9 @@ const SAFE_INLINE = new Set(["image/png", "image/jpeg", "image/gif", "image/webp
 
 const REFUSAL_STATUS: Readonly<Record<AppServiceRefusal, number>> = {
   not_found: 404,
+  signups_closed: 403,
+  not_invited: 403,
+  invite_limit: 409,
   email_taken: 409,
   user_limit: 409,
   bucket_exists: 409,

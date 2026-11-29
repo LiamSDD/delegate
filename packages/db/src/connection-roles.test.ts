@@ -36,7 +36,7 @@ describe("app login role", () => {
     await harness.client.close();
   });
 
-  it("can log in, has no inherited privileges, cannot bypass RLS and is a member of delegate_app and the public reader only", async () => {
+  it("can log in, has no inherited privileges, cannot bypass RLS and is a member of delegate_app, the data query role and the public reader only", async () => {
     const [role] = await rowsOf(
       z.object({
         rolcanlogin: z.boolean(),
@@ -62,7 +62,7 @@ describe("app login role", () => {
       rolbypassrls: false,
       rolsuper: false,
       rolcreaterole: false,
-      member_of: ["delegate_app", "delegate_public_reader"],
+      member_of: ["delegate_app", "delegate_data_query", "delegate_public_reader"],
       inherits_any: false,
     });
   });

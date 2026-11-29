@@ -119,6 +119,7 @@ export const DataTableViewSchema = z.strictObject({
   name: DataTableNameSchema,
   columns: z.array(DataColumnSchema),
   publicRead: z.boolean(),
+  publicInsert: z.boolean(),
   ownedRows: z.boolean(),
   rows: z.number().int().nonnegative(),
   bytes: z.number().int().nonnegative(),
@@ -354,10 +355,24 @@ export function parseDataQuery(
 export const DATA_KEY_PREFIX = "dpd_" as const;
 export const DataKeyPrefixSchema = z.string().regex(/^dpd_[A-Za-z0-9_-]{8}$/);
 
+export const DATA_KEY_ACCESS = ["read", "read_write"] as const;
+export const DataKeyAccessSchema = z.enum(DATA_KEY_ACCESS);
+export type DataKeyAccess = z.infer<typeof DataKeyAccessSchema>;
+
+export const DataKeyTablesSchema = z
+  .array(DataTableNameSchema)
+  .min(1)
+  .max(PROJECT_DATA_LIMITS.tables)
+  .refine((names) => new Set(names).size === names.length, {
+    error: "Each table is named once",
+  });
+
 export const DataKeyViewSchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
   prefix: z.string(),
+  access: DataKeyAccessSchema,
+  tables: z.array(DataTableNameSchema).nullable(),
   createdAt: z.string(),
   lastUsedAt: z.string().nullable(),
   revokedAt: z.string().nullable(),

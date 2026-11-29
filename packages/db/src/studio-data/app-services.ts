@@ -24,6 +24,7 @@ const count = z.union([z.number(), z.string(), z.bigint()]).transform((value) =>
 
 export const APP_SERVICE_LIMITS = {
   users: 5_000,
+  invites: 500,
   fileBytes: 5_242_880,
   projectFileBytes: 26_214_400,
   buckets: 10,
@@ -31,8 +32,21 @@ export const APP_SERVICE_LIMITS = {
   resetMinutes: 30,
 } as const;
 
+export const APP_SIGNUP_MODES = ["open", "invite", "closed"] as const;
+export const AppSignupModeSchema = z.enum(APP_SIGNUP_MODES);
+export type AppSignupMode = z.infer<typeof AppSignupModeSchema>;
+
+export const AppInviteViewSchema = z.strictObject({
+  email: z.string(),
+  createdAt: z.string(),
+});
+export type AppInviteView = z.infer<typeof AppInviteViewSchema>;
+
 export type AppServiceRefusal =
   | "not_found"
+  | "signups_closed"
+  | "not_invited"
+  | "invite_limit"
   | "email_taken"
   | "user_limit"
   | "bucket_exists"
@@ -67,6 +81,7 @@ const REFUSALS: readonly [RegExp, AppServiceRefusal, string][] = [
     "email_taken",
     "An account with that email already exists.",
   ],
+  [/studio_app_invites_project_email_unique/, "email_taken", "That email is already invited."],
   [
     /studio_app_buckets_project_name_unique/,
     "bucket_exists",
@@ -300,6 +315,25 @@ export function createAppServicesStore(db: Database, actor: { userId: string }) 
     ) {
       return guarded(() =>
         as(async (tx) => {
+          const [mode] = await rows(
+            z.object({ app_signups: AppSignupModeSchema }),
+            tx,
+            sql`select app_signups from studio_project_services where project_id = ${scope.projectId}`,
+          );
+          if (mode?.app_signups === "closed")
+            throw new AppServiceError("signups_closed", "Sign-ups are closed for this app.");
+          if (mode?.app_signups === "invite") {
+            const invited = await rows(
+              z.object({ id: z.uuid() }),
+              tx,
+              sql`delete from studio_app_invites where project_id = ${scope.projectId} and email = ${input.email} returning id`,
+            );
+            if (invited.length === 0)
+              throw new AppServiceError(
+                "not_invited",
+                "This app is invite-only, and this email has no invite.",
+              );
+          }
           const [total] = await rows(
             z.object({ n: count }),
             tx,
@@ -415,6 +449,113 @@ export function createAppServicesStore(db: Database, actor: { userId: string }) 
               sql`update studio_app_sessions set revoked_at = now() where user_id = ${userId} and project_id = ${projectId} and revoked_at is null`,
             );
           return userView(row);
+        }),
+      );
+    },
+
+    async signupMode(projectId: string): Promise<AppSignupMode> {
+      const [row] = await as((tx) =>
+        rows(
+          z.object({ app_signups: AppSignupModeSchema }),
+          tx,
+          sql`select app_signups from studio_project_services where project_id = ${projectId}`,
+        ),
+      );
+      return row?.app_signups ?? "open";
+    },
+
+    setSignupMode(scope: { projectId: string }, mode: AppSignupMode) {
+      return guarded(() =>
+        as(async (tx) => {
+          const [row] = await rows(
+            z.object({ app_signups: AppSignupModeSchema }),
+            tx,
+            sql`update studio_project_services set app_signups = ${mode}
+                where project_id = ${scope.projectId} returning app_signups`,
+          );
+          if (row === undefined)
+            throw new AppServiceError("not_found", "There is no such project.");
+          return row.app_signups;
+        }),
+      );
+    },
+
+    async listInvites(projectId: string): Promise<AppInviteView[]> {
+      const found = await as((tx) =>
+        rows(
+          z.object({ email: z.string(), created_at: iso }),
+          tx,
+          sql`select email, created_at from studio_app_invites where project_id = ${projectId}
+              order by created_at desc limit ${APP_SERVICE_LIMITS.invites}`,
+        ),
+      );
+      return found.map((row) => ({ email: row.email, createdAt: row.created_at }));
+    },
+
+    invite(scope: { projectId: string; workspaceId: string }, email: string) {
+      return guarded(() =>
+        as(async (tx) => {
+          const [existing] = await rows(
+            z.object({ n: count }),
+            tx,
+            sql`select count(*) as n from studio_app_users where project_id = ${scope.projectId} and email = ${email}`,
+          );
+          if ((existing?.n ?? 0) > 0)
+            throw new AppServiceError("email_taken", "An account with that email already exists.");
+          const [total] = await rows(
+            z.object({ n: count }),
+            tx,
+            sql`select count(*) as n from studio_app_invites where project_id = ${scope.projectId}`,
+          );
+          if ((total?.n ?? 0) >= APP_SERVICE_LIMITS.invites)
+            throw new AppServiceError(
+              "invite_limit",
+              `A project keeps at most ${String(APP_SERVICE_LIMITS.invites)} open invites.`,
+            );
+          const [row] = await rows(
+            z.object({ email: z.string(), created_at: iso }),
+            tx,
+            sql`insert into studio_app_invites (project_id, workspace_id, email, created_by)
+                values (${scope.projectId}, ${scope.workspaceId}, ${email}, nullif(current_setting('app.user_id', true), '')::uuid)
+                returning email, created_at`,
+          );
+          if (row === undefined)
+            throw new AppServiceError("not_found", "The invite was not saved.");
+          return { email: row.email, createdAt: row.created_at } satisfies AppInviteView;
+        }),
+      );
+    },
+
+    removeInvite(projectId: string, email: string) {
+      return guarded(() =>
+        as(async (tx) => {
+          const [row] = await rows(
+            z.object({ email: z.string() }),
+            tx,
+            sql`delete from studio_app_invites where project_id = ${projectId} and email = ${email} returning email`,
+          );
+          if (row === undefined) throw new AppServiceError("not_found", "There is no such invite.");
+          return row.email;
+        }),
+      );
+    },
+
+    endAllSessions(projectId: string, userId: string) {
+      return guarded(() =>
+        as(async (tx) => {
+          const [user] = await rows(
+            z.object({ id: z.uuid() }),
+            tx,
+            sql`select id from studio_app_users where project_id = ${projectId} and id = ${userId}`,
+          );
+          if (user === undefined) throw new AppServiceError("not_found", "There is no such user.");
+          const ended = await rows(
+            z.object({ id: z.uuid() }),
+            tx,
+            sql`update studio_app_sessions set revoked_at = now()
+                where user_id = ${userId} and project_id = ${projectId} and revoked_at is null returning id`,
+          );
+          return ended.length;
         }),
       );
     },
