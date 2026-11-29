@@ -582,6 +582,6 @@ describe("chat and reflection policies", () => {
     const source = readFileSync(new URL("./server.ts", import.meta.url), "utf8");
     expect(source).not.toContain("policies: [options.audience");
     expect(source).not.toContain("policies: [audience");
-    expect(source.match(/policies: assistantPolicies\(/g)).toHaveLength(2);
+    expect(source.match(/policies: assistantPolicies\(/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
   });
 });
