@@ -26,7 +26,7 @@ import {
   type ServingModel,
 } from "@delegate/runtime";
 
-export type StepViewStatus = "pending" | "running" | "done" | "failed";
+export type StepViewStatus = "pending" | "running" | "done" | "failed" | "stopped";
 
 export interface StepView {
   id: string;
@@ -533,25 +533,28 @@ export function buildRunView(events: readonly RunEvent[]): RunView {
   const url = typeof input.url === "string" ? input.url : null;
   const target = runTarget(input);
   const objectives = new Map((state.plan?.steps ?? []).map((step) => [step.id, step]));
+  const last = events.at(-1);
+  const terminal = last?.type === "run.completed" || last?.type === "run.failed" ? last : null;
   const steps = state.steps.map((step): StepView => {
     const planned = objectives.get(step.id);
+    const status = stepStatus(step.status);
+    const cutOff = terminal !== null && status === "running";
+    const completedAt = step.completedAt ?? (cutOff ? terminal.at : null);
     return {
       id: step.id,
       objective: planned?.objective ?? step.id,
       role: planned?.role ?? null,
-      status: stepStatus(step.status),
+      status: cutOff ? "stopped" : status,
       startedAt: step.startedAt ?? null,
-      completedAt: step.completedAt ?? null,
+      completedAt,
       durationMs:
-        step.startedAt !== undefined && step.completedAt !== undefined
-          ? Date.parse(step.completedAt) - Date.parse(step.startedAt)
+        step.startedAt !== undefined && completedAt !== null
+          ? Math.max(0, Date.parse(completedAt) - Date.parse(step.startedAt))
           : null,
       summary: step.summary ?? null,
       servedBy: step.servedBy ?? null,
     };
   });
-  const last = events.at(-1);
-  const terminal = last?.type === "run.completed" || last?.type === "run.failed" ? last : null;
   let outcome: Outcome | null = null;
   if (terminal?.type === "run.completed") {
     outcome = { kind: "completed", code: null, message: terminal.payload.summary, at: terminal.at };
