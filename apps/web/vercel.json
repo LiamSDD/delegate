@@ -20,6 +20,16 @@
           "maxDeliveries": 5
         }
       ]
+    },
+    "src/app/api/internal/flows/continue/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "agent-flows",
+          "retryAfterSeconds": 30,
+          "maxDeliveries": 5
+        }
+      ]
     }
   }
 }
