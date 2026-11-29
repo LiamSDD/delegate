@@ -47,6 +47,8 @@ export default async function StudioProjectPage({
         embeds={isStudioEnabled(process.env, "embeds")}
         data={isStudioEnabled(process.env, "projectData")}
         integrations={isStudioEnabled(process.env, "integrations")}
+        users={isStudioEnabled(process.env, "appUsers")}
+        storage={isStudioEnabled(process.env, "appStorage")}
       />
     );
   const version = (await searchParams).version;

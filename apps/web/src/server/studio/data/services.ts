@@ -1,10 +1,12 @@
-import { createDbProjectDataStore } from "@delegate/db/studio-data";
+import { createAppServicesStore, createDbProjectDataStore } from "@delegate/db/studio-data";
 import {
   integrationEnvSpecs,
   type PlannedDataTable,
   type ProjectServicesPort,
   type ProvisionedTables,
 } from "@delegate/studio";
+
+import { isStudioEnabled } from "@/flags";
 
 import type { AppDatabase } from "../../db";
 import type { SecretBox } from "../../secrets";
@@ -23,8 +25,21 @@ export function projectServicesPort(
         kind: integration.kind,
         envNames: integration.envNames,
       }));
+      const buckets = isStudioEnabled(process.env, "appStorage")
+        ? await createAppServicesStore(app.db, { userId }).listBuckets(projectId)
+        : [];
       return {
-        tables: tables.map((table) => ({ name: table.name, columns: table.columns })),
+        tables: tables.map((table) => ({
+          name: table.name,
+          columns: table.columns,
+          ownedRows: table.ownedRows,
+        })),
+        buckets: buckets.map((bucket) => ({
+          name: bucket.name,
+          publicRead: bucket.publicRead,
+          ownedFiles: bucket.ownedFiles,
+        })),
+        appUsers: isStudioEnabled(process.env, "appUsers"),
         integrations,
         envSpecs: integrationEnvSpecs(integrations),
       };

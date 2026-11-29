@@ -132,6 +132,80 @@ export const IntegrationTestSchema = z.object({
 });
 export type IntegrationTest = z.infer<typeof IntegrationTestSchema>;
 
+export const AppUserViewSchema = z.object({
+  id: z.string().min(1),
+  email: z.string(),
+  createdAt: z.string(),
+  lastSignInAt: z.string().nullable(),
+  disabled: z.boolean(),
+});
+export type AppUserView = z.infer<typeof AppUserViewSchema>;
+
+export const UsersOverviewSchema = z.object({
+  users: z.array(AppUserViewSchema),
+  resetAvailable: z.boolean(),
+  limits: z.object({ users: z.number().int() }),
+});
+export type UsersOverview = z.infer<typeof UsersOverviewSchema>;
+
+const UserReplySchema = z.object({ user: AppUserViewSchema });
+
+const RemovedReplySchema = z.union([
+  z.object({ deleted: z.union([z.string(), z.boolean()]) }),
+  z.null(),
+]);
+export type RemovedReply = z.infer<typeof RemovedReplySchema>;
+
+export const BucketViewSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  publicRead: z.boolean(),
+  ownedFiles: z.boolean(),
+  files: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  createdAt: z.string(),
+});
+export type BucketView = z.infer<typeof BucketViewSchema>;
+
+export const StorageUsageSchema = z.object({
+  files: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  limit: z.number().int(),
+  fileLimit: z.number().int(),
+});
+export type StorageUsage = z.infer<typeof StorageUsageSchema>;
+
+export const StorageOverviewSchema = z.object({
+  buckets: z.array(BucketViewSchema),
+  usage: StorageUsageSchema,
+  publicBase: z.string(),
+});
+export type StorageOverview = z.infer<typeof StorageOverviewSchema>;
+
+const BucketReplySchema = z.object({ bucket: BucketViewSchema });
+
+export const StoredFileViewSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  contentType: z.string(),
+  bytes: z.number().int().nonnegative(),
+  sha256: z.string(),
+  ownerId: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type StoredFileView = z.infer<typeof StoredFileViewSchema>;
+
+const FilesReplySchema = z.object({ files: z.array(StoredFileViewSchema) });
+const FileReplySchema = z.object({ file: StoredFileViewSchema });
+
+export const BUCKET_NAME_PATTERN = /^[a-z][a-z0-9_-]{0,47}$/;
+
+export interface BucketInput {
+  name: string;
+  publicRead: boolean;
+  ownedFiles: boolean;
+}
+
 export interface RowFilter {
   column: string;
   op: DataFilterOp;
@@ -215,6 +289,14 @@ export const integrationsPath = (projectId: string) =>
   `/api/studio/projects/${segment(projectId)}/integrations`;
 export const exportPath = (projectId: string, table: string) =>
   `${dataPath(projectId)}/${segment(table)}/export`;
+export const usersPath = (projectId: string) => `${dataPath(projectId)}/_users`;
+export const bucketsPath = (projectId: string) => `${dataPath(projectId)}/_buckets`;
+export const bucketFilesPath = (projectId: string, bucket: string) =>
+  `${bucketsPath(projectId)}/${segment(bucket)}/files`;
+export const fileDownloadPath = (projectId: string, bucket: string, fileId: string) =>
+  `${bucketFilesPath(projectId, bucket)}/${segment(fileId)}`;
+export const publicFileUrl = (publicBase: string, bucket: string, fileId: string) =>
+  `${publicBase.replace(/\/+$/, "")}/${segment(bucket)}/${segment(fileId)}`;
 
 export function rowQueryString(query: RowQuery): string {
   const params = new URLSearchParams({
@@ -235,7 +317,7 @@ export interface DataClient {
   updateTable(
     projectId: string,
     table: string,
-    input: { name?: string; publicRead?: boolean },
+    input: { name?: string; publicRead?: boolean; ownedRows?: boolean },
   ): Promise<DataResult<z.infer<typeof TableReplySchema>>>;
   deleteTable(projectId: string, table: string): Promise<DataResult<{ deleted: string }>>;
   addColumn(
@@ -291,6 +373,28 @@ export interface DataClient {
     projectId: string,
     name: string,
   ): Promise<DataResult<z.infer<typeof SecretsReplySchema>>>;
+  users(projectId: string): Promise<DataResult<UsersOverview>>;
+  setUserDisabled(
+    projectId: string,
+    userId: string,
+    disabled: boolean,
+  ): Promise<DataResult<{ user: AppUserView }>>;
+  deleteUser(projectId: string, userId: string): Promise<DataResult<RemovedReply>>;
+  storage(projectId: string): Promise<DataResult<StorageOverview>>;
+  createBucket(projectId: string, input: BucketInput): Promise<DataResult<{ bucket: BucketView }>>;
+  updateBucket(
+    projectId: string,
+    bucket: string,
+    input: { publicRead?: boolean; ownedFiles?: boolean },
+  ): Promise<DataResult<{ bucket: BucketView }>>;
+  deleteBucket(projectId: string, bucket: string): Promise<DataResult<RemovedReply>>;
+  listFiles(projectId: string, bucket: string): Promise<DataResult<{ files: StoredFileView[] }>>;
+  uploadFile(
+    projectId: string,
+    bucket: string,
+    file: File,
+  ): Promise<DataResult<{ file: StoredFileView }>>;
+  deleteFile(projectId: string, bucket: string, fileId: string): Promise<DataResult<RemovedReply>>;
 }
 
 export function createDataClient(
@@ -400,6 +504,54 @@ export function createDataClient(
       call(fetcher, `${integrationsPath(projectId)}/secrets/${segment(name)}`, SecretsReplySchema, {
         ...send("DELETE"),
         expect: [200],
+      }),
+    users: (projectId) =>
+      call(fetcher, usersPath(projectId), UsersOverviewSchema, { expect: [200] }),
+    setUserDisabled: (projectId, userId, disabled) =>
+      call(fetcher, `${usersPath(projectId)}/${segment(userId)}`, UserReplySchema, {
+        ...send("PATCH", { disabled }),
+        expect: [200],
+      }),
+    deleteUser: (projectId, userId) =>
+      call(fetcher, `${usersPath(projectId)}/${segment(userId)}`, RemovedReplySchema, {
+        ...send("DELETE"),
+        expect: [200, 204],
+      }),
+    storage: (projectId) =>
+      call(fetcher, bucketsPath(projectId), StorageOverviewSchema, { expect: [200] }),
+    createBucket: (projectId, input) =>
+      call(fetcher, bucketsPath(projectId), BucketReplySchema, {
+        ...send("POST", input),
+        expect: [201],
+      }),
+    updateBucket: (projectId, bucket, input) =>
+      call(fetcher, `${bucketsPath(projectId)}/${segment(bucket)}`, BucketReplySchema, {
+        ...send("PATCH", input),
+        expect: [200],
+      }),
+    deleteBucket: (projectId, bucket) =>
+      call(fetcher, `${bucketsPath(projectId)}/${segment(bucket)}`, RemovedReplySchema, {
+        ...send("DELETE"),
+        expect: [200, 204],
+      }),
+    listFiles: (projectId, bucket) =>
+      call(fetcher, bucketFilesPath(projectId, bucket), FilesReplySchema, { expect: [200] }),
+    uploadFile: (projectId, bucket, file) =>
+      call(
+        fetcher,
+        `${bucketFilesPath(projectId, bucket)}?name=${encodeURIComponent(file.name)}`,
+        FileReplySchema,
+        {
+          method: "POST",
+          headers: { "content-type": file.type === "" ? "application/octet-stream" : file.type },
+          body: file,
+          expect: [201],
+        },
+      ),
+    deleteFile: (projectId, bucket, fileId) =>
+      call(fetcher, fileDownloadPath(projectId, bucket, fileId), RemovedReplySchema, {
+        ...send("DELETE"),
+        expect: [200, 204],
       }),
   };
 }

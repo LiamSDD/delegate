@@ -33,6 +33,8 @@ describe("isStudioEnabled", () => {
     ownSandbox: true,
     projectData: true,
     integrations: true,
+    appUsers: true,
+    appStorage: true,
   };
 
   it("is off in production until the code constant is turned on, whatever the environment says", () => {
@@ -168,6 +170,8 @@ describe("what Studio ships", () => {
       ownSandbox: true,
       projectData: true,
       integrations: true,
+      appUsers: true,
+      appStorage: true,
     });
   });
 });

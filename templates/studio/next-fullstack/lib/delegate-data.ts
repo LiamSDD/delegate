@@ -249,3 +249,177 @@ export function dataClient(): DataClient {
   fallback ??= createMemoryDataClient();
   return fallback;
 }
+
+export interface AppUser {
+  id: string;
+  email: string;
+  createdAt: string;
+  lastSignInAt: string | null;
+  disabled: boolean;
+}
+
+export interface AppSession {
+  token: string;
+  expiresAt: string;
+}
+
+export interface AuthClient {
+  signUp(email: string, password: string): Promise<{ user: AppUser; session: AppSession }>;
+  signIn(email: string, password: string): Promise<{ user: AppUser; session: AppSession }>;
+  me(sessionToken: string): Promise<AppUser | null>;
+  signOut(sessionToken: string): Promise<void>;
+  requestReset(email: string, redirectUrl: string): Promise<void>;
+  confirmReset(resetToken: string, password: string): Promise<void>;
+  forUser(sessionToken: string): DataClient;
+}
+
+export interface StoredFileInfo {
+  id: string;
+  name: string;
+  contentType: string;
+  bytes: number;
+  sha256: string;
+  ownerId: string | null;
+  createdAt: string;
+}
+
+export interface StorageClient {
+  list(bucket: string): Promise<StoredFileInfo[]>;
+  upload(
+    bucket: string,
+    name: string,
+    content: Uint8Array | Blob,
+    contentType?: string,
+  ): Promise<StoredFileInfo>;
+  download(bucket: string, id: string): Promise<Uint8Array | null>;
+  remove(bucket: string, id: string): Promise<void>;
+  publicUrl(bucket: string, id: string): string;
+}
+
+const BUCKET = /^[a-z][a-z0-9_-]{0,47}$/;
+
+function bucketPath(bucket: string): string {
+  if (!BUCKET.test(bucket))
+    throw new DataApiError(400, "invalid_request", `${bucket} is not a bucket name`);
+  return bucket;
+}
+
+export function createAuthClient(options: { url: string; fetch?: typeof fetch }): AuthClient {
+  const base = options.url.replace(/\/$/, "");
+  const send = options.fetch ?? fetch;
+  async function call<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+    const response = await send(`${base}/auth/${path}`, {
+      method,
+      headers: {
+        ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    if (!response.ok) throw await failure(response);
+    return (await response.json()) as T;
+  }
+  return {
+    signUp: (email, password) => call("POST", "signup", { email, password }),
+    signIn: (email, password) => call("POST", "signin", { email, password }),
+    async me(sessionToken) {
+      try {
+        return (await call<{ user: AppUser }>("GET", "me", undefined, sessionToken)).user;
+      } catch (error) {
+        if (error instanceof DataApiError && error.status === 401) return null;
+        throw error;
+      }
+    },
+    async signOut(sessionToken) {
+      await call("POST", "signout", undefined, sessionToken);
+    },
+    async requestReset(email, redirectUrl) {
+      await call("POST", "reset", { email, redirectUrl });
+    },
+    async confirmReset(resetToken, password) {
+      await call("POST", "reset/confirm", { token: resetToken, password });
+    },
+    forUser: (sessionToken) =>
+      createDataClient({
+        url: base,
+        key: sessionToken,
+        ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+      }),
+  };
+}
+
+export function createStorageClient(options: {
+  url: string;
+  token: string;
+  fetch?: typeof fetch;
+}): StorageClient {
+  const base = options.url.replace(/\/$/, "");
+  const send = options.fetch ?? fetch;
+  const auth = { Authorization: `Bearer ${options.token}` };
+  return {
+    async list(bucket) {
+      const response = await send(`${base}/storage/${bucketPath(bucket)}`, { headers: auth });
+      if (!response.ok) throw await failure(response);
+      return ((await response.json()) as { files: StoredFileInfo[] }).files;
+    },
+    async upload(bucket, name, content, contentType) {
+      const type =
+        contentType ??
+        (content instanceof Blob && content.type !== ""
+          ? content.type
+          : "application/octet-stream");
+      const body =
+        content instanceof Blob ? content : new Blob([new Uint8Array(content)], { type });
+      const response = await send(
+        `${base}/storage/${bucketPath(bucket)}?name=${encodeURIComponent(name)}`,
+        {
+          method: "POST",
+          headers: { ...auth, "Content-Type": type },
+          body,
+        },
+      );
+      if (!response.ok) throw await failure(response);
+      return ((await response.json()) as { file: StoredFileInfo }).file;
+    },
+    async download(bucket, id) {
+      const response = await send(
+        `${base}/storage/${bucketPath(bucket)}/${encodeURIComponent(id)}`,
+        { headers: auth },
+      );
+      if (response.status === 404) return null;
+      if (!response.ok) throw await failure(response);
+      return new Uint8Array(await response.arrayBuffer());
+    },
+    async remove(bucket, id) {
+      const response = await send(
+        `${base}/storage/${bucketPath(bucket)}/${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+          headers: auth,
+        },
+      );
+      if (!response.ok) throw await failure(response);
+    },
+    publicUrl: (bucket, id) => `${base}/storage/${bucketPath(bucket)}/${encodeURIComponent(id)}`,
+  };
+}
+
+function hostedUrl(): string | null {
+  const url = process.env.DELEGATE_DATA_URL;
+  return url === undefined || url.trim() === "" || url.startsWith(PREVIEW_PREFIX) ? null : url;
+}
+
+export function appAuth(): AuthClient | null {
+  const url = hostedUrl();
+  return url === null ? null : createAuthClient({ url });
+}
+
+export function appStorage(sessionToken?: string): StorageClient | null {
+  const url = hostedUrl();
+  const key = process.env.DELEGATE_DATA_KEY;
+  const token =
+    sessionToken ?? (key === undefined || key.startsWith(PREVIEW_PREFIX) ? undefined : key);
+  return url === null || token === undefined || token.trim() === ""
+    ? null
+    : createStorageClient({ url, token });
+}

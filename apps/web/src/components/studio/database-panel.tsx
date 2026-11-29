@@ -59,6 +59,9 @@ export const DATABASE_COPY = {
   tableName: "Lowercase letters, digits and underscores, starting with a letter.",
   publicRead:
     "Anyone can read its rows from the Data API without a key. Adding, changing and deleting rows still needs a key.",
+  ownedRowsLabel: "Rows belong to the signed-in app user",
+  ownedRows:
+    "With it on, app users reach only their own rows through the Data API; the project key still sees every row.",
   noColumns:
     "No columns yet. Add one, or import a CSV and its header becomes the columns of this empty table.",
   importIntro: "CSV columns are matched to this table's columns by name; others are skipped.",
@@ -706,6 +709,7 @@ export function DatabasePanel({ projectId }: { projectId: string }) {
                   >
                     <span className="font-mono text-sm text-text">{table.name}</span>
                     {table.publicRead ? <Chip tone="accent">public read</Chip> : null}
+                    {table.ownedRows ? <Chip>owned rows</Chip> : null}
                     <span className="ml-auto font-mono text-2xs text-text-subtle tabular">
                       {table.rows.toLocaleString("en-GB")} rows · {table.columns.length} columns ·{" "}
                       {formatBytes(table.bytes)}
@@ -814,10 +818,10 @@ function TableDetail({
     });
   };
 
-  const setPublic = (publicRead: boolean) => {
+  const changeSetting = (change: { publicRead: boolean } | { ownedRows: boolean }) => {
     setBusy(true);
     setError(null);
-    void client.updateTable(projectId, table.name, { publicRead }).then((result) => {
+    void client.updateTable(projectId, table.name, change).then((result) => {
       setBusy(false);
       if (!result.ok) {
         setError({ title: "The setting was not changed", error: result.error });
@@ -895,13 +899,31 @@ function TableDetail({
             disabled={busy}
             aria-describedby={`${id}-public`}
             onChange={(event) => {
-              setPublic(event.target.checked);
+              changeSetting({ publicRead: event.target.checked });
             }}
           />
           <span className="flex flex-col gap-0.5">
             Public read
             <span id={`${id}-public`} className="text-xs text-text-muted text-pretty">
               {DATABASE_COPY.publicRead}
+            </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm text-text">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={table.ownedRows}
+            disabled={busy}
+            aria-describedby={`${id}-owned`}
+            onChange={(event) => {
+              changeSetting({ ownedRows: event.target.checked });
+            }}
+          />
+          <span className="flex flex-col gap-0.5">
+            {DATABASE_COPY.ownedRowsLabel}
+            <span id={`${id}-owned`} className="text-xs text-text-muted text-pretty">
+              {DATABASE_COPY.ownedRows}
             </span>
           </span>
         </label>
@@ -1590,6 +1612,7 @@ function RowsGrid({
 }) {
   const id = useId();
   const columns = table.columns;
+  const owned = table.ownedRows;
   const [query, setQuery] = useState<GridQuery>({ offset: 0, sort: DEFAULT_SORT, filter: null });
   const [refresh, setRefresh] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; page: RowPage } | null>(null);
@@ -1765,6 +1788,11 @@ function RowsGrid({
       <td className="px-2 py-1.5 font-mono text-2xs text-text-subtle">
         {row === null ? "new" : row.id.slice(0, 8)}
       </td>
+      {owned ? (
+        <td className="px-2 py-1.5">
+          <OwnerCell value={row === null ? null : row.owner_id} />
+        </td>
+      ) : null}
       {columns.map((column) => (
         <td key={column.name} className="px-2 py-1.5">
           <CellInput
@@ -1845,6 +1873,7 @@ function RowsGrid({
           <thead className="bg-surface-2/60">
             <tr>
               {header("id", "id")}
+              {owned ? header("owner_id", "owner_id") : null}
               {columns.map((column) => header(column.name, column.name))}
               {header("created_at", "created_at")}
               <th scope="col" className="border-b border-border px-2 py-1.5">
@@ -1856,7 +1885,10 @@ function RowsGrid({
             {editing !== null && editing.rowId === null ? editRow(editing, null) : null}
             {rows.length === 0 && editing?.rowId !== null ? (
               <tr>
-                <td colSpan={columns.length + 3} className="px-2 py-3 text-text-muted">
+                <td
+                  colSpan={columns.length + (owned ? 4 : 3)}
+                  className="px-2 py-3 text-text-muted"
+                >
                   {page === null
                     ? loading
                       ? "Loading rows…"
@@ -1880,6 +1912,11 @@ function RowsGrid({
                       {row.id}
                     </code>
                   </td>
+                  {owned ? (
+                    <td className="px-2 py-1.5">
+                      <OwnerCell value={row.owner_id} />
+                    </td>
+                  ) : null}
                   {columns.map((column) => {
                     const shown = displayCell(column, row[column.name]);
                     return (
@@ -1985,6 +2022,24 @@ function RowsGrid({
         </div>
       </div>
     </section>
+  );
+}
+
+function OwnerCell({ value }: { value: DataValue | undefined }) {
+  if (typeof value !== "string" || value === "")
+    return (
+      <span className="text-text-subtle">
+        <span aria-hidden="true">–</span>
+        <span className="sr-only">no owner</span>
+      </span>
+    );
+  return (
+    <code
+      className="block max-w-[5.5rem] truncate font-mono text-2xs text-text-subtle select-all"
+      title={value}
+    >
+      {value}
+    </code>
   );
 }
 

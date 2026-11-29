@@ -1,7 +1,7 @@
 "use client";
 
 import type { CodeTemplateId } from "@delegate/studio";
-import { Code2, Database, Plug } from "lucide-react";
+import { Code2, Database, FolderOpen, Plug, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -11,7 +11,9 @@ import { actionButton } from "../run/primitives";
 import { DatabasePanel } from "../studio/database-panel";
 import { EMBED_PANEL_COPY, EmbedPanel } from "../studio/embed-panel";
 import { IntegrationsPanel } from "../studio/integrations-panel";
+import { StoragePanel } from "../studio/storage-panel";
 import { StudioTabPanel, StudioTabs, type TabItem } from "../studio/tabs";
+import { UsersPanel } from "../studio/users-panel";
 
 export const CODE_TEMPLATE_LABELS: Readonly<Record<CodeTemplateId, string>> = {
   "vite-react": "Vite and React",
@@ -31,12 +33,18 @@ export const CODE_PROJECT_COPY = {
   database: "Database",
   databaseIntro:
     "Tables hosted by Delegate for this project. The app reaches them through the Data API with a project key.",
+  users: "Users",
+  usersIntro:
+    "People who sign up in the app. Tables and buckets can keep each person's rows and files to themselves.",
+  storage: "Storage",
+  storageIntro:
+    "Files hosted by Delegate for this project. Public buckets give each file a link anyone can open.",
   integrations: "Integrations",
   integrationsIntro:
     "Services the app calls on the server. Their keys are saved for this project's builds and deploys.",
 } as const;
 
-type CodeTab = "database" | "integrations" | "embed";
+type CodeTab = "database" | "users" | "storage" | "integrations" | "embed";
 
 function headLine(head: CodeHead | null): string {
   if (head === null) return CODE_PROJECT_COPY.noVersion;
@@ -51,16 +59,22 @@ export function CodeProjectView({
   page,
   embeds,
   data = false,
+  users = false,
+  storage = false,
   integrations = false,
 }: {
   page: CodeProjectPage;
   embeds: boolean;
   data?: boolean;
+  users?: boolean;
+  storage?: boolean;
   integrations?: boolean;
 }) {
   const { project, head, embed } = page;
   const tabs: TabItem<CodeTab>[] = [
     ...(data ? [{ id: "database", label: CODE_PROJECT_COPY.database } as const] : []),
+    ...(users ? [{ id: "users", label: CODE_PROJECT_COPY.users } as const] : []),
+    ...(storage ? [{ id: "storage", label: CODE_PROJECT_COPY.storage } as const] : []),
     ...(integrations
       ? [{ id: "integrations", label: CODE_PROJECT_COPY.integrations } as const]
       : []),
@@ -116,6 +130,28 @@ export function CodeProjectView({
                     {CODE_PROJECT_COPY.databaseIntro}
                   </p>
                   <DatabasePanel projectId={project.id} />
+                </>
+              ) : tab.id === "users" ? (
+                <>
+                  <h2 className="flex items-center gap-2 text-sm text-text">
+                    <Users className="size-4 text-text-subtle" aria-hidden="true" />
+                    {CODE_PROJECT_COPY.users}
+                  </h2>
+                  <p className="text-sm text-text-muted text-pretty">
+                    {CODE_PROJECT_COPY.usersIntro}
+                  </p>
+                  <UsersPanel projectId={project.id} />
+                </>
+              ) : tab.id === "storage" ? (
+                <>
+                  <h2 className="flex items-center gap-2 text-sm text-text">
+                    <FolderOpen className="size-4 text-text-subtle" aria-hidden="true" />
+                    {CODE_PROJECT_COPY.storage}
+                  </h2>
+                  <p className="text-sm text-text-muted text-pretty">
+                    {CODE_PROJECT_COPY.storageIntro}
+                  </p>
+                  <StoragePanel projectId={project.id} />
                 </>
               ) : tab.id === "integrations" ? (
                 <>

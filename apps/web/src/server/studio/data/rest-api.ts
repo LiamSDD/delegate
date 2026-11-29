@@ -3,27 +3,32 @@ import {
   createPublicDataReader,
   projectDataOrigins,
   resolveDataKey,
+  type AppSession,
   type ResolvedDataKey,
 } from "@delegate/db/studio-data";
 import {
   DataTableNameSchema,
   parseDataQuery,
   STUDIO_QUOTAS,
-  quotaAddress,
+  type DataRow,
   type QuotaStore,
 } from "@delegate/studio";
 import { z } from "zod";
 
 import { isStudioEnabled } from "@/flags";
 
-import { clientIp } from "../../api";
 import type { AppDatabase } from "../../db";
+import type { SecretBox } from "../../secrets";
+import { boxFromEnvironment } from "../../webhooks/runtime";
+import { requestOrigin, studioClientAddress } from "../http";
 import { studioPublicOrigin } from "../public-origin";
-import { requestOrigin } from "../http";
 import { studioQuotas } from "../store";
+import { resolveSessionToken, serveAppAuth, serveAppStorage, type AppApiContext } from "./app-api";
 import { emitDataChange } from "./events";
 import { dataError, readBody, refusalResponse } from "./http";
+import { DEFAULT_INTEGRATION_PARTS, type IntegrationParts } from "./integrations";
 import { bearerKey, dataKeyLookup } from "./keys";
+import { APP_SESSION_PREFIX } from "./passwords";
 
 type Env = Record<string, string | undefined>;
 
@@ -35,6 +40,8 @@ export interface DataApiDeps {
     prefix: string,
     keyHash: string,
   ) => Promise<ResolvedDataKey | null>;
+  box?: () => SecretBox | null;
+  outbound?: Pick<IntegrationParts, "fetch" | "resolveDns">;
 }
 
 const MAX_BODY_BYTES = 262_144;
@@ -70,6 +77,15 @@ function corsHeaders(origin: string | null, allowed: ReadonlySet<string>): Recor
   };
 }
 
+function publicRow(row: DataRow): DataRow {
+  return Object.fromEntries(Object.entries(row).filter(([name]) => name !== "owner_id")) as DataRow;
+}
+
+type Caller =
+  | { kind: "public" }
+  | { kind: "key"; key: ResolvedDataKey }
+  | { kind: "session"; session: AppSession };
+
 export async function serveDataApi(
   request: Request,
   path: readonly string[],
@@ -78,14 +94,13 @@ export async function serveDataApi(
 ): Promise<Response> {
   if (!isStudioEnabled(env, "projectData"))
     return dataError(404, "not_available", "The project database is not available here.");
-  const [projectId, tableRaw, rowId, ...rest] = path;
-  if (projectId === undefined || !z.uuid().safeParse(projectId).success || rest.length > 0)
+  const [projectId, section, ...rest] = path;
+  if (projectId === undefined || !z.uuid().safeParse(projectId).success)
     return dataError(404, "not_found", "There is no such project.");
   const app = await deps.app();
   const origin = request.headers.get("origin");
   const allowed = await allowedDataOrigins(app, projectId, request, env);
-  const cors = corsHeaders(origin, allowed);
-  const headers = { ...BASE_HEADERS, ...cors };
+  const headers = { ...BASE_HEADERS, ...corsHeaders(origin, allowed) };
   if (origin !== null && !allowed.has(origin))
     return dataError(
       403,
@@ -95,33 +110,84 @@ export async function serveDataApi(
     );
   const method = request.method.toUpperCase();
   if (method === "OPTIONS") return new Response(null, { status: 204, headers });
-  const table = DataTableNameSchema.safeParse(tableRaw);
-  if (!table.success)
-    return dataError(404, "not_found", "Name a table: /api/data/v1/{project}/{table}.", {
-      headers,
-    });
   const quotas = (deps.quotas ?? studioQuotas)(app);
   const json = (body: unknown, status = 200) => Response.json(body, { status, headers });
 
   const presented = bearerKey(request);
-  if (presented === null) {
+  let caller: Caller = { kind: "public" };
+  if (presented?.startsWith(APP_SESSION_PREFIX) === true) {
+    const session = await resolveSessionToken(app, projectId, presented);
+    if (session === null)
+      return dataError(401, "unauthorized", "The app user's session is missing, wrong or ended.", {
+        headers,
+      });
+    caller = { kind: "session", session };
+  } else if (presented !== null) {
+    const lookup = dataKeyLookup(presented);
+    const resolve =
+      deps.resolveKey ??
+      ((database: AppDatabase, prefix: string, hash: string) =>
+        resolveDataKey(database.db, prefix, hash));
+    const key = lookup === null ? null : await resolve(app, lookup.prefix, lookup.keyHash);
+    if (key === null)
+      return dataError(401, "unauthorized", "The data key is missing, wrong or revoked.", {
+        headers: { ...headers, "WWW-Authenticate": 'Bearer realm="delegate-data"' },
+      });
+    if (key.projectId !== projectId)
+      return dataError(403, "forbidden", "This key belongs to another project.", { headers });
+    caller = { kind: "key", key };
+  }
+
+  const scope = caller.kind === "public" ? "data.public.minute" : "data.key.minute";
+  const subject =
+    caller.kind === "key"
+      ? caller.key.keyId
+      : caller.kind === "session"
+        ? `session:${caller.session.sessionId}`
+        : studioClientAddress(request);
+  const limited = await quotas.take({
+    scope,
+    subject,
+    limit: STUDIO_QUOTAS[scope].limit,
+    windowSeconds: STUDIO_QUOTAS[scope].windowSeconds,
+  });
+  if (!limited.allowed)
+    return dataError(429, "rate_limited", "Too many requests; wait a minute.", {
+      headers: { ...headers, "Retry-After": "60" },
+    });
+
+  if (section === "auth" || section === "storage") {
+    const context: AppApiContext = {
+      app,
+      projectId,
+      request,
+      headers,
+      quotas,
+      env,
+      allowedOrigins: allowed,
+      key: caller.kind === "key" ? caller.key : null,
+      session: caller.kind === "session" ? caller.session : null,
+      box: deps.box ?? boxFromEnvironment,
+      outbound: deps.outbound ?? DEFAULT_INTEGRATION_PARTS,
+    };
+    return section === "auth" ? serveAppAuth(context, rest) : serveAppStorage(context, rest);
+  }
+
+  const [rowId, ...extra] = rest;
+  const table = DataTableNameSchema.safeParse(section);
+  if (!table.success || extra.length > 0)
+    return dataError(404, "not_found", "Name a table: /api/data/v1/{project}/{table}.", {
+      headers,
+    });
+
+  if (caller.kind === "public") {
     if (method !== "GET")
       return dataError(
         401,
         "unauthorized",
-        "Writes need the project's data key as a Bearer token.",
+        "Writes need the project's data key or an app user's session as a Bearer token.",
         { headers },
       );
-    const limited = await quotas.take({
-      scope: "data.public.minute",
-      subject: quotaAddress(clientIp(request)),
-      limit: STUDIO_QUOTAS["data.public.minute"].limit,
-      windowSeconds: 60,
-    });
-    if (!limited.allowed)
-      return dataError(429, "rate_limited", "Too many requests; wait a minute.", {
-        headers: { ...headers, "Retry-After": "60" },
-      });
     const reader = createPublicDataReader(app.db);
     const stored = await reader.table(projectId, table.data);
     if (stored === null)
@@ -135,7 +201,7 @@ export async function serveDataApi(
       const row = await reader.getRow(stored, rowId);
       return row === null
         ? dataError(404, "not_found", "There is no such row.", { headers })
-        : json({ row });
+        : json({ row: publicRow(row) });
     }
     const query = parseDataQuery(stored.columns, new URL(request.url).searchParams);
     if (!query.ok)
@@ -144,50 +210,68 @@ export async function serveDataApi(
         headers,
       });
     const page = await reader.listRows(stored, query.query);
-    return json({ ...page, limit: query.query.limit, offset: query.query.offset });
+    return json({
+      ...page,
+      rows: page.rows.map(publicRow),
+      limit: query.query.limit,
+      offset: query.query.offset,
+    });
   }
 
-  const lookup = dataKeyLookup(presented);
-  const key =
-    lookup === null
-      ? null
-      : await (deps.resolveKey ?? ((a, p, h) => resolveDataKey(a.db, p, h)))(
-          app,
-          lookup.prefix,
-          lookup.keyHash,
-        );
-  if (key === null)
-    return dataError(401, "unauthorized", "The data key is missing, wrong or revoked.", {
-      headers: { ...headers, "WWW-Authenticate": 'Bearer realm="delegate-data"' },
-    });
-  if (key.projectId !== projectId)
-    return dataError(403, "forbidden", "This key belongs to another project.", { headers });
-  const limited = await quotas.take({
-    scope: "data.key.minute",
-    subject: key.keyId,
-    limit: STUDIO_QUOTAS["data.key.minute"].limit,
-    windowSeconds: 60,
-  });
-  if (!limited.allowed)
-    return dataError(429, "rate_limited", "Too many requests for this key; wait a minute.", {
-      headers: { ...headers, "Retry-After": "60" },
-    });
-  const store = createDbProjectDataStore(app.db, { userId: key.userId });
+  const actorId = caller.kind === "key" ? caller.key.userId : caller.session.actorId;
+  const store = createDbProjectDataStore(app.db, { userId: actorId });
+  const stored = await store.table(projectId, table.data).catch(() => null);
+  if (stored === null) return dataError(404, "not_found", "There is no such table.", { headers });
+  let owner: string | null = null;
+  if (caller.kind === "session") {
+    if (!stored.ownedRows) {
+      if (method === "GET" && stored.publicRead) {
+        const reader = createPublicDataReader(app.db);
+        const visible = await reader.table(projectId, table.data);
+        if (visible !== null) {
+          if (rowId !== undefined) {
+            const row = await reader.getRow(visible, rowId);
+            return row === null
+              ? dataError(404, "not_found", "There is no such row.", { headers })
+              : json({ row: publicRow(row) });
+          }
+          const query = parseDataQuery(visible.columns, new URL(request.url).searchParams);
+          if (!query.ok)
+            return dataError(400, "invalid_request", "The query is not valid.", {
+              issues: query.issues,
+              headers,
+            });
+          const page = await reader.listRows(visible, query.query);
+          return json({
+            ...page,
+            rows: page.rows.map(publicRow),
+            limit: query.query.limit,
+            offset: query.query.offset,
+          });
+        }
+      }
+      return dataError(
+        403,
+        "forbidden",
+        "This table does not belong to app users; use the project's data key.",
+        { headers },
+      );
+    }
+    owner = caller.session.userId;
+  }
 
   if (method === "GET") {
     if (rowId !== undefined) {
-      const row = await store.getRow(projectId, table.data, rowId);
+      const row = await store.getRow(projectId, table.data, rowId, owner);
       return row.ok ? json({ row: row.value }) : refusalResponse(row, headers);
     }
-    const stored = await store.table(projectId, table.data).catch(() => null);
-    if (stored === null) return dataError(404, "not_found", "There is no such table.", { headers });
     const query = parseDataQuery(stored.columns, new URL(request.url).searchParams);
     if (!query.ok)
       return dataError(400, "invalid_request", "The query is not valid.", {
         issues: query.issues,
         headers,
       });
-    const page = await store.listRows(projectId, table.data, query.query);
+    const page = await store.listRows(projectId, table.data, query.query, owner);
     return page.ok
       ? json({ ...page.value, limit: query.query.limit, offset: query.query.offset })
       : refusalResponse(page, headers);
@@ -200,6 +284,7 @@ export async function serveDataApi(
       projectId,
       table.data,
       Array.isArray(body.value) ? body.value : [body.value],
+      owner,
     );
     if (!inserted.ok) return refusalResponse(inserted, headers);
     for (const row of inserted.value.rows) emitDataChange(projectId, table.data, "insert", row);
@@ -208,13 +293,13 @@ export async function serveDataApi(
   if (method === "PATCH" && rowId !== undefined) {
     const body = await readBody(request, PatchSchema, MAX_BODY_BYTES, headers);
     if (!body.ok) return body.response;
-    const updated = await store.updateRow(projectId, table.data, rowId, body.value);
+    const updated = await store.updateRow(projectId, table.data, rowId, body.value, owner);
     if (!updated.ok) return refusalResponse(updated, headers);
     emitDataChange(projectId, table.data, "update", updated.value.row);
     return json({ row: updated.value.row });
   }
   if (method === "DELETE" && rowId !== undefined) {
-    const deleted = await store.deleteRow(projectId, table.data, rowId);
+    const deleted = await store.deleteRow(projectId, table.data, rowId, owner);
     if (!deleted.ok) return refusalResponse(deleted, headers);
     emitDataChange(projectId, table.data, "delete", deleted.value.row);
     return json({ row: deleted.value.row });

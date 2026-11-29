@@ -38,8 +38,10 @@ import { IntegrationsPanel } from "./integrations-panel";
 import { LiveBuildPanel } from "./live-build-panel";
 import { StudioNotice } from "./notice";
 import { PreviewPane, type DeviceWidth } from "./preview-pane";
+import { StoragePanel } from "./storage-panel";
 import { StudioTabPanel, StudioTabs, type TabItem } from "./tabs";
 import { ChangeComposer, ThreadPanel, type BlockScope } from "./thread-panel";
+import { UsersPanel } from "./users-panel";
 import { VersionStates } from "./version-states";
 
 export interface WorkbenchFeatures {
@@ -50,9 +52,12 @@ export interface WorkbenchFeatures {
   publicLinks?: boolean;
   projectData?: boolean;
   integrations?: boolean;
+  appUsers?: boolean;
+  appStorage?: boolean;
 }
 
-type RightTab = "checks" | "ai" | "ship" | "files" | "data" | "integrations" | "trace";
+type RightTab =
+  "checks" | "ai" | "ship" | "files" | "data" | "users" | "storage" | "integrations" | "trace";
 type Area = "thread" | "preview" | "panel";
 type Loaded =
   { kind: "loading" } | { kind: "error"; notice: Notice } | { kind: "ready"; view: ProjectView };
@@ -413,6 +418,12 @@ export function Workbench({
     { id: "ship", label: "Ship" },
     { id: "files", label: "Files" },
     { id: "data", label: "Data" },
+    ...(features.appUsers === true
+      ? [{ id: "users", label: "Users" } satisfies TabItem<RightTab>]
+      : []),
+    ...(features.appStorage === true
+      ? [{ id: "storage", label: "Storage" } satisfies TabItem<RightTab>]
+      : []),
     ...(features.integrations === true
       ? [{ id: "integrations", label: "Integrations" } satisfies TabItem<RightTab>]
       : []),
@@ -739,6 +750,10 @@ export function Workbench({
                     }}
                     database={features.projectData === true}
                   />
+                ) : tab === "users" ? (
+                  <UsersPanel projectId={projectId} />
+                ) : tab === "storage" ? (
+                  <StoragePanel projectId={projectId} />
                 ) : tab === "integrations" ? (
                   <IntegrationsPanel projectId={projectId} />
                 ) : (

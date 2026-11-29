@@ -29,9 +29,16 @@ export const DataIdentifierSchema = z
     error: "id, created_at, updated_at and owner_id are kept for every row",
   });
 
-export const DataTableNameSchema = z.string().regex(/^[a-z][a-z0-9_]{0,47}$/, {
-  error: "Use lowercase letters, digits and underscores, starting with a letter (48 at most)",
-});
+export const DATA_RESERVED_TABLES = ["auth", "storage"] as const;
+
+export const DataTableNameSchema = z
+  .string()
+  .regex(/^[a-z][a-z0-9_]{0,47}$/, {
+    error: "Use lowercase letters, digits and underscores, starting with a letter (48 at most)",
+  })
+  .refine((name) => !(DATA_RESERVED_TABLES as readonly string[]).includes(name), {
+    error: "auth and storage are kept for the Data API",
+  });
 
 export const DATA_COLUMN_TYPES = [
   "text",
@@ -112,6 +119,7 @@ export const DataTableViewSchema = z.strictObject({
   name: DataTableNameSchema,
   columns: z.array(DataColumnSchema),
   publicRead: z.boolean(),
+  ownedRows: z.boolean(),
   rows: z.number().int().nonnegative(),
   bytes: z.number().int().nonnegative(),
   createdAt: z.string(),
@@ -593,7 +601,9 @@ export const IntegrationViewSchema = z.strictObject({
 export type IntegrationView = z.infer<typeof IntegrationViewSchema>;
 
 export interface ProjectServicesContext {
-  tables: { name: string; columns: DataColumn[] }[];
+  tables: { name: string; columns: DataColumn[]; ownedRows?: boolean }[];
+  buckets?: { name: string; publicRead: boolean; ownedFiles: boolean }[];
+  appUsers?: boolean;
   integrations: { kind: IntegrationKind; envNames: string[] }[];
   envSpecs: EnvVarSpec[];
 }
@@ -640,6 +650,27 @@ export function describeProjectServices(context: ProjectServicesContext): string
           .join(", ")}`,
       );
   }
+  const owned = context.tables
+    .filter((table) => table.ownedRows === true)
+    .map((table) => table.name);
+  if (owned.length > 0)
+    lines.push(
+      `Rows of ${owned.join(", ")} belong to the signed-in app user: read and write them with appAuth().forUser(sessionToken) so each user sees only their own rows.`,
+    );
+  if (context.appUsers === true)
+    lines.push(
+      "Sign-in for the app's own users: appAuth() in lib/delegate-data.ts has signUp, signIn, me and signOut with email and password; keep the session token in an httpOnly cookie on the server.",
+    );
+  const buckets = context.buckets ?? [];
+  if (buckets.length > 0)
+    lines.push(
+      `File storage through appStorage() in lib/delegate-data.ts, buckets: ${buckets
+        .map(
+          (bucket) =>
+            `${bucket.name}${bucket.publicRead ? " (public read)" : ""}${bucket.ownedFiles ? " (files owned by the signed-in user)" : ""}`,
+        )
+        .join(", ")}.`,
+    );
   const names = context.integrations.flatMap((integration) => integration.envNames);
   if (names.length > 0)
     lines.push(

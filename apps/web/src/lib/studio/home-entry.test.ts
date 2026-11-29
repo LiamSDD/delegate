@@ -60,6 +60,8 @@ const FLAGS_OFF = {
   ownSandbox: false,
   projectData: false,
   integrations: false,
+  appUsers: false,
+  appStorage: false,
 } as const;
 
 describe("the shipped flags", () => {
@@ -77,6 +79,8 @@ describe("the shipped flags", () => {
       ownSandbox: true,
       projectData: true,
       integrations: true,
+      appUsers: true,
+      appStorage: true,
     });
   });
 

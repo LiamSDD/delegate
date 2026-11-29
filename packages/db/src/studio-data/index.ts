@@ -153,6 +153,7 @@ const TableRow = z.object({
   name: z.string(),
   columns: z.unknown(),
   public_read: z.boolean(),
+  owned_rows: z.boolean().default(false),
   row_count: count.optional(),
   bytes: count.optional(),
   created_at: iso,
@@ -166,6 +167,7 @@ export interface StoredTable {
   name: string;
   columns: DataColumn[];
   publicRead: boolean;
+  ownedRows: boolean;
 }
 
 function columnsOf(raw: unknown): DataColumn[] {
@@ -178,6 +180,7 @@ function tableView(row: z.infer<typeof TableRow>): DataTableView {
     name: row.name,
     columns: columnsOf(row.columns),
     publicRead: row.public_read,
+    ownedRows: row.owned_rows,
     rows: row.row_count ?? 0,
     bytes: row.bytes ?? 0,
     createdAt: row.created_at,
@@ -187,6 +190,7 @@ function tableView(row: z.infer<typeof TableRow>): DataTableView {
 
 const RowRecord = z.object({
   id: z.uuid(),
+  owner_id: z.uuid().nullable().default(null),
   data: z.record(z.string(), z.unknown()),
   created_at: iso,
   updated_at: iso,
@@ -196,6 +200,7 @@ function flatRow(row: z.infer<typeof RowRecord>): DataRow {
   return {
     ...(row.data as Record<string, DataValue>),
     id: row.id,
+    owner_id: row.owner_id,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -269,9 +274,10 @@ async function readTable(
       name: z.string(),
       columns: z.unknown(),
       public_read: z.boolean(),
+      owned_rows: z.boolean(),
     }),
     tx,
-    sql`select id, project_id, name, columns, public_read from studio_data_tables
+    sql`select id, project_id, name, columns, public_read, owned_rows from studio_data_tables
         where project_id = ${projectId} and name = ${name}`,
   );
   if (row === undefined) return null;
@@ -282,6 +288,7 @@ async function readTable(
     name: row.name,
     columns: columnsOf(row.columns),
     publicRead: row.public_read,
+    ownedRows: row.owned_rows,
   };
 }
 
@@ -290,14 +297,24 @@ export interface RowPage {
   total: number;
 }
 
-async function listRowsIn(tx: Executor, table: StoredTable, query: DataQuery): Promise<RowPage> {
-  const where = whereFilters(table.columns, query.filters);
+const ownedBy = (owner: string | null): SQL =>
+  owner === null ? sql`` : sql`and r.owner_id = ${owner}`;
+const ownerOnly = (owner: string | null): SQL =>
+  owner === null ? sql`` : sql`and owner_id = ${owner}`;
+
+async function listRowsIn(
+  tx: Executor,
+  table: StoredTable,
+  query: DataQuery,
+  owner: string | null = null,
+): Promise<RowPage> {
+  const where = sql`${whereFilters(table.columns, query.filters)} ${ownedBy(owner)}`;
   const sortColumn = columnFor(table.columns, query.sort.column);
   const order = sql`${fieldExpression(sortColumn)} ${query.sort.desc ? sql`desc` : sql`asc`} nulls last, r.id asc`;
   const found = await rows(
     RowRecord,
     tx,
-    sql`select r.id, r.data, r.created_at, r.updated_at from studio_data_rows r
+    sql`select r.id, r.owner_id, r.data, r.created_at, r.updated_at from studio_data_rows r
         where r.table_id = ${table.id} and r.project_id = ${table.projectId} ${where}
         order by ${order} limit ${query.limit} offset ${query.offset}`,
   );
@@ -310,13 +327,18 @@ async function listRowsIn(tx: Executor, table: StoredTable, query: DataQuery): P
   return { rows: found.map(flatRow), total: total?.total ?? 0 };
 }
 
-async function getRowIn(tx: Executor, table: StoredTable, rowId: string): Promise<DataRow | null> {
+async function getRowIn(
+  tx: Executor,
+  table: StoredTable,
+  rowId: string,
+  owner: string | null = null,
+): Promise<DataRow | null> {
   if (!z.uuid().safeParse(rowId).success) return null;
   const [row] = await rows(
     RowRecord,
     tx,
-    sql`select r.id, r.data, r.created_at, r.updated_at from studio_data_rows r
-        where r.id = ${rowId} and r.table_id = ${table.id} and r.project_id = ${table.projectId}`,
+    sql`select r.id, r.owner_id, r.data, r.created_at, r.updated_at from studio_data_rows r
+        where r.id = ${rowId} and r.table_id = ${table.id} and r.project_id = ${table.projectId} ${ownedBy(owner)}`,
   );
   return row === undefined ? null : flatRow(row);
 }
@@ -403,7 +425,7 @@ async function referencingColumns(
   const all = await rows(
     TableRow,
     tx,
-    sql`select id, name, columns, public_read, created_at, updated_at from studio_data_tables where project_id = ${projectId}`,
+    sql`select id, name, columns, public_read, owned_rows, created_at, updated_at from studio_data_tables where project_id = ${projectId}`,
   );
   const out: { table: StoredTable; column: DataColumn }[] = [];
   for (const row of all) {
@@ -418,6 +440,7 @@ async function referencingColumns(
             name: row.name,
             columns,
             publicRead: row.public_read,
+            ownedRows: row.owned_rows,
           },
           column,
         });
@@ -434,6 +457,7 @@ async function insertRowsIn(
   table: StoredTable,
   workspaceId: string,
   inputs: readonly unknown[],
+  owner: string | null = null,
 ): Promise<DataRow[]> {
   await lockTable(tx, table.id);
   const prepared: Record<string, DataValue>[] = [];
@@ -455,15 +479,15 @@ async function insertRowsIn(
     const values = sql.join(
       slice.map(
         (data) =>
-          sql`(${table.id}, ${table.projectId}, ${workspaceId}, ${JSON.stringify(data)}::jsonb)`,
+          sql`(${table.id}, ${table.projectId}, ${workspaceId}, ${owner}::uuid, ${JSON.stringify(data)}::jsonb)`,
       ),
       sql`, `,
     );
     const inserted = await rows(
       RowRecord,
       tx,
-      sql`insert into studio_data_rows (table_id, project_id, workspace_id, data) values ${values}
-          returning id, data, created_at, updated_at`,
+      sql`insert into studio_data_rows (table_id, project_id, workspace_id, owner_id, data) values ${values}
+          returning id, owner_id, data, created_at, updated_at`,
     );
     created.push(...inserted.map(flatRow));
   }
@@ -475,9 +499,10 @@ async function updateRowIn(
   table: StoredTable,
   rowId: string,
   patch: unknown,
+  owner: string | null = null,
 ): Promise<DataRow> {
   await lockTable(tx, table.id);
-  const current = await getRowIn(tx, table, rowId);
+  const current = await getRowIn(tx, table, rowId, owner);
   if (current === null) throw new DataRefusalError("not_found", "There is no such row.");
   const checked = checkRow(table.columns, patch, "update");
   if (!checked.ok)
@@ -488,14 +513,19 @@ async function updateRowIn(
     RowRecord,
     tx,
     sql`update studio_data_rows set data = data || ${JSON.stringify(checked.data)}::jsonb
-        where id = ${rowId} and table_id = ${table.id} and project_id = ${table.projectId}
-        returning id, data, created_at, updated_at`,
+        where id = ${rowId} and table_id = ${table.id} and project_id = ${table.projectId} ${ownerOnly(owner)}
+        returning id, owner_id, data, created_at, updated_at`,
   );
   if (row === undefined) throw new DataRefusalError("not_found", "There is no such row.");
   return flatRow(row);
 }
 
-async function deleteRowIn(tx: Executor, table: StoredTable, rowId: string): Promise<DataRow> {
+async function deleteRowIn(
+  tx: Executor,
+  table: StoredTable,
+  rowId: string,
+  owner: string | null = null,
+): Promise<DataRow> {
   if (!z.uuid().safeParse(rowId).success)
     throw new DataRefusalError("not_found", "There is no such row.");
   for (const { table: other, column } of await referencingColumns(
@@ -517,8 +547,8 @@ async function deleteRowIn(tx: Executor, table: StoredTable, rowId: string): Pro
   const [row] = await rows(
     RowRecord,
     tx,
-    sql`delete from studio_data_rows where id = ${rowId} and table_id = ${table.id} and project_id = ${table.projectId}
-        returning id, data, created_at, updated_at`,
+    sql`delete from studio_data_rows where id = ${rowId} and table_id = ${table.id} and project_id = ${table.projectId} ${ownerOnly(owner)}
+        returning id, owner_id, data, created_at, updated_at`,
   );
   if (row === undefined) throw new DataRefusalError("not_found", "There is no such row.");
   return flatRow(row);
@@ -621,6 +651,8 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
   return {
     project: (projectId: string) => as((tx) => project(tx, projectId)),
 
+    ensure: (projectId: string) => guarded(() => as((tx) => services(tx, projectId))),
+
     async usage(projectId: string): Promise<DataUsage | null> {
       return as(async (tx) => {
         if ((await project(tx, projectId)) === null) return null;
@@ -648,7 +680,7 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
         const found = await rows(
           TableRow,
           tx,
-          sql`select id, name, columns, public_read, row_count, bytes, created_at, updated_at
+          sql`select id, name, columns, public_read, owned_rows, row_count, bytes, created_at, updated_at
               from studio_data_tables where project_id = ${projectId} order by name`,
         );
         return found.map(tableView);
@@ -680,14 +712,18 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
             tx,
             sql`insert into studio_data_tables (project_id, workspace_id, name, columns, public_read)
                 values (${projectId}, ${ref.workspaceId}, ${input.name}, ${JSON.stringify(columns)}::jsonb, ${input.publicRead === true})
-                returning id, name, columns, public_read, row_count, bytes, created_at, updated_at`,
+                returning id, name, columns, public_read, owned_rows, row_count, bytes, created_at, updated_at`,
           );
           return tableView(required(row ?? null));
         }),
       );
     },
 
-    updateTable(projectId: string, name: string, change: { name?: string; publicRead?: boolean }) {
+    updateTable(
+      projectId: string,
+      name: string,
+      change: { name?: string; publicRead?: boolean; ownedRows?: boolean },
+    ) {
       return guarded(() =>
         as(async (tx) => {
           const current = await table(tx, projectId, name);
@@ -709,8 +745,9 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
           const [row] = await rows(
             TableRow,
             tx,
-            sql`update studio_data_tables set name = ${nextName}, public_read = ${change.publicRead ?? current.publicRead}, updated_at = now()
-                where id = ${current.id} returning id, name, columns, public_read, row_count, bytes, created_at, updated_at`,
+            sql`update studio_data_tables set name = ${nextName}, public_read = ${change.publicRead ?? current.publicRead},
+                  owned_rows = ${change.ownedRows ?? current.ownedRows}, updated_at = now()
+                where id = ${current.id} returning id, name, columns, public_read, owned_rows, row_count, bytes, created_at, updated_at`,
           );
           return tableView(required(row ?? null));
         }),
@@ -870,49 +907,60 @@ export function createDbProjectDataStore(db: Database, tenant: DataTenant) {
       );
     },
 
-    listRows(projectId: string, name: string, query: DataQuery) {
+    listRows(projectId: string, name: string, query: DataQuery, owner: string | null = null) {
       return guarded(() =>
-        as(async (tx) => listRowsIn(tx, await table(tx, projectId, name), query)),
+        as(async (tx) => listRowsIn(tx, await table(tx, projectId, name), query, owner)),
       );
     },
 
-    getRow(projectId: string, name: string, rowId: string) {
+    getRow(projectId: string, name: string, rowId: string, owner: string | null = null) {
       return guarded(() =>
         as(async (tx) =>
           required(
-            await getRowIn(tx, await table(tx, projectId, name), rowId),
+            await getRowIn(tx, await table(tx, projectId, name), rowId, owner),
             "There is no such row.",
           ),
         ),
       );
     },
 
-    insertRows(projectId: string, name: string, inputs: readonly unknown[]) {
+    insertRows(
+      projectId: string,
+      name: string,
+      inputs: readonly unknown[],
+      owner: string | null = null,
+    ) {
       return guarded(() =>
         as(async (tx) => {
           const current = await table(tx, projectId, name);
           return {
             table: current,
-            rows: await insertRowsIn(tx, current, current.workspaceId, inputs),
+            rows: await insertRowsIn(tx, current, current.workspaceId, inputs, owner),
           };
         }),
       );
     },
 
-    updateRow(projectId: string, name: string, rowId: string, patch: unknown) {
+    updateRow(
+      projectId: string,
+      name: string,
+      rowId: string,
+      patch: unknown,
+      owner: string | null = null,
+    ) {
       return guarded(() =>
         as(async (tx) => {
           const current = await table(tx, projectId, name);
-          return { table: current, row: await updateRowIn(tx, current, rowId, patch) };
+          return { table: current, row: await updateRowIn(tx, current, rowId, patch, owner) };
         }),
       );
     },
 
-    deleteRow(projectId: string, name: string, rowId: string) {
+    deleteRow(projectId: string, name: string, rowId: string, owner: string | null = null) {
       return guarded(() =>
         as(async (tx) => {
           const current = await table(tx, projectId, name);
-          return { table: current, row: await deleteRowIn(tx, current, rowId) };
+          return { table: current, row: await deleteRowIn(tx, current, rowId, owner) };
         }),
       );
     },
@@ -1235,3 +1283,5 @@ export async function projectDataOrigins(db: Database, projectId: string): Promi
   });
   return row?.origins ?? [];
 }
+
+export * from "./app-services";

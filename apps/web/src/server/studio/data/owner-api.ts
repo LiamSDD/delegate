@@ -1,4 +1,9 @@
-import { createDbProjectDataStore, type ProjectDataStore } from "@delegate/db/studio-data";
+import {
+  APP_SERVICE_LIMITS,
+  createAppServicesStore,
+  createDbProjectDataStore,
+  type ProjectDataStore,
+} from "@delegate/db/studio-data";
 import {
   CsvUploadSchema,
   DATA_ENV,
@@ -14,6 +19,8 @@ import {
 } from "@delegate/studio";
 import { z } from "zod";
 
+import { isStudioEnabled } from "@/flags";
+
 import type { ApiDeps } from "../../api";
 import type { AppDatabase } from "../../db";
 import { boxFromEnvironment } from "../../webhooks/runtime";
@@ -21,6 +28,7 @@ import type { SecretBox } from "../../secrets";
 import { isFormulaLike, parseCsv } from "../csv";
 import { guardStudio, requestOrigin, studioSession } from "../http";
 import { studioQuotas } from "../store";
+import { appRefusal, fileResponse, readUpload } from "./app-api";
 import { emitDataChange } from "./events";
 import { dataError, NO_STORE, readBody, refusalResponse } from "./http";
 import { newDataKey } from "./keys";
@@ -44,10 +52,28 @@ const CreateTableSchema = z.strictObject({
 });
 
 const UpdateTableSchema = z
-  .strictObject({ name: DataTableNameSchema.optional(), publicRead: z.boolean().optional() })
-  .refine((value) => value.name !== undefined || value.publicRead !== undefined, {
-    error: "Change the name or the public setting",
-  });
+  .strictObject({
+    name: DataTableNameSchema.optional(),
+    publicRead: z.boolean().optional(),
+    ownedRows: z.boolean().optional(),
+  })
+  .refine(
+    (value) =>
+      value.name !== undefined || value.publicRead !== undefined || value.ownedRows !== undefined,
+    { error: "Change the name, the public setting or row ownership" },
+  );
+const UserChangeSchema = z.strictObject({ disabled: z.boolean() });
+const BucketSchema = z.strictObject({
+  name: z.string().regex(/^[a-z][a-z0-9_-]{0,47}$/, {
+    error: "Use lowercase letters, digits, _ and -, starting with a letter (48 at most)",
+  }),
+  publicRead: z.boolean().default(false),
+  ownedFiles: z.boolean().default(false),
+});
+const BucketChangeSchema = z.strictObject({
+  publicRead: z.boolean().optional(),
+  ownedFiles: z.boolean().optional(),
+});
 
 const RowBodySchema = z.strictObject({ row: z.record(z.string(), z.unknown()) });
 const ImportSchema = CsvUploadSchema;
@@ -236,6 +262,109 @@ export async function serveProjectData(
     );
   }
 
+  if (first === "_users" || first === "_buckets") {
+    const services = createAppServicesStore(auth.app.db, { userId: auth.session.userId });
+    const ref = await store.project(projectId);
+    if (ref === null) return dataError(404, "not_found", "There is no such project.", { headers });
+    if (first === "_users") {
+      if (!isStudioEnabled(env, "appUsers"))
+        return dataError(404, "not_available", "App users are not available here.", { headers });
+      if (method === "GET" && second === undefined) {
+        const integrations = (await store.listIntegrations(projectId)) ?? [];
+        const resend = integrations.find((entry) => entry.kind === "resend");
+        return json({
+          users: await services.listUsers(projectId),
+          resetAvailable:
+            resend?.envNames.includes("RESEND_API_KEY") === true &&
+            resend.envNames.includes("RESEND_FROM"),
+          limits: { users: APP_SERVICE_LIMITS.users },
+        });
+      }
+      if (second !== undefined && z.uuid().safeParse(second).success) {
+        if (method === "PATCH") {
+          const body = await readBody(request, UserChangeSchema, 1_024, headers);
+          if (!body.ok) return body.response;
+          const changed = await services.setDisabled(projectId, second, body.value.disabled);
+          return changed.ok ? json({ user: changed.value }) : appRefusal(changed, headers);
+        }
+        if (method === "DELETE") {
+          const deleted = await services.deleteUser(projectId, second);
+          return deleted.ok ? json({ deleted: deleted.value }) : appRefusal(deleted, headers);
+        }
+      }
+      return dataError(404, "not_found", "There is no such user resource.", { headers });
+    }
+    if (!isStudioEnabled(env, "appStorage"))
+      return dataError(404, "not_available", "File storage is not available here.", { headers });
+    if (second === undefined) {
+      if (method === "GET")
+        return json({
+          buckets: await services.listBuckets(projectId),
+          usage: await services.usage(projectId),
+          publicBase: `${dataApiUrl(requestOrigin(request), projectId)}/storage`,
+        });
+      if (method === "POST") {
+        const body = await readBody(request, BucketSchema, 1_024, headers);
+        if (!body.ok) return body.response;
+        const ensured = await store.ensure(projectId);
+        if (!ensured.ok) return refusalResponse(ensured, headers);
+        const created = await services.createBucket(ensured.value, body.value);
+        return created.ok ? json({ bucket: created.value }, 201) : appRefusal(created, headers);
+      }
+      return dataError(405, "method_not_allowed", "Use GET or POST.", { headers });
+    }
+    const files = path[2];
+    const fileId = path[3];
+    if (files === undefined) {
+      if (method === "PATCH") {
+        const body = await readBody(request, BucketChangeSchema, 1_024, headers);
+        if (!body.ok) return body.response;
+        const changed = await services.updateBucket(projectId, second, body.value);
+        return changed.ok ? json({ bucket: changed.value }) : appRefusal(changed, headers);
+      }
+      if (method === "DELETE") {
+        const deleted = await services.deleteBucket(projectId, second);
+        return deleted.ok ? json({ deleted: deleted.value }) : appRefusal(deleted, headers);
+      }
+      return dataError(405, "method_not_allowed", "Use PATCH or DELETE.", { headers });
+    }
+    if (files !== "files")
+      return dataError(404, "not_found", "There is no such resource.", { headers });
+    if (fileId === undefined && method === "GET") {
+      const listed = await services.listFiles(projectId, second);
+      return listed.ok ? json({ files: listed.value }) : appRefusal(listed, headers);
+    }
+    if (fileId === undefined && method === "POST") {
+      const upload = await readUpload(request, APP_SERVICE_LIMITS.fileBytes);
+      if (!upload.ok)
+        return dataError(
+          upload.status,
+          upload.status === 413 ? "too_large" : "invalid_request",
+          upload.message,
+          {
+            headers,
+          },
+        );
+      const stored = await services.putFile(ref, second, {
+        name: upload.name,
+        contentType: upload.contentType,
+        content: upload.content,
+        sha256: upload.sha256,
+        owner: null,
+      });
+      return stored.ok ? json({ file: stored.value }, 201) : appRefusal(stored, headers);
+    }
+    if (fileId !== undefined && method === "GET") {
+      const file = await services.getFile(projectId, second, fileId);
+      return file.ok ? fileResponse(file.value, headers, false) : appRefusal(file, headers);
+    }
+    if (fileId !== undefined && method === "DELETE") {
+      const deleted = await services.deleteFile(projectId, second, fileId);
+      return deleted.ok ? json({ deleted: deleted.value }) : appRefusal(deleted, headers);
+    }
+    return dataError(405, "method_not_allowed", "Use GET, POST or DELETE.", { headers });
+  }
+
   const name = DataTableNameSchema.safeParse(first);
   if (!name.success) return dataError(404, "not_found", "There is no such table.", { headers });
   const table = name.data;
@@ -247,6 +376,7 @@ export async function serveProjectData(
       const updated = await store.updateTable(projectId, table, {
         ...(body.value.name === undefined ? {} : { name: body.value.name }),
         ...(body.value.publicRead === undefined ? {} : { publicRead: body.value.publicRead }),
+        ...(body.value.ownedRows === undefined ? {} : { ownedRows: body.value.ownedRows }),
       });
       return updated.ok ? json({ table: updated.value }) : refusalResponse(updated, headers);
     }

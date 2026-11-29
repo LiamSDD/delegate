@@ -109,6 +109,11 @@ const ERASED_BY_CASCADE = [
   "studio_data_keys",
   "studio_project_secrets",
   "studio_project_integrations",
+  "studio_app_users",
+  "studio_app_sessions",
+  "studio_app_password_resets",
+  "studio_app_buckets",
+  "studio_app_files",
 ] as const;
 
 const KEPT = ["members", "studio_sandbox_cpu"] as const;
@@ -127,6 +132,11 @@ const studioDataRowsTable = workspaceOnly("studio_data_rows");
 const studioDataKeysTable = workspaceOnly("studio_data_keys");
 const studioProjectSecretsTable = workspaceOnly("studio_project_secrets");
 const studioProjectIntegrationsTable = workspaceOnly("studio_project_integrations");
+const studioAppUsersTable = workspaceOnly("studio_app_users");
+const studioAppSessionsTable = workspaceOnly("studio_app_sessions");
+const studioAppPasswordResetsTable = workspaceOnly("studio_app_password_resets");
+const studioAppBucketsTable = workspaceOnly("studio_app_buckets");
+const studioAppFilesTable = workspaceOnly("studio_app_files");
 
 const receiptSchema = z.object({
   receipt: z.number().int().positive(),
@@ -188,6 +198,15 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
     studioProjectIntegrationsTable,
     studioProjectIntegrationsTable.workspaceId,
   ],
+  ["studio_app_users", studioAppUsersTable, studioAppUsersTable.workspaceId],
+  ["studio_app_sessions", studioAppSessionsTable, studioAppSessionsTable.workspaceId],
+  [
+    "studio_app_password_resets",
+    studioAppPasswordResetsTable,
+    studioAppPasswordResetsTable.workspaceId,
+  ],
+  ["studio_app_buckets", studioAppBucketsTable, studioAppBucketsTable.workspaceId],
+  ["studio_app_files", studioAppFilesTable, studioAppFilesTable.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {

@@ -7,7 +7,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createGuestWorkspace } from "../client";
 import { createDbCodeProjectStore, type CodeTenant } from "../studio-code";
 import { asAppLogin, createTestDb, type TestDb } from "../testing/pglite";
-import { createDbProjectDataStore, createPublicDataReader, resolveDataKey } from ".";
+import {
+  createAppServicesStore,
+  createDbProjectDataStore,
+  createPublicDataReader,
+  resolveDataKey,
+} from ".";
 
 let harness: Awaited<ReturnType<typeof createTestDb>>;
 let db: TestDb;
@@ -185,5 +190,48 @@ describe("project data store", () => {
     expect(await inApp(() => resolveDataKey(db, "dpd_abcdefgh", "0".repeat(64)))).toBeNull();
     if (created.ok) await inApp(() => store(tenant).revokeKey(projectId, created.value.id));
     expect(await inApp(() => resolveDataKey(db, "dpd_abcdefgh", keyHash))).toBeNull();
+  });
+});
+
+describe("project file storage", () => {
+  it("enforces the 25 MB project quota in the database and counts deletes back", async () => {
+    const { tenant, projectId } = await projectFor();
+    const services = createAppServicesStore(db, tenant);
+    const ensured = await inApp(() => store(tenant).ensure(projectId));
+    if (!ensured.ok) throw new Error(ensured.message);
+    const bucket = await inApp(() =>
+      services.createBucket(ensured.value, { name: "files", publicRead: false, ownedFiles: false }),
+    );
+    expect(bucket.ok).toBe(true);
+    const file = (size: number) => ({
+      name: "a.bin",
+      contentType: "application/octet-stream",
+      content: new Uint8Array(size),
+      sha256: "0".repeat(64),
+      owner: null,
+    });
+    const stored = await inApp(() => services.putFile(ensured.value, "files", file(1024)));
+    if (!stored.ok) throw new Error(stored.message);
+    expect(await inApp(() => services.usage(projectId))).toMatchObject({ files: 1, bytes: 1024 });
+    await db.execute(
+      sql`update studio_project_services set file_bytes = 26214000 where project_id = ${projectId}`,
+    );
+    expect(await inApp(() => services.putFile(ensured.value, "files", file(1024)))).toMatchObject({
+      ok: false,
+      refusal: "file_quota",
+    });
+    expect(
+      await inApp(() => services.putFile(ensured.value, "files", file(5_242_881))),
+    ).toMatchObject({
+      ok: false,
+      refusal: "file_too_large",
+    });
+    expect((await inApp(() => services.deleteFile(projectId, "files", stored.value.id))).ok).toBe(
+      true,
+    );
+    expect(await inApp(() => services.usage(projectId))).toMatchObject({
+      files: 0,
+      bytes: 26212976,
+    });
   });
 });

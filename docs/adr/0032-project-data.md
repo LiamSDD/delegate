@@ -67,3 +67,30 @@ The templates ship `lib/delegate-data.ts`, which reads `DELEGATE_DATA_URL` and `
 - No per-project indexes. A filter is a scan over at most 10,000 rows of one table, which is acceptable at this size. Unique checks are application-level under a lock rather than unique indexes.
 - Column type changes are refused once a column holds values. The owner adds a new column instead.
 - Integration tests make one real, minimal call through the SSRF guard: Stripe `GET /v1/balance`, Resend `GET /domains`, the model provider's models endpoint, a Slack, Discord or webhook test post, a GitHub user lookup and a Neon `select 1`. For non-Neon Postgres hosts only a public DNS check is possible, and the result says so.
+
+## Addendum: app users and file storage (migration `0038_project_app_services`)
+
+Generated apps also need sign-in for their own users and somewhere to put uploads. Both stay inside the same project boundary, keys and quotas.
+
+### App users
+
+- **Tables:** `studio_app_users` (unique email per project), `studio_app_sessions` and `studio_app_password_resets`. All cascade from `studio_project_services`, so retention and erasure work as before.
+- **Passwords:** hashed with `node:crypto` scrypt (N=16384, r=8, p=1, 16-byte salt). The hash column is not readable by `delegate_app`; it is read only through the definer function `studio_app_password_hash`.
+- **Tokens:** sessions are opaque `das_` tokens and reset links carry `dar_` tokens. Only their SHA-256 hashes are stored. Sessions last 30 days and reset links 30 minutes.
+- **Requests:** a session token resolves through `resolve_studio_app_session`, which checks the session is not revoked or expired, the user is not disabled and the project is open. The request then runs under RLS as an operator of the project's workspace, chosen by `studio_app_actor`: the member who enabled the project's services, otherwise the project's creator.
+- **Endpoints:** `/auth/signup`, `/auth/signin`, `/auth/me`, `/auth/signout` and `/auth/reset[/confirm]` sit under the project's Data API. They are rate limited per address, and sign-in also per email. Unknown emails are checked against a dummy hash, so response timing does not reveal accounts.
+- **Password reset:** only when the Resend integration holds both a key and a from address. The link must point at one of the project's published origins.
+
+### Row ownership
+
+`studio_data_tables.owned_rows` makes a table's rows belong to app users, and `studio_data_rows.owner_id` references `studio_app_users` with cascade. A session token reaches only its own rows in such tables, and only those. The project key still sees every row.
+
+The owner filter is applied in the store's SQL rather than in RLS. RLS identifies workspace members, not app users, so this check lives in the one code path that serves session tokens, and it has tests for list, get, update and delete across two users.
+
+### File storage
+
+- **Tables:** `studio_app_buckets` and `studio_app_files`. File contents are kept as `bytea`.
+- **Quotas:** a CHECK limits each file to 5 MB. The project's 25 MB and 2,000 files are CHECK constraints on counters that definer statement triggers maintain, like the row quotas. The storage ceiling guard also covers files.
+- **Ownership:** buckets can be marked public read, which is served through `delegate_public_reader`, or as holding files owned by the signed-in app user.
+- **Serving:** files are always served with `nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`. Only raster images are shown inline; every other type downloads as `application/octet-stream`, so an uploaded HTML or SVG file can never run on Delegate's origin.
+- **Size limit:** Vercel limits a request body to 4.5 MB, so uploads near 5 MB need a deployment without that limit.

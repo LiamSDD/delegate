@@ -12,5 +12,7 @@ export function workbenchFeatures(env: Env = process.env): Required<WorkbenchFea
     publicLinks: isStudioEnabled(env, "publicLinks"),
     projectData: isStudioEnabled(env, "projectData"),
     integrations: isStudioEnabled(env, "integrations"),
+    appUsers: isStudioEnabled(env, "appUsers"),
+    appStorage: isStudioEnabled(env, "appStorage"),
   };
 }

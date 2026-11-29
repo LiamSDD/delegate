@@ -83,6 +83,21 @@ describe("the code project view", () => {
     );
   });
 
+  it("adds users and storage after the database when they are switched on", () => {
+    const html = markup(<CodeProjectView page={page()} embeds data users storage integrations />);
+    const database = html.indexOf(`>${CODE_PROJECT_COPY.database}<`);
+    const users = html.indexOf(`>${CODE_PROJECT_COPY.users}<`);
+    const storage = html.indexOf(`>${CODE_PROJECT_COPY.storage}<`);
+    const integrations = html.indexOf(`>${CODE_PROJECT_COPY.integrations}<`);
+    expect(database).toBeGreaterThan(-1);
+    expect(users).toBeGreaterThan(database);
+    expect(storage).toBeGreaterThan(users);
+    expect(integrations).toBeGreaterThan(storage);
+    expect(markup(<CodeProjectView page={page()} embeds data />)).not.toContain(
+      `>${CODE_PROJECT_COPY.users}<`,
+    );
+  });
+
   it("shows no embed section while embeds are switched off", () => {
     const html = markup(<CodeProjectView page={page()} embeds={false} />);
     expect(html).toContain("Todos");
