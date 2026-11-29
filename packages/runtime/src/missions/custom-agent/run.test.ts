@@ -431,6 +431,21 @@ describe("custom-agent mission", () => {
     expect(events.map((event) => event.type)).toContain("approval.requested");
   });
 
+  it("never offers a mission tool the host cannot start", async () => {
+    const agent = spec({
+      tools: [
+        { kind: "mission", missionId: "studio" },
+        { kind: "mission", missionId: "company-xray" },
+      ],
+    });
+    const { workerRequests } = await setup({
+      agent,
+      deps: { startableMissions: ["company-xray"] },
+      worker: [reply("Ready.")],
+    });
+    expect(workerRequests[0]?.tools?.map((tool) => tool.name)).toEqual(["start_company_xray"]);
+  });
+
   it("gives every child mission a tool schema the model providers can read", () => {
     for (const missionId of CHILD_MISSION_IDS) {
       const agent = spec({ tools: [{ kind: "mission", missionId }] });

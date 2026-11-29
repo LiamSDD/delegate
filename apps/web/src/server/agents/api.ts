@@ -138,12 +138,28 @@ function parsed<T extends z.ZodType>(schema: T, value: unknown, what: string): z
   });
 }
 
+export function unstartableMissionIssues(spec: AgentSpec): string[] {
+  return spec.tools.flatMap((tool, index) =>
+    tool.kind === "mission" && !(RUNNABLE_MISSION_IDS as readonly string[]).includes(tool.missionId)
+      ? [
+          `spec.tools.${String(index)}.missionId: a saved agent cannot start ${tool.missionId} runs; use one of ${RUNNABLE_MISSION_IDS.join(", ")}`,
+        ]
+      : [],
+  );
+}
+
 export function parseAgentSpec(value: unknown): AgentSpec {
   const result = AgentSpecSchema.safeParse(value);
-  if (result.success) return result.data;
-  throw new AgentApiError("invalid_request", "The agent definition is not valid.", {
-    issues: issuesOf(result.error, "spec"),
-  });
+  if (!result.success)
+    throw new AgentApiError("invalid_request", "The agent definition is not valid.", {
+      issues: issuesOf(result.error, "spec"),
+    });
+  const unstartable = unstartableMissionIssues(result.data);
+  if (unstartable.length > 0)
+    throw new AgentApiError("invalid_request", "The agent definition is not valid.", {
+      issues: unstartable,
+    });
+  return result.data;
 }
 
 export async function storeCall<T>(work: () => Promise<T>): Promise<T> {
@@ -550,6 +566,7 @@ export function customAgentDeps(
       if (!started.ok) throw new Error(await refusalMessage(started.response));
       return { runId: started.runId };
     },
+    startableMissions: RUNNABLE_MISSION_IDS,
     attachAssistant: (link) => attachAssistantToAgent(app, session, link),
     memory: agentMemoryAccess(app, session),
     history: agentHistoryAccess(app, session),

@@ -64,6 +64,7 @@ export interface AgentChildRunRequest {
 
 export interface CustomAgentMissionDeps {
   startChildRun?: (request: AgentChildRunRequest) => Promise<{ runId: string }>;
+  startableMissions?: readonly ChildMissionId[];
   attachAssistant?: (link: AgentAssistantLink) => Promise<void>;
   memory?: AgentMemoryAccess;
   history?: AgentHistoryAccess;
@@ -256,6 +257,8 @@ export function customAgentTools(dependencies: CustomAgentRunDependencies): Regi
     if (ref.kind === "connector") return connectorTools(ref, available);
     if (ref.kind === "web-fetch")
       return [webFetchTool(dependencies.fetcher, dependencies.prompts.reader.body)];
+    const startable = dependencies.deps?.startableMissions;
+    if (startable !== undefined && !startable.includes(ref.missionId)) return [];
     return [missionTool(ref.missionId, input.spec, dependencies.deps)];
   });
   return tools.filter((tool) => grant.has(tool.capability));

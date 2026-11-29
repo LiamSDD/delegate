@@ -199,6 +199,32 @@ describe("agents API", () => {
     expect(envelope.error.issues?.some((issue) => issue.startsWith("spec.tools.0"))).toBe(true);
   });
 
+  it("refuses a mission tool a saved agent cannot start, with its issue", async () => {
+    const { token } = await workspaceWithToken(app);
+    for (const missionId of ["studio", "studio-code", "ship-a-pr"] as const) {
+      const refused = await send("POST", "/agents", {
+        token,
+        body: {
+          spec: spec(`starts-${missionId}`, { tools: [{ kind: "mission", missionId }] }),
+        },
+      });
+      expect(refused.status).toBe(400);
+      const envelope = ErrorEnvelopeSchema.parse(await refused.json());
+      expect(envelope.error.issues).toEqual([
+        expect.stringContaining(`spec.tools.0.missionId: a saved agent cannot start ${missionId}`),
+      ]);
+    }
+    const allowed = await send("POST", "/agents", {
+      token,
+      body: {
+        spec: spec("starts-xray", {
+          tools: [{ kind: "mission", missionId: "company-xray" }],
+        }),
+      },
+    });
+    expect(allowed.status).toBe(201);
+  });
+
   it("archives with 204, then the agent is gone", async () => {
     const { token } = await workspaceWithToken(app);
     const agent = await created(token, "short-lived");
