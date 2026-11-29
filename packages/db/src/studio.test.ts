@@ -321,14 +321,18 @@ describe("studio tables mirror the contracts", () => {
     );
     expect(rows.map((row) => row.relname)).toEqual([
       "studio_ai_keys",
+      "studio_attachments",
       "studio_blobs",
       "studio_code_builds",
       "studio_code_projects",
       "studio_code_versions",
       "studio_denied_identities",
+      "studio_deploy_targets",
+      "studio_deploys",
       "studio_embed_snapshots",
       "studio_embeds",
       "studio_page_views",
+      "studio_previews",
       "studio_project_settings",
       "studio_projects",
       "studio_public_links",
