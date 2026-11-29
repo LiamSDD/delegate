@@ -103,6 +103,11 @@ const ERASED_BY_CASCADE = [
   "studio_public_reports",
   "model_role_assignments",
   "a2a_push_configs",
+  "agent_tasks",
+  "agent_task_runs",
+  "agent_workflows",
+  "agent_workflow_runs",
+  "agent_workflow_events",
 ] as const;
 
 const KEPT = ["members", "studio_sandbox_cpu"] as const;
@@ -115,6 +120,11 @@ const studioPublicLinksTable = workspaceOnly("studio_public_links");
 const studioPublicReportsTable = workspaceOnly("studio_public_reports");
 const studioSandboxCpuTable = workspaceOnly("studio_sandbox_cpu");
 const studioEmbedSnapshotsTable = workspaceOnly("studio_embed_snapshots");
+const agentTasksTable = workspaceOnly("agent_tasks");
+const agentTaskRunsTable = workspaceOnly("agent_task_runs");
+const agentWorkflowsTable = workspaceOnly("agent_workflows");
+const agentWorkflowRunsTable = workspaceOnly("agent_workflow_runs");
+const agentWorkflowEventsTable = workspaceOnly("agent_workflow_events");
 
 const receiptSchema = z.object({
   receipt: z.number().int().positive(),
@@ -166,6 +176,11 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["a2a_push_configs", a2aPushConfigs, a2aPushConfigs.workspaceId],
   ["build_batch_items", buildBatchItems, buildBatchItems.workspaceId],
   ["build_sources", buildSources, buildSources.workspaceId],
+  ["agent_tasks", agentTasksTable, agentTasksTable.workspaceId],
+  ["agent_task_runs", agentTaskRunsTable, agentTaskRunsTable.workspaceId],
+  ["agent_workflows", agentWorkflowsTable, agentWorkflowsTable.workspaceId],
+  ["agent_workflow_runs", agentWorkflowRunsTable, agentWorkflowRunsTable.workspaceId],
+  ["agent_workflow_events", agentWorkflowEventsTable, agentWorkflowEventsTable.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {

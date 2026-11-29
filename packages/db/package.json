@@ -32,6 +32,10 @@
     "./custom-agents": {
       "types": "./src/custom-agents/index.ts",
       "default": "./src/custom-agents/index.ts"
+    },
+    "./agent-flows": {
+      "types": "./src/agent-flows/index.ts",
+      "default": "./src/agent-flows/index.ts"
     }
   },
   "scripts": {
