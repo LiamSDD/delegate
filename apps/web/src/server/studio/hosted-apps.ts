@@ -245,8 +245,9 @@ async function buildFiles(
 async function projectEnvVars(
   deps: Pick<HostedRuntime, "projectEnv">,
   projectId: string,
+  userId: string,
 ): Promise<Record<string, string>> {
-  const raw = await deps.projectEnv(projectId);
+  const raw = await deps.projectEnv(projectId, userId);
   return Object.fromEntries(
     Object.entries(raw).filter(
       ([key, value]) => /^[A-Za-z_][A-Za-z0-9_]{0,199}$/.test(key) && typeof value === "string",
@@ -407,7 +408,7 @@ async function deployVersion(
             homeUrl: origin(runtime.env),
             connectOrigins: [origin(runtime.env)],
           }),
-          env: await projectEnvVars(runtime, source.projectId),
+          env: await projectEnvVars(runtime, source.projectId, studio.session.userId),
           meta: {
             delegateProjectId: source.projectId,
             delegateVersionId: version.id,
