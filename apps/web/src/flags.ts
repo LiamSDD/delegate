@@ -212,3 +212,25 @@ export function isStudioSettingsEnabled(
 ): boolean {
   return isStudioEnabled(env) && flags[feature];
 }
+
+export type FlowsFeature = "tasks" | "workflows";
+
+export const FLOWS: Readonly<Record<FlowsFeature, boolean>> = {
+  tasks: true,
+  workflows: true,
+};
+
+export interface FlowsEnv {
+  NODE_ENV?: string | undefined;
+  DELEGATE_FLOWS?: string | undefined;
+}
+
+export function isFlowsEnabled(
+  env: FlowsEnv,
+  feature?: FlowsFeature,
+  flags: Readonly<Record<FlowsFeature, boolean>> = FLOWS,
+): boolean {
+  if (env.DELEGATE_FLOWS === "0") return false;
+  if (feature === undefined) return flags.tasks || flags.workflows;
+  return flags[feature];
+}

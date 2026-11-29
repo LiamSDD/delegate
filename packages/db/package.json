@@ -40,6 +40,10 @@
     "./studio-settings": {
       "types": "./src/studio-settings/index.ts",
       "default": "./src/studio-settings/index.ts"
+    },
+    "./agent-flows": {
+      "types": "./src/agent-flows/index.ts",
+      "default": "./src/agent-flows/index.ts"
     }
   },
   "scripts": {

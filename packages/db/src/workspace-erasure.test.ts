@@ -86,6 +86,9 @@ const ERASED_DIRECTLY = [
   "model_spend_runs",
   "custom_agents",
   "studio_attachments",
+  "hosting_connections",
+  "studio_deploy_targets",
+  "studio_previews",
   "oauth_grants",
   "oauth_codes",
   "build_batch_items",
@@ -93,6 +96,7 @@ const ERASED_DIRECTLY = [
 ] as const;
 
 const ERASED_BY_CASCADE = [
+  "studio_deploys",
   "run_events",
   "artifacts",
   "approvals",
@@ -112,6 +116,11 @@ const ERASED_BY_CASCADE = [
   "studio_project_settings",
   "studio_version_bookmarks",
   "studio_page_views",
+  "agent_tasks",
+  "agent_task_runs",
+  "agent_workflows",
+  "agent_workflow_runs",
+  "agent_workflow_events",
 ] as const;
 
 const KEPT = ["members", "studio_sandbox_cpu"] as const;
@@ -125,6 +134,15 @@ const studioPublicReportsTable = workspaceOnly("studio_public_reports");
 const studioSandboxCpuTable = workspaceOnly("studio_sandbox_cpu");
 const studioEmbedSnapshotsTable = workspaceOnly("studio_embed_snapshots");
 const studioAttachmentsTable = workspaceOnly("studio_attachments");
+const hostingConnectionsTable = workspaceOnly("hosting_connections");
+const studioDeployTargetsTable = workspaceOnly("studio_deploy_targets");
+const studioDeploysTable = workspaceOnly("studio_deploys");
+const studioPreviewsTable = workspaceOnly("studio_previews");
+const agentTasksTable = workspaceOnly("agent_tasks");
+const agentTaskRunsTable = workspaceOnly("agent_task_runs");
+const agentWorkflowsTable = workspaceOnly("agent_workflows");
+const agentWorkflowRunsTable = workspaceOnly("agent_workflow_runs");
+const agentWorkflowEventsTable = workspaceOnly("agent_workflow_events");
 
 const receiptSchema = z.object({
   receipt: z.number().int().positive(),
@@ -172,6 +190,10 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["model_spend_runs", modelSpendRuns, modelSpendRuns.workspaceId],
   ["custom_agents", customAgents, customAgents.workspaceId],
   ["studio_attachments", studioAttachmentsTable, studioAttachmentsTable.workspaceId],
+  ["hosting_connections", hostingConnectionsTable, hostingConnectionsTable.workspaceId],
+  ["studio_deploy_targets", studioDeployTargetsTable, studioDeployTargetsTable.workspaceId],
+  ["studio_deploys", studioDeploysTable, studioDeploysTable.workspaceId],
+  ["studio_previews", studioPreviewsTable, studioPreviewsTable.workspaceId],
   ["oauth_grants", oauthGrants, oauthGrants.workspaceId],
   ["oauth_codes", oauthCodes, oauthCodes.workspaceId],
   ["a2a_push_configs", a2aPushConfigs, a2aPushConfigs.workspaceId],
@@ -181,6 +203,11 @@ const WORKSPACE_TABLES: [string, PgTable, AnyPgColumn][] = [
   ["studio_project_settings", studioProjectSettings, studioProjectSettings.workspaceId],
   ["studio_version_bookmarks", studioVersionBookmarks, studioVersionBookmarks.workspaceId],
   ["studio_page_views", studioPageViews, studioPageViews.workspaceId],
+  ["agent_tasks", agentTasksTable, agentTasksTable.workspaceId],
+  ["agent_task_runs", agentTaskRunsTable, agentTaskRunsTable.workspaceId],
+  ["agent_workflows", agentWorkflowsTable, agentWorkflowsTable.workspaceId],
+  ["agent_workflow_runs", agentWorkflowRunsTable, agentWorkflowRunsTable.workspaceId],
+  ["agent_workflow_events", agentWorkflowEventsTable, agentWorkflowEventsTable.workspaceId],
 ];
 
 describe("delete_workspace_data", () => {
@@ -575,6 +602,10 @@ describe("delete_workspace_data", () => {
       oauthGrants: 1,
       oauthCodes: 1,
       studioAttachments: 0,
+      hostingConnections: 0,
+      studioDeployTargets: 0,
+      studioDeploys: 0,
+      studioPreviews: 0,
       buildBatchItems: 1,
       buildSources: 1,
       auditEntries: 1,

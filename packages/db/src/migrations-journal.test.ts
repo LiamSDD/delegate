@@ -38,6 +38,7 @@ describe("migration journal", () => {
       "0030_custom_agents",
       "0031_oauth",
       "0032_public_reader_login",
+      "0034_agent_flows",
       "0036_project_deploys",
       "0037_studio_attachments",
       "0039_studio_settings",

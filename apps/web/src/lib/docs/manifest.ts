@@ -59,6 +59,13 @@ export const DOC_MANIFEST: readonly ManifestEntry[] = [
     summary: "Agent cards, JSON-RPC tasks, streaming and signed push for every mission and agent.",
   },
   {
+    source: "docs/guides/tasks-and-workflows.md",
+    slug: ["guides", "tasks-and-workflows"],
+    section: "guides",
+    label: "Tasks and workflows for agents",
+    summary: "Give an agent tasks, chain agents in workflows, and how schedules really fire.",
+  },
+  {
     source: "docs/guides/connect-mcp-servers.md",
     slug: ["guides", "mcp-servers"],
     section: "guides",

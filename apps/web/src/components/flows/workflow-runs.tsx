@@ -1,0 +1,307 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+import { quietButton, toneClass } from "@/components/agents/builder/fields";
+import type { FlowGraph } from "@/lib/flows/graph";
+
+import {
+  listWorkflowRuns,
+  readWorkflowRun,
+  type WorkflowEventView,
+  type WorkflowRunView,
+} from "./client";
+
+const POLL_MS = 3_000;
+const ACTIVE = new Set<WorkflowRunView["status"]>(["queued", "running", "waiting"]);
+
+const RUN_TONE: Record<WorkflowRunView["status"], string> = {
+  queued: "border-border bg-surface-2 text-text-muted",
+  running: "border-border bg-surface-2 text-text-muted",
+  waiting: toneClass.warn,
+  succeeded: toneClass.ok,
+  failed: toneClass.error,
+  cancelled: "border-border bg-surface-2 text-text-muted",
+};
+
+const RUN_LABEL: Record<WorkflowRunView["status"], string> = {
+  queued: "Queued",
+  running: "Running",
+  waiting: "Waiting",
+  succeeded: "Succeeded",
+  failed: "Failed",
+  cancelled: "Cancelled",
+};
+
+function RunPill({ status }: { status: WorkflowRunView["status"] }) {
+  return (
+    <span
+      className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-xs ${RUN_TONE[status]}`}
+    >
+      {status === "running" || status === "queued" ? (
+        <span className="size-1.5 animate-pulse rounded-full bg-current" aria-hidden />
+      ) : null}
+      {RUN_LABEL[status]}
+    </span>
+  );
+}
+
+interface StepAttempt {
+  nodeId: string;
+  attempt: number;
+  input: unknown;
+  output: unknown;
+  error: string | null;
+  status: "running" | "succeeded" | "failed" | "retrying" | "waiting";
+  durationMs: number | null;
+  port: string | null;
+  at: string;
+  notes: string[];
+}
+
+function attemptsOf(events: readonly WorkflowEventView[]): {
+  steps: StepAttempt[];
+  notes: string[];
+} {
+  const steps: StepAttempt[] = [];
+  const notes: string[] = [];
+  const current = (nodeId: string | null) =>
+    nodeId === null ? undefined : [...steps].reverse().find((step) => step.nodeId === nodeId);
+  for (const event of events) {
+    const payload = event.payload;
+    if (event.type === "step.started" && event.nodeId !== null) {
+      steps.push({
+        nodeId: event.nodeId,
+        attempt: typeof payload.attempt === "number" ? payload.attempt : 1,
+        input: payload.input ?? null,
+        output: null,
+        error: null,
+        status: "running",
+        durationMs: null,
+        port: null,
+        at: event.at,
+        notes: [],
+      });
+      continue;
+    }
+    const step = current(event.nodeId);
+    if (event.type === "step.succeeded" && step !== undefined) {
+      step.status = "succeeded";
+      step.output = payload.output ?? null;
+      step.durationMs = typeof payload.durationMs === "number" ? payload.durationMs : null;
+      step.port = typeof payload.port === "string" ? payload.port : null;
+    } else if (event.type === "step.failed" && step !== undefined) {
+      step.status = typeof payload.retryAt === "string" ? "retrying" : "failed";
+      step.error = typeof payload.error === "string" ? payload.error : "The step failed.";
+      step.durationMs = typeof payload.durationMs === "number" ? payload.durationMs : null;
+    } else if (event.type === "step.waiting" && step !== undefined) {
+      step.status = "waiting";
+      step.notes.push(`Waiting until ${new Date(String(payload.until)).toLocaleString()}`);
+    } else if (event.type === "step.dispatched" && step !== undefined) {
+      if (typeof payload.runId === "string") step.notes.push(`Agent run ${payload.runId}`);
+    } else if (event.type === "step.item" && step !== undefined) {
+      step.notes.push(`Item ${String(payload.index)} done`);
+    } else if (event.type === "run.yielded") {
+      notes.push(
+        payload.reason === "time_budget"
+          ? "Paused at the time budget and continued in a new worker."
+          : payload.reason === "waiting"
+            ? `Parked until ${new Date(String(payload.until)).toLocaleString()}.`
+            : "Waiting for a step to finish elsewhere.",
+      );
+    }
+  }
+  return { steps, notes };
+}
+
+function Json({ value }: { value: unknown }) {
+  if (value === null || value === undefined) return <span className="text-text-subtle">—</span>;
+  return (
+    <pre className="max-h-48 overflow-auto rounded-md bg-surface-2 p-2 font-mono text-2xs whitespace-pre-wrap break-words text-text">
+      {typeof value === "string" ? value : JSON.stringify(value, null, 2)}
+    </pre>
+  );
+}
+
+function RunDetail({
+  workflowId,
+  run,
+  graph,
+}: {
+  workflowId: string;
+  run: WorkflowRunView;
+  graph: FlowGraph;
+}) {
+  const [events, setEvents] = useState<WorkflowEventView[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const load = useCallback(() => {
+    readWorkflowRun(workflowId, run.id)
+      .then((detail) => {
+        setEvents(detail.events);
+      })
+      .catch((error: unknown) => {
+        setProblem(error instanceof Error ? error.message : "The run log could not be loaded.");
+      });
+  }, [workflowId, run.id]);
+  useEffect(() => {
+    load();
+  }, [load, run.status]);
+  if (problem !== null) return <p className="text-sm text-danger">{problem}</p>;
+  if (events === null) return <p className="text-sm text-text-subtle">Loading the run log…</p>;
+  const { steps, notes } = attemptsOf(events);
+  const labels = new Map(graph.nodes.map((node) => [node.id, node.label]));
+  return (
+    <div className="flex flex-col gap-3">
+      {run.error === null ? null : <p className="text-sm text-danger">{run.error}</p>}
+      {notes.map((note, index) => (
+        <p key={index} className="text-xs text-text-subtle">
+          {note}
+        </p>
+      ))}
+      {steps.length === 0 ? (
+        <p className="text-sm text-text-subtle">No steps have run yet.</p>
+      ) : null}
+      <ol className="flex flex-col gap-3">
+        {steps.map((step, index) => (
+          <li
+            key={`${step.nodeId}-${String(index)}`}
+            className="flex min-w-0 flex-col gap-2 rounded-md border border-border p-3"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
+              <span className="font-medium text-text">
+                {labels.get(step.nodeId) ?? step.nodeId}
+              </span>
+              <span className="font-mono text-2xs">{step.nodeId}</span>
+              <span>attempt {String(step.attempt)}</span>
+              <span
+                className={
+                  step.status === "succeeded"
+                    ? "text-success"
+                    : step.status === "failed"
+                      ? "text-danger"
+                      : step.status === "retrying"
+                        ? "text-warning"
+                        : "text-text-muted"
+                }
+              >
+                {step.status === "retrying" ? "failed, retrying" : step.status}
+              </span>
+              {step.port === null || step.port === "next" ? null : <span>took “{step.port}”</span>}
+              {step.durationMs === null ? null : <span>{String(step.durationMs)} ms</span>}
+            </div>
+            {step.error === null ? null : <p className="text-sm text-danger">{step.error}</p>}
+            {step.notes.map((note, at) => (
+              <p key={at} className="text-xs text-text-subtle">
+                {note}
+              </p>
+            ))}
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-2xs tracking-label text-text-subtle uppercase">Input</span>
+                <Json value={step.input} />
+              </div>
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-2xs tracking-label text-text-subtle uppercase">Output</span>
+                <Json value={step.output} />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+export function WorkflowRuns({
+  workflowId,
+  graph,
+  refreshKey,
+}: {
+  workflowId: string;
+  graph: FlowGraph;
+  refreshKey: number;
+}) {
+  const [runs, setRuns] = useState<WorkflowRunView[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const refresh = useCallback(() => {
+    listWorkflowRuns(workflowId)
+      .then((next) => {
+        setRuns(next);
+        setProblem(null);
+      })
+      .catch((error: unknown) => {
+        setProblem(error instanceof Error ? error.message : "Runs could not be loaded.");
+      });
+  }, [workflowId]);
+  useEffect(() => {
+    refresh();
+  }, [refresh, refreshKey]);
+  const active = runs?.some((run) => ACTIVE.has(run.status)) === true;
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(refresh, POLL_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [active, refresh]);
+  return (
+    <section
+      aria-labelledby="runs-title"
+      className="flex min-w-0 flex-col gap-4 border-t border-border pt-8"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="runs-title" className="text-lg font-medium text-text">
+          Run log
+        </h2>
+        <button type="button" className={quietButton} onClick={refresh}>
+          Refresh
+        </button>
+      </div>
+      {problem === null ? null : <p className="text-sm text-danger">{problem}</p>}
+      {runs === null && problem === null ? (
+        <p className="text-sm text-text-subtle">Loading runs…</p>
+      ) : null}
+      {runs?.length === 0 ? (
+        <p className="text-sm text-text-muted">
+          No runs yet. Each step's input, output, duration and error will show here.
+        </p>
+      ) : null}
+      <ul className="flex flex-col gap-2">
+        {runs?.map((run) => (
+          <li
+            key={run.id}
+            className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-3"
+          >
+            <button
+              type="button"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-left text-xs text-text-muted"
+              aria-expanded={open === run.id}
+              onClick={() => {
+                setOpen(open === run.id ? null : run.id);
+              }}
+            >
+              <RunPill status={run.status} />
+              <span>
+                {new Date(run.createdAt).toLocaleString(undefined, {
+                  dateStyle: "medium",
+                  timeStyle: "medium",
+                })}
+              </span>
+              <span>from {run.triggerKind}</span>
+              {run.finishedAt === null || run.startedAt === null ? null : (
+                <span>
+                  {String(Math.max(0, Date.parse(run.finishedAt) - Date.parse(run.startedAt)))} ms
+                </span>
+              )}
+              <span className="ml-auto text-text-subtle">
+                {open === run.id ? "Hide steps" : "Show steps"}
+              </span>
+            </button>
+            {open === run.id ? <RunDetail workflowId={workflowId} run={run} graph={graph} /> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

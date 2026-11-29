@@ -35,6 +35,7 @@ import {
   TIMER_DRIVER,
   timerDriver,
 } from "./continuation";
+import { FLOWS_TOPIC } from "../flows/queue";
 import { STUDIO_OFF, STUDIO_ON } from "./testing";
 
 const RUN = "11111111-1111-4111-8111-111111111111";
@@ -286,13 +287,20 @@ describe("apps/web/vercel.json", () => {
 
   it("makes the continue route a private queue consumer of the continuation topic", () => {
     const entries = Object.entries(config.functions);
-    expect(entries).toHaveLength(1);
-    const [file, settings] = entries[0] ?? ["", { experimentalTriggers: [] }];
-    expect(file).toBe("src/app/api/internal/studio/continue/route.ts");
-    expect(existsSync(path.join(webRoot, file))).toBe(true);
-    expect(settings.experimentalTriggers).toEqual([
-      expect.objectContaining({ type: "queue/v2beta", topic: CONTINUATION_TOPIC }),
+    expect(entries.map(([file]) => file).sort()).toEqual([
+      "src/app/api/internal/flows/continue/route.ts",
+      "src/app/api/internal/studio/continue/route.ts",
     ]);
+    const topics: Record<string, string> = {
+      "src/app/api/internal/flows/continue/route.ts": FLOWS_TOPIC,
+      "src/app/api/internal/studio/continue/route.ts": CONTINUATION_TOPIC,
+    };
+    for (const [file, settings] of entries) {
+      expect(existsSync(path.join(webRoot, file))).toBe(true);
+      expect(settings.experimentalTriggers).toEqual([
+        expect.objectContaining({ type: "queue/v2beta", topic: topics[file] }),
+      ]);
+    }
   });
 });
 
