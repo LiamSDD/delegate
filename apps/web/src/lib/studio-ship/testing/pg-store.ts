@@ -102,6 +102,7 @@ export function pgShipStore(app: AppDatabase, session: GuestSession): StudioStor
   return {
     createProject: unused("createProject"),
     listProjects: unused("listProjects"),
+    listProjectCards: unused("listProjectCards"),
     archiveProject: unused("archiveProject"),
     claimRun: unused("claimRun"),
     releaseRun: unused("releaseRun"),

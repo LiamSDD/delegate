@@ -17,7 +17,7 @@ export interface ContentHeaderInput {
 }
 
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(?::\d{2,5})?$/;
-const BASE_PATH = /^\/api\/studio\/(?:preview|content)\/[A-Za-z0-9._-]+\/$/;
+const BASE_PATH = /^\/api\/studio\/(?:preview|content|code\/preview)\/[A-Za-z0-9._-]+\/$/;
 const EMBED_BASE_PATH = /^\/e\/[A-Za-z0-9-]+\/$/;
 const FRAME_ANCESTOR = /^https:\/\/[a-z0-9](?:[a-z0-9.-]{0,252}[a-z0-9])?(?::\d{1,5})?$/;
 

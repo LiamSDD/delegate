@@ -1,6 +1,7 @@
 import {
   AiKeyRecordSchema,
   decodeDatasetTable,
+  DesignSpecSchema,
   fillCounts,
   ProjectSchema,
   ProjectSpecSchema,
@@ -11,6 +12,7 @@ import {
   type AiKeyRecord,
   type DatasetTable,
   type Project,
+  type ProjectCardSource,
   type PublicStudioReader,
   type Publication,
   type QuotaBatchDecision,
@@ -135,6 +137,22 @@ function toProject(row: z.infer<typeof ProjectRow>): Project {
     updatedAt: row.updated_at,
     expiresAt: row.expires_at,
   });
+}
+
+const ProjectCardRow = ProjectRow.extend({
+  head_name: z.string().nullable(),
+  head_theme: z.unknown(),
+});
+
+function toProjectCard(row: z.infer<typeof ProjectCardRow>): ProjectCardSource {
+  const theme = DesignSpecSchema.safeParse(row.head_theme);
+  return {
+    project: toProject(row),
+    head:
+      row.head_version_id === null || row.head_name === null || !theme.success
+        ? null
+        : { versionId: row.head_version_id, name: row.head_name, theme: theme.data },
+  };
 }
 
 const VersionRow = z.object({
@@ -332,6 +350,25 @@ export function createDbStudioStore(db: Database, scope: StudioScope): StudioSto
         ),
       );
       return found.map(toProject);
+    },
+    async listProjectCards(limit) {
+      const bounded = Math.min(50, Math.max(1, Math.floor(limit)));
+      const found = await as((tx) =>
+        rows(
+          ProjectCardRow,
+          tx,
+          sql`select p.id, p.workspace_id, p.name, p.archetype, p.status, p.head_version_id,
+                     p.active_run_id, p.created_at, p.updated_at, p.expires_at,
+                     (select count(*) from studio_versions v where v.project_id = p.id) as versions,
+                     h.spec ->> 'name' as head_name, h.spec -> 'theme' as head_theme
+                from studio_projects p
+                left join studio_versions h on h.id = p.head_version_id and h.project_id = p.id
+               where p.workspace_id = ${tenant.workspaceId}::uuid and ${LIVE}
+               order by p.updated_at desc, p.id
+               limit ${bounded}`,
+        ),
+      );
+      return found.map(toProjectCard);
     },
     async archiveProject(projectId) {
       if (!isUuid(projectId)) return false;

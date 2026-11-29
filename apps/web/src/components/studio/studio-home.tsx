@@ -6,13 +6,14 @@ import {
   studioPath,
   type ProjectCard as ProjectCardData,
   type ProjectList,
+  type CodeTemplateId,
   type StudioPlan,
   type StudioPromptMode,
 } from "@delegate/studio";
 import { ArrowUp, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { ModelPicker } from "@/components/model-picker/model-picker";
 import {
@@ -26,11 +27,26 @@ import { createStudioClient } from "@/lib/studio/api-client";
 import { ATTACHMENT_UI_COPY } from "@/lib/studio/attachments";
 import { archetypeLabel, expiryLabel, relativeTime } from "@/lib/studio/labels";
 import { errorNotice, WORKBENCH_COPY, type Notice } from "@/lib/studio/notices";
+import {
+  codeAllowance,
+  projectEntries,
+  type ProjectEntry,
+  type ProjectListState,
+} from "@/lib/studio/project-list-store";
 import { listState } from "@/lib/studio/workbench-model";
+import { codeClient } from "@/lib/studio-code/client";
+import { CODE_TEMPLATE_LABELS, codeStatus } from "@/lib/studio-code/labels";
+import { codePickFor, needsCode, type BuildTarget } from "@/lib/studio-code/target";
 import { STUDIO_SETTINGS } from "@/flags";
 import { cn } from "@/lib/utils";
 
 import { useNow } from "../run/primitives";
+import {
+  BuildTargetSwitch,
+  CODE_TARGET_COPY,
+  CodeTargetNote,
+  useCodeOptions,
+} from "../studio-code/code-target";
 import { ProjectIcon, ProjectPreview } from "./project-preview";
 import {
   AttachButton,
@@ -40,6 +56,7 @@ import {
   useFileDrop,
 } from "./attachments";
 import { CsvButton, CsvPreviewCard, useCsvPick } from "./csv-preview";
+import { useProjectList } from "./use-project-list";
 import { badgeClass, StudioNotice } from "./notice";
 import {
   ChatTurns,
@@ -80,13 +97,10 @@ export const STUDIO_EXAMPLES: readonly string[] = [
   "A booking page with a request form for a clinic",
 ];
 
-type Loaded =
-  { kind: "loading" } | { kind: "error"; notice: Notice } | { kind: "ready"; list: ProjectList };
-
 export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean }) {
   const client = useMemo(() => createStudioClient(), []);
   const router = useRouter();
-  const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
+  const { state: listed } = useProjectList();
   const [brief, setBrief] = useState("");
   const hydrated = useHydrated();
   const [draftRestored, setDraftRestored] = useState(false);
@@ -114,40 +128,68 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
   const shortcut = usePromptModeShortcut(mode, setMode);
   const menu = useSkillMenu(brief, setBrief, inputRef, skills);
   const improve = useImprovePrompt(client);
+  const codeOptions = useCodeOptions();
+  const [chosenTarget, setTarget] = useState<BuildTarget>("site");
+  const [chosenTemplate, setChosenTemplate] = useState<CodeTemplateId | null>(null);
+  const [kitFallback, setKitFallback] = useState(false);
 
-  const fetchList = useCallback(
-    () =>
-      client.listProjects().then((result) => {
-        setLoaded(
-          result.ok
-            ? { kind: "ready", list: result.data }
-            : { kind: "error", notice: errorNotice(result.error, "list") },
-        );
-      }),
-    [client],
-  );
-
-  useEffect(() => {
-    void fetchList();
-  }, [fetchList]);
-
-  const state = loaded.kind === "ready" ? listState(loaded.list) : null;
-  const blocked = state?.create.kind === "at_limit" || state?.create.kind === "storage_full";
-  const drop = useFileDrop(files.add, blocked);
+  const state = listed.kind === "ready" ? listState(listed.list) : null;
   const trimmed = brief.trim();
+  const target: BuildTarget =
+    mode === "build" && codeOptions.kind === "ready" ? chosenTarget : "site";
+  const codeFull = listed.kind === "ready" ? codeAllowance(listed.list) : null;
+  const codeBlocked = codeFull?.full === true;
+  const pick =
+    codeOptions.kind === "ready" && trimmed.length >= 3
+      ? codePickFor(trimmed, codeOptions.templates, chosenTemplate)
+      : null;
+  const suggestion =
+    target === "site" && mode === "build" && codeOptions.kind === "ready"
+      ? needsCode(trimmed, codeOptions.templates)
+      : null;
+  const kitBlocked = state?.create.kind === "at_limit" || state?.create.kind === "storage_full";
+  const blocked = target === "code" ? codeBlocked : kitBlocked;
+  const drop = useFileDrop(files.add, blocked || target === "code");
   const canSubmit =
     mode === "chat"
       ? trimmed.length >= 1 && !chat.busy
-      : trimmed.length >= 3 &&
-        !starting &&
-        (mode === "plan" || !blocked) &&
-        !files.busy &&
-        csv.state.kind !== "reading" &&
-        csv.state.kind !== "invalid";
+      : target === "code"
+        ? trimmed.length >= 3 && !starting && !codeBlocked && pick !== null
+        : trimmed.length >= 3 &&
+          !starting &&
+          (mode === "plan" || !kitBlocked) &&
+          !files.busy &&
+          csv.state.kind !== "reading" &&
+          csv.state.kind !== "invalid";
+
+  const buildCode = (text: string) => {
+    if (pick === null) return;
+    setStarting(true);
+    setStartError(null);
+    setKitFallback(false);
+    void codeClient.create({ brief: text, templateId: pick.templateId }).then((result) => {
+      if (result.ok) {
+        writeDraft("");
+        router.push(studioPath(result.data.projectId));
+        return;
+      }
+      setStarting(false);
+      setKitFallback(result.error.kit && !kitBlocked);
+      setStartError({
+        tone: result.error.status === 429 || result.error.status === 409 ? "warning" : "danger",
+        title:
+          result.error.status === 429 ? "Code builds are busy" : "The code build did not start",
+        body: result.error.message,
+        retryAfterSeconds: result.error.retryAfterSeconds,
+        retryable: result.error.status !== 409,
+      });
+    });
+  };
 
   const build = (text: string, approved?: StudioPlan) => {
     setStarting(true);
     setStartError(null);
+    setKitFallback(false);
     void client
       .createProject({
         brief: text,
@@ -180,7 +222,8 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
       plan.draft(trimmed);
       return;
     }
-    build(trimmed);
+    if (target === "code") buildCode(trimmed);
+    else build(trimmed);
   };
 
   return (
@@ -260,19 +303,32 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                         {STUDIO_SETTINGS.modes ? (
                           <ModeSwitch mode={mode} onMode={setMode} showHint={false} />
                         ) : null}
-                        <AttachButton
-                          collapse
-                          disabled={blocked}
-                          onFiles={files.add}
-                          {...(files.items.length === 0 ? {} : { describedBy: rulesId })}
-                        />
-                        <CsvButton
-                          collapse
-                          disabled={blocked}
-                          onPick={(file) => {
-                            void csv.pick(file);
-                          }}
-                        />
+                        {mode === "build" && codeOptions.kind === "ready" ? (
+                          <BuildTargetSwitch
+                            target={target}
+                            onTarget={(next) => {
+                              setTarget(next);
+                              setStartError(null);
+                            }}
+                          />
+                        ) : null}
+                        {target === "code" ? null : (
+                          <>
+                            <AttachButton
+                              collapse
+                              disabled={blocked}
+                              onFiles={files.add}
+                              {...(files.items.length === 0 ? {} : { describedBy: rulesId })}
+                            />
+                            <CsvButton
+                              collapse
+                              disabled={blocked}
+                              onPick={(file) => {
+                                void csv.pick(file);
+                              }}
+                            />
+                          </>
+                        )}
                         {mode === "chat" ? null : (
                           <ImproveButton
                             value={brief}
@@ -305,7 +361,9 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                                 className="size-3.5 motion-safe:animate-spin"
                                 aria-hidden="true"
                               />
-                              Building the scaffold…
+                              {target === "code"
+                                ? "Starting the code build…"
+                                : "Building the scaffold…"}
                             </>
                           ) : (
                             <>
@@ -319,12 +377,38 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                   </form>
                 </DropOverlay>
               </div>
+              {target === "code" && codeOptions.kind === "ready" ? (
+                <CodeTargetNote
+                  options={codeOptions}
+                  pick={pick}
+                  onChoose={setChosenTemplate}
+                  full={codeFull?.full === true ? codeFull : null}
+                />
+              ) : suggestion === null ? null : (
+                <p className="flex min-w-0 animate-fade-in flex-wrap items-center justify-center gap-x-2 gap-y-1 px-1 text-xs text-text-muted">
+                  <span>
+                    {CODE_TARGET_COPY.suggest} It {suggestion.reason}.
+                  </span>
+                  <button
+                    type="button"
+                    className="link font-medium"
+                    onClick={() => {
+                      setTarget("code");
+                      setStartError(null);
+                    }}
+                  >
+                    {CODE_TARGET_COPY.suggestAction}
+                  </button>
+                </p>
+              )}
               <p id={hintId} className="px-1 text-center text-xs text-text-subtle text-pretty">
                 {blocked && mode === "build"
-                  ? "New projects are paused"
+                  ? target === "code"
+                    ? "Code projects are full"
+                    : "New projects are paused"
                   : files.busy
                     ? ATTACHMENT_UI_COPY.waiting
-                    : `${MODE_COPY[mode].hint} Ctrl + Enter to ${MODE_COPY[mode].send.toLowerCase()}`}
+                    : `${target === "code" ? "Writes and checks a full app." : MODE_COPY[mode].hint} Ctrl + Enter to ${MODE_COPY[mode].send.toLowerCase()}`}
                 <span className="tabular @xl:hidden">
                   {" "}
                   · {brief.length}/{STUDIO_LIMITS.briefChars}
@@ -359,15 +443,33 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
                 }}
               />
               {startError === null ? null : (
-                <StudioNotice role="alert" tone={startError.tone} title={startError.title}>
+                <StudioNotice
+                  role="alert"
+                  tone={startError.tone}
+                  title={startError.title}
+                  action={
+                    kitFallback ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setTarget("site");
+                          build(trimmed);
+                        }}
+                      >
+                        Build it as a site
+                      </button>
+                    ) : undefined
+                  }
+                >
                   {startError.body}
                 </StudioNotice>
               )}
-              {state?.create.kind === "at_limit" ? (
+              {target === "site" && state?.create.kind === "at_limit" ? (
                 <StudioNotice role="status" tone="warning" title="Project limit reached">
                   {WORKBENCH_COPY.projectLimit(state.create.used, state.create.limit)}
                 </StudioNotice>
-              ) : state?.create.kind === "storage_full" ? (
+              ) : target === "site" && state?.create.kind === "storage_full" ? (
                 <StudioNotice role="status" tone="warning" title="Storage is full">
                   {STUDIO_COPY.storageFull}
                 </StudioNotice>
@@ -401,39 +503,14 @@ export function StudioHome({ models = isByokEnabled({}) }: { models?: boolean })
 }
 
 export function ProjectsBrowser() {
-  const client = useMemo(() => createStudioClient(), []);
-  const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
+  const { state, refresh } = useProjectList({ live: true });
   const now = useNow(true, 30_000);
-  const fetchList = useCallback(
-    () =>
-      client.listProjects().then((result) => {
-        setLoaded(
-          result.ok
-            ? { kind: "ready", list: result.data }
-            : { kind: "error", notice: errorNotice(result.error, "list") },
-        );
-      }),
-    [client],
-  );
-  useEffect(() => {
-    void fetchList();
-    const refresh = () => {
-      if (document.visibilityState === "visible") void fetchList();
-    };
-    const timer = window.setInterval(refresh, 15_000);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [fetchList]);
   return (
     <ProjectListSection
-      loaded={loaded}
+      loaded={state}
       now={now}
       onRetry={() => {
-        setLoaded({ kind: "loading" });
-        void fetchList();
+        void refresh();
       }}
     />
   );
@@ -444,10 +521,13 @@ function ProjectListSection({
   now,
   onRetry,
 }: {
-  loaded: Loaded;
+  loaded: ProjectListState;
   now: number;
   onRetry: () => void;
 }) {
+  const notice = loaded.kind === "error" ? errorNotice(loaded.error, "list") : null;
+  const entries = loaded.kind === "ready" ? projectEntries(loaded.list) : [];
+  const code = loaded.kind === "ready" ? codeAllowance(loaded.list) : null;
   return (
     <section
       aria-labelledby="studio-projects"
@@ -459,8 +539,15 @@ function ProjectListSection({
           Your projects
         </h2>
         {loaded.kind === "ready" ? (
-          <span className="text-xs text-text-subtle tabular">
-            {loaded.list.allowance.projects.used} of {loaded.list.allowance.projects.limit}
+          <span className="flex flex-wrap gap-x-3 text-xs text-text-subtle tabular">
+            <span>
+              Sites {loaded.list.allowance.projects.used} of {loaded.list.allowance.projects.limit}
+            </span>
+            {code === null ? null : (
+              <span>
+                Code projects {code.used} of {code.limit}
+              </span>
+            )}
           </span>
         ) : null}
       </div>
@@ -477,22 +564,22 @@ function ProjectListSection({
             </li>
           ))}
         </ul>
-      ) : loaded.kind === "error" ? (
+      ) : notice !== null ? (
         <StudioNotice
           role="alert"
-          tone={loaded.notice.tone}
-          title={loaded.notice.title}
+          tone={notice.tone}
+          title={notice.title}
           action={
-            loaded.notice.retryable ? (
+            notice.retryable ? (
               <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>
                 Try again
               </button>
             ) : undefined
           }
         >
-          {loaded.notice.body}
+          {notice.body}
         </StudioNotice>
-      ) : loaded.list.projects.length === 0 ? (
+      ) : entries.length === 0 ? (
         <EmptyState
           title="No projects yet."
           description="Describe one on the home page: the first version appears in seconds."
@@ -504,14 +591,13 @@ function ProjectListSection({
         />
       ) : (
         <ul className="auto-grid [--auto-grid-min:15rem]">
-          {loaded.list.projects.map((project) => (
-            <ProjectCard
-              key={project.id}
-              project={project}
-              card={loaded.list.cards?.[project.id]}
-              now={now}
-            />
-          ))}
+          {entries.map((entry) =>
+            entry.tier === "kit" ? (
+              <ProjectCard key={entry.id} project={entry.project} card={entry.card} now={now} />
+            ) : (
+              <CodeProjectCard key={entry.id} project={entry.project} now={now} />
+            ),
+          )}
         </ul>
       )}
       {loaded.kind === "ready" && loaded.list.allowance.tier !== "member" ? (
@@ -594,6 +680,69 @@ function ProjectCard({
               </span>
             </span>
           )}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function CodeProjectCard({
+  project,
+  now,
+}: {
+  project: Extract<ProjectEntry, { tier: "code" }>["project"];
+  now: number;
+}) {
+  const expiry = expiryLabel(project.expiresAt, now);
+  const status = codeStatus(project.head);
+  const fallback = initialsOf(project.name);
+  return (
+    <li className="min-w-0">
+      <Link
+        href={studioPath(project.id)}
+        className="card card-interactive flex h-full min-w-0 flex-col overflow-hidden"
+      >
+        <ProjectPreview
+          card={{ previewPath: project.previewPath, brand: null }}
+          versionKey={project.headVersionId}
+          name={project.name}
+          fallback={fallback}
+          building={project.activeRunId !== null}
+        />
+        <span className="flex min-w-0 flex-1 flex-col gap-2 p-3.5">
+          <span className="flex min-w-0 items-center gap-2.5">
+            <ProjectIcon brand={null} fallback={fallback} className="size-8 text-xs" />
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="title-card truncate">{project.name}</span>
+              <span className="truncate text-xs text-text-subtle">
+                Code · {CODE_TEMPLATE_LABELS[project.templateId]}
+              </span>
+            </span>
+          </span>
+          <span className="flex min-w-0 flex-wrap gap-x-1.5 text-xs text-text-muted tabular">
+            <span>
+              {project.versions} {project.versions === 1 ? "version" : "versions"}
+            </span>
+            <span aria-hidden="true" className="text-text-subtle">
+              ·
+            </span>
+            <span className="min-w-0 truncate">Changed {relativeTime(project.updatedAt, now)}</span>
+          </span>
+          <span className="mt-auto flex min-w-0 flex-wrap items-center gap-1.5 pt-1">
+            <span className={cn(badgeClass(status.tone), "max-w-full truncate")}>
+              {status.label}
+            </span>
+            {expiry === null ? null : (
+              <span
+                className={cn(
+                  badgeClass(expiry.urgent ? "warning" : "neutral"),
+                  "max-w-full truncate",
+                )}
+              >
+                {expiry.text}
+              </span>
+            )}
+          </span>
         </span>
       </Link>
     </li>

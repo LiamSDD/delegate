@@ -16,6 +16,7 @@ import { ModelPicker } from "./model-picker";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => undefined }),
+  usePathname: () => "/",
 }));
 
 const catalog = loadProviderCatalog();

@@ -8,14 +8,20 @@ import {
   isWritableCodePath,
   type BuildFile,
   type CodeLimits,
+  type CodeTemplateId,
   type CodeTemplateManifest,
 } from "@delegate/studio";
 
 const IMPORT_SPECIFIER =
   /(?:^|[\s;}])(?:import|export)\s[^'"`;]*?from\s*(['"`])(?<from>[^'"`]+)\1|(?:^|[\s;(=])import\s*(['"`])(?<bare>[^'"`]+)\3|import\s*\(\s*(?<dynamic>[^)]*)\)|require\s*\(\s*(?<required>[^)]*)\)/gm;
 
+const PROCESS_ISSUE = "reads process (environment, argv or exit)";
+const PROCESS_ACCESS = /\bprocess\s*(?:\.\s*(?<member>[A-Za-z_$][\w$]*)|(?<computed>\[))/g;
+const ENV_ACCESS = /^\s*\.\s*(?<name>[A-Z][A-Z0-9_]{0,99})\b/;
+const ENV_NAME = /^[A-Z][A-Z0-9_]{0,99}$/;
+const USE_CLIENT = /^\s*(?:\/\/[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*["']use client["']/;
+
 const FORBIDDEN_SOURCE: readonly { pattern: RegExp; issue: string }[] = [
-  { pattern: /\bprocess\s*(?:\.|\[)/, issue: "reads process (environment, argv or exit)" },
   {
     pattern: /\bglobalThis\s*(?:\.|\[)\s*['"]?process\b/,
     issue: "reads process through globalThis",
@@ -78,12 +84,100 @@ export function importedModules(content: string): { specifiers: string[]; dynami
   return { specifiers, dynamic };
 }
 
+export interface SourcePolicy {
+  builtins: ReadonlySet<string>;
+  processMembers: ReadonlySet<string>;
+  env: "none" | "listed" | "any";
+  serverPath: (path: string) => boolean;
+}
+
+const NOTHING: ReadonlySet<string> = new Set();
+
+const BROWSER_POLICY: SourcePolicy = {
+  builtins: NOTHING,
+  processMembers: NOTHING,
+  env: "none",
+  serverPath: () => false,
+};
+
+const NEXT_POLICY: SourcePolicy = {
+  builtins: NOTHING,
+  processMembers: NOTHING,
+  env: "listed",
+  serverPath: (path) => /(?:^|\/)route\.ts$/.test(path) || path.startsWith("lib/"),
+};
+
+export const SOURCE_POLICIES: Readonly<Record<CodeTemplateId, SourcePolicy>> = {
+  "vite-react": BROWSER_POLICY,
+  "browser-extension": BROWSER_POLICY,
+  "next-app": NEXT_POLICY,
+  "next-fullstack": NEXT_POLICY,
+  "node-api": {
+    builtins: NOTHING,
+    processMembers: NOTHING,
+    env: "listed",
+    serverPath: () => true,
+  },
+  "node-cli": {
+    builtins: new Set(["fs", "fs/promises", "path", "readline", "readline/promises"]),
+    processMembers: new Set(["argv", "stdin", "stdout", "stderr", "exitCode", "cwd", "platform"]),
+    env: "any",
+    serverPath: () => true,
+  },
+};
+
+export interface SourceContext {
+  envNames?: readonly string[];
+}
+
+function builtinName(specifier: string): string | null {
+  const bare = specifier.startsWith("node:") ? specifier.slice(5) : specifier;
+  return specifier.startsWith("node:") || BUILTIN_MODULES.has(packageName(bare)) ? bare : null;
+}
+
+export function processIssues(
+  policy: SourcePolicy,
+  path: string,
+  content: string,
+  context: SourceContext = {},
+): string[] {
+  const issues = new Set<string>();
+  const listed = new Set((context.envNames ?? []).filter((name) => ENV_NAME.test(name)));
+  const server = policy.serverPath(path) && !USE_CLIENT.test(content);
+  for (const match of content.matchAll(PROCESS_ACCESS)) {
+    const member = match.groups?.member;
+    if (match.groups?.computed !== undefined || member === undefined) {
+      issues.add(PROCESS_ISSUE);
+      continue;
+    }
+    if (member !== "env") {
+      if (!policy.processMembers.has(member)) issues.add(PROCESS_ISSUE);
+      continue;
+    }
+    const name = ENV_ACCESS.exec(content.slice(match.index + match[0].length))?.groups?.name;
+    if (policy.env === "none" || name === undefined) {
+      issues.add(PROCESS_ISSUE);
+      continue;
+    }
+    if (policy.env === "any") continue;
+    if (!listed.has(name)) {
+      issues.add(`reads ${name}, which is not a connected integration of this project`);
+      continue;
+    }
+    if (!server && !name.startsWith("NEXT_PUBLIC_"))
+      issues.add(`reads ${name} outside a server-only file (a route handler or a lib/ module)`);
+  }
+  return [...issues];
+}
+
 export function checkCodeSource(
-  manifest: Pick<CodeTemplateManifest, "writableRoots" | "dependencies" | "devDependencies">,
+  manifest: Pick<CodeTemplateManifest, "id" | "writableRoots" | "dependencies" | "devDependencies">,
   path: string,
   content: string,
   limits: Pick<CodeLimits, "fileBytes"> = CODE_LIMITS,
+  context: SourceContext = {},
 ): string[] {
+  const policy = SOURCE_POLICIES[manifest.id];
   const issues: string[] = [];
   if (!isWritableCodePath(manifest, path))
     issues.push(`${path} is not a writable source path of this template`);
@@ -97,12 +191,14 @@ export function checkCodeSource(
   const { specifiers, dynamic } = importedModules(content);
   for (const specifier of specifiers) {
     if (specifier.startsWith("./") || specifier.startsWith("../")) continue;
-    if (specifier.startsWith("node:") || BUILTIN_MODULES.has(packageName(specifier)))
-      issues.push(`imports the Node.js module ${specifier}`);
-    else if (!allowed.has(packageName(specifier)))
+    const builtin = builtinName(specifier);
+    if (builtin !== null) {
+      if (!policy.builtins.has(builtin)) issues.push(`imports the Node.js module ${specifier}`);
+    } else if (!allowed.has(packageName(specifier)))
       issues.push(`imports ${specifier}, which is not a dependency of this template`);
   }
   for (const call of dynamic) issues.push(`loads a module by a computed name (${call})`);
+  issues.push(...processIssues(policy, path, content, context));
   for (const rule of FORBIDDEN_SOURCE) if (rule.pattern.test(content)) issues.push(rule.issue);
   for (const { id, pattern } of SECRET_LITERAL_PATTERNS)
     if (pattern.test(content)) issues.push(`contains what looks like a ${id}`);

@@ -54,6 +54,7 @@ import { createDraft, draftOps, draftReducer, draftRequest, isDirty } from "@/li
 import { followUps, STARTER_PROMPTS } from "@/lib/studio/follow-ups";
 import { archetypeLabel, expiryLabel } from "@/lib/studio/labels";
 import { errorNotice, WORKBENCH_COPY, type Notice } from "@/lib/studio/notices";
+import { codeBriefFromSpec } from "@/lib/studio-code/target";
 import {
   consoleFor,
   EMPTY_CONSOLE,
@@ -79,6 +80,7 @@ import { cn } from "@/lib/utils";
 
 import { useNow } from "../run/primitives";
 import { AiPanel } from "../studio-ai/ai-panel";
+import { BuildAsCodeButton } from "../studio-code/code-target";
 import { DeployPanel } from "../studio-hosting/deploy-panel";
 import { HostButton, HostedAppNotes } from "../studio-hosting/host-panel";
 import { AutoDeployNotes } from "../studio-hosting/thread-notes";
@@ -1537,7 +1539,19 @@ export function Workbench({
             onMessage={onFrameMessage}
             draftBar={editing || dirty ? draftBar : null}
             notices={
-              showingDraft ? null : <VersionStates states={states} versionNumber={selectedNumber} />
+              showingDraft ? null : (
+                <VersionStates
+                  states={states}
+                  versionNumber={selectedNumber}
+                  {...(selectedView === null
+                    ? {}
+                    : {
+                        outOfScopeAction: (
+                          <BuildAsCodeButton brief={codeBriefFromSpec(selectedView.spec)} />
+                        ),
+                      })}
+                />
+              )
             }
             reloadKey={reloadKey}
             footer={previewConsole}

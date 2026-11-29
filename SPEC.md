@@ -303,7 +303,7 @@ Every milestone ends deployed and demoable. `main` is always shippable; unfinish
 - [ ] `build-batch` parent mission: one queued `studio-code` child per suggestion, durable positions, quota refusals wait instead of failing (ADR 0028) — built in M7 Plan 3 (migration 0021); not yet run against the deployed database
 - [ ] Larger code budgets on the visitor's own model (`CODE_BUDGETS_BYOK`, 80 files of 48 KB) (ADR 0028) — built in M7 Plan 3; not yet run with a real key
 - [ ] Bring your own Vercel Sandbox for code builds (ADR 0028) — built in M7 Plan 3 and on (`STUDIO.ownSandbox`); not yet run with a real Vercel token
-- [ ] New code templates: `next-fullstack` (ADR 0025), `node-api`, `node-cli`, `browser-extension` — all four registered with pinned lockfiles, `STUDIO.fullStack` off until `next-fullstack` passes a live sandbox run within the job wall clock; `node-api` and `node-cli` were built and tested locally, none has run in a real sandbox yet
+- [x] New code templates: `next-fullstack` (ADR 0025), `node-api`, `node-cli`, `browser-extension` — all four registered with pinned lockfiles. On 2026-11-29 all six templates passed install, typecheck, build, test and smoke in the local sandbox (`DELEGATE_SANDBOX=local`); `next-fullstack` took 22 s (1.0.0) and 46 s (1.1.0) of wall clock against the 120 s job wall clock, and 138 s and 180 s while the same 8-core machine ran at a load average of 40 to 60, so `STUDIO.fullStack` is on. Not yet measured in Vercel Sandbox; a job past its wall clock fails as timed out and the version is kept as failed
 - [ ] *Done when:* **Demo B works end to end**
 
 ### M8 · Launch polish

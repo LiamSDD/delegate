@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import {
   CODE_LIMITS,
+  CODE_PREVIEW_KINDS,
   CODE_TIER_LABEL,
   CodeTemplateIdSchema,
   type QuotaScope,
@@ -14,6 +15,7 @@ import {
   type SandboxUsage,
   type StudioCodeInput,
   type StudioCodeMissionDeps,
+  type TemplateOutputKind,
 } from "@delegate/studio";
 import { z } from "zod";
 
@@ -27,8 +29,11 @@ import { createDbLease } from "../leases";
 import { createRunRecord, type RunContext } from "../runs";
 import type { GuestSession } from "../session";
 import { studioCodeMissionDeps } from "./code-deps";
+import { isBuiltCodeVersion } from "./code-project-page";
+import { codePreviewPath, codeThread, settleActiveCodeRun, sourcedFiles } from "./code-workspace";
 import { isCodeTierReady } from "./code-store";
 import { quotaTake } from "./create-project";
+import { resolveGuidance } from "./guidance";
 import { autoDeployAfterRun } from "./hosting";
 import {
   guardStudio,
@@ -360,11 +365,17 @@ export async function startCodeBuild(
   const limited = request.allowance === undefined ? null : await request.allowance();
   if (limited !== null) return refuse("limited", limited);
 
+  const guided = await resolveGuidance(studio.app, studio.session, {
+    projectId: null,
+    text: request.brief,
+  });
+  const brief =
+    guided.text.trim().length >= 3 ? guided.text.slice(0, CODE_LIMITS.briefChars) : request.brief;
   const projectId = request.projectId ?? code.newId();
   const scaffoldVersionId = code.newId();
   const created = await code.store.createProject({
     id: projectId,
-    name: request.name ?? projectName(request.brief),
+    name: request.name ?? projectName(brief),
     templateId: template.id,
   });
   if (!created.ok) return refuse("store", storeError(created.refusal, studio.headers));
@@ -372,8 +383,9 @@ export async function startCodeBuild(
     mode: "create",
     projectId,
     scaffoldVersionId,
-    brief: request.brief,
+    brief,
     templateId: template.id,
+    ...(guided.guidance === undefined ? {} : { guidance: guided.guidance }),
   };
   const run = await startCodeRun(
     deps,
@@ -453,28 +465,43 @@ export async function handleGetCodeProject(
   const started = await beginCodeRequest(request, deps, env, false);
   if (started instanceof Response) return started;
   const { studio, code } = started;
-  const project = await code.store.getProject(projectId);
-  if (project === null) return storeError("not_found", studio.headers);
+  const found = await code.store.getProject(projectId);
+  if (found === null) return storeError("not_found", studio.headers);
+  const project = await settleActiveCodeRun(studio.app, studio.session, found, code.store, deps);
   const head =
     project.headVersionId === null
       ? null
       : await code.store.getVersion(projectId, project.headVersionId);
   const usage = await code.meter.usage(studio.session.workspaceId, code.tier);
+  const now = deps.now?.() ?? new Date();
+  const [versions, thread] = await Promise.all([
+    code.store.listVersions(projectId),
+    codeThread(studio.app, studio.session, projectId, now),
+  ]);
+  const template = code.templates.get(project.templateId);
+  const preview =
+    head !== null && template?.output.kind === "static" && isBuiltCodeVersion(head.version)
+      ? {
+          versionId: head.version.id,
+          ...codePreviewPath(deps.secret(), studio.session, projectId, head.version.id, now),
+        }
+      : null;
   return Response.json(
     {
       project,
       head:
         head === null
           ? null
-          : {
-              version: head.version,
-              files: head.files.map((file) => ({
-                ...file,
-                source:
-                  head.version.files.find((entry) => entry.path === file.path)?.source ??
-                  "template",
-              })),
-            },
+          : { version: head.version, files: sourcedFiles(head.version, head.files) },
+      versions,
+      thread,
+      preview,
+      template:
+        template === null
+          ? null
+          : { id: template.id, version: template.version, output: template.output.kind },
+      tier: code.tier,
+      quota: quotaMessage(usage),
       usage,
       label: CODE_TIER_LABEL,
       copy: {
@@ -506,8 +533,9 @@ export async function handleCodeChange(
   if (!PROJECT_ID.safeParse(projectId).success) return storeError("not_found", studio.headers);
   const parsed = await body(request, CodeChangeRequestSchema);
   if (parsed instanceof Response) return parsed;
-  const project = await code.store.getProject(projectId);
-  if (project === null) return storeError("not_found", studio.headers);
+  const found = await code.store.getProject(projectId);
+  if (found === null) return storeError("not_found", studio.headers);
+  const project = await settleActiveCodeRun(studio.app, studio.session, found, code.store, deps);
   if (project.activeRunId !== null) return storeError("run_active", studio.headers);
   if (project.headVersionId !== parsed.parentVersionId)
     return storeError("stale_parent", studio.headers);
@@ -518,17 +546,45 @@ export async function handleCodeChange(
   if (deps.runner().execution !== "live") return studioRunnerUnavailable(studio.headers);
   const limited = await takeBuildAllowance(request, deps, started, quotas);
   if (limited !== null) return limited;
+  const guided = await resolveGuidance(studio.app, studio.session, {
+    projectId,
+    text: parsed.request,
+  });
   const run = await startCodeRun(deps, started, {
     mode: "change",
     projectId,
     parentVersionId: parsed.parentVersionId,
-    request: parsed.request,
+    request:
+      guided.text.trim().length >= 1
+        ? guided.text.slice(0, CODE_LIMITS.changeRequestChars)
+        : parsed.request,
+    ...(guided.guidance === undefined ? {} : { guidance: guided.guidance }),
   });
   if (run instanceof Response) return run;
   return Response.json(
     { projectId, runId: run.runId, label: CODE_TIER_LABEL },
     { status: 202, headers: { "Cache-Control": "no-store", ...studio.headers } },
   );
+}
+
+export function codeTemplateOptions(
+  code: Pick<StudioCodeMissionDeps, "templates" | "tier">,
+  env: Env,
+): { id: CodeTemplateId; output: TemplateOutputKind; preview: "here" | "server" | "none" }[] {
+  const servers = CODE_PREVIEW_KINDS[code.tier].includes("server");
+  return code.templates
+    .list()
+    .filter((template) => template.id !== "next-fullstack" || isStudioEnabled(env, "fullStack"))
+    .map((template) => ({
+      id: template.id,
+      output: template.output.kind,
+      preview:
+        template.output.kind === "static"
+          ? "here"
+          : template.output.kind === "server" && servers
+            ? "server"
+            : "none",
+    }));
 }
 
 export async function handleSandboxUsage(
@@ -541,7 +597,7 @@ export async function handleSandboxUsage(
   const { studio, code } = started;
   const usage = await code.meter.usage(studio.session.workspaceId, code.tier);
   return Response.json(
-    { usage, message: quotaMessage(usage) },
+    { usage, message: quotaMessage(usage), templates: codeTemplateOptions(code, env) },
     {
       headers: {
         "Cache-Control": "no-store",

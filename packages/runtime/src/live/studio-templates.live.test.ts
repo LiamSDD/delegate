@@ -9,6 +9,8 @@ const requested = process.env.DELEGATE_SANDBOX?.trim();
 if (requested !== undefined && requested !== "") loadRepoEnv();
 const templates = loadCodeTemplates();
 const LIVE_TEMPLATES: readonly CodeTemplateId[] = [
+  "vite-react",
+  "next-app",
   "next-fullstack",
   "node-api",
   "node-cli",

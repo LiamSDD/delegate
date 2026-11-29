@@ -19,7 +19,7 @@ describe("studio-code eval dataset", () => {
         "first-output-fails",
       ]),
     );
-    expect(studioCodeEval.runtimePrompts).toEqual(["codePlanner", "codeWriter"]);
+    expect(studioCodeEval.runtimePrompts).toEqual(["codePlanner", "codeWriter", "codeFrameworks"]);
   });
 
   it.each(cases.map((evalCase) => [evalCase.id, evalCase] as const))(

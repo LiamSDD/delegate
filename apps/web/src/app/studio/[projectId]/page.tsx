@@ -4,10 +4,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import { CodeProjectView } from "@/components/studio-code/code-project-view";
+import { CodeWorkbench } from "@/components/studio-code/code-workbench";
 import { StudioUnavailable } from "@/components/studio/studio-unavailable";
 import { Workbench } from "@/components/studio/workbench";
-import { isStudioEnabled } from "@/flags";
+import { isStudioEnabled, STUDIO_SETTINGS } from "@/flags";
 import { studioPageMode } from "@/lib/studio/page-mode";
 import { workbenchFeatures } from "@/lib/studio/workbench-features";
 import { currentGuest } from "@/server/page-session";
@@ -42,15 +42,19 @@ export default async function StudioProjectPage({
     guest === null ? null : await findCodeProjectPage(guest.app, guest.session, projectId);
   if (code !== null)
     return (
-      <CodeProjectView
+      <CodeWorkbench
+        key={projectId}
         page={code}
-        embeds={isStudioEnabled(process.env, "embeds")}
-        hosting={isStudioEnabled(process.env, "hosting")}
-        data={isStudioEnabled(process.env, "projectData")}
-        integrations={isStudioEnabled(process.env, "integrations")}
-        users={isStudioEnabled(process.env, "appUsers")}
-        storage={isStudioEnabled(process.env, "appStorage")}
-        hostedApps={isStudioEnabled(process.env, "hostedApps")}
+        features={{
+          embeds: isStudioEnabled(process.env, "embeds"),
+          hosting: isStudioEnabled(process.env, "hosting"),
+          hostedApps: isStudioEnabled(process.env, "hostedApps"),
+          data: isStudioEnabled(process.env, "projectData"),
+          users: isStudioEnabled(process.env, "appUsers"),
+          storage: isStudioEnabled(process.env, "appStorage"),
+          integrations: isStudioEnabled(process.env, "integrations"),
+          settings: STUDIO_SETTINGS.projectSettings,
+        }}
       />
     );
   const version = (await searchParams).version;

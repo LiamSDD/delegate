@@ -196,7 +196,7 @@ export async function runScriptedStudioCodeCase(
   });
   const fixed = new Set<string>();
   const fetchImpl = scriptedCodeModels((system, user) => {
-    if (system.includes("You plan a small, real web project"))
+    if (system.includes("You plan a small, real project"))
       return { templateId: evalCase.templateId, stack: [], ...evalCase.scripted.plan };
     const path = /write the complete file (\S+)\./i.exec(user)?.[1] ?? "";
     const fixing = user.includes('<diagnostics trust="untrusted">');
@@ -247,7 +247,7 @@ export const studioCodeEval = {
   loadCases: loadStudioCodeDataset,
   subject: (evalCase: StudioCodeCase) => evalCase.brief.slice(0, 60),
   input: (evalCase: StudioCodeCase) => ({ brief: evalCase.brief, templateId: evalCase.templateId }),
-  runtimePrompts: ["codePlanner", "codeWriter"] as const,
+  runtimePrompts: ["codePlanner", "codeWriter", "codeFrameworks"] as const,
   defaultTargets: { maxLatencyMs: 270_000, maxCostMicroUsd: 0, maxTokens: 400_000 },
   runScripted: runScriptedStudioCodeCase,
 } as const;

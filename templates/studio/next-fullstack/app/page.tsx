@@ -1,16 +1,25 @@
-import { desc } from "drizzle-orm";
-
-import { db } from "../db/client";
-import { items } from "../db/schema";
 import { auth } from "../lib/auth";
-import { itemSummary } from "../lib/features/items";
+import { dataClient } from "../lib/delegate-data";
+import { itemSummary, type Item } from "../lib/features/items";
 
 export const dynamic = "force-dynamic";
 
+async function recentItems(): Promise<Item[]> {
+  try {
+    const page = await dataClient().list("items", { sort: "-created_at", limit: 20 });
+    return page.rows.map((row) => ({
+      id: row.id,
+      title: typeof row.title === "string" ? row.title : "Untitled",
+      body: typeof row.body === "string" ? row.body : "",
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export default async function Page() {
   const session = await auth();
-  const database = await db();
-  const rows = await database.select().from(items).orderBy(desc(items.createdAt)).limit(20);
+  const rows = await recentItems();
   return (
     <main className="page">
       <p className="eyebrow">Starter project</p>

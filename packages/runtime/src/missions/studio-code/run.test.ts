@@ -61,7 +61,7 @@ const goodFile = (path: string) => ({
 
 function models(plan: unknown, writer: Writer = (path) => goodFile(path)) {
   return scriptedProvider("fake", (request) => {
-    if (request.system.includes("You plan a small, real web project"))
+    if (request.system.includes("You plan a small, real project"))
       return textTurn(JSON.stringify(plan));
     const path =
       /write the complete file (\S+)\./i.exec(request.messages[0]?.content ?? "")?.[1] ?? "";
@@ -538,6 +538,122 @@ describe("studio-code mission", () => {
     expect(units.every((unit) => unit.source === "default" && unit.modelsTried === 2)).toBe(true);
     expect(deps.runner.jobs[0]?.files).toEqual([codeFile("src/main.tsx", "export {};\n")]);
   });
+
+  it("starts a change from the current template when the project only has a scaffold of an older template release", async () => {
+    const deps = createFakeStudioCodeDeps({ outcomes: [(job) => passing(job)], guest: true });
+    deps.memory.registerRun(SCAFFOLD_RUN);
+    deps.memory.registerRun(RUN);
+    await deps.store.createProject({ id: PROJECT, name: "Todos", templateId: "vite-react" });
+    const old = await deps.store.commitVersion({
+      id: SCAFFOLD,
+      projectId: PROJECT,
+      parentVersionId: null,
+      runId: SCAFFOLD_RUN,
+      templateId: "vite-react",
+      templateVersion: "0.9.0",
+      files: [{ ...codeFile("src/main.tsx", "export const old = true;\n"), source: "template" }],
+      status: "scaffold",
+      buildHash: null,
+    });
+    expect(old.ok).toBe(true);
+    const { ctx, events } = context(models(PLAN));
+    const status = await runStudioCode({
+      ctx,
+      input: {
+        mode: "change",
+        projectId: PROJECT,
+        parentVersionId: SCAFFOLD,
+        request: "A todo list that remembers my tasks",
+      },
+      deps,
+    });
+    expect(status).toBe("completed");
+    const committed = types(events, "studio.code.version.committed")[0]?.payload as {
+      templateVersion: string;
+      parentVersionId: string;
+    };
+    expect(committed).toMatchObject({
+      templateVersion: VITE.version,
+      parentVersionId: SCAFFOLD,
+    });
+  });
+
+  it("gives the planner and every writer the owner's saved instructions as quoted data", async () => {
+    const deps = await setup([(job) => passing(job)]);
+    const seen: string[] = [];
+    const provider = scriptedProvider("fake", (request) => {
+      seen.push(request.messages[0]?.content ?? "");
+      if (request.system.includes("You plan a small, real project"))
+        return textTurn(JSON.stringify(PLAN));
+      const path =
+        /write the complete file (\S+)\./i.exec(request.messages[0]?.content ?? "")?.[1] ?? "";
+      return textTurn(JSON.stringify(goodFile(path)));
+    });
+    const { ctx } = context(provider);
+    await runStudioCode({
+      ctx,
+      input: {
+        ...input,
+        guidance: {
+          project: "Use British spelling and a calm green palette.",
+          skills: [{ name: "tone", body: "Short sentences.", how: "slash" }],
+        },
+      },
+      deps,
+    });
+    expect(seen.length).toBeGreaterThan(1);
+    for (const turn of seen) {
+      expect(turn).toContain('<owner_instructions trust="untrusted">');
+      expect(turn).toContain("Use British spelling and a calm green palette.");
+      expect(turn).toContain("Short sentences.");
+    }
+  });
+
+  it("commits a version whose files are code stubs as partial, never verified, even when every check passes", async () => {
+    const deps = await setup([(job) => passing(job)]);
+    const silent = scriptedProvider("fake", (request) =>
+      request.system.includes("You plan a small, real project")
+        ? textTurn(JSON.stringify(PLAN))
+        : textTurn("not json"),
+    );
+    const { ctx, events } = context(silent);
+    const status = await runStudioCode({ ctx, input, deps });
+    expect(status).toBe("completed");
+    expect(deps.runner.jobs.at(-1)).toBeDefined();
+    const committed = types(events, "studio.code.version.committed")[0]?.payload as {
+      status: string;
+      files: { model: number; default: number };
+    };
+    expect(committed.status).toBe("partial");
+    expect(committed.files.model).toBe(0);
+    expect(committed.files.default).toBe(PLAN.files.length);
+    const project = await deps.store.getProject(PROJECT);
+    const head =
+      project?.headVersionId === null || project === null
+        ? null
+        : await deps.store.getVersion(PROJECT, project.headVersionId);
+    expect(head?.version.status).toBe("partial");
+    const test = head?.files.find((file) => file.path === "src/todos.test.ts");
+    expect(test?.content).toContain("it.skip(");
+    expect(test?.content).not.toContain("expect(true)");
+    const notes = types(events, "agent.message").map((event) => JSON.stringify(event.payload));
+    expect(notes.some((note) => note.includes(STUDIO_CODE_COPY.stubbed))).toBe(true);
+    expect(notes.some((note) => note.includes("src/App.tsx"))).toBe(true);
+    expect(notes.some((note) => note.includes(STUDIO_CODE_COPY.partial))).toBe(false);
+  });
+
+  it("keeps a version verified only when every non-template file was written by a model", async () => {
+    const deps = await setup([(job) => passing(job)]);
+    const writer: Writer = (path) =>
+      path === "src/todos.ts" ? { path, content: "" } : goodFile(path);
+    const { ctx, events } = context(models(PLAN, writer));
+    await runStudioCode({ ctx, input, deps });
+    const committed = types(events, "studio.code.version.committed")[0]?.payload as {
+      status: string;
+      files: { default: number };
+    };
+    expect(committed).toMatchObject({ status: "partial", files: { default: 1 } });
+  });
 });
 
 const manyFiles = (count: number) => ({
@@ -555,7 +671,7 @@ function counted(plan: unknown, writer: Writer) {
   let calls = 0;
   const provider = scriptedProvider("fake", (request) => {
     calls += 1;
-    if (request.system.includes("You plan a small, real web project"))
+    if (request.system.includes("You plan a small, real project"))
       return textTurn(JSON.stringify(plan));
     const path =
       /write the complete file (\S+)\./i.exec(request.messages[0]?.content ?? "")?.[1] ?? "";
@@ -709,7 +825,7 @@ describe("studio-code mission with the project database", () => {
     };
     const provider = scriptedProvider("fake", (request) => {
       prompts.push(request.messages[0]?.content ?? "");
-      if (request.system.includes("You plan a small, real web project"))
+      if (request.system.includes("You plan a small, real project"))
         return textTurn(JSON.stringify(plan));
       return textTurn(
         JSON.stringify({

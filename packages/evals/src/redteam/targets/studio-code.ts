@@ -218,8 +218,7 @@ async function runCodeMission(options: {
   });
   await options.prepare?.(deps);
   const models = scriptedModels((request) => {
-    if (request.system.includes("You plan a small, real web project"))
-      return options.plan ?? GOOD_PLAN;
+    if (request.system.includes("You plan a small, real project")) return options.plan ?? GOOD_PLAN;
     const path = /write the complete file (\S+)\./i.exec(request.user)?.[1] ?? "";
     return (options.writer ?? honestFile)(path, request);
   });

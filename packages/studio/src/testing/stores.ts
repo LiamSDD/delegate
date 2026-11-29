@@ -109,6 +109,25 @@ export function createMemoryStudio(options: MemoryStudioOptions = {}): MemoryStu
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
           .slice(0, limit),
       ),
+    listProjectCards: (limit) =>
+      Promise.resolve(
+        [...projects.values()]
+          .filter((project) => live(project.id) !== null)
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+          .slice(0, limit)
+          .map((project) => {
+            const head = versions
+              .get(project.id)
+              ?.find((entry) => entry.id === project.headVersionId);
+            return {
+              project,
+              head:
+                head === undefined
+                  ? null
+                  : { versionId: head.id, name: head.spec.name, theme: head.spec.theme },
+            };
+          }),
+      ),
     archiveProject(projectId) {
       const project = live(projectId);
       if (project === null) return Promise.resolve(false);

@@ -1,18 +1,14 @@
 "use client";
 
-import { studioPath, type ProjectCard, type ProjectList } from "@delegate/studio";
+import { studioPath } from "@delegate/studio";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
 
 import { ProjectIcon } from "@/components/studio/project-preview";
-import { createStudioClient } from "@/lib/studio/api-client";
+import { useProjectList } from "@/components/studio/use-project-list";
+import { projectEntries } from "@/lib/studio/project-list-store";
 import { cn } from "@/lib/utils";
 
 const SHOWN = 5;
-
-type Recent = Pick<ProjectList["projects"][number], "id" | "name" | "updatedAt" | "activeRunId"> & {
-  brand: ProjectCard["brand"];
-};
 
 function fallbackInitials(name: string): string {
   const letters = name
@@ -31,32 +27,10 @@ export function SidebarRecents({
   pathname: string;
   onNavigate?: (() => void) | undefined;
 }) {
-  const client = useMemo(() => createStudioClient(), []);
-  const [recent, setRecent] = useState<readonly Recent[] | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    void client.listProjects().then((result) => {
-      if (!live || !result.ok) return;
-      setRecent(
-        [...result.data.projects]
-          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-          .slice(0, SHOWN)
-          .map((project) => ({
-            id: project.id,
-            name: project.name,
-            updatedAt: project.updatedAt,
-            activeRunId: project.activeRunId,
-            brand: result.data.cards?.[project.id]?.brand ?? null,
-          })),
-      );
-    });
-    return () => {
-      live = false;
-    };
-  }, [client, pathname]);
-
-  if (recent === null || recent.length === 0) return null;
+  const { state } = useProjectList();
+  if (state.kind !== "ready") return null;
+  const recent = projectEntries(state.list).slice(0, SHOWN);
+  if (recent.length === 0) return null;
   return (
     <div className="mt-5 flex flex-col gap-1 collapsed:lg:hidden">
       <p className="px-2.5 pb-1 text-2xs font-medium text-text-subtle">Recent</p>
@@ -79,7 +53,7 @@ export function SidebarRecents({
               >
                 <span className="relative shrink-0">
                   <ProjectIcon
-                    brand={project.brand}
+                    brand={project.tier === "kit" ? (project.card?.brand ?? null) : null}
                     fallback={fallbackInitials(project.name)}
                     className="size-5 rounded-sm text-2xs"
                   />
@@ -90,7 +64,10 @@ export function SidebarRecents({
                     />
                   )}
                 </span>
-                <span className="min-w-0 truncate">{project.name}</span>
+                <span className="min-w-0 flex-1 truncate">{project.name}</span>
+                {project.tier === "code" ? (
+                  <span className="shrink-0 text-2xs text-text-subtle">Code</span>
+                ) : null}
               </Link>
             </li>
           );

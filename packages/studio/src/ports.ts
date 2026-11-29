@@ -6,6 +6,7 @@ import { type BrowserProbe, type PublishVerdict, type VerificationReport } from 
 import {
   type CodeFile,
   type CodeProject,
+  type CodeProjectSummary,
   type CodeTemplateId,
   type CodeTemplateManifest,
   type CodeVersion,
@@ -36,6 +37,7 @@ import {
   type Block,
   type ContentPack,
   type Dataset,
+  type DesignSpec,
   type GenerationMode,
   type ProductBrief,
   type ProjectSpec,
@@ -163,10 +165,16 @@ export type StoreRefusal =
 
 export type StoreResult<T> = { ok: true; value: T } | { ok: false; refusal: StoreRefusal };
 
+export interface ProjectCardSource {
+  project: Project;
+  head: { versionId: string; name: string; theme: DesignSpec } | null;
+}
+
 export interface StudioStore {
   createProject(project: NewProject): Promise<StoreResult<Project>>;
   getProject(projectId: string): Promise<Project | null>;
   listProjects(limit: number): Promise<Project[]>;
+  listProjectCards(limit: number): Promise<ProjectCardSource[]>;
   archiveProject(projectId: string): Promise<boolean>;
   claimRun(projectId: string, runId: string): Promise<StoreResult<Project>>;
   releaseRun(projectId: string, runId: string): Promise<void>;
@@ -349,6 +357,8 @@ export interface CodeProjectStore {
     templateId: CodeTemplateId;
   }): Promise<CodeStoreResult<CodeProject>>;
   getProject(projectId: string): Promise<CodeProject | null>;
+  listProjects(limit: number): Promise<CodeProjectSummary[]>;
+  listVersions(projectId: string): Promise<CodeVersion[]>;
   claimRun(projectId: string, runId: string): Promise<CodeStoreResult<CodeProject>>;
   releaseRun(projectId: string, runId: string): Promise<void>;
   commitVersion(version: NewCodeVersion): Promise<CodeStoreResult<CodeVersion>>;

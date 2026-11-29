@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AttachmentRefsSchema, RunFilesUsedSchema } from "./attachments";
 import { VerificationReportSchema } from "./checks";
+import { CodeProjectSummarySchema } from "./code";
 import { CSV_UPLOAD_LIMITS } from "./datasets";
 import { StudioPlanSchema } from "./guidance";
 import { ArchetypeSchema, Sha256Schema, SlugSchema } from "./ids";
@@ -268,10 +269,26 @@ export const ProjectCardSchema = z.strictObject({
 });
 export type ProjectCard = z.infer<typeof ProjectCardSchema>;
 
+export const CODE_PROJECT_LIST_MAX = 20;
+
+export const CodeProjectListSchema = z.strictObject({
+  projects: z
+    .array(
+      CodeProjectSummarySchema.extend({
+        previewPath: z.string().startsWith("/").max(2048).nullable(),
+      }),
+    )
+    .max(CODE_PROJECT_LIST_MAX),
+  used: z.number().int().nonnegative(),
+  limit: z.number().int().nonnegative(),
+});
+export type CodeProjectList = z.infer<typeof CodeProjectListSchema>;
+
 export const ProjectListSchema = z.strictObject({
   projects: z.array(ProjectSchema).max(50),
   allowance: StudioAllowanceSchema,
   cards: z.record(z.uuid(), ProjectCardSchema).optional(),
+  code: CodeProjectListSchema.optional(),
 });
 export type ProjectList = z.infer<typeof ProjectListSchema>;
 

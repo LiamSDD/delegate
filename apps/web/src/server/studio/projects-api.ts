@@ -65,6 +65,8 @@ import { resolveGuidance } from "./guidance";
 import { runDraftSpec } from "./draft";
 import { requestsByRun } from "./requests";
 import { createStudioRun, scheduleStudioRun, studioRunnerUnavailable } from "./start-run";
+import { codeProjectList } from "./code-project-list";
+import { codePreviewPath } from "./code-workspace";
 import { studioIdentity, type StudioIdentity } from "./store";
 
 type Env = Record<string, string | undefined>;
@@ -280,9 +282,10 @@ export async function studioAllowance(
   session: GuestSession,
   parts: StudioMissionDeps,
   identity?: StudioIdentity,
+  listed?: readonly Project[],
 ): Promise<StudioAllowance> {
   const who = identity ?? (await studioIdentity(app, session));
-  const projects = (await parts.store.listProjects(50)).filter(
+  const projects = (listed ?? (await parts.store.listProjects(50))).filter(
     (project) => project.status === "active",
   );
   const stored = await parts.quotas.storageBytes();
@@ -367,28 +370,48 @@ export async function handleListProjects(
 ): Promise<Response> {
   const opened = await open(request, deps, env, false);
   if (opened instanceof Response) return opened;
-  const projects = (await opened.parts.store.listProjects(50)).filter(
-    (project) => project.status === "active",
+  const listed = (await opened.parts.store.listProjectCards(50)).filter(
+    (entry) => entry.project.status === "active",
   );
+  const projects = listed.map((entry) => entry.project);
   const now = deps.now?.() ?? new Date();
   const cards: Record<string, ProjectCard> = {};
-  for (const project of projects) {
-    const head =
-      project.headVersionId === null ? null : await opened.parts.store.headVersion(project.id);
+  for (const { project, head } of listed)
     cards[project.id] =
       head === null
         ? { previewPath: null, brand: null }
         : {
-            previewPath: previewEntryPath(deps.secret(), opened.session, project.id, head.id, now),
-            brand: projectBrand(head.spec.name, head.spec.theme),
+            previewPath: previewEntryPath(
+              deps.secret(),
+              opened.session,
+              project.id,
+              head.versionId,
+              now,
+            ),
+            brand: projectBrand(head.name, head.theme),
           };
-  }
+  const identity = await studioIdentity(opened.app, opened.session);
+  const code = await codeProjectList(
+    opened.app,
+    opened.session,
+    identity.tier,
+    (projectId, versionId) =>
+      codePreviewPath(deps.secret(), opened.session, projectId, versionId, now).path,
+    env,
+  );
   return respond(
     200,
     ProjectListSchema.parse({
       projects,
-      allowance: await studioAllowance(opened.app, opened.session, opened.parts),
+      allowance: await studioAllowance(
+        opened.app,
+        opened.session,
+        opened.parts,
+        identity,
+        projects,
+      ),
       cards,
+      ...(code === null ? {} : { code }),
     }),
     opened.headers,
   );

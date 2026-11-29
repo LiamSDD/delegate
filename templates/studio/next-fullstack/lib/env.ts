@@ -1,29 +1,38 @@
 export const PREVIEW_PREFIX = "delegate-preview-only-";
 
-export function isPreview(value: string | undefined): boolean {
+export function isPreview(value: string | undefined | null): boolean {
   return value?.startsWith(PREVIEW_PREFIX) === true;
 }
 
-function required(name: string, value: string | undefined): string {
-  if (value === undefined || value.trim() === "") throw new Error(`${name} is not set`);
-  return value;
+function optional(value: string | undefined): string | null {
+  return value === undefined || value.trim() === "" ? null : value;
 }
 
-export function authEnv(): { secret: string; githubId: string; githubSecret: string } {
+function required(name: string, value: string | undefined): string {
+  const present = optional(value);
+  if (present === null) throw new Error(`${name} is not set`);
+  return present;
+}
+
+export function authEnv(): {
+  secret: string;
+  githubId: string | null;
+  githubSecret: string | null;
+} {
   return {
     secret: required("AUTH_SECRET", process.env.AUTH_SECRET),
-    githubId: process.env.AUTH_GITHUB_ID ?? "",
-    githubSecret: process.env.AUTH_GITHUB_SECRET ?? "",
+    githubId: optional(process.env.AUTH_GITHUB_ID),
+    githubSecret: optional(process.env.AUTH_GITHUB_SECRET),
   };
 }
 
-export function databaseUrl(): string {
-  return required("DATABASE_URL", process.env.DATABASE_URL);
+export function databaseUrl(): string | null {
+  return optional(process.env.DATABASE_URL);
 }
 
-export function stripeEnv(): { secretKey: string; publishableKey: string } {
+export function stripeEnv(): { secretKey: string | null; publishableKey: string } {
   return {
-    secretKey: required("STRIPE_SECRET_KEY", process.env.STRIPE_SECRET_KEY),
+    secretKey: optional(process.env.STRIPE_SECRET_KEY),
     publishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "",
   };
 }

@@ -141,8 +141,9 @@ export function offersKit(view: CodeRunView): boolean {
 }
 
 export function formatCpu(ms: number): string {
-  if (ms < 60_000) return `${String(Math.round(ms / 1000))} s`;
-  const minutes = Math.floor(ms / 60_000);
-  const seconds = Math.round((ms % 60_000) / 1000);
+  const total = Math.round(ms / 1000);
+  if (total < 60) return `${String(total)} s`;
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
   return seconds === 0 ? `${String(minutes)} min` : `${String(minutes)} min ${String(seconds)} s`;
 }

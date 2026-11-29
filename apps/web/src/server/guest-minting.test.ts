@@ -150,7 +150,11 @@ describe("Studio chat and plan share a per-address and a global allowance", () =
         return state.asked;
       },
       limiter: createRateLimiter({ limit: 1_000, windowMs: 3_600_000 }),
-      prompts: () => ({ studioChat: prompts.studioChat, studioPlan: prompts.studioPlan }),
+      prompts: () => ({
+        studioChat: prompts.studioChat,
+        studioPlan: prompts.studioPlan,
+        studioEnhance: prompts.studioEnhance,
+      }),
       context: (_app, _session, label, signal) => {
         state.asked += 1;
         return Promise.resolve({
