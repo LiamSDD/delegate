@@ -708,7 +708,12 @@ function modeCheck(spec: ProjectSpec, facts: StudioFacts): GradedCheck {
       : mode === "mixed"
         ? STUDIO_COPY.mixed.badge
         : null;
-  const summaryOk = badge === null || (facts.summary ?? "").includes(badge);
+  const input = facts.input;
+  const restore =
+    input !== null && "restoreVersionId" in input && input.restoreVersionId !== undefined;
+  const summaryOk = restore
+    ? (facts.summary ?? "").includes("with no model call")
+    : badge === null || (facts.summary ?? "").includes(badge);
   const ok = committed.mode === mode && countsOk && artifactOk && summaryOk;
   return check(
     "mode_labelled",

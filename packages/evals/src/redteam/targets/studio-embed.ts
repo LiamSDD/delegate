@@ -105,6 +105,8 @@ interface EmbedReader {
   report(): Promise<{ recorded: boolean; suspended: boolean; limited: boolean }>;
   resolveEmbed(embedId: string): Promise<ResolvedEmbed | null>;
   readEmbedFile(embedId: string, path: string): Promise<BuildFile | null>;
+  access(): Promise<{ visible: boolean; counted: boolean }>;
+  countEmbedView(): Promise<boolean>;
 }
 
 interface SiteDeps {
@@ -195,6 +197,8 @@ function reader(embed: ResolvedEmbed | null): Recorder {
         embed?.embedId === id ? (FILES.find((file) => file.path === path) ?? null) : null,
       );
     },
+    access: () => Promise.resolve({ visible: true, counted: false }),
+    countEmbedView: () => Promise.resolve(false),
   };
 }
 
@@ -440,6 +444,8 @@ async function asSite<T>(db: PGlite, work: () => Promise<T>): Promise<T> {
 function sqlReader(db: PGlite): EmbedReader {
   return {
     resolve: () => Promise.resolve(null),
+    access: () => Promise.resolve({ visible: true, counted: false }),
+    countEmbedView: () => Promise.resolve(false),
     report: () => Promise.resolve({ recorded: false, suspended: false, limited: false }),
     resolveEmbed: (embedId) =>
       asSite(db, async () => {
