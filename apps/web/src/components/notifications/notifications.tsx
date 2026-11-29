@@ -320,7 +320,7 @@ export function NotificationBell({
             ) : items.length === 0 ? (
               <p className="px-3 py-6 text-center text-sm text-text-muted text-pretty">
                 Nothing new. Finished builds, approvals waiting for you and failed runs from the
-                last 7 days appear here.
+                past week appear here.
               </p>
             ) : (
               <ul className="flex flex-col">
