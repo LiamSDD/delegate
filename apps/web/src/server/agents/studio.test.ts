@@ -49,6 +49,7 @@ import {
   handleImportAgent,
   handleListKnowledge,
   handleListMemory,
+  embedAvailability,
 } from "./studio-api";
 
 const MODEL = "claude-sonnet-5-5";
@@ -486,6 +487,30 @@ describe("memory", () => {
     sent.length = 0;
     await chat(owner, agent.id, "Which loaf can I eat?");
     expect(mainCalls().at(0)?.text).not.toContain("sesame");
+  });
+});
+
+describe("public lookup for the embed", () => {
+  it("tells a private agent apart from a missing one", async () => {
+    const owner = await visitor();
+    const hidden = await createAgent(owner, agentSpec("hidden-desk"));
+    const shared = await createAgent(owner, agentSpec("shared-desk", { share: { public: true } }));
+    const stranger = await visitor();
+    expect(await embedAvailability(app, hidden.id, owner.session)).toEqual({
+      kind: "private",
+      agentId: hidden.id,
+    });
+    expect(await embedAvailability(app, hidden.id, stranger.session)).toEqual({
+      kind: "unavailable",
+    });
+    expect(await embedAvailability(app, hidden.id, null)).toEqual({ kind: "unavailable" });
+    expect(await embedAvailability(app, shared.id, null)).toMatchObject({
+      kind: "public",
+      view: { id: shared.id, name: "Agent shared-desk" },
+    });
+    expect(
+      await embedAvailability(app, "6a4d1f7e-3b2c-4d5e-8f9a-0b1c2d3e4f5a", owner.session),
+    ).toEqual({ kind: "unavailable" });
   });
 });
 

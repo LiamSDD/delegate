@@ -500,6 +500,25 @@ export async function publicAgentView(
   return { id: agent.id, name: agent.spec.name, description: agent.spec.description };
 }
 
+export type EmbedAvailability =
+  | { kind: "public"; view: PublicAgentView }
+  | { kind: "private"; agentId: string }
+  | { kind: "unavailable" };
+
+export async function embedAvailability(
+  app: AppDatabase,
+  agentId: string,
+  viewer: GuestSession | null,
+): Promise<EmbedAvailability> {
+  const view = await publicAgentView(app, agentId);
+  if (view !== null) return { kind: "public", view };
+  if (viewer === null) return { kind: "unavailable" };
+  const own = await agentStore(app, viewer).get(agentId);
+  return own?.workspaceId === viewer.workspaceId && own.status === "active"
+    ? { kind: "private", agentId: own.id }
+    : { kind: "unavailable" };
+}
+
 export async function handleEmbedMessage(
   request: Request,
   agentId: string,
