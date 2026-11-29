@@ -27,6 +27,8 @@ import {
   type StoreRefusal,
   type StudioApiErrorCode,
   type StudioCreateInput,
+  type StudioGuidance,
+  type StudioPlan,
   type StudioMissionDeps,
   type StudioTier,
   type Version,
@@ -75,6 +77,8 @@ export interface StudioCreateRequest {
   fromRunId?: string;
   content?: ContentPack;
   csv?: CsvUpload;
+  guidance?: StudioGuidance;
+  plan?: StudioPlan;
 }
 
 export interface StudioCreateOptions {
@@ -312,6 +316,8 @@ export async function createStudioProject(
       ...(request.archetype === undefined ? {} : { archetype: request.archetype }),
       ...(content === undefined ? {} : { content }),
       ...(parsed === undefined ? {} : { datasets: [parsed.dataset] }),
+      ...(request.guidance === undefined ? {} : { guidance: request.guidance }),
+      ...(request.plan === undefined ? {} : { plan: request.plan }),
     });
     let created: Awaited<ReturnType<typeof createStudioRun>>;
     try {

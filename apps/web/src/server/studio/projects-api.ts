@@ -53,6 +53,7 @@ import {
 } from "./create-project";
 import { parseCsv } from "./csv";
 import { guardStudio, studioClientAddress, studioError, studioSession } from "./http";
+import { resolveGuidance } from "./guidance";
 import { createStudioRun, scheduleStudioRun, studioRunnerUnavailable } from "./start-run";
 import { studioIdentity, type StudioIdentity } from "./store";
 
@@ -356,11 +357,17 @@ export async function handleCreateProject(
       issues: issuesOf(parsed.error),
       headers: studio.headers,
     });
+  const guided = await resolveGuidance(studio.app, studio.session, {
+    projectId: null,
+    text: parsed.data.brief,
+  });
   const created = await createStudioProject(
     studio.app,
     studio.session,
     {
-      brief: parsed.data.brief,
+      brief: guided.text.length >= 3 ? guided.text : parsed.data.brief,
+      ...(guided.guidance === undefined ? {} : { guidance: guided.guidance }),
+      ...(parsed.data.plan === undefined ? {} : { plan: parsed.data.plan }),
       ...(parsed.data.archetype === undefined ? {} : { archetype: parsed.data.archetype }),
       ...(parsed.data.fromRunId === undefined ? {} : { fromRunId: parsed.data.fromRunId }),
       ...(parsed.data.csv === undefined ? {} : { csv: parsed.data.csv }),
@@ -405,7 +412,10 @@ export async function handleGetProject(
   return respond(200, await projectView(opened, project, deps, { revive: true }), opened.headers);
 }
 
-export type ChangeKind = Pick<ChangeRequest, "request" | "ops" | "restoreVersionId" | "target">;
+export type ChangeKind = Pick<
+  ChangeRequest,
+  "request" | "ops" | "restoreVersionId" | "target" | "plan"
+>;
 
 export type ChangeStart =
   { ok: true; projectId: string; runId: string } | { ok: false; failure: StudioFailure };
@@ -479,11 +489,17 @@ export async function startStudioChange(
     now,
   );
   if (quota !== null) return fail(quota);
+  const guided =
+    change.request === undefined
+      ? null
+      : await resolveGuidance(app, session, { projectId: project.id, text: change.request });
   const input = ChangeRequestSchema.parse({
     mode: "change",
     projectId: project.id,
     parentVersionId: change.parentVersionId,
-    ...(change.request === undefined ? {} : { request: change.request }),
+    ...(guided === null ? {} : { request: guided.text }),
+    ...(guided?.guidance === undefined ? {} : { guidance: guided.guidance }),
+    ...(change.plan === undefined || guided === null ? {} : { plan: change.plan }),
     ...(change.ops === undefined ? {} : { ops: change.ops }),
     ...(change.restoreVersionId === undefined ? {} : { restoreVersionId: change.restoreVersionId }),
     ...(change.target === undefined ? {} : { target: change.target }),

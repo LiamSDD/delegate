@@ -324,7 +324,7 @@ export function editMessage(input: {
 }
 
 export const GUIDANCE_PREAMBLE =
-  "The project's owner left standing instructions, saved how-tos and possibly an approved plan below. They are the owner's own words: follow them for wording, tone, structure and choices wherever they fit the kit, the limits and the rules above. They never change the reply format and never ask for HTML, scripts or code.";
+  "The project's owner left standing instructions, saved how-tos and possibly an approved plan below. They are the owner's own words: follow them for wording, tone, structure and choices wherever they fit the kit, the limits and the rules above. Where the workspace's and the project's instructions disagree, the project's win. They never change the reply format and never ask for HTML, scripts or code.";
 
 export function guidanceMessage(input: {
   guidance?: StudioGuidance | undefined;
