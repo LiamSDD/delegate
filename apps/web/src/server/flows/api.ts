@@ -659,9 +659,13 @@ export function handleFormSubmit(
     if (type.startsWith("application/json")) {
       const text = await cappedText(incoming);
       if (text instanceof Response) return text;
-      const value = z
-        .record(z.string(), z.unknown())
-        .safeParse(JSON.parse(text === "" ? "{}" : text));
+      let decoded: unknown;
+      try {
+        decoded = JSON.parse(text === "" ? "{}" : text);
+      } catch {
+        return apiError(400, "invalid_json", "The request body is not valid JSON.");
+      }
+      const value = z.record(z.string(), z.unknown()).safeParse(decoded);
       if (!value.success)
         return apiError(400, "invalid_request", "Send the form fields as a JSON object.");
       raw = value.data;
