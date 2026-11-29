@@ -40,6 +40,7 @@ import {
   HOSTED_APP_COPY,
   HOSTED_APP_LIMITS,
   ReportRequestSchema,
+  hostedAppUrl,
   hostedLimitMessage,
   isApprovedVersion,
   vercelClaimUrl,
@@ -407,6 +408,7 @@ async function deployVersion(
             reportUrl: reportUrl(runtime.env, appId),
             homeUrl: origin(runtime.env),
             connectOrigins: [origin(runtime.env)],
+            siteUrl: hostedAppUrl(project.name),
           }),
           env: await projectEnvVars(runtime, source.projectId, studio.session.userId),
           meta: {

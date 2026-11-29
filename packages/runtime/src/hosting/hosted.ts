@@ -27,6 +27,7 @@ export interface HostedBundleOptions {
   reportUrl: string;
   homeUrl: string;
   connectOrigins: readonly string[];
+  siteUrl?: string;
 }
 
 function attribute(value: string): string {
@@ -96,26 +97,79 @@ export function injectBadge(html: string, options: Omit<HostedBundleOptions, "co
     : `${withLink.slice(0, body.index)}${badge}${withLink.slice(body.index)}`;
 }
 
+export function hostedPagePath(file: string): string {
+  if (file === "index.html") return "/";
+  if (file.endsWith("/index.html")) return `/${file.slice(0, -"index.html".length)}`;
+  return `/${file}`;
+}
+
+function siteBase(siteUrl: string): string {
+  return new URL(siteUrl).origin;
+}
+
+export function injectCanonical(html: string, url: string): string {
+  if (/<link[^>]+rel=["']?canonical/i.test(html)) return html;
+  const tags = `<link rel="canonical" href="${attribute(url)}"><meta property="og:url" content="${attribute(url)}">`;
+  const head = /<\/head\s*>/i.exec(html);
+  return head === null ? html : `${html.slice(0, head.index)}${tags}${html.slice(head.index)}`;
+}
+
+function xml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export function hostedSitemap(siteUrl: string, pages: readonly string[]): string {
+  const base = siteBase(siteUrl);
+  const urls = [...new Set(pages)]
+    .sort()
+    .map((path) => `  <url><loc>${xml(`${base}${path}`)}</loc></url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+}
+
+export function hostedRobots(siteUrl: string): string {
+  return `User-agent: *\nAllow: /\nDisallow: /${HOSTED_GENERATED_PREFIX}\n\nSitemap: ${siteBase(siteUrl)}/sitemap.xml\n`;
+}
+
+const NOT_FOUND_PAGE = /(?:^|\/)404\.html$/;
+
 export function hostedBundle(
   files: readonly BuildFile[],
   options: HostedBundleOptions,
 ): DeployBundle {
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  const sources: SourceFile[] = files
-    .filter((file) => file.path !== "vercel.json" && !file.path.startsWith(HOSTED_GENERATED_PREFIX))
-    .map((file) =>
-      file.mediaType.startsWith("text/html")
-        ? {
-            path: file.path,
-            bytes: encoder.encode(injectBadge(decoder.decode(file.bytes), options)),
-          }
-        : { path: file.path, bytes: file.bytes },
-    );
+  const kept = files.filter(
+    (file) => file.path !== "vercel.json" && !file.path.startsWith(HOSTED_GENERATED_PREFIX),
+  );
+  const site = options.siteUrl === undefined ? null : siteBase(options.siteUrl);
+  const pages: string[] = [];
+  const sources: SourceFile[] = kept.map((file) => {
+    if (!file.mediaType.startsWith("text/html")) return { path: file.path, bytes: file.bytes };
+    let html = injectBadge(decoder.decode(file.bytes), options);
+    if (site !== null && !NOT_FOUND_PAGE.test(file.path)) {
+      const path = hostedPagePath(file.path);
+      pages.push(path);
+      html = injectCanonical(html, `${site}${path}`);
+    }
+    return { path: file.path, bytes: encoder.encode(html) };
+  });
   sources.push(
     { path: HOSTED_BADGE_PATH, bytes: encoder.encode(BADGE_CSS) },
     { path: "vercel.json", bytes: encoder.encode(hostedVercelJson(options.connectOrigins)) },
   );
+  if (options.siteUrl !== undefined) {
+    if (!kept.some((file) => file.path === "sitemap.xml"))
+      sources.push({
+        path: "sitemap.xml",
+        bytes: encoder.encode(hostedSitemap(options.siteUrl, pages)),
+      });
+    if (!kept.some((file) => file.path === "robots.txt"))
+      sources.push({ path: "robots.txt", bytes: encoder.encode(hostedRobots(options.siteUrl)) });
+  }
   return deployBundle("static", sources);
 }
 
