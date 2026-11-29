@@ -1,11 +1,16 @@
 import { loadProviderCatalog } from "@delegate/runtime";
-import { createElement } from "react";
+import { createElement, createRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { MissionInput } from "@/components/mission-input";
+import { StudioHome } from "@/components/studio/studio-home";
+import { ChangeComposer } from "@/components/studio/thread-panel";
+import { CodeTierEntry } from "@/components/studio-code/code-tier-entry";
 import { isByokEnabled } from "@/flags";
 import { type PickerOverview } from "@/lib/model-picker";
+import { FIXTURE_NOW, projectFixture } from "@/lib/studio/testing/fixtures";
+import { changeGate, versionAllowance } from "@/lib/studio/workbench-model";
 
 import { ModelMenu, type PickerActions, type PickerView } from "./model-menu";
 import { ModelPicker } from "./model-picker";
@@ -257,5 +262,73 @@ describe("next to the mission input", () => {
     const html = renderToStaticMarkup(createElement(MissionInput, { examples: [], models: false }));
     expect(html).not.toContain('aria-haspopup="menu"');
     expect(html).not.toContain("Loading models");
+  });
+});
+
+describe("next to Studio's prompts", () => {
+  const { view } = projectFixture({ stage: "built" });
+  const composer = (models?: boolean) =>
+    renderToStaticMarkup(
+      createElement(ChangeComposer, {
+        value: "",
+        onChange: () => undefined,
+        onSubmit: () => undefined,
+        scope: null,
+        onClearScope: () => undefined,
+        gate: changeGate(view, FIXTURE_NOW),
+        allowance: versionAllowance(view),
+        sending: false,
+        onBranch: () => undefined,
+        branching: false,
+        inputRef: createRef<HTMLTextAreaElement>(),
+        ...(models === undefined ? {} : { models }),
+      }),
+    );
+
+  it("sits in the Studio brief box, before Build, with its menu outside the form", () => {
+    const html = renderToStaticMarkup(createElement(StudioHome));
+    expect(html).toContain('aria-label="Model: Loading models"');
+    expect(html.indexOf('aria-haspopup="menu"')).toBeGreaterThan(html.indexOf('id="studio-brief"'));
+    expect(html.indexOf('aria-haspopup="menu"')).toBeLessThan(html.indexOf('type="submit"'));
+    expect(html).toMatch(/<div class="relative"><form/);
+  });
+
+  it("sits in the Ask for a change composer, before Send, with its menu outside the form", () => {
+    const html = composer();
+    expect(html).toContain('aria-label="Model: Loading models"');
+    expect(html.indexOf('aria-haspopup="menu"')).toBeGreaterThan(html.indexOf("<textarea"));
+    expect(html.indexOf('aria-haspopup="menu"')).toBeLessThan(html.indexOf('type="submit"'));
+    expect(html).toMatch(/^<div class="relative"><form/);
+    expect(html).toContain("Enter to send");
+  });
+
+  it("sits beside the code tier's Write it as code button", () => {
+    const html = renderToStaticMarkup(createElement(CodeTierEntry));
+    expect(html.indexOf('aria-haspopup="menu"')).toBeGreaterThan(html.indexOf('type="submit"'));
+    expect(html).toMatch(/<div class="relative"><form/);
+  });
+
+  it("is absent from every Studio prompt when the flag is off", () => {
+    for (const html of [
+      renderToStaticMarkup(createElement(StudioHome, { models: false })),
+      composer(false),
+      renderToStaticMarkup(createElement(CodeTierEntry, { models: false })),
+    ])
+      expect(html).not.toContain('aria-haspopup="menu"');
+    expect(composer(false)).toContain("Enter to send");
+  });
+
+  it("opens upward in the composer so the menu stays on screen", () => {
+    const html = renderToStaticMarkup(
+      createElement(ModelPicker, {
+        initial: withClaude,
+        defaultOpen: true,
+        placement: "above",
+      }),
+    );
+    expect(html).toContain('data-placement="above"');
+    expect(html).toContain("bottom-full");
+    expect(html).not.toContain("top-full");
+    expect(render(withClaude, { name: "main" })).toContain('data-placement="below"');
   });
 });

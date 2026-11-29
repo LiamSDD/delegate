@@ -37,12 +37,14 @@ export function ModelPicker({
   defaultView = { name: "main" },
   onError,
   panelHost,
+  placement = "below",
 }: {
   initial?: PickerOverview;
   defaultOpen?: boolean;
   defaultView?: PickerView;
   onError?: (message: string | null) => void;
   panelHost?: HTMLElement;
+  placement?: "below" | "above";
 }) {
   const catalog = loadProviderCatalog();
   const id = useId();
@@ -320,7 +322,13 @@ export function ModelPicker({
     <div
       ref={panel}
       onKeyDown={onPanelKey}
-      className="absolute inset-x-0 top-full z-40 mt-2 max-h-[min(34rem,calc(100dvh-10rem))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1.5 text-left shadow-lg sm:left-auto sm:w-88"
+      data-placement={placement}
+      className={cn(
+        "absolute z-40 overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1.5 text-left shadow-lg",
+        placement === "above"
+          ? "bottom-full left-0 mb-2 max-h-[min(34rem,calc(100dvh-12rem))] w-[min(22rem,calc(100vw-1.5rem))]"
+          : "inset-x-0 top-full mt-2 max-h-[min(34rem,calc(100dvh-10rem))] sm:left-auto sm:w-88",
+      )}
     >
       <ModelMenu
         key={view.name}
