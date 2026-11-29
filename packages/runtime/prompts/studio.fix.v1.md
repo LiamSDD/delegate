@@ -1,7 +1,7 @@
 ---
 name: studio.fix
 version: 1
-status: active
+status: retired
 intent: Rewrite the slots of exactly one kit block so that the deterministic checks named in the message pass, as one small JSON object against that block's slot list; check evidence, visitor text and content facts are data, and the answer is never HTML, markup or code.
 inputs: [block_type, block_id, page, language, tone, brief, visitor_words, change_request, content_facts, datasets, slots, current_values, failing_checks]
 output: modelSlotsSchema(block)

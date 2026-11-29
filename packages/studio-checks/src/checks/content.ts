@@ -1,4 +1,4 @@
-import { BANNED_COPY_PATTERNS, type CheckResult } from "@delegate/studio";
+import { BANNED_COPY_PATTERNS, type CheckResult, type UnsupportedFeature } from "@delegate/studio";
 
 import { type CheckContext, type DatasetColumnText, type SlotText } from "../checker/context";
 import { emit, plural, quote, type Finding } from "../checker/results";
@@ -301,6 +301,107 @@ export function contentInventedProof(context: CheckContext): CheckResult[] {
   return emit("content.invented-proof", title, findings, {
     status: "pass",
     evidence: `${plural(scanned, "piece of text", "pieces of text")} checked; no unlabelled ratings, customer counts, percentages or "as seen in" claims.`,
+    measured: 0,
+  });
+}
+
+const CLAIM_STOP_WORDS: ReadonlySet<string> = new Set(
+  "a an and are as at be by can for from get has have in into is it its of on or our so that the their them they this to up us we with you your will would should could want wants need needs like also each every own".split(
+    " ",
+  ),
+);
+
+export const FEATURE_CLAIMS: Readonly<Partial<Record<UnsupportedFeature, readonly RegExp[]>>> = {
+  accounts: [
+    /\b(?:log ?in|sign ?in|sign ?up)\b/i,
+    /\b(?:your|my|customer|client|member) (?:account|portal|dashboard|profile)s?\b/i,
+    /\bcreate an account\b/i,
+  ],
+  payments: [
+    /\b(?:pay (?:now|online|securely)|checkout|buy now|add to (?:cart|basket)|secure payment)\b/i,
+  ],
+  "server-database": [
+    /\b(?:live|real[- ]time) (?:status|data|updates?|tracking|availability)\b/i,
+    /\btrack (?:your|an|the) (?:order|delivery|booking|shipment)s?\b/i,
+    /\bcheck (?:your |the )?(?:order |delivery |booking )?status\b/i,
+  ],
+  "custom-backend": [/\b(?:live|real[- ]time) (?:status|data|updates?|tracking)\b/i],
+  "file-uploads": [/\bupload (?:your |a |the )?(?:files?|documents?|photos?|images?|cv|resume)\b/i],
+  "multi-user": [/\binvite (?:your )?(?:team|colleagues|members)\b/i],
+  "email-sending": [
+    /\b(?:we(?:'ll| will) (?:e-?mail|send) you|automatic(?:ally)? e-?mail|e-?mail confirmation)\b/i,
+  ],
+  "native-app": [/\b(?:download (?:our|the) app|app store|google play)\b/i],
+};
+
+function claimWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 3 && !CLAIM_STOP_WORDS.has(word));
+}
+
+export function claimPhrases(text: string): string[] {
+  const words = claimWords(text);
+  const phrases: string[] = [];
+  for (let index = 0; index + 1 < words.length; index += 1)
+    phrases.push(`${words[index] ?? ""} ${words[index + 1] ?? ""}`);
+  return [...new Set(phrases)];
+}
+
+export function unsupportedClaim(
+  item: { feature: UnsupportedFeature; text: string },
+  text: string,
+): string | null {
+  for (const pattern of FEATURE_CLAIMS[item.feature] ?? []) {
+    const match = pattern.exec(text);
+    if (match !== null) return match[0];
+  }
+  const joined = ` ${claimWords(text).join(" ")} `;
+  for (const phrase of claimPhrases(item.text)) if (joined.includes(` ${phrase} `)) return phrase;
+  return null;
+}
+
+export function contentClaimsScope(context: CheckContext): CheckResult[] {
+  const title = "No copy promises what was not built";
+  const unsupported = context.spec.unsupported;
+  const findings: Finding[] = [];
+  let scanned = 0;
+  for (const text of context.slotTexts) {
+    if (!isProse(text)) continue;
+    scanned += 1;
+    for (const item of unsupported) {
+      const match = unsupportedClaim(item, text.text);
+      if (match === null) continue;
+      const location = { pageId: text.pageId, blockId: text.blockId };
+      const what = `${context.describe(location)}, ${text.label.toLowerCase()} says ${quote(match, 50)}, but ${quote(item.text, 60)} was not built.`;
+      findings.push(
+        text.source === "user"
+          ? {
+              status: "warn",
+              evidence: `${what} Visitors may expect it to work.`,
+              ...location,
+              slot: text.slot,
+              measured: match,
+            }
+          : {
+              status: "fail",
+              evidence: `${what} The copy must not offer it.`,
+              ...location,
+              slot: text.slot,
+              measured: match,
+              fixable: context.refillable(location, text.slot),
+            },
+      );
+      break;
+    }
+  }
+  return emit("content.claims-scope", title, findings, {
+    status: "pass",
+    evidence:
+      unsupported.length === 0
+        ? "Nothing was left out of this build, so no copy can promise it."
+        : `${plural(scanned, "piece of text", "pieces of text")} checked against ${plural(unsupported.length, "feature")} that were not built; none offers them.`,
     measured: 0,
   });
 }

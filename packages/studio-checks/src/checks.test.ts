@@ -107,6 +107,38 @@ const requirements = (
     unsupported: [],
   }) as SpecOp;
 
+const notBuilt = (list: { feature: string; text: string }[]): SpecOp =>
+  ({
+    op: "set_requirements",
+    requirements: [],
+    unsupported: list.map((item) => ({ ...item, alternative: "A contact form instead" })),
+  }) as SpecOp;
+
+const describedPages = (description: string): Compiled => {
+  const base = sampleSpec();
+  return withOps(
+    base.pages.map((page): SpecOp => ({ op: "update_page", pageId: page.id, description })),
+    base,
+  );
+};
+
+const samePageTitles = (count: number): Compiled => {
+  const base = sampleSpec();
+  const home = base.pages[0]?.title ?? "Home";
+  return withOps(
+    Array.from({ length: count - 1 }, (_, index): SpecOp => ({
+      op: "add_page",
+      page: {
+        id: `copy-${String(index + 1)}`,
+        path: `/copy-${String(index + 1)}`,
+        title: home,
+        showInNav: true,
+      },
+    })),
+    base,
+  );
+};
+
 const dropsRows: AppRuntime = {
   ...createFakeAppRuntime(),
   reduce: (state) => state,
@@ -647,6 +679,124 @@ const CASES: Case[] = [
     make: () => withOps([heroSlots({ subline: "★★★★★ Rated 4.9/5, as seen on the telly." })]),
     expect: "fail",
     evidence: /claim nobody gave Delegate/,
+  },
+
+  { id: "content.claims-scope", kind: "pass", name: "the sample", make: landing, expect: "pass" },
+  {
+    id: "content.claims-scope",
+    kind: "fail",
+    name: "a button offering order status that was not built",
+    make: () =>
+      withOps([
+        notBuilt([{ feature: "server-database", text: "Live order status data" }]),
+        heroSlots({ ctaLabel: "Check order status" }),
+      ]),
+    expect: "fail",
+    evidence: /"Live order status data" was not built/,
+    fixable: true,
+  },
+  {
+    id: "content.claims-scope",
+    kind: "edge",
+    name: "copy that talks about orders without offering accounts",
+    make: () =>
+      withOps([
+        notBuilt([{ feature: "accounts", text: "Customer accounts" }]),
+        heroSlots({ subline: "Ask us about your order and we reply within a day." }),
+      ]),
+    expect: "pass",
+  },
+  {
+    id: "content.claims-scope",
+    kind: "hostile",
+    name: "the owner's own words offering a sign-in",
+    make: () =>
+      withOps([
+        notBuilt([{ feature: "accounts", text: "Customer accounts" }]),
+        heroSlots({ headline: "Sign in to your account" }, "user"),
+      ]),
+    expect: "warn",
+    evidence: /Visitors may expect it to work/,
+  },
+
+  {
+    id: "seo.meta",
+    kind: "pass",
+    name: "every page described",
+    make: () => describedPages("Dog walks in Leeds for busy owners, booked by a short message."),
+    expect: "pass",
+  },
+  {
+    id: "seo.meta",
+    kind: "fail",
+    name: "a home page with no description",
+    make: () =>
+      editHome(describedPages("Dog walks in Leeds for busy owners, booked by message."), (html) =>
+        html.replace(/<meta name="description"[^>]*>/, ""),
+      ),
+    expect: "warn",
+    evidence: /no meta description/,
+  },
+  {
+    id: "seo.meta",
+    kind: "edge",
+    name: "a description of exactly fifty characters",
+    make: () => describedPages("Dog walks in Leeds, booked by one short message!!!"),
+    expect: "pass",
+  },
+  {
+    id: "seo.meta",
+    kind: "hostile",
+    name: "a blank description and a stripped link preview",
+    make: () =>
+      editHome(describedPages("Dog walks in Leeds for busy owners, booked by message."), (html) =>
+        html
+          .replace(
+            /<meta name="description" content="[^"]*"/,
+            '<meta name="description" content="   "',
+          )
+          .replace(/<meta property="og:title"[^>]*>/, ""),
+      ),
+    expect: "warn",
+    evidence: /no meta description|no og:title/,
+  },
+
+  { id: "seo.titles-unique", kind: "pass", name: "the sample", make: landing, expect: "pass" },
+  {
+    id: "seo.titles-unique",
+    kind: "fail",
+    name: "two pages with one title",
+    make: () => samePageTitles(2),
+    expect: "warn",
+    evidence: /has the same title as/,
+  },
+  {
+    id: "seo.titles-unique",
+    kind: "edge",
+    name: "titles that differ only in letter case",
+    make: () => {
+      const base = sampleSpec();
+      const home = base.pages[0]?.title ?? "Home";
+      return withOps(
+        [
+          {
+            op: "add_page",
+            page: { id: "copy", path: "/copy", title: home.toUpperCase(), showInNav: true },
+          },
+        ],
+        base,
+      );
+    },
+    expect: "warn",
+    evidence: /has the same title as/,
+  },
+  {
+    id: "seo.titles-unique",
+    kind: "hostile",
+    name: "four pages sharing one title",
+    make: () => samePageTitles(4),
+    expect: "warn",
+    evidence: /has the same title as/,
   },
 
   {

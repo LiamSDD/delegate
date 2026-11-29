@@ -16,7 +16,7 @@ import { STATIC_CHECK_IDS, STATIC_CHECKS } from "../checks";
 import { createCheckContext } from "./context";
 import { makeResult } from "./results";
 
-export const CHECKER_VERSION = 1;
+export const CHECKER_VERSION = 2;
 
 const MAX_RESULTS = 400;
 
