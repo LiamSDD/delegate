@@ -28,7 +28,7 @@ export function requestLabel(input: Record<string, unknown>): string | null {
   if (input.mode === "branch") return "Branch of another project";
   if (typeof input.versionId === "string" && typeof input.repo === "string")
     return `Pull request to ${input.repo}`;
-  return textField(input, "message");
+  return null;
 }
 
 export function runTarget(input: Record<string, unknown>): string | null {
