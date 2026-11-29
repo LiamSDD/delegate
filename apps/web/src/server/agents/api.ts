@@ -482,12 +482,13 @@ export async function runAgent(
   return startAgentRun(app, session, agent, request, deps, headers, { quota: "session", origin });
 }
 
-function siteToIndex(spec: AgentSpec): string | null {
-  if (spec.knowledge.some((source) => source.kind === "assistant")) return null;
-  const site = spec.knowledge.find((source) => source.kind === "site");
-  if (site === undefined) return null;
-  const url = normaliseCompanyUrl(site.url);
-  return url.ok ? url.url : null;
+export function sitesToIndex(spec: AgentSpec): string[] {
+  const urls = spec.knowledge.flatMap((source) => {
+    if (source.kind !== "site") return [];
+    const url = normaliseCompanyUrl(source.url);
+    return url.ok ? [url.url] : [];
+  });
+  return [...new Set(urls)];
 }
 
 async function latestSiteIndexRun(
@@ -523,8 +524,25 @@ export async function startSiteIndexRun(
   agent: CustomAgent,
   deps: ApiDeps,
 ): Promise<SiteIndex> {
-  const url = siteToIndex(agent.spec);
-  if (url === null || deps.runner().execution !== "live") return NOT_INDEXING;
+  if (deps.runner().execution !== "live") return NOT_INDEXING;
+  let result: SiteIndex = NOT_INDEXING;
+  for (const url of sitesToIndex(agent.spec)) {
+    const site = await indexOneSite(app, session, agent, url, deps);
+    result = {
+      indexRunId: result.indexRunId ?? site.indexRunId,
+      indexDeferred: result.indexDeferred || site.indexDeferred,
+    };
+  }
+  return result;
+}
+
+async function indexOneSite(
+  app: AppDatabase,
+  session: GuestSession,
+  agent: CustomAgent,
+  url: string,
+  deps: ApiDeps,
+): Promise<SiteIndex> {
   const latest = await latestSiteIndexRun(app, session, agent.id, url);
   if (latest?.status === "completed") return NOT_INDEXING;
   if (latest !== null && latest.status !== "failed")

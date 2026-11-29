@@ -287,6 +287,7 @@ async function gatherKnowledge(
     stepId: CUSTOM_AGENT_STEP_ID,
   });
   chunks.push(...own.chunks);
+  const assistantOrigins = new Set<string>();
   for (const source of input.spec.knowledge) {
     if (source.kind === "site") sites.push(source.url);
     if (source.kind !== "assistant") continue;
@@ -296,6 +297,7 @@ async function gatherKnowledge(
         code: "knowledge_source_missing",
         message: "A knowledge source of this agent no longer exists. Edit the agent to remove it.",
       });
+    assistantOrigins.add(originOf(record.config.url));
     const retrieval = await retrieve(ctx, {
       knowledge: dependencies.knowledge,
       embeddings: dependencies.embeddings,
@@ -307,10 +309,10 @@ async function gatherKnowledge(
     });
     chunks.push(...retrieval.chunks);
   }
-  const indexed = new Set(chunks.map((chunk) => originOf(chunk.url)));
+  const indexed = new Set([...assistantOrigins, ...chunks.map((chunk) => originOf(chunk.url))]);
   return {
     chunks: chunks.slice(0, CUSTOM_AGENT_LIMITS.citations),
-    sites: sites.filter((site) => !indexed.has(new URL(site).origin)),
+    sites: sites.filter((site) => !indexed.has(originOf(site))),
   };
 }
 

@@ -9,6 +9,7 @@ import {
   UpdatedAgentSchema,
 } from "@delegate/sdk/contract";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { INTEROP } from "@/flags";
 
@@ -266,6 +267,39 @@ describe("agents API", () => {
     );
     expect(read.spec.knowledge).toContainEqual({ kind: "assistant", assistantId });
     expect(read.version).toBe(agent.version + 1);
+  });
+
+  it("indexes every website of an agent, not only the first", async () => {
+    const seen: MissionRunArgs[] = [];
+    const using = v1({
+      api: { runner: () => ({ execution: "live", run: capturingRunner(seen) }) },
+    });
+    const { token } = await workspaceWithToken(app);
+    const response = await send(
+      "POST",
+      "/agents",
+      {
+        token,
+        body: {
+          spec: spec("two-sites", {
+            knowledge: [
+              { kind: "site", url: "https://acme.example" },
+              { kind: "site", url: "https://help.acme.example/faq" },
+            ],
+          }),
+        },
+      },
+      using,
+    );
+    expect(response.status).toBe(201);
+    const agent = CreatedAgentSchema.parse(await response.json());
+    await background.settle();
+    const indexed = seen
+      .filter((args) => args.missionId === "build-agent")
+      .map((args) => z.object({ url: z.string() }).parse(args.input).url)
+      .sort();
+    expect(indexed).toEqual(["https://acme.example/", "https://help.acme.example/"]);
+    expect(agent.indexRunId).not.toBeNull();
   });
 
   it("an update that adds a website starts the Build-an-Agent run that indexes it, once", async () => {
