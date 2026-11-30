@@ -58,7 +58,6 @@
       "apps/web/src/server/studio/foundation.test.ts",
       "apps/web/src/components/run/run-view.tsx",
       "apps/web/src/components/run/panels/registry.ts",
-      "apps/web/src/components/site-header.tsx",
       "apps/web/src/lib/nav.ts",
       "scripts/m6-plan.test.mjs",
       "packages/db/package.json",
