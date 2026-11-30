@@ -2,13 +2,13 @@
 
 ## Delegate
 
-Work in this project can be handed to Delegate at https://delegate-beryl.vercel.app: research, audits, assistants built from a site, repository reviews, and any other goal through Autopilot. Every run proposes a plan that a person approves before the work starts, and side effects wait for their own approval.
+Work in this project can be handed to Delegate at https://trydelegate.app: research, audits, assistants built from a site, repository reviews, and any other goal through Autopilot. Every run proposes a plan that a person approves before the work starts, and side effects wait for their own approval.
 
 ## Connect
 
-- MCP (preferred): Streamable HTTP at `https://delegate-beryl.vercel.app/api/mcp` with the header `Authorization: Bearer <DELEGATE_TOKEN>`. Tools: `start_mission`, `start_autopilot`, `get_run`, `wait_for_run`, `list_runs`, `get_artifact`, `cancel_run`, and one `agent_<slug>` tool per saved agent.
-- REST: `https://delegate-beryl.vercel.app/api/v1`, described by `https://delegate-beryl.vercel.app/api/v1/openapi.json`.
-- Token: read it from the `DELEGATE_TOKEN` environment variable. Never write it into a file or a commit. Create one at https://delegate-beryl.vercel.app/settings/connections.
+- MCP (preferred): Streamable HTTP at `https://trydelegate.app/api/mcp` with the header `Authorization: Bearer <DELEGATE_TOKEN>`. Tools: `start_mission`, `start_autopilot`, `get_run`, `wait_for_run`, `list_runs`, `get_artifact`, `cancel_run`, and one `agent_<slug>` tool per saved agent.
+- REST: `https://trydelegate.app/api/v1`, described by `https://trydelegate.app/api/v1/openapi.json`.
+- Token: read it from the `DELEGATE_TOKEN` environment variable. Never write it into a file or a commit. Create one at https://trydelegate.app/settings/connections.
 
 ## Missions
 

@@ -17,7 +17,7 @@ Delegate works with GoHighLevel (HighLevel) in three ways. Pick the one that mat
 | Field | Value |
 |---|---|
 | Transport | Streamable HTTP |
-| URL | `https://delegate-beryl.vercel.app/api/mcp` |
+| URL | `https://trydelegate.app/api/mcp` |
 | Authentication | Bearer |
 | Token | `<DELEGATE_TOKEN>` (paste your `dlg_` token here, never into a shared file) |
 
@@ -37,7 +37,7 @@ HighLevel signs nothing on custom actions; its docs only let the action send hea
 
 | Field | Value |
 |---|---|
-| URL (POST) | `https://delegate-beryl.vercel.app/api/integrations/ghl/action` |
+| URL (POST) | `https://trydelegate.app/api/integrations/ghl/action` |
 | Header `Authorization` | `Bearer <DELEGATE_TOKEN>` (the agent's `dlgtr_` token) |
 | Header `Content-Type` | `application/json` |
 
@@ -52,7 +52,7 @@ HighLevel signs nothing on custom actions; its docs only let the action send hea
 5. **Response Data** sample, to create custom variables:
 
 ```json
-{ "status": "pending", "runId": "7d1d4f3e-2b8e-4c41-9e0f-3c2b1a0d9e8f", "runUrl": "https://delegate-beryl.vercel.app/runs/7d1d4f3e-2b8e-4c41-9e0f-3c2b1a0d9e8f" }
+{ "status": "pending", "runId": "7d1d4f3e-2b8e-4c41-9e0f-3c2b1a0d9e8f", "runUrl": "https://trydelegate.app/runs/7d1d4f3e-2b8e-4c41-9e0f-3c2b1a0d9e8f" }
 ```
 
 6. Turn on **Pause Execution**. When the run finishes, Delegate POSTs the action's `extras` object with these fields added:
@@ -65,7 +65,7 @@ HighLevel signs nothing on custom actions; its docs only let the action send hea
   "status": "completed",
   "reply": "The agent's answer, at most 4,000 characters.",
   "runId": "…",
-  "runUrl": "https://delegate-beryl.vercel.app/runs/…"
+  "runUrl": "https://trydelegate.app/runs/…"
 }
 ```
 
@@ -89,7 +89,7 @@ A failed run sends `"status": "failed"`, `"reply": null` and an `error` message.
 
 | What | Value |
 |---|---|
-| MCP URL | `https://delegate-beryl.vercel.app/api/mcp` |
-| Action URL | `https://delegate-beryl.vercel.app/api/integrations/ghl/action` |
+| MCP URL | `https://trydelegate.app/api/mcp` |
+| Action URL | `https://trydelegate.app/api/integrations/ghl/action` |
 | Token placeholder | `<DELEGATE_TOKEN>` |
 | Resume hosts Delegate calls | `services.leadconnectorhq.com`, `rest.gohighlevel.com` |

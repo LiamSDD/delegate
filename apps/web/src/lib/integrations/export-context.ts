@@ -9,7 +9,7 @@ import { MISSION_INPUT_RULES } from "@delegate/sdk/contract";
 
 import { AUTOPILOT_MISSION, RUNNABLE_MISSION_IDS } from "@/lib/m2-contract";
 
-export const PUBLIC_SITE_ORIGIN = "https://delegate-beryl.vercel.app";
+export const PUBLIC_SITE_ORIGIN = "https://trydelegate.app";
 
 const AUTOPILOT_DESCRIPTION =
   "Hand Delegate a goal and let it carry the work through: a goal brief first, then the top actions as child runs, each with its own approvals.";
